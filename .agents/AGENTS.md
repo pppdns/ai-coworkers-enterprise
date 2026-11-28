@@ -48,7 +48,7 @@ What each coding tool reads. Shared files hold the logic; tool files only point 
 - **Claude Code:**
   - [.claude/settings.json](../.claude/settings.json): shared permissions, the `SessionStart` hooks, and `worktree.baseRef: head`, so CLI worktrees (`claude -w`) branch from your local `HEAD`. The desktop app ignores that setting and branches from the local `origin/main` ref.
   - [.claude/agents/](../.claude/agents/): the subagents. `.claude/skills/`: one symlink per shared skill. [.mcp.json](../.mcp.json): the MCP servers.
-  - [.worktreeinclude](../.worktreeinclude): gitignored files copied into every new worktree (the MCP tokens).
+  - [.worktreeinclude](../.worktreeinclude): gitignored files copied into every new worktree (the MCP tokens and the root `.env` with personal keys).
   - Personal settings go in `.claude/settings.local.json`, which is gitignored.
 - **Codex:** reads `AGENTS.md` and `.agents/skills/`. It stops reading once the `AGENTS.md` files on its path pass 32 KiB combined; raise `project_doc_max_bytes` in `~/.codex/config.toml` when that happens. User-invoked skills carry `agents/openai.yaml` with `allow_implicit_invocation: false`, the Codex equivalent of `disable-model-invocation: true`.
 - **Cursor:** not configured.
