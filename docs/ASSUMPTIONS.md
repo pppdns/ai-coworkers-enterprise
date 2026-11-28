@@ -372,6 +372,24 @@ These are facts from the seed data. The assumptions below rely on them.
   - **A one-shot bootstrap does all first-start setup,** each part arriving with its milestone: bot accounts and tokens ([AQ10](ARCHITECTURE.md#open-design-questions), MS3), the scenario seed ([D19](#decided), MS4), the config repo (MS5) and webhooks (MS6). It runs the app image in a bootstrap role ([S1](#simplifications)).
   - **It only creates what's missing** (the scenario seed's additions to provided objects are skipped once marked, [D19](#decided)), so changes made in Gitea survive restarts, and `down -v` brings back the defaults.
   - *Alternatives:* a Gitea dump in `seed/`, which is binary, hard to review and must be redone after every content change; or reading only from this repo, which skips the PR flow that S7 exists to show.
+- **M43. The core package is split into flat modules, one per component, in layers** (decided 2026-11-28; answers [AQ2](ARCHITECTURE.md#open-design-questions); the tree is in [ARCHITECTURE.md](ARCHITECTURE.md#repo-layout)).
+  - **One module per component or concern,** each a subpackage named after it ([Components](ARCHITECTURE.md#components)). A change usually stays in one folder, and a module check can target it ([M36](#verification)).
+  - **The import name is `foo_platform`,** because `platform` would shadow Python's standard module. Code sits in `src/`, so tests import the installed package, not the working directory.
+  - **A module's public API is what its `__init__.py` exports.** Other modules import only that.
+  - **Imports go down the layers,** never up. Within a layer, imports are allowed if they make no cycle.
+    1. Entry points and adapters: `cli`, `api`, `chat`, `triggers`
+    2. `runs`
+    3. `agents`
+    4. `tool_gateway`, `model_gateway`, `rundata`
+    5. `policy`, `identity`, `audit`, `secrets`, `events`, `jobs`, `management`
+    6. `db`, `telemetry`, `settings`
+  - **The layers are checked, not assumed:** an import-linter layers contract runs in the module checks, like the package boundary check in [M40](#delivery).
+  - **Each platform check lives in the module that owns it:** policy in `policy`, the audit entry in `audit`, the repeat check in `tool_gateway`, redaction in `telemetry`, run limits in `agents`. `agents` compiles a spec into a Pydantic AI agent and always attaches these checks itself, in one fixed order with policy outermost ([M32](#delivery)). A spec can only choose the capabilities the schema lists, so it can't leave a check out, and the order is set and tested in one place.
+  - **`rundata` is how people read run data** ([M13](#identity-and-policy)): the audit view, run inspection and `/agent runs` all go through it. It builds on `audit`'s query module and reads the other tables with its own queries, so it doesn't depend on the modules that write them. Workers read their own run state through `runs`.
+  - **Each table has one module that writes it.** Migrations are one sequence in `db`.
+  - **Tests mirror the modules** (`packages/platform/tests/<module>/`), so a module check runs one folder. Fakes shared by several modules ([M37](#verification)) sit in `tests/fakes/`.
+  - **Modules are created when they're built,** like packages ([M40](#delivery)). MS0: `cli`, `api`, `db`, `telemetry`, `settings`. MS1: `runs`, `agents`, `tool_gateway`, `model_gateway`, `audit`, `events`, `jobs`, `management`, and `identity` with just the principal. MS2: `policy`, `secrets`, `rundata`, and team lookup in `identity`. MS3: `chat`. MS6: `triggers`.
+  - *Alternatives:* folders by technical layer (`models/`, `services/`, `repositories/`), where one feature spreads across many folders and a module check can't target it; grouping components under a few parents (`execution/`, `access/`), which adds a level without adding a boundary; import rules by convention only, which [M40](#delivery) already rejects for package boundaries.
 
 ---
 

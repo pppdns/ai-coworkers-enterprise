@@ -204,7 +204,32 @@ scripts/             project-wide scripts
 seed/, *-init/       the provided environment
 ```
 
-- **Not designed:** modules inside the core package ([AQ2](#open-design-questions)).
+- **Decided:** modules inside the core package, listed from the top layer down. Imports only go down; rules and reasons are in [M43](ASSUMPTIONS.md#delivery).
+
+```
+packages/platform/
+  src/foo_platform/
+    cli/            entry point: api, worker and bootstrap roles; run inspection (M39)
+    api/            HTTP: health now, webhooks from MS6
+    chat/           Mattermost adapter (MS3)
+    triggers/       webhooks and schedules (MS6)
+    runs/           workers: saved state, resume, waits (M14)
+    agents/         compiles a spec into a Pydantic AI agent with the platform checks (M32)
+    tool_gateway/   MCP client, credentials, repeat check (M4, M15)
+    model_gateway/  provider access, routing, token accounting (M28)
+    rundata/        run data as people read it, filtered by the reader (M13)
+    policy/         policy engine, risk classes, approval decisions (M9, M10)
+    identity/       principals and team lookup (M8, H4)
+    audit/          audit log: writer and query module (S3)
+    secrets/        secrets store (M12)
+    events/         event format, intake, duplicate check (M19)
+    jobs/           queue with a cap on parallel runs (M18)
+    management/     loads specs, policies and skills from the config repo (S7, M41)
+    db/             connection pool, migrations
+    telemetry/      JSON logs, OpenTelemetry, redaction (D13)
+    settings/       app settings from the environment
+  tests/<module>/   one folder per module; shared fakes in tests/fakes/
+```
 
 ## Deployment
 
@@ -224,7 +249,6 @@ Decide each one by the milestone that needs it, record the answer in [ASSUMPTION
 
 | ID | Question | Needed by |
 |---|---|---|
-| AQ2 | Module layout inside the core package. The repo layout is settled ([Repo layout](#repo-layout)) | [MS0](MILESTONES.md#ms0-project-skeleton-and-fast-checks) |
 | AQ3 | Run-state and audit-log tables, v1, and how state is saved at each step: our own hook, Harness `StepPersistence` or a durable-engine capability | [MS1](MILESTONES.md#ms1-execution-core) |
 | AQ4 | Event format, v1 | [MS1](MILESTONES.md#ms1-execution-core) |
 | AQ5 | Platform-agent spec schema, minimal v1 | [MS1](MILESTONES.md#ms1-execution-core) |
@@ -238,4 +262,4 @@ Decide each one by the milestone that needs it, record the answer in [ASSUMPTION
 | AQ13 | How spec PRs run evals: Gitea Actions or a platform check | [MS5](MILESTONES.md#ms5-configuration-as-code) |
 | AQ14 | Front-door bot name | [MS7](MILESTONES.md#ms7-agents-working-together) |
 
-**Answered:** AQ1, the agent-loop framework: Pydantic AI ([M32](ASSUMPTIONS.md#delivery), [decision](decisions/agent-loop.md)). AQ15, the tracing UI: Arize Phoenix ([M25](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/tracing-ui.md)). AQ16, the eval tool: pydantic-evals through pytest ([M27](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/eval-tool.md)).
+**Answered:** AQ2, the modules inside the core package: flat, one per component, in layers ([M43](ASSUMPTIONS.md#delivery)). AQ1, the agent-loop framework: Pydantic AI ([M32](ASSUMPTIONS.md#delivery), [decision](decisions/agent-loop.md)). AQ15, the tracing UI: Arize Phoenix ([M25](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/tracing-ui.md)). AQ16, the eval tool: pydantic-evals through pytest ([M27](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/eval-tool.md)).
