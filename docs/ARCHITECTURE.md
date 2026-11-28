@@ -24,7 +24,7 @@ flowchart LR
     P -->|"tools"| B["BookStack"]
     P -->|"model calls"| L["LLM provider"]
     P -->|"coding tasks"| C["Coding-agent backend (stub)"]
-    P -->|"redacted traces"| T["Tracing UI"]
+    P -->|"redacted traces"| T["Arize Phoenix"]
     PT["Platform team and team leads"] -->|"specs, policies, skills as PRs"| G
 ```
 
@@ -181,7 +181,11 @@ flowchart LR
 ## Observability, audit and cost
 
 **Outline.** Audit, cost and latency are read from the audit log ([S3](ASSUMPTIONS.md#simplifications)); traces are for debugging and are access-controlled ([M25](ASSUMPTIONS.md#observability-and-quality), [M26](ASSUMPTIONS.md#observability-and-quality)).
-- **Not decided:** the tracing UI ([AQ15](#open-design-questions)). Pydantic AI exports standard OpenTelemetry spans, so the choice is a configuration change. Options, checked on 2026-11-28:
+- **Decided:** traces go to Arize Phoenix as OpenTelemetry spans ([M25](ASSUMPTIONS.md#observability-and-quality)). The export passes through redaction and through Arize's span processor for Pydantic AI, which Phoenix needs to show model replies.
+- **Checked on Phoenix 22.0.1:** a run shows as a tree of agent, model and tool steps with messages, tool calls and token counts; a redacted secret stayed redacted; sending spans needs an API key, because login is on by default.
+- **Not designed:** where Phoenix keeps its data (its own SQLite volume or the platform's Postgres), and how per-team trace access maps onto Phoenix's users and projects.
+
+The options compared, on 2026-11-28:
 
 | Option | For | Against |
 |---|---|---|
@@ -213,7 +217,7 @@ seed/, *-init/       the provided environment
 
 ## Deployment
 
-**Outline.** The app joins the existing Docker Compose stack, next to one tracing UI container ([M30](ASSUMPTIONS.md#delivery)). One command starts everything ([H9](ASSUMPTIONS.md#high-confidence)).
+**Outline.** The app joins the existing Docker Compose stack, next to one Arize Phoenix container ([M30](ASSUMPTIONS.md#delivery)). One command starts everything ([H9](ASSUMPTIONS.md#high-confidence)).
 - **Decided:** a one-shot bootstrap, the app image in a bootstrap role, sets up the four systems on first start: the config repo, bot accounts, tokens and webhooks. It only creates what's missing ([M41](ASSUMPTIONS.md#delivery)).
 - **Not designed:** which bot accounts and tokens, and how tokens reach the secrets store ([AQ10](#open-design-questions)).
 
@@ -242,5 +246,5 @@ Decide each one by the milestone that needs it, then record the answer here and 
 | AQ12 | Config repo layout. The defaults live in `config-repo/` ([M41](ASSUMPTIONS.md#delivery)) | [MS5](MILESTONES.md#ms5-configuration-as-code) |
 | AQ13 | How spec PRs run evals: Gitea Actions or a platform check | [MS5](MILESTONES.md#ms5-configuration-as-code) |
 | AQ14 | Front-door bot name | [MS7](MILESTONES.md#ms7-agents-working-together) |
-| AQ15 | Tracing UI: Arize Phoenix, Jaeger or another OpenTelemetry backend ([Observability](#observability-audit-and-cost)). Proposed: Phoenix, after a check that it shows Pydantic AI's spans well | [MS0](MILESTONES.md#ms0-project-skeleton-and-fast-checks) |
+| AQ15 | Tracing UI. **Answered:** Arize Phoenix ([M25](ASSUMPTIONS.md#observability-and-quality)) | Answered |
 | AQ16 | Eval tool: pydantic-evals, Promptfoo or our own runner ([M27](ASSUMPTIONS.md#observability-and-quality)) | [MS4](MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases) |

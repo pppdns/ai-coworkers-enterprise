@@ -32,7 +32,7 @@
 | Untrusted content ([M22](../ASSUMPTIONS.md#guardrails)) | Core labels tool results as data, not instructions | The approval rule after untrusted reads; the audience check |
 | Run state ([M14](../ASSUMPTIONS.md#execution)) | Core: the `Conversation` as JSON | Our tables, with a team on every row ([M13](../ASSUMPTIONS.md#identity-and-policy)) |
 | Specs ([M2](../ASSUMPTIONS.md#composition)) | Core: YAML specs that can name our capabilities | Our schema and compiler, with an allowlist |
-| Traces ([M25](../ASSUMPTIONS.md#observability-and-quality)) | Core: OpenTelemetry spans, no vendor needed | Redaction before export |
+| Traces ([M25](../ASSUMPTIONS.md#observability-and-quality)) | Core: OpenTelemetry spans, no vendor needed | Redaction before export; Arize's span processor, so Phoenix shows model replies |
 | Tests ([M37](../ASSUMPTIONS.md#verification)) | Core: `FunctionModel` as the scripted fake model | The fake chat interface, the Mattermost driver |
 | Audit trail, queue, triggers, Mattermost | None | Ours |
 

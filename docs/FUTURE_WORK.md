@@ -177,7 +177,7 @@ Each entry covers:
 
 ### F13. Web console
 
-- **Replaces:** Mattermost as the only interface, with traces in Jaeger or Phoenix ([S10](ASSUMPTIONS.md#simplifications)).
+- **Replaces:** Mattermost as the only interface, with traces in Arize Phoenix ([S10](ASSUMPTIONS.md#simplifications)).
 - **Why not now:** Mattermost covers progress, approvals, configuration and usage.
 - **Adopt when:** admins outgrow slash commands, or people without Mattermost need access.
 - **How it fits:** a read-mostly UI on top of the audit log and the config repo.

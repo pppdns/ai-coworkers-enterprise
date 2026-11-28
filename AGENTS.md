@@ -100,9 +100,9 @@ For building the platform only; platform agents never use them. Versions, setup,
 
 ## Platform tech stack
 
-- **Decided:** Python in a uv workspace ([M40](docs/ASSUMPTIONS.md#delivery); layout in [ARCHITECTURE.md](docs/ARCHITECTURE.md#repo-layout)), Pydantic AI for the agent loop ([M32](docs/ASSUMPTIONS.md#delivery), [why](docs/decisions/agent-loop.md)), Docker Compose, Postgres 16 for run state, the queue and the audit log ([S2](docs/ASSUMPTIONS.md#simplifications), [S3](docs/ASSUMPTIONS.md#simplifications)).
-- **Assumed, medium confidence:** MCP for all platform-agent tools ([M4](docs/ASSUMPTIONS.md#composition)); OpenTelemetry for traces ([M25](docs/ASSUMPTIONS.md#observability-and-quality)).
-- **Not decided:** the tracing UI ([AQ15](docs/ARCHITECTURE.md#open-design-questions)); the eval tool ([AQ16](docs/ARCHITECTURE.md#open-design-questions)); LLM provider for platform agents ([Q2](docs/ASSUMPTIONS.md#q2-llm-provider-and-data-policy)).
+- **Decided:** Python in a uv workspace ([M40](docs/ASSUMPTIONS.md#delivery); layout in [ARCHITECTURE.md](docs/ARCHITECTURE.md#repo-layout)), Pydantic AI for the agent loop ([M32](docs/ASSUMPTIONS.md#delivery), [why](docs/decisions/agent-loop.md)), Docker Compose, Postgres 16 for run state, the queue and the audit log ([S2](docs/ASSUMPTIONS.md#simplifications), [S3](docs/ASSUMPTIONS.md#simplifications)), OpenTelemetry traces viewed in Arize Phoenix ([M25](docs/ASSUMPTIONS.md#observability-and-quality)).
+- **Assumed, medium confidence:** MCP for all platform-agent tools ([M4](docs/ASSUMPTIONS.md#composition)).
+- **Not decided:** the eval tool ([AQ16](docs/ARCHITECTURE.md#open-design-questions)); LLM provider for platform agents ([Q2](docs/ASSUMPTIONS.md#q2-llm-provider-and-data-policy)).
 - **Using the framework** ([M32](docs/ASSUMPTIONS.md#delivery)): platform checks are capabilities around the loop, with policy outermost. Platform-agent specs never contain Pydantic AI config. Add Pydantic AI Harness modules one at a time, when a milestone needs one.
 - **Dependencies:** pin exact versions, prefer releases at least 7 days old, and bump on purpose. The package manager is uv ([M40](docs/ASSUMPTIONS.md#delivery)); enforce the minimum age in its config from MS0 (`exclude-newer = "7 days"`).
 

@@ -248,7 +248,12 @@ These are facts from the seed data. The assumptions below rely on them.
 
 ### Observability and quality
 
-- **M25. Tracing uses OpenTelemetry,** with its conventions for LLM calls. Pydantic AI emits these spans itself ([M32](#delivery)), and any OpenTelemetry backend can receive them, so the tracing UI can be swapped by configuration. Traces go to one single-container tracing UI ([S10](#simplifications)); which one isn't chosen ([AQ15](ARCHITECTURE.md#open-design-questions)).
+- **M25. Traces are OpenTelemetry spans, viewed in Arize Phoenix** (decided; answers [AQ15](ARCHITECTURE.md#open-design-questions)). Phoenix runs as one container ([S10](#simplifications)).
+  - **OpenTelemetry is the format** because Pydantic AI emits these spans itself ([M32](#delivery)) and any backend can receive them, so the UI can be swapped by configuration.
+  - **Why Phoenix:** it shows each run as a tree of agent, model and tool steps, with messages, tool calls and token counts, and it has logins and API keys. *Alternatives:* Jaeger, which shows LLM data only as raw attributes, and Pydantic Logfire, which is hosted or needs an Enterprise plan ([comparison](ARCHITECTURE.md#observability-audit-and-cost)).
+  - **It needs one extra library.** With plain OpenTelemetry export, Phoenix 22.0.1 didn't show model replies or tool-result messages. Arize's span processor for Pydantic AI (`openinference-instrumentation-pydantic-ai`) fills both in.
+  - **Settings for this environment:** login stays on, which is Phoenix's default, and the bootstrap gives the app an API key ([M41](#delivery)). Phoenix's own usage telemetry and its built-in assistant are turned off; both are on by default.
+  - **Licence:** Elastic License 2.0. Self-hosting is allowed; offering Phoenix to others as a hosted service isn't.
   - **Cost and latency** come from the audit log ([S3](#simplifications)) and are broken down by team, agent and user. There are budget alerts and hard stops, and a `/agent usage` command reports them.
   - **Access to traces is restricted.** Traces keep prompts and outputs ([D13](#decided)), so a trace can contain restricted content, such as a Payroll answer. A trace is visible only to the run's team and to platform admins, and every trace view is audit-logged.
 - **M26. The audit trail is the append-only audit log** ([S3](#simplifications)). It is never sampled, and its retention rules are set by audit requirements. A separate tamper-evident audit store is deferred ([F2](FUTURE_WORK.md#f2-tamper-evident-audit-store)).
@@ -298,7 +303,7 @@ These are facts from the seed data. The assumptions below rely on them.
 ### Delivery
 
 - **M29. The platform runs as an external service** that uses Mattermost's REST and WebSocket APIs, not as a Mattermost plugin, and without Mattermost's Agents plugin ([D15](#decided)).
-- **M30. The full stack is one app container, Postgres and one tracing UI container,** alongside the four existing systems ([S1](#simplifications), [S2](#simplifications), [S10](#simplifications)). Postgres is the store for runs, the job queue, notes, config cache and secrets.
+- **M30. The full stack is one app container, Postgres and one Arize Phoenix container for traces,** alongside the four existing systems ([S1](#simplifications), [S2](#simplifications), [S10](#simplifications)). Postgres is the store for runs, the job queue, notes, config cache and secrets.
 - **M31. There is no web console.** Mattermost is the only interface ([S10](#simplifications)). A web console is deferred ([F13](FUTURE_WORK.md#f13-web-console)).
 - **M32. The language is Python, and the agent loop is Pydantic AI** (decided; reasons, alternatives and test results are in [decisions/agent-loop.md](decisions/agent-loop.md)).
   - **Language: Python.** *Why:* Pydantic AI is Python-only, and the MCP and LLM provider SDKs are mature. *Alternative:* TypeScript, with LangGraph.js or another TypeScript framework. Packages and the workspace use uv ([M40](#delivery)).
@@ -379,7 +384,7 @@ Each simplification is decided. It lists what changes, the trade-off accepted, a
 - **S9. Simple policy rules instead of OPA or Cedar.** YAML rules (team, agent, tool, risk class → allow, deny or needs approval), read in layers, with deny by default.
   - *Trade-off:* less expressive, and no formal analysis of policies.
   - *Later:* [F5](FUTURE_WORK.md#f5-cedar-or-opa-policy-engine).
-- **S10. Mattermost is the only interface.** Progress, approvals, configuration (through S7), run status and `/agent usage` all happen in Mattermost. Traces are viewed in a separate tracing UI ([AQ15](ARCHITECTURE.md#open-design-questions)).
+- **S10. Mattermost is the only interface.** Progress, approvals, configuration (through S7), run status and `/agent usage` all happen in Mattermost. Traces are viewed in Arize Phoenix ([M25](#observability-and-quality)).
   - *Trade-off:* no visual admin dashboard.
   - *Later:* [F13](FUTURE_WORK.md#f13-web-console).
 - **S11. Two kinds of memory only:** the Mattermost thread, plus a notes table with scope and source recorded.
