@@ -5,6 +5,6 @@ Numbered SQL files, applied in order by [the runner](../migrations.py) and recor
 - **Name:** `NNNN_what_it_does.sql`, the next free number. Never renumber or edit an applied file: the runner refuses a changed checksum. Write a new migration instead.
 - **One transaction per file,** so a file must not use statements that can't run in one (`CREATE INDEX CONCURRENTLY`). Write those as their own step when one is needed.
 - **Each table has one module that writes it** ([M43](../../../../../../docs/ASSUMPTIONS.md#delivery)); say which in a comment at the top.
-- **Check it** with `scripts/test-layer db` ([packages/platform/AGENTS.md](../../../../AGENTS.md#verify)).
+- **Check it** with `scripts/test-layer db`, and the tables with `scripts/test-layer runs` ([packages/platform/AGENTS.md](../../../../AGENTS.md#verify)).
 
-None yet: MS1 adds the first tables ([Data and storage](../../../../../../docs/ARCHITECTURE.md#data-and-storage)).
+MS1 added `events`, `runs`, `jobs` and `audit_log` ([Data and storage](../../../../../../docs/ARCHITECTURE.md#data-and-storage)).

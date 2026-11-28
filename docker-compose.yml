@@ -307,6 +307,18 @@ services:
       retries: 20
       start_period: 10s
 
+  # Dev only (profile "dev"): forwards 127.0.0.1:55432 to postgres, so DB-backed tests run
+  # from the host (scripts/test-layer runs). A forwarder rather than a port on postgres, so
+  # adding it never recreates the shared database. Start it with --no-deps: an `up` of
+  # postgres from another checkout recreates it (.agents/LEARNINGS.md).
+  db-port:
+    image: alpine/socat:1.8.1.1
+    profiles: ["dev"]
+    restart: unless-stopped
+    command: ["TCP-LISTEN:5432,fork,reuseaddr", "TCP:postgres:5432"]
+    ports:
+      - "127.0.0.1:55432:5432"
+
 
 volumes:
   pgdata:

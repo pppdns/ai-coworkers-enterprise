@@ -38,6 +38,9 @@ python-version = "3.14"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-q --strict-markers"
+markers = [
+    "db: needs a throwaway database on the shared Postgres (scripts/test-layer runs)",
+]
 
 # Module layers of the core package (M43). Imports only go down; ":" allows imports
 # between modules of one layer. "(x)" marks a module that doesn't exist yet; drop the

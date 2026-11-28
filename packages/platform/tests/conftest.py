@@ -1,0 +1,73 @@
+"""Throwaway databases for tests marked ``db`` (layer checks, run by ``scripts/test-layer runs``).
+
+The migrations are applied once into a template database; each test gets its own copy, owned
+by the platform's role, and it's dropped afterwards. Without ``FOO_TEST_ADMIN_DATABASE_URL``
+(an admin on the shared server) and ``FOO_TEST_DATABASE_URL`` (the platform's role), the
+``db`` tests are skipped, so the module checks stay offline (M36).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import uuid
+from collections.abc import Iterator
+from urllib.parse import urlsplit, urlunsplit
+
+import psycopg
+import pytest
+
+ADMIN_URL = os.environ.get("FOO_TEST_ADMIN_DATABASE_URL")
+APP_URL = os.environ.get("FOO_TEST_DATABASE_URL")
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    if ADMIN_URL and APP_URL:
+        return
+    skip = pytest.mark.skip(reason="needs a database: run scripts/test-layer runs")
+    for item in items:
+        if "db" in item.keywords:
+            item.add_marker(skip)
+
+
+def _with_db(url: str, name: str) -> str:
+    parts = urlsplit(url)
+    return urlunsplit(parts._replace(path=f"/{name}"))
+
+
+def _admin(sql: str) -> None:
+    assert ADMIN_URL
+    with psycopg.connect(ADMIN_URL, autocommit=True) as conn:
+        conn.execute(sql.encode())
+
+
+def _app_role() -> str:
+    assert APP_URL
+    return urlsplit(APP_URL).username or "foo_platform"
+
+
+@pytest.fixture(scope="session")
+def _template_db() -> Iterator[str]:
+    from foo_platform.db import migrate
+
+    assert APP_URL
+    name = f"foo_platform_test_tpl_{os.getpid()}"
+    _admin(f"DROP DATABASE IF EXISTS {name}")
+    _admin(f"CREATE DATABASE {name} OWNER {_app_role()}")
+    try:
+        asyncio.run(migrate(_with_db(APP_URL, name)))
+        yield name
+    finally:
+        _admin(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")
+
+
+@pytest.fixture
+def db_url(_template_db: str) -> Iterator[str]:
+    """A migrated database of this test's own, as the platform's role."""
+    assert APP_URL
+    name = f"foo_platform_test_{uuid.uuid4().hex[:12]}"
+    _admin(f"CREATE DATABASE {name} TEMPLATE {_template_db} OWNER {_app_role()}")
+    try:
+        yield _with_db(APP_URL, name)
+    finally:
+        _admin(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")
