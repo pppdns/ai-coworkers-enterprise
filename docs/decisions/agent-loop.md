@@ -26,11 +26,11 @@
 |---|---|---|
 | Loop, retries, timeouts, limits, cancelling | Core | Stopping runs by hand, deferred ([F35](../FUTURE_WORK.md#f35-stopping-runs-by-hand)) |
 | Model access ([M28](../ASSUMPTIONS.md#observability-and-quality)) | Core: providers, fallback, thinking | The platform's key, accounting |
-| Tools ([M4](../ASSUMPTIONS.md#composition)) | Core: MCP client with per-run headers | The MCP servers; the check that a finished write isn't repeated ([M15](../ASSUMPTIONS.md#execution)) |
+| Tools ([M4](../ASSUMPTIONS.md#composition)) | Core: MCP client, with the servers in-process and the requester in each call's metadata | The MCP servers; the check that a finished write isn't repeated ([M15](../ASSUMPTIONS.md#execution)) |
 | Approvals ([M10](../ASSUMPTIONS.md#identity-and-policy)) | Core: the run ends with the pending calls and resumes from the stored conversation | The Mattermost card; who may approve |
 | Permissions ([D4](../ASSUMPTIONS.md#decided), [M9](../ASSUMPTIONS.md#identity-and-policy)) | The hook around each tool call | The policy engine; acting as the requester |
 | Untrusted content ([M22](../ASSUMPTIONS.md#guardrails)) | Core labels tool results as data, not instructions | The approval rule after untrusted reads; the audience check |
-| Run state ([M14](../ASSUMPTIONS.md#execution)) | Core: the `Conversation` as JSON | Our tables, with a team and a requester on every row ([M13](../ASSUMPTIONS.md#identity-and-policy)) |
+| Run state ([M14](../ASSUMPTIONS.md#execution)) | Core: the messages as JSON, and the hook after each step | Our tables, with a team and a requester on every row ([M13](../ASSUMPTIONS.md#identity-and-policy)), and the capability that saves to them |
 | Specs ([M2](../ASSUMPTIONS.md#composition)) | Core: YAML specs that can name our capabilities | Our schema and compiler, with an allowlist |
 | Traces ([M25](../ASSUMPTIONS.md#observability-and-quality)) | Core: OpenTelemetry spans, no vendor needed | Redaction before export; the Phoenix span processor ([tracing-ui.md](tracing-ui.md)) |
 | Tests ([M37](../ASSUMPTIONS.md#verification)) | Core: `FunctionModel` as the scripted fake model | The fake chat interface, the Mattermost driver |
@@ -45,7 +45,7 @@ Candidates, not decisions. Each is decided at the milestone that needs it, and r
 | Secret redaction ([M24](../ASSUMPTIONS.md#guardrails)) | `guardrails` detectors | The ready-made tool-result guard handles text only; structured results need a small guard of our own |
 | Skills ([M5](../ASSUMPTIONS.md#composition)) | `skills` | Loads from a directory, so the config repo must be synced to one. Instructions only |
 | Notes, deferred ([F10](../FUTURE_WORK.md#f10-semantic-long-term-memory)) | `memory` | Records the source per file, not per note |
-| Run limits ([M17](../ASSUMPTIONS.md#execution)) | `spend_limits` | The limit is checked before the next request, so parallel runs can overshoot |
+| Run limits ([M17](../ASSUMPTIONS.md#execution)) | `spend_limits` | Not used: core's `UsageLimits` covers limits per run. `spend_limits` is for budgets across runs, and checks before the next request, so parallel runs can overshoot |
 | Long threads | `compaction`, `tool_output_limits` | Not checked yet |
 | Injection alerts ([F25](../FUTURE_WORK.md#f25-prompt-injection-detector)) | `prompt_injection_defender` | Report-only by default. Pattern matching misses rephrased attacks, so it can't be the control |
 | Coding backend ([F21](../FUTURE_WORK.md#f21-coding-agent-backends)) | `coder` in a sandbox | Needs code execution ([D14](../ASSUMPTIONS.md#decided)). Returns edited files, not a PR |
@@ -75,6 +75,7 @@ Four throwaway scripts on Pydantic AI 2.77.0 and Harness 0.77.0, with a scripted
 | Do secrets stay out of the model and the traces? | Yes, on a plain OpenTelemetry exporter, with our own guard for structured results |
 | What happens if the worker dies right after a write? | With only a saved conversation, the write ran twice. On pgtask no model call repeated, but the write still ran twice |
 
+- **Added for MS1 and MS2** (spike 6, same versions): our own capability saved the messages after every step, and a killed run restarted with no repeated model call; an MCP server ran in-process and got the requester in each call's metadata. Details: [M14](../ASSUMPTIONS.md#execution), [M4](../ASSUMPTIONS.md#composition).
 - **Consequence of the last row:** no option prevents a repeated write by itself, hence [M15](../ASSUMPTIONS.md#execution) and [F24](../FUTURE_WORK.md#f24-exactly-once-writes).
 - **Not tested:** a real provider, streaming progress, the Harness stores for memory and budgets, delegation, Temporal and DBOS.
 - **These checks become real tests** in MS1 (resume) and MS2 (policy, approvals, repeated writes).

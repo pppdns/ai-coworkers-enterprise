@@ -174,6 +174,7 @@ Commands are *not defined yet*. The plan is three tiers ([M36](docs/ASSUMPTIONS.
   - Which file each coding tool reads, and its limits: [.agents/AGENTS.md](.agents/AGENTS.md#coding-tool-setup).
 - **Place scripts by who runs them.** Project-wide scripts, run by people, CI or the platform and often by coding agents too, go in `scripts/`. Document each one here or in [README.md](README.md) if people run it. Scripts only coding agents use live in `.agents/`, and nothing project-wide depends on them. Details: [.agents/AGENTS.md](.agents/AGENTS.md#what-goes-here-and-what-doesnt).
 - **Add coding-agent skills and MCP servers when they're needed,** once the decision they depend on is made, usually an `AQ` question settled for its milestone (for example LLM provider skills after [AQ9](docs/ARCHITECTURE.md#open-design-questions)). Record each in [.agents/AGENTS.md](.agents/AGENTS.md), which also lists the planned ones.
+- **Write our own coding-agent skill for a task that keeps coming back,** and keep our own skills current: update a skill in the same change that alters what it describes. When to write one and how: [.agents/AGENTS.md](.agents/AGENTS.md#our-own-skills).
 - **Record decisions with their reasons,** the alternatives considered, and a confidence level (Decided, High, Medium, Low). Future sessions need the why, not just the what.
 - **Mark what isn't designed or built yet,** and keep open questions listed until they're answered.
 - **Decide implementation details when they're needed,** not up front.
