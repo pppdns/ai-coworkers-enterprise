@@ -1,6 +1,6 @@
 # Assumptions and open questions
 
-The task statement ([TAKEHOME_TASK.md](TAKEHOME_TASK.md)) is a single paragraph. This document records how I interpret it before designing anything: what I'm treating as given, how sure I am of each point, which simplifications I've chosen, and the few questions whose answers would change the scope or direction.
+The task statement ([TAKEHOME_TASK.md](../TAKEHOME_TASK.md)) is a single paragraph. This document records how I interpret it before designing anything: what I'm treating as given, how sure I am of each point, which simplifications I've chosen, and the few questions whose answers would change the scope or direction.
 
 Each item has an ID so the design doc and decision records can refer to it. Until an open question is answered, the default listed with it applies. Features that are cut for now but planned are described in [FUTURE_WORK.md](FUTURE_WORK.md) (IDs `F1`–`F23`).
 
@@ -270,7 +270,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **M38. Targeted suites check the properties that matter most:**
   - **Permission canaries:** pick unique phrases from restricted seed content (Payroll, HR Cases, People Ops – Confidential). A test fails if one appears in a reply, note or post that someone without access to its source can see ([H6](#high-confidence)).
   - **Crash and resume:** a fault-injection hook stops the worker after step N. After a restart, the test checks that the run finished and that no post, ticket or PR was created twice ([M15](#execution)).
-- **M39. There's one command per tier, documented in `CLAUDE.md`** with guidance on which tier to run when. For example (names are illustrative):
+- **M39. There's one command per tier, documented in the root [AGENTS.md](../AGENTS.md)** with guidance on which tier to run when. For example (names are illustrative):
   - `make check MODULE=policy` for module checks
   - `make test-layer LAYER=mcp-gitea` for layer checks
   - `make verify` for all gates
