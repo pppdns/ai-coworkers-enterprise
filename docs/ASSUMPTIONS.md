@@ -271,8 +271,9 @@ These are facts from the seed data. The assumptions below rely on them.
   - A spec change only merges into the config repo if the suite passes in CI.
   - Red-team tests try to leak restricted content, using the planted canaries ([M38](#verification)), including through instructions planted in tickets, wiki pages and messages ([M22](#guardrails)).
   - The eval tool isn't chosen ([AQ16](ARCHITECTURE.md#open-design-questions)).
+  - On a developer's machine, eval runs can call Anthropic directly, paid from the Console API credits of the developer's Claude plan ([research](research/model-gateway/README.md)).
   - Grading samples of live runs is deferred ([F18](FUTURE_WORK.md#f18-online-evals)).
-- **M28. All model calls go through one model gateway.** It handles the provider abstraction, routing between cheap and strong models, caching, fallback, per-team keys and token accounting. It's a thin module over Pydantic AI's model layer ([M32](#delivery)), which supplies the provider abstraction and fallback, and it isn't a separate service.
+- **M28. All model calls go through one model gateway.** It handles the provider abstraction, routing between cheap and strong models, caching, fallback, per-team keys and token accounting. It's a thin module over Pydantic AI's model layer ([M32](#delivery)), which supplies the provider abstraction and fallback, and it isn't a separate service. Upstream, it reaches providers through Vercel AI Gateway's Anthropic Messages endpoint; a per-machine switch calls Anthropic directly instead ([research](research/model-gateway/README.md)).
 
 ### Verification
 
@@ -447,7 +448,7 @@ What weighs most: architecture and trade-offs, a working end-to-end slice, or co
 Can Foo's internal data be sent to an external LLM API, or must it stay on-premises? Is there a preferred provider? Who provides the API key or budget?
 
 - **Why it matters:** the answer decides between a hosted API and self-hosted models ([F17](FUTURE_WORK.md#f17-self-hosted-models)), and how a reviewer runs the submission.
-- **Default:** [L2](#low-confidence-each-tied-to-an-open-question). A hosted API behind a provider-neutral gateway, configured with the reviewer's key.
+- **Default:** [L2](#low-confidence-each-tied-to-an-open-question). A hosted API through Vercel AI Gateway ([M28](#observability-and-quality)), configured with the reviewer's key: a Vercel key, or an Anthropic key through the per-machine switch.
 
 ### Q3. Writing and running code
 
