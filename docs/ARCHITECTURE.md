@@ -252,7 +252,7 @@ limits:                   # optional; can only lower the platform's defaults (M1
 
 **Outline.** Audit, cost and latency are read from the audit log ([S3](ASSUMPTIONS.md#simplifications)); traces are for debugging, and only platform admins can open them ([M25](ASSUMPTIONS.md#observability-and-quality), [M26](ASSUMPTIONS.md#observability-and-quality)).
 - **Decided:** traces go to Arize Phoenix as OpenTelemetry spans, redacted before export ([M25](ASSUMPTIONS.md#observability-and-quality); options, tests and settings in [decisions/tracing-ui.md](decisions/tracing-ui.md)).
-- **Decided:** Phoenix keeps its data in its own SQLite volume ([settings](decisions/tracing-ui.md#settings-for-this-environment)). **Not designed:** how Phoenix's secrets are made ([plan](decisions/tracing-ui.md#not-designed)). Usage reports and budget alerts are cut ([F33](FUTURE_WORK.md#f33-usage-reports), [F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets)).
+- **Decided:** Phoenix keeps its data in its own SQLite volume ([settings](decisions/tracing-ui.md#settings-for-this-environment)). **Not designed:** how Phoenix's secrets are made and how people sign in to its UI ([plan](decisions/tracing-ui.md#not-designed)). Usage reports and budget alerts are cut ([F33](FUTURE_WORK.md#f33-usage-reports), [F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets)).
 
 ## Repo layout
 

@@ -44,7 +44,7 @@ Set up at [MS0](../MILESTONES.md#ms0-project-skeleton-and-fast-checks):
   - **To check:** Phoenix reads them only from environment variables (its docs show no file option), so a wrapper has to load them from the volume. The default image may have no shell (a separate `-debug` variant exists), so the wrapper may have to be Python.
 - How a person signs in to the UI. Neither secret is a UI password. The plan, to settle at [MS0](../MILESTONES.md#ms0-project-skeleton-and-fast-checks):
   - **The stack presets a known dev password** for Phoenix's built-in admin (`admin@localhost`) with `PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD`, the same way the four systems have fixed admin logins.
-  - **Why not the default `admin`:** since Phoenix 21 it must be changed before the first session opens. The new password then lives only in Phoenix's database and is lost on a reset, which breaks [D18](../ASSUMPTIONS.md#decided).
+  - **Why not the default `admin`:** since Phoenix 21 it must be changed before the first session opens. The new password then lives only in Phoenix's database, so a reset brings back `admin` and the forced change, against [D18](../ASSUMPTIONS.md#decided).
   - **[README.md](../../README.md#systems-and-logins) gets a Phoenix row** in the same change that adds the service, not earlier.
   - **To check:** that a preset password skips the forced change. Phoenix's docs don't say.
 
