@@ -46,7 +46,7 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
   6. Tell the user it's merged.
 - **Keep the local `main` current.** Other worktrees merge and push to `main` all the time. Run `.agents/hooks/sync-main.sh </dev/null` before creating a worktree or branching from `main`. Claude Code also runs it at session start.
 - **Verify honestly.** A check that couldn't run is reported as outstanding, never as passed. Claim a live integration works only if it was exercised live. Check library, SDK and framework APIs against current docs (MCP `context7`, official docs) before writing code; APIs remembered from training are often outdated.
-- **Use subagents** for exploration, test runs and fixes, not for the main implementation, and give them all the context they need. Run automated checks on a cheaper model; keep the most capable one for planning and high-risk work. Claude Code: the `verifier` and `test-runner` agents in [.claude/agents/](.claude/agents/) run on Sonnet.
+- **Use subagents** for exploration, test runs and fixes, not for the main implementation, and give them all the context they need. Claude Code: the `verifier` and `test-runner` agents in [.claude/agents/](.claude/agents/).
 - **Share the environment carefully.** Every worktree and session uses the same `takehome` stack and the same machine.
   - Never reset, stop or restart the stack without asking: it wipes or interrupts everyone's state, and the MCP tokens with it.
   - Writes to the seeded systems are visible to every session. Write as a test user in a throwaway place.
@@ -148,7 +148,7 @@ Each has its reason in [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md). Ask before br
 
 Commands are *not defined yet*. The plan is three tiers ([M36](docs/ASSUMPTIONS.md#verification)):
 
-- **While iterating:** run only the checks for the module or layer you changed. They should take seconds.
+- **While iterating:** run only the checks for the module or layer you changed. They should be quick.
 - **When the work is done, before merging:** run the full gates (end-to-end, permission canaries, crash and resume).
 - **Before merging platform-agent spec or prompt changes, and before a release:** run the platform-agent evals with a real model.
 
