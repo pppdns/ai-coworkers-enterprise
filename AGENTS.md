@@ -79,4 +79,5 @@ Commands are *not defined yet*. The plan is three tiers ([M36](docs/ASSUMPTIONS.
 - **Decide implementation details when they're needed,** not up front.
 - **Refer to decisions by ID** (`D4`, `M15`, `F21`) and keep IDs stable. When an item changes, update the places that refer to it.
 - **Be brief.** Bullets over prose, no repetition across docs: link instead.
+- **Use Mermaid diagrams** where they show important context about how parts of the system work together, such as flows, sequences or state. Skip them where a short list says the same.
 - **Ask the user** before changing a Decided item or anything that changes scope.
