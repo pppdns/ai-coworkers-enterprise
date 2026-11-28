@@ -32,7 +32,7 @@ flowchart LR
     MS0["MS0 Skeleton"] --> MS1["MS1 Execution core"] --> MS2["MS2 Policy and tool gateway"] --> MS3["MS3 Mattermost"] --> MS4["MS4 Knowledge and use cases"]
     MS4 --> MS5["MS5 Config as code"]
     MS4 --> MS6["MS6 Scheduled work"]
-    MS5 --> MS9["MS9 Hardening"]
+    MS5 --> MS9["MS9 Setup form and gates"]
     MS6 --> MS9
     MS9 --> MS10["MS10 Submission"]
 ```
@@ -50,7 +50,7 @@ flowchart LR
 | MS6 | Scheduled work | Not started |
 | MS7 | Agents working together | Cut: [F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot) |
 | MS8 | Coding-agent handoff | Cut: [F21](FUTURE_WORK.md#f21-coding-agent-backends) |
-| MS9 | Operations and hardening | Not started |
+| MS9 | Setup form and full gates | Not started |
 | MS10 | Submission | Not started |
 
 ## MS0. Project skeleton and fast checks
@@ -107,10 +107,10 @@ flowchart LR
 
 **Cut.** The handoff designed in [D16](ASSUMPTIONS.md#decided) moved to [F21](FUTURE_WORK.md#f21-coding-agent-backends).
 
-## MS9. Operations and hardening
+## MS9. Setup form and full gates
 
-- **Goal:** the platform is safe to run for many teams.
-- **Scope:** cost and latency reports, `/agent usage` ([M25](ASSUMPTIONS.md#observability-and-quality)); the setup form ([M2](ASSUMPTIONS.md#composition)); one command for all gates.
+- **Goal:** people who don't write YAML can set up agents, and one command runs every gate.
+- **Scope:** the setup form ([M2](ASSUMPTIONS.md#composition)); one command for all gates ([M39](ASSUMPTIONS.md#verification)). Cost reports and `/agent usage` are cut ([F33](FUTURE_WORK.md#f33-usage-reports)).
 
 ## MS10. Submission
 

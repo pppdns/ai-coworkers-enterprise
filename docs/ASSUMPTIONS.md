@@ -2,7 +2,7 @@
 
 The task statement ([TAKEHOME_TASK.md](../TAKEHOME_TASK.md)) is a single paragraph. This document records how I interpret it before designing anything: what I'm treating as given, how sure I am of each point, which simplifications I've chosen, and the few questions whose answers would change the scope or direction.
 
-Each item has an ID so the design doc and decision records can refer to it. Until an open question is answered, the default listed with it applies. Features that are cut for now but planned are described in [FUTURE_WORK.md](FUTURE_WORK.md) (IDs `F1`–`F23`).
+Each item has an ID so the design doc and decision records can refer to it. Until an open question is answered, the default listed with it applies. Features that are cut for now but planned are described in [FUTURE_WORK.md](FUTURE_WORK.md) (IDs `F1`–`F37`).
 
 **Terms:** here, "agent" means a platform agent, one of the coworkers the platform runs for Foo's teams. "Coding agent" in [D16](#decided) and [F21](FUTURE_WORK.md#f21-coding-agent-backends) means the external coding tool platform agents hand tasks to. The coding agents that build this repo are covered in [AGENTS.md](../AGENTS.md#terms).
 
@@ -15,7 +15,7 @@ Each item has an ID so the design doc and decision records can refer to it. Unti
 | **Medium** | The standard choice for a production, company-wide agent platform. Cheap to revise. |
 | **Low** | A guess where being wrong changes a lot of work. Each one is tied to an open question. |
 
-The **Simplifications** (`S1`–`S19`) are also decided. Each one trades a small capability for a large reduction in complexity, and each has a documented path back to the full version.
+The **Simplifications** (`S1`–`S20`) are also decided. Each one trades a small capability for a large reduction in complexity, and each has a documented path back to the full version.
 
 ---
 
@@ -61,7 +61,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **D9. Progress is visible to the user** while a run is in progress.
 - **D10. Agents can be started by events and by people.** In this build the events are schedules ([S18](#simplifications)).
 - **D11. Risky tools run in isolation.** This build runs no code ([D14](#decided)), so no sandbox is built yet.
-- **D12. API keys and credentials are kept separate** per team and per agent.
+- **D12. API keys and credentials are kept separate** per team and per agent. **Deferred:** this build has one LLM key for the platform ([S20](#simplifications)), and the tool gateway holds the tool credentials ([S4](#simplifications), [S12](#simplifications)). [F34](FUTURE_WORK.md#f34-per-team-keys) adds keys per team and per agent.
 - **D13. Highly sensitive values are masked in traces, logs and the audit log.**
   - **Masked:** credentials and secrets (API keys, tokens, passwords, private keys, connection strings, session cookies, auth headers), plus payment card numbers, bank account numbers and government IDs.
   - **Not masked:** emails, usernames, user IDs, prompts and model outputs. Debugging and evals need them.
@@ -114,7 +114,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - *Alternatives:* regenerating the SQL dumps in `seed/`, which are binary, hard to review and redone on every change; dedicated scenario channels and projects, which are less realistic and skew routing and team-lookup evals; telling platform agents which data is reliable, which stops evals from testing what they'd do in production.
 - **D20. Upstream model calls go through Vercel AI Gateway, with a per-machine switch to call Anthropic directly.**
   - **How:** the model gateway ([M28](#observability-and-quality)) calls Vercel's Anthropic Messages endpoint with Pydantic AI's `AnthropicModel`, not its `vercel:` provider, which goes through the OpenAI format and can lose prompt caching and thinking blocks.
-  - **Why:** it was already set up, it adds no markup to token prices, and it's config, not a dependency: per-team keys and accounting stay in our module.
+  - **Why:** it was already set up, it adds no markup to token prices, and it's config, not a dependency: keys and accounting stay in our module.
   - **The switch** is for local evals and for anyone with only an Anthropic key. A developer's local evals use it, paid from the Console API credits of their Claude plan. Without it, everything goes through Vercel, including CI and a reviewer's evals.
   - **Not verified yet:** whether Vercel passes thinking blocks and prompt caching through unchanged across turns. Until a live multi-turn test with tools passes ([MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation)), the switch is the fallback.
   - *Alternatives:* Pydantic AI Gateway, which fits Pydantic AI best but logs only to Logfire, and we chose Phoenix ([M25](#observability-and-quality)); calling the provider directly by default; LiteLLM, ruled out after its supply-chain compromises. Details: [research](research/model-gateway/README.md).
@@ -201,11 +201,11 @@ These are facts from the seed data. The assumptions below rely on them.
 - **M12. Credentials live in a secrets store.** The tool gateway adds them on the server side, so they never appear in prompts or logs. For this build the store is an encrypted Postgres table; a dedicated vault comes later ([F8](FUTURE_WORK.md#f8-secrets-vault-and-rotation)).
 - **M13. Run data is read through one module that filters by the reader.** It builds on the audit log's single query module ([S3](#simplifications)).
   - **Every row of run data records its team and its requester, if there is one:** events, jobs, run state and the audit log.
-  - **A run's content is visible to its requester and to platform admins.** Others see only what the run posted to them ([M23](#guardrails)). Runs with no requester, such as scheduled scans, are visible to platform admins only. Usage reports per team show only metadata, such as agent, cost and status. Admin views are audit-logged.
+  - **A run's content is visible to its requester and to platform admins.** Others see only what the run posted to them ([M23](#guardrails)). Runs with no requester, such as scheduled scans, are visible to platform admins only. Admin views are audit-logged.
   - **The boundary is the person, not the team** ([D4](#decided)). A run can read a private source its requester can reach, so a teammate or channel member mustn't see its tool results. A filter by team wouldn't stop that.
   - **A permission canary reads run data as the wrong person** ([M38](#verification)).
   - **Postgres row-level security is deferred** ([S16](#simplifications), [F26](FUTURE_WORK.md#f26-postgres-row-level-security)).
-  - LLM keys and policies are set per team ([D12](#decided), [M9](#identity-and-policy)).
+  - Policies are set per team ([M9](#identity-and-policy)). LLM keys per team are deferred ([S20](#simplifications)).
 
 ### Execution
 
@@ -223,7 +223,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **M16. Errors are sorted into retryable and non-retryable.**
   - Retryable errors retry with increasing, randomised delays.
   - Circuit breakers and provider fallback are deferred ([F30](FUTURE_WORK.md#f30-model-routing-fallback-and-circuit-breakers)).
-- **M17. Each run has hard limits** on steps, tokens, cost and time. Runs can be stopped individually, per agent, or all at once.
+- **M17. Each run has hard limits** on steps, tokens, cost and time. A run can be stopped on its own. Stopping all runs of an agent, or every run, is deferred ([F35](FUTURE_WORK.md#f35-stopping-all-runs-of-an-agent)); removing an agent's spec stops it from starting new runs.
 - **M18. Work goes through one queue, oldest job first, with a cap on runs in parallel.** The queue is a Postgres jobs table ([S2](#simplifications)). Per-team fairness, rate limits and team budgets are deferred ([S17](#simplifications), [F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets)).
 
 ### Triggers
@@ -261,7 +261,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **M25. Traces are OpenTelemetry spans, viewed in Arize Phoenix** (decided; answers [AQ15](ARCHITECTURE.md#open-design-questions)). Phoenix runs as one container ([S10](#simplifications)).
   - **OpenTelemetry is the format** because Pydantic AI emits these spans itself ([M32](#delivery)) and any backend can receive them, so the UI can be swapped by configuration.
   - **Why Phoenix:** it shows each run as a tree of agent, model and tool steps, with messages, tool calls and token counts, and it has logins and API keys. Alternatives, test results, settings and the licence are in [decisions/tracing-ui.md](decisions/tracing-ui.md).
-  - **Cost and latency** come from the audit log ([S3](#simplifications)) and are broken down by team, agent and user. Runs stop at their limits ([M17](#execution)), and a `/agent usage` command reports cost. Team budgets and their alerts are deferred ([F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets)).
+  - **Cost and latency** are recorded for every step in the audit log ([S3](#simplifications)), and runs stop at their limits ([M17](#execution)). Reports by team, agent and user, with a `/agent usage` command, are deferred ([F33](FUTURE_WORK.md#f33-usage-reports)), and so are team budgets and their alerts ([F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets)).
   - **Access to traces is restricted.** Traces keep prompts and outputs ([D13](#decided)), so a trace can contain restricted content, such as a Payroll answer. In this build only platform admins can log in to Phoenix. Access by reader, by the rule in [M13](#identity-and-policy), is deferred ([F31](FUTURE_WORK.md#f31-trace-access-by-reader)).
 - **M26. The audit trail is the append-only audit log** ([S3](#simplifications)). It is never sampled, and its retention rules are set by audit requirements. A separate tamper-evident audit store is deferred ([F2](FUTURE_WORK.md#f2-tamper-evident-audit-store)).
 - **M27. Evals:**
@@ -271,7 +271,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **The tool is pydantic-evals, run through pytest** (decided; answers [AQ16](ARCHITECTURE.md#open-design-questions); reasons, alternatives and tests in [decisions/eval-tool.md](decisions/eval-tool.md)). Teams write cases in YAML; evals run on the real pipeline, and the LLM grader goes through the model gateway ([M28](#observability-and-quality)).
   - On a developer's machine, eval runs call Anthropic directly, paid from the Console API credits of the developer's Claude plan. CI and a reviewer's evals go through Vercel ([D20](#decided)).
   - Grading samples of live runs is deferred ([F18](FUTURE_WORK.md#f18-online-evals)).
-- **M28. All model calls go through one model gateway.** It handles the provider abstraction, per-team keys and token accounting. It's a thin module over Pydantic AI's model layer ([M32](#delivery)), which supplies the provider abstraction, and it isn't a separate service. Routing between models and fallback are deferred ([F30](FUTURE_WORK.md#f30-model-routing-fallback-and-circuit-breakers)). Upstream, it reaches providers through Vercel AI Gateway, or Anthropic directly through a per-machine switch ([D20](#decided)).
+- **M28. All model calls go through one model gateway.** It handles the provider abstraction, the platform's LLM key ([S20](#simplifications)) and token accounting. It's a thin module over Pydantic AI's model layer ([M32](#delivery)), which supplies the provider abstraction, and it isn't a separate service. Routing between models and fallback are deferred ([F30](FUTURE_WORK.md#f30-model-routing-fallback-and-circuit-breakers)). Upstream, it reaches providers through Vercel AI Gateway, or Anthropic directly through a per-machine switch ([D20](#decided)).
 
 ### Verification
 
@@ -292,7 +292,7 @@ These are facts from the seed data. The assumptions below rely on them.
 
     The cheap gates run on every PR. Evals with a real model run before merging spec or prompt changes, and before a release.
 - **M37. Test doubles sit at the interfaces from [M3](#composition):**
-  - **A scripted fake model** returns a fixed sequence of responses and tool calls, so agent-loop tests are deterministic, fast and free. It's Pydantic AI's `FunctionModel` ([M32](#delivery)). A few golden tests record real model calls once and replay them.
+  - **A scripted fake model** returns a fixed sequence of responses and tool calls, so agent-loop tests are deterministic, fast and free. It's Pydantic AI's `FunctionModel` ([M32](#delivery)). Tests that record real model calls and replay them are deferred ([F37](FUTURE_WORK.md#f37-recorded-model-tests)).
   - **A fake chat interface** is used for agent-loop tests.
   - **A Mattermost test driver** is used for layer and end-to-end tests. It posts as seeded users through the REST API, clicks approval buttons by calling the action endpoint, and waits for the agent's reply and reactions.
   - **Each end-to-end test creates its own data:** its own channel, tickets and branches. The seed data never needs reloading between tests. Agent evals and the demo use the scenario seed instead ([D19](#decided)), which they only read or add to.
@@ -415,7 +415,7 @@ Each simplification is decided. It lists what changes, the trade-off accepted, a
 - **S9. Simple policy rules instead of OPA or Cedar.** YAML rules (team, agent, tool, risk class → allow, deny or needs approval), read in layers, with deny by default.
   - *Trade-off:* less expressive, and no formal analysis of policies.
   - *Later:* [F5](FUTURE_WORK.md#f5-cedar-or-opa-policy-engine).
-- **S10. Mattermost is the only interface.** Progress, approvals, configuration (through S7), run status and `/agent usage` all happen in Mattermost. Traces are viewed in Arize Phoenix ([M25](#observability-and-quality)).
+- **S10. Mattermost is the only interface.** Progress, approvals, configuration (through S7), and run status all happen in Mattermost. Traces are viewed in Arize Phoenix ([M25](#observability-and-quality)).
   - *Trade-off:* no visual admin dashboard.
   - *Later:* [F13](FUTURE_WORK.md#f13-web-console).
 - **S11. The Mattermost thread is the only memory.** No notes table.
@@ -445,6 +445,9 @@ Each simplification is decided. It lists what changes, the trade-off accepted, a
 - **S19. One source for team membership** ([H4](#high-confidence)).
   - *Trade-off:* a team defined only in another source isn't seen.
   - *Later:* more sources behind the same entry point, in an order set by policy.
+- **S20. One LLM key for the platform** ([D12](#decided), [M28](#observability-and-quality)). Every run's model calls use it; cost is still recorded per team, agent and user.
+  - *Trade-off:* teams can't bring their own key or provider terms, and a leaked key affects every team.
+  - *Later:* [F34](FUTURE_WORK.md#f34-per-team-keys).
 
 **Not simplified, on purpose:**
 - permission enforcement and the output audience check (D4, M23)
@@ -509,7 +512,7 @@ Foo's draft [Acceptable Use of AI Tools](http://localhost:6875/books/company-pol
 Foo's [Data Retention Policy](http://localhost:6875/books/company-policies/page/data-retention-policy) keeps chat for 2 years and says automated systems follow the same retention as the data they process. Run state ([M14](#execution)), the audit log with its tool arguments and results ([S3](#simplifications)) and traces all hold chat text, while the audit log's retention is set by audit requirements ([M26](#observability-and-quality)). How long may the platform keep that text, and does audit need longer?
 
 - **Why it matters:** the answer sets the retention rules for each of these stores, and whether audit needs a separate store sooner ([F2](FUTURE_WORK.md#f2-tamper-evident-audit-store)).
-- **Default:** run state and traces are deleted after 2 years. Audit log entries older than 2 years keep their metadata (who, on whose behalf, which tool, the policy decision and approval) and drop message and tool-result text.
+- **Default:** run state and traces are deleted after 2 years. Audit log entries older than 2 years keep their metadata (who, on whose behalf, which tool, the policy decision and approval) and drop message and tool-result text. It isn't built yet: this build deletes nothing ([F36](FUTURE_WORK.md#f36-retention-of-run-data)).
 
 ### Optional: ask only if the email has room
 

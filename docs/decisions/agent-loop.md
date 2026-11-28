@@ -24,8 +24,8 @@
 
 | Area | From Pydantic AI | Ours |
 |---|---|---|
-| Loop, retries, timeouts, limits, cancelling | Core | Stopping all runs of one agent |
-| Model access ([M28](../ASSUMPTIONS.md#observability-and-quality)) | Core: providers, fallback, thinking | Per-team keys, accounting |
+| Loop, retries, timeouts, limits, cancelling | Core | Stopping one run |
+| Model access ([M28](../ASSUMPTIONS.md#observability-and-quality)) | Core: providers, fallback, thinking | The platform's key, accounting |
 | Tools ([M4](../ASSUMPTIONS.md#composition)) | Core: MCP client with per-run headers | The MCP servers; the check that a finished write isn't repeated ([M15](../ASSUMPTIONS.md#execution)) |
 | Approvals ([M10](../ASSUMPTIONS.md#identity-and-policy)) | Core: the run ends with the pending calls and resumes from the stored conversation | The Mattermost card; who may approve |
 | Permissions ([D4](../ASSUMPTIONS.md#decided), [M9](../ASSUMPTIONS.md#identity-and-policy)) | The hook around each tool call | The policy engine; acting as the requester |

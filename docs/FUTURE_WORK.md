@@ -1,6 +1,6 @@
 # Future work
 
-These features are deliberately left out of this build. They're documented here so the design has a clear way to grow, but none of them will be implemented now. The reasons for each cut are in [ASSUMPTIONS.md](ASSUMPTIONS.md), mostly under the simplifications (`S1`–`S19`). Terms follow [ASSUMPTIONS.md](ASSUMPTIONS.md): "agent" means a platform agent.
+These features are deliberately left out of this build. They're documented here so the design has a clear way to grow, but none of them will be implemented now. The reasons for each cut are in [ASSUMPTIONS.md](ASSUMPTIONS.md), mostly under the simplifications (`S1`–`S20`). Terms follow [ASSUMPTIONS.md](ASSUMPTIONS.md): "agent" means a platform agent.
 
 Each entry covers:
 - **Replaces:** what's built today in its place.
@@ -10,12 +10,12 @@ Each entry covers:
 
 | Area | Items |
 |---|---|
-| Execution and infrastructure | [F1](#f1-temporal-for-durable-execution) · [F2](#f2-tamper-evident-audit-store) · [F3](#f3-splitting-into-services) · [F4](#f4-high-availability-and-multi-region) · [F24](#f24-exactly-once-writes) · [F27](#f27-per-team-fairness-and-budgets) |
-| Policy and identity | [F5](#f5-cedar-or-opa-policy-engine) · [F6](#f6-richer-approval-routing) · [F7](#f7-per-agent-accounts-in-gitea-and-redmine) · [F8](#f8-secrets-vault-and-rotation) · [F25](#f25-prompt-injection-detector) · [F26](#f26-postgres-row-level-security) · [F31](#f31-trace-access-by-reader) |
+| Execution and infrastructure | [F1](#f1-temporal-for-durable-execution) · [F2](#f2-tamper-evident-audit-store) · [F3](#f3-splitting-into-services) · [F4](#f4-high-availability-and-multi-region) · [F24](#f24-exactly-once-writes) · [F27](#f27-per-team-fairness-and-budgets) · [F35](#f35-stopping-all-runs-of-an-agent) · [F36](#f36-retention-of-run-data) |
+| Policy and identity | [F5](#f5-cedar-or-opa-policy-engine) · [F6](#f6-richer-approval-routing) · [F7](#f7-per-agent-accounts-in-gitea-and-redmine) · [F8](#f8-secrets-vault-and-rotation) · [F25](#f25-prompt-injection-detector) · [F26](#f26-postgres-row-level-security) · [F31](#f31-trace-access-by-reader) · [F34](#f34-per-team-keys) |
 | Knowledge and memory | [F9](#f9-permission-aware-search-index) · [F10](#f10-semantic-long-term-memory) · [F11](#f11-personal-data-redaction-for-the-model) |
-| Triggers and interface | [F12](#f12-passive-channel-listening) · [F13](#f13-web-console) · [F14](#f14-company-wide-agents) · [F23](#f23-catch-up-for-missed-events) · [F28](#f28-more-entry-points) · [F29](#f29-delegation-and-a-front-door-bot) |
+| Triggers and interface | [F12](#f12-passive-channel-listening) · [F13](#f13-web-console) · [F14](#f14-company-wide-agents) · [F23](#f23-catch-up-for-missed-events) · [F28](#f28-more-entry-points) · [F29](#f29-delegation-and-a-front-door-bot) · [F33](#f33-usage-reports) |
 | Extensibility and models | [F15](#f15-code-execution) · [F16](#f16-team-supplied-mcp-servers) · [F17](#f17-self-hosted-models) · [F20](#f20-mattermost-agents-as-a-chat-front-end) · [F21](#f21-coding-agent-backends) · [F22](#f22-self-service-tool-grants) · [F30](#f30-model-routing-fallback-and-circuit-breakers) |
-| Quality and rollout | [F18](#f18-online-evals) · [F19](#f19-staged-rollouts) · [F32](#f32-eval-checks-on-spec-prs) |
+| Quality and rollout | [F18](#f18-online-evals) · [F19](#f19-staged-rollouts) · [F32](#f32-eval-checks-on-spec-prs) · [F37](#f37-recorded-model-tests) |
 
 ---
 
@@ -86,6 +86,22 @@ Each entry covers:
   - Each team gets a monthly budget, summed from the cost in the audit log ([S3](ASSUMPTIONS.md#simplifications)), with alerts before the cap and a hard stop at it.
   - Company-wide agents need chargeback too ([F14](#f14-company-wide-agents)).
 
+### F35. Stopping all runs of an agent
+
+- **Replaces:** limits on every run, and stopping one run ([M17](ASSUMPTIONS.md#execution)). Removing an agent's spec stops it from starting new runs.
+- **Why not now:** stopping runs in bulk needs admin commands and a way to cancel runs on every worker, and the limits per run already stop runaway loops.
+- **Adopt when:** an agent misbehaves across many runs at once, for example after a bad prompt change.
+- **How it fits:** a stop flag per agent and one for the platform, checked by the budget check before every model and tool call ([M32](ASSUMPTIONS.md#delivery)). Workers are told through `LISTEN/NOTIFY` ([S2](ASSUMPTIONS.md#simplifications)), and stopped runs end as failed, with a reply in the thread.
+
+### F36. Retention of run data
+
+- **Replaces:** keeping run state, the audit log and traces indefinitely.
+- **Why not now:** nothing in a demo lives long enough to expire, and the rules depend on [Q10](ASSUMPTIONS.md#q10-retention-of-chat-data-copied-into-the-platform).
+- **Adopt when:** going to production.
+- **How it fits:** a scheduled job, through the same scheduler as the scans ([M19](ASSUMPTIONS.md#triggers)), applies Q10's default.
+  - Run state and traces are deleted after 2 years.
+  - Older audit entries keep their metadata and drop message and tool-result text.
+
 ---
 
 ## Policy and identity
@@ -133,6 +149,16 @@ Each entry covers:
   - Short-lived tokens where the source system supports them.
   - Automatic rotation.
   - Access to the token that can act as any user is limited to the tool gateway.
+
+### F34. Per-team keys
+
+- **Replaces:** one LLM key for the platform ([S20](ASSUMPTIONS.md#simplifications)), and tool credentials held by the tool gateway ([S4](ASSUMPTIONS.md#simplifications), [S12](ASSUMPTIONS.md#simplifications)).
+- **Why not now:** the demo has one Vercel or Anthropic key ([D20](ASSUMPTIONS.md#decided)), so separate keys would add lookups and secrets with nothing to show.
+- **Adopt when:** teams pay for their own usage, need their own provider terms, or one team's key leaking mustn't affect others.
+- **How it fits:** the model gateway picks the key by the run's team, then by its agent ([M28](ASSUMPTIONS.md#observability-and-quality)), from the secrets store ([M12](ASSUMPTIONS.md#identity-and-policy)). Agents don't change.
+  - Keys per team, with an optional key per agent.
+  - Cost is charged to the key's team, which company-wide agents need ([F14](#f14-company-wide-agents)).
+  - Tool credentials per agent come with per-agent accounts ([F7](#f7-per-agent-accounts-in-gitea-and-redmine)).
 
 ### F25. Prompt-injection detector
 
@@ -209,7 +235,7 @@ Each entry covers:
 ### F13. Web console
 
 - **Replaces:** Mattermost as the only interface, with traces in Arize Phoenix ([S10](ASSUMPTIONS.md#simplifications)).
-- **Why not now:** Mattermost covers progress, approvals, configuration and usage.
+- **Why not now:** Mattermost covers progress, approvals, configuration and run status.
 - **Adopt when:** admins outgrow slash commands, or people without Mattermost need access.
 - **How it fits:** a read-mostly UI on top of the audit log and the config repo.
   - It shows a run explorer, an approvals inbox, a cost dashboard, an agent catalog and a policy viewer.
@@ -224,7 +250,7 @@ Each entry covers:
   - **Config:** a company folder in the config repo next to the team folders ([S7](ASSUMPTIONS.md#simplifications), [AQ12](ARCHITECTURE.md#open-design-questions)). The owner team writes the spec, and the platform team reviews it, as for company policy ([M7](ASSUMPTIONS.md#composition)).
   - **Access:** checked by company policy ([M9](ASSUMPTIONS.md#identity-and-policy)), not granted by adding the bot to a channel ([H3](ASSUMPTIONS.md#high-confidence)). Channel membership is then only how it hears mentions. People also reach it by DM, or through the front-door bot once it exists ([F29](#f29-delegation-and-a-front-door-bot)).
   - **Each run records two teams:** the requester's and the owner's. The owner team sees its agent's runs as metadata, for support. Who sees the content stays as in [M13](ASSUMPTIONS.md#identity-and-policy).
-  - **Credentials and model keys** belong to the owner team ([D12](ASSUMPTIONS.md#decided)), and cost is charged back to the requester's team. Team budgets come with [F27](#f27-per-team-fairness-and-budgets), plus a cap the owner team sets on its agent overall.
+  - **Credentials and model keys** belong to the owner team, once keys are per team ([F34](#f34-per-team-keys)), and cost is charged back to the requester's team. Team budgets come with [F27](#f27-per-team-fairness-and-budgets), plus a cap the owner team sets on its agent overall.
   - **Event-triggered runs need their own actor.** With no person behind a schedule, [M8](ASSUMPTIONS.md#identity-and-policy) uses the owning team, which for a company-wide agent would be far too broad. Such runs either act within the owner team's own systems only, or start only from a person's action.
 
 ### F23. Catch-up for missed events
@@ -258,6 +284,16 @@ Each entry covers:
   - **Routing narrows the choice before the model chooses:** an agent named explicitly; otherwise the agents added to this channel; otherwise the agents of the channel's owning team ([H4](ASSUMPTIONS.md#high-confidence)). If the model isn't sure, it asks with buttons.
   - **The handoff is visible:** it posts which agent took the request, and that agent continues in the thread under its own bot account.
   - **Routing grants nothing:** it only offers agents the requester may use.
+
+### F33. Usage reports
+
+- **Replaces:** cost and latency recorded for every step in the audit log, with limits per run ([M25](ASSUMPTIONS.md#observability-and-quality), [M17](ASSUMPTIONS.md#execution)). Phoenix shows token counts per trace, for platform admins.
+- **Why not now:** reports need their own aggregation and a rule for who may see which team's usage, and nothing in the demo depends on them.
+- **Adopt when:** teams or finance ask what their agents cost, or team budgets arrive ([F27](#f27-per-team-fairness-and-budgets)).
+- **How it fits:** read from the audit log through the module that filters run data by the reader ([S3](ASSUMPTIONS.md#simplifications), [M13](ASSUMPTIONS.md#identity-and-policy)).
+  - Cost and latency broken down by team, agent and user.
+  - A `/agent usage` command in Mattermost, and later the web console's cost dashboard ([F13](#f13-web-console)).
+  - Reports per team show only metadata, such as agent, cost and status, never a run's content.
 
 ---
 
@@ -381,3 +417,9 @@ Each entry covers:
 - **Adopt when:** the platform team can't keep up with running suites for spec PRs.
 - **How it fits:** the check runs the suite on the PR's version of the config repo and blocks the merge when it fails.
 
+### F37. Recorded model tests
+
+- **Replaces:** the scripted fake model for fast tests, and evals with a real model ([M37](ASSUMPTIONS.md#verification), [M27](ASSUMPTIONS.md#observability-and-quality)).
+- **Why not now:** recording and replaying needs its own tooling, and recordings go stale whenever a prompt or tool changes.
+- **Adopt when:** a bug shows up only with real model responses, such as a provider's message format.
+- **How it fits:** a few tests record real model calls once and replay them through the model gateway ([M28](ASSUMPTIONS.md#observability-and-quality)).
