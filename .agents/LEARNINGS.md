@@ -1,11 +1,11 @@
 # Learnings
 
-Hard-won lessons for coding agents working on this repo, so nobody has to relearn them. Rules for adding and removing entries are in [AGENTS.md](../AGENTS.md#learnings).
+Hard-won lessons for coding agents working on this repo, so nobody has to relearn them. Every coding agent reads this file at the start of a task, so each entry has to be worth that. Rules for adding, updating and removing entries (what never goes here, search first, about 150 lines at most) are in [AGENTS.md](../AGENTS.md#learnings).
 
 **Entry format:** a short title, then
 - **When:** the situation where it bites.
 - **Do:** what works, with the command if there is one.
-- **Added:** date.
+- **Seen:** the date it was last seen, and how often (`2026-11-28, 2x`). Bump both on every new encounter.
 
 Group entries by area. Keep each one to a few lines.
 
@@ -15,7 +15,7 @@ Group entries by area. Keep each one to a few lines.
 
 - **When:** merging a branch into `main`. The history of `main` has been rewritten before (commit dates), so a branch made earlier no longer shares its history and `git merge --ff-only` fails with "refusing to merge unrelated histories".
 - **Do:** run `git fetch origin` before merging and check `git merge-base --is-ancestor main <branch>`. If that fails, compare trees (`git diff --stat <old-base> origin/main` is empty when only metadata changed), move the new commits onto `origin/main` with `git cherry-pick` or `git rebase --onto`, and push without force.
-- **Added:** 2026-11-28
+- **Seen:** 2026-11-28, 1x
 
 ## Environment
 
@@ -23,7 +23,19 @@ Group entries by area. Keep each one to a few lines.
 
 - **When:** inspecting Mattermost's state or config. `docker exec … sh` or `ls` fail because the image ships no shell.
 - **Do:** use the REST API at `http://localhost:8065/api/v4` with the admin login from [README.md](../README.md).
-- **Added:** 2026-11-28
+- **Seen:** 2026-11-28, 1x
+
+### Commits fail with "agent refused operation" while the Mac is locked
+
+- **When:** on a Mac that signs commits with SSH through the Secretive agent. Secretive won't sign behind the lock screen, so `git commit` fails with `fatal: failed to write commit object`, and an SSH `git push` with `Permission denied (publickey)`. It's not a key or config problem.
+- **Do:** ask the user to unlock the Mac, then retry; keep the finished work staged meanwhile. To prevent it during long runs, use `caffeinate -disu` (the `/caffeinate` skill). `caffeinate -di` isn't enough: the Mac stays awake but still locks; `-u` declares the user active.
+- **Seen:** 2026-10-25, 1x (in another project)
+
+### Network calls hang or time out for no clear reason
+
+- **When:** on a Mac running the Little Snitch firewall. It holds every connection to a new host until the user answers a prompt, so while they're away, a command or browser page that reaches a host not yet approved hangs, times out or fails to connect. It gets rarer as approvals are remembered.
+- **Do:** don't conclude the service is down and don't rewrite code around it. Note which host failed, carry on with what doesn't need it, and ask the user to approve the connection, then retry.
+- **Seen:** 2026-11-16, 1x (in another project)
 
 ## Shell
 
@@ -31,7 +43,7 @@ Group entries by area. Keep each one to a few lines.
 
 - **When:** running `curl` with a query string, or `grep --include=*.md`. zsh fails with "no matches found".
 - **Do:** quote them: `curl "…?per_page=200"`, `grep --include='*.md'`.
-- **Added:** 2026-11-28
+- **Seen:** 2026-11-28, 1x
 
 ## Docs
 
@@ -40,4 +52,4 @@ Group entries by area. Keep each one to a few lines.
 - **When:** verifying docs. The desktop app's browser pane shows local HTML files as static snapshots and doesn't run their scripts, so it can't parse Mermaid.
 - **Do:** in a scratch folder, `npm i mermaid@11.4.1 jsdom@25.0.1`, set `window` and `document` from a jsdom instance, import `mermaid.core.mjs`, and call `mermaid.parse()` on each fenced block. For links, resolve every relative link and check its `#anchor` against the target's headings (lowercase, punctuation removed, spaces to hyphens).
 - **Improvement not made:** a `scripts/check-docs` command in the repo that does both. Once it exists, replace this entry with a pointer to it.
-- **Added:** 2026-11-28
+- **Seen:** 2026-11-28, 1x

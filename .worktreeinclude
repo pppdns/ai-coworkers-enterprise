@@ -1,0 +1,4 @@
+# Gitignored files Claude Code copies into each new worktree (.gitignore syntax).
+# The MCP dev tokens belong to the shared takehome stack, so they work in every worktree.
+# After a stack reset they're stale everywhere: rerun .agents/mcp/tokens.sh in each checkout.
+.agents/mcp/.env

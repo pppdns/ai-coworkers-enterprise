@@ -29,6 +29,22 @@ Read [.agents/LEARNINGS.md](.agents/LEARNINGS.md) at the start of every task. Ad
 
 When it's in scope, fix the source instead (a doc, skill, script or code) and delete the matching entry.
 
+- **Never add** task notes, a log of what you did, one-off flukes, anything the docs already say, or guesses you didn't confirm.
+- **Search before adding.** If a similar entry exists, update it: bump its seen date and count, and sharpen the fix. Fix or delete entries that turn out wrong or obsolete.
+- **Keep it under about 150 lines.** When it's full, merge, trim or promote entries before adding one.
+
+## Coding-agent workflow
+
+- **Plan thoroughly.** Explore the code and docs before planning complex work, ask clarifying questions iteratively, and review the plan several times for issues and missed scope. Avoid over-engineering. Where a small trade-off or a changed decision would make a part much simpler, say so and ask.
+- **Commit and push without asking.** Commit after every small verified step, not at the end of a milestone, and push to the current branch right after (first push: `git push -u origin HEAD`). Never push to `main`: the user merges. Never force-push. Imperative subject line; the body says why and records the decisions made. Never commit secrets or `.env` files.
+- **Verify honestly.** A check that couldn't run is reported as outstanding, never as passed. Claim a live integration works only if it was exercised live. Check library, SDK and framework APIs against current docs (MCP `context7`, official docs) before writing code; APIs remembered from training are often outdated.
+- **Use subagents** for exploration, test runs and fixes, not for the main implementation, and give them all the context they need. Run automated checks on a cheaper model; keep the most capable one for planning and high-risk work. Claude Code: the `verifier` and `test-runner` agents in [.claude/agents/](.claude/agents/) run on Sonnet.
+- **Share the environment carefully.** Every worktree and session uses the same `takehome` stack and the same machine.
+  - Never reset, stop or restart the stack without asking: it wipes or interrupts everyone's state, and the MCP tokens with it.
+  - Writes to the seeded systems are visible to every session. Write as a test user in a throwaway place.
+  - Check the load (`uptime`) before a heavy command and run heavy commands one at a time. A timeout under high load isn't a code failure: re-run it alone once the machine is quiet.
+  - Stop the servers and background processes you started when you're done. Never stop ones you didn't start.
+
 ## Status
 
 - **Phase:** design. No platform code exists yet. Next milestone: [MS0](docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks).
@@ -59,7 +75,7 @@ Mattermost, Gitea, BookStack and Redmine, seeded with Foo Corp's people, teams a
 ```sh
 docker compose -p takehome up -d --wait   # start (first run restores seed/)
 .agents/mcp/tokens.sh                     # tokens for the coding-agent MCP servers; rerun after every reset
-docker compose -p takehome down -v        # reset
+docker compose -p takehome down -v        # reset; ask first, every worktree shares this stack
 ```
 
 ## Coding-agent skills and MCP servers
@@ -76,6 +92,7 @@ For building the platform only; platform agents never use them. Versions, setup,
 | MCP `mattermost` | Read channels, threads and users. It can also post, as admin: ask the user first |
 | MCP `playwright` | Check behaviour in a real browser, such as Mattermost buttons and dialogs |
 | MCP `context7` | Look up current docs for a library, SDK or framework |
+| User-invoked skills | Never on your own; the user runs them as commands: `brainstorm-plan`, `plan-review`, `simplify-plan`, `ask-clarifying-questions`, `caffeinate`, `caffeinate-kill` |
 
 - **Use the MCP servers to explore** the seed data. Use direct API calls (see `foo-env`) when a test needs exact requests and responses.
 - **The dev tokens are admin tokens,** so they see restricted content. To check what one person can see, act as that person ([D4](docs/ASSUMPTIONS.md#decided)).
@@ -84,6 +101,7 @@ For building the platform only; platform agents never use them. Versions, setup,
 
 - **Decided:** Docker Compose, Postgres 16 for state, queue and journal ([S2](docs/ASSUMPTIONS.md#simplifications)), MCP for all platform-agent tools ([M4](docs/ASSUMPTIONS.md#composition)), OpenTelemetry traces in Jaeger or Phoenix ([M25](docs/ASSUMPTIONS.md#observability-and-quality)).
 - **Not decided:** language (TypeScript or Python) and the framework for the platform's agent loop ([M32](docs/ASSUMPTIONS.md#delivery)); LLM provider for platform agents ([Q2](docs/ASSUMPTIONS.md#q2-llm-provider-and-data-policy)).
+- **Dependencies:** pin exact versions, prefer releases at least 7 days old, and bump on purpose. Once MS0 picks a package manager, enforce the minimum age in its config.
 
 ## Platform architecture
 
@@ -115,6 +133,8 @@ Commands are *not defined yet*. The plan is three tiers ([M36](docs/ASSUMPTIONS.
 - **When the work is done, or in PR checks:** run the full gates (end-to-end, permission canaries, crash and resume).
 - **Before merging platform-agent spec or prompt changes, and before a release:** run the platform-agent evals with a real model.
 
+**Keep only long-term useful tests.** Every test costs run time on every change for as long as it lives. A test stays only if it guards real branching logic, permissions (policy tables, permission canaries), idempotency, crash and resume, redaction, a named past regression, or a schema drift. Temporary tests written while building are fine; delete the ones that fail this bar before finishing. Prefer one table-driven test over many near-identical ones. Never assert copy, constants, or that a fake received the test's own input.
+
 ## Working on this repo
 
 - **Keep docs current in the same change** as the code or decision they describe. That includes [README.md](README.md) (status, what the platform does, install and usage), the docs map in this file, and the section labels, open design questions and milestone status in [ARCHITECTURE.md](docs/ARCHITECTURE.md) and [MILESTONES.md](docs/MILESTONES.md).
@@ -127,6 +147,7 @@ Commands are *not defined yet*. The plan is three tiers ([M36](docs/ASSUMPTIONS.
   - Where a symlink isn't practical, for example coding-tool MCP configs that differ in format per tool, duplicate the config and keep the copies in sync.
   - Put the logic in shared files: skills in `.agents/skills/`, MCP launch commands, versions and flags in [.agents/mcp/run.sh](.agents/mcp/run.sh). Tool-specific files such as `.mcp.json` only point at them, so adding another coding tool means adding one small config.
   - Only Claude Code is configured today. Claude-only settings, such as the write prompts in `.claude/settings.json`, also need a rule in a shared file, so other tools follow it too.
+  - Which file each coding tool reads, and its limits: [.agents/AGENTS.md](.agents/AGENTS.md#coding-tool-setup).
 - **Place scripts by who runs them.** Project-wide scripts, run by people, CI or the platform and often by coding agents too, go in `scripts/` (*none yet*). Document each one here or in [README.md](README.md) if people run it. Scripts only coding agents use live in `.agents/`, and nothing project-wide depends on them. Details: [.agents/AGENTS.md](.agents/AGENTS.md#what-goes-here-and-what-doesnt).
 - **Add coding-agent skills and MCP servers when they're needed,** once the decision they depend on is made, usually an `AQ` question settled for its milestone (for example language and framework skills after [AQ1](docs/ARCHITECTURE.md#open-design-questions)). Record each in [.agents/AGENTS.md](.agents/AGENTS.md), which also lists the planned ones.
 - **Record decisions with their reasons,** the alternatives considered, and a confidence level (Decided, High, Medium, Low). Future sessions need the why, not just the what.

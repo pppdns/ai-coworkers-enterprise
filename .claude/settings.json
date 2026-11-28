@@ -1,6 +1,49 @@
 {
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "permissions": {
+    "allow": [
+      "Bash(git status)",
+      "Bash(git status *)",
+      "Bash(git diff)",
+      "Bash(git diff *)",
+      "Bash(git log)",
+      "Bash(git log *)",
+      "Bash(git show)",
+      "Bash(git show *)",
+      "Bash(git fetch)",
+      "Bash(git fetch *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push)",
+      "Bash(git push *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr diff *)",
+      "Bash(gh pr checks *)",
+      "Bash(docker compose -p takehome ps)",
+      "Bash(docker compose -p takehome ps *)",
+      "Bash(docker compose -p takehome logs *)"
+    ],
     "ask": [
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f*)",
+      "Bash(git push * +*)",
+      "Bash(git push * main)",
+      "Bash(git push * main *)",
+      "Bash(git push *:main*)",
+      "Read(./.env)",
+      "Read(./**/.env)",
+      "Read(./**/.env.*)",
+      "Edit(./.env)",
+      "Edit(./**/.env)",
+      "Edit(./**/.env.*)",
+      "Bash(docker compose *down*)",
+      "Bash(docker compose *stop*)",
+      "Bash(docker compose *restart*)",
+      "Edit(./seed/**)",
+      "Write(./seed/**)",
       "mcp__mattermost__post_message",
       "mcp__mattermost__update_message",
       "mcp__mattermost__delete_message",
@@ -20,5 +63,27 @@
       "mcp__mattermost__update_bookmark_sort_order",
       "mcp__mattermost__delete_bookmark"
     ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/hooks/sync-main.sh",
+            "timeout": 60
+          },
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/hooks/env-status.sh",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  },
+  "worktree": {
+    "baseRef": "head"
   }
 }

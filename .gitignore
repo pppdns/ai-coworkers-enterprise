@@ -2,3 +2,9 @@
 .env
 .agents/mcp/.env
 .agents/mcp/.attachments/
+
+# Claude Code CLI worktrees (claude -w); worktrees are kept outside the repo
+.claude/worktrees/
+
+# Personal Claude Code settings
+.claude/settings.local.json
