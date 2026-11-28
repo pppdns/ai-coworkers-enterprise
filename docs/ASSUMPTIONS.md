@@ -4,6 +4,8 @@ The task statement ([TAKEHOME_TASK.md](../TAKEHOME_TASK.md)) is a single paragra
 
 Each item has an ID so the design doc and decision records can refer to it. Until an open question is answered, the default listed with it applies. Features that are cut for now but planned are described in [FUTURE_WORK.md](FUTURE_WORK.md) (IDs `F1`–`F23`).
 
+**Terms:** here, "agent" means a platform agent, one of the coworkers the platform runs for Foo's teams. "Coding agent" in [D16](#decided) and [F21](FUTURE_WORK.md#f21-coding-agent-backends) means the external coding tool platform agents hand tasks to. The coding agents that build this repo are covered in [AGENTS.md](../AGENTS.md#terms).
+
 **Confidence levels**
 
 | Level | Meaning |
