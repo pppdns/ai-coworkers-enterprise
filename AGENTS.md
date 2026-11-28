@@ -49,7 +49,8 @@ Read a doc when the task needs it, not up front.
 | [docs/MILESTONES.md](docs/MILESTONES.md) | Build order: goal, scope, done-when and decisions needed for each milestone. IDs: `MS`. |
 | `docs/decisions/` | *Not created yet.* One file per decision that needs more than a few lines. |
 | [.agents/LEARNINGS.md](.agents/LEARNINGS.md) | Hard-won lessons and recurring issues for coding agents. Read at the start of every task. |
-| Nested `AGENTS.md` | Coding-agent instructions for one part of the repo, next to its code. So far: [dev/AGENTS.md](dev/AGENTS.md), the coding-agent skills and MCP servers. |
+| [.agents/AGENTS.md](.agents/AGENTS.md) | Coding-agent tooling: what goes in `.agents/`, installed and planned skills and MCP servers, setup. |
+| Nested `AGENTS.md` | *None yet for the platform.* Coding-agent instructions for one part of the platform, next to its code. |
 
 ## Environment
 
@@ -57,13 +58,13 @@ Mattermost, Gitea, BookStack and Redmine, seeded with Foo Corp's people, teams a
 
 ```sh
 docker compose -p takehome up -d --wait   # start (first run restores seed/)
-dev/tokens.sh                              # tokens for the coding-agent MCP servers; rerun after every reset
+.agents/mcp/tokens.sh                     # tokens for the coding-agent MCP servers; rerun after every reset
 docker compose -p takehome down -v        # reset
 ```
 
 ## Coding-agent skills and MCP servers
 
-For building the platform only; platform agents never use them. Versions, setup, and the ones planned for later are in [dev/AGENTS.md](dev/AGENTS.md).
+For building the platform only; platform agents never use them. Versions, setup, and the ones planned for later are in [.agents/AGENTS.md](.agents/AGENTS.md).
 
 | Name | Use it when you need to |
 |---|---|
@@ -124,9 +125,10 @@ Commands are *not defined yet*. The plan is three tiers ([M36](docs/ASSUMPTIONS.
   - Use `AGENTS.md`, never `CLAUDE.md`. When both exist, Claude Code reads only `CLAUDE.md`, so a `CLAUDE.md` would hide these instructions from it.
   - Where a coding tool only reads its own path (for example Claude Code's `.claude/skills/`), keep one shared copy and symlink the tool's path to it. Edit the real files, not the symlink.
   - Where a symlink isn't practical, for example coding-tool MCP configs that differ in format per tool, duplicate the config and keep the copies in sync.
-  - Put the logic in shared files: skills in `.agents/skills/`, MCP launch commands, versions and flags in [dev/mcp.sh](dev/mcp.sh). Tool-specific files such as `.mcp.json` only point at them, so adding another coding tool means adding one small config.
+  - Put the logic in shared files: skills in `.agents/skills/`, MCP launch commands, versions and flags in [.agents/mcp/run.sh](.agents/mcp/run.sh). Tool-specific files such as `.mcp.json` only point at them, so adding another coding tool means adding one small config.
   - Only Claude Code is configured today. Claude-only settings, such as the write prompts in `.claude/settings.json`, also need a rule in a shared file, so other tools follow it too.
-- **Add coding-agent skills and MCP servers when they're needed,** once the decision they depend on is made, usually an `AQ` question settled for its milestone (for example language and framework skills after [AQ1](docs/ARCHITECTURE.md#open-design-questions)). Record each in [dev/AGENTS.md](dev/AGENTS.md), which also lists the planned ones.
+- **Place scripts by who runs them.** Project-wide scripts, run by people, CI or the platform and often by coding agents too, go in `scripts/` (*none yet*). Document each one here or in [README.md](README.md) if people run it. Scripts only coding agents use live in `.agents/`, and nothing project-wide depends on them. Details: [.agents/AGENTS.md](.agents/AGENTS.md#what-goes-here-and-what-doesnt).
+- **Add coding-agent skills and MCP servers when they're needed,** once the decision they depend on is made, usually an `AQ` question settled for its milestone (for example language and framework skills after [AQ1](docs/ARCHITECTURE.md#open-design-questions)). Record each in [.agents/AGENTS.md](.agents/AGENTS.md), which also lists the planned ones.
 - **Record decisions with their reasons,** the alternatives considered, and a confidence level (Decided, High, Medium, Low). Future sessions need the why, not just the what.
 - **Mark what isn't designed or built yet,** and keep open questions listed until they're answered.
 - **Decide implementation details when they're needed,** not up front.

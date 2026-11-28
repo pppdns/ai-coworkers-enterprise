@@ -5,21 +5,21 @@ description: How a coding agent works with the local Foo Corp environment (Matte
 
 # Foo Corp environment
 
-Four seeded systems run in Docker Compose. URLs and logins are in [README.md](../../../README.md); the coding-agent MCP servers are described in [dev/AGENTS.md](../../../dev/AGENTS.md).
+Four seeded systems run in Docker Compose. URLs and logins are in [README.md](../../../README.md); the coding-agent MCP servers are described in [.agents/AGENTS.md](../../../.agents/AGENTS.md).
 
 ## Start, tokens, reset
 
 ```sh
 docker compose -p takehome up -d --wait   # first run restores seed/
-dev/tokens.sh                              # writes dev/.env; rerun after every reset
+.agents/mcp/tokens.sh                              # writes .agents/mcp/.env; rerun after every reset
 docker compose -p takehome down -v        # reset: wipes all changes and the dev tokens
 ```
 
-`dev/tokens.sh` also turns on personal access tokens in Mattermost (off in the seed).
+`.agents/mcp/tokens.sh` also turns on personal access tokens in Mattermost (off in the seed).
 
 ## Calling the APIs
 
-Load tokens with `set -a; . dev/.env; set +a`. Quote URLs that contain `?` (zsh globbing). Never print token values.
+Load tokens with `set -a; . .agents/mcp/.env; set +a`. Quote URLs that contain `?` (zsh globbing). Never print token values.
 
 | System | Base URL | Auth header | Act as another user |
 |---|---|---|---|

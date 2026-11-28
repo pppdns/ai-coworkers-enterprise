@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Mint API tokens for the coding-agent MCP servers and write them to dev/.env (gitignored).
+# Mint API tokens for the coding-agent MCP servers and write them to .agents/mcp/.env (gitignored).
 # Run after every `docker compose -p takehome up`; a reset (`down -v`) wipes the tokens.
 # All tokens belong to the admin accounts from README.md. Re-running replaces them.
 # Side effect: enables personal access tokens in Mattermost (off in the seed).
@@ -54,11 +54,11 @@ done
 
 umask 077
 cat >"$ENV_FILE" <<EOF
-# Written by dev/tokens.sh. Local dev tokens only; never commit.
+# Written by .agents/mcp/tokens.sh. Local dev tokens only; never commit.
 GITEA_ACCESS_TOKEN=$GITEA_TOKEN
 REDMINE_API_KEY=$REDMINE_API_KEY
 MATTERMOST_TOKEN=$MATTERMOST_TOKEN
 BOOKSTACK_TOKEN_ID=$BOOKSTACK_TOKEN_ID
 BOOKSTACK_TOKEN_SECRET=$BOOKSTACK_TOKEN_SECRET
 EOF
-echo "wrote dev/$ENV_FILE (Gitea, Redmine, Mattermost, BookStack)"
+echo "wrote .agents/mcp/$ENV_FILE (Gitea, Redmine, Mattermost, BookStack)"

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Launch one coding-agent MCP server over stdio: dev/mcp.sh <gitea|redmine|bookstack|mattermost|playwright>
+# Launch one coding-agent MCP server over stdio: .agents/mcp/run.sh <gitea|redmine|bookstack|mattermost|playwright>
 # Every coding tool's MCP config calls this script, so versions and flags live in one place.
-# Tokens come from dev/.env (run dev/tokens.sh first). See dev/AGENTS.md.
+# Tokens come from .agents/mcp/.env (run .agents/mcp/tokens.sh first). See .agents/AGENTS.md.
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 if [[ "${1:-}" != playwright ]]; then
-  [[ -f "$DIR/.env" ]] || { echo "dev/.env missing: run dev/tokens.sh" >&2; exit 1; }
+  [[ -f "$DIR/.env" ]] || { echo ".agents/mcp/.env missing: run .agents/mcp/tokens.sh" >&2; exit 1; }
   set -a; . "$DIR/.env"; set +a
 fi
 
@@ -36,5 +36,5 @@ case "${1:-}" in
   playwright)
     exec npx -y "$PLAYWRIGHT_MCP" --isolated ;;
   *)
-    echo "usage: dev/mcp.sh <gitea|redmine|bookstack|mattermost|playwright>" >&2; exit 2 ;;
+    echo "usage: .agents/mcp/run.sh <gitea|redmine|bookstack|mattermost|playwright>" >&2; exit 2 ;;
 esac

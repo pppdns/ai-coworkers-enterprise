@@ -172,7 +172,7 @@ Decide each one by the milestone that needs it, then record the answer here and 
 | ID | Question | Needed by |
 |---|---|---|
 | AQ1 | Language and agent-loop framework ([M32](ASSUMPTIONS.md#delivery)) | [MS0](MILESTONES.md#ms0-project-skeleton-and-fast-checks) |
-| AQ2 | Repo and module layout | [MS0](MILESTONES.md#ms0-project-skeleton-and-fast-checks) |
+| AQ2 | Repo and module layout. Already settled: project-wide scripts go in `scripts/`, coding-agent tooling in `.agents/` | [MS0](MILESTONES.md#ms0-project-skeleton-and-fast-checks) |
 | AQ3 | Run journal schema and step kinds, v1 | [MS1](MILESTONES.md#ms1-durable-execution-core) |
 | AQ4 | Event format, v1 | [MS1](MILESTONES.md#ms1-durable-execution-core) |
 | AQ5 | Platform-agent spec schema, minimal v1 | [MS1](MILESTONES.md#ms1-durable-execution-core) |
