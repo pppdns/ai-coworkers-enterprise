@@ -1,6 +1,6 @@
 # Future work
 
-These features are deliberately left out of this build. They're documented here so the design has a clear way to grow, but none of them will be implemented now. The reasons for each cut are in [ASSUMPTIONS.md](ASSUMPTIONS.md), mostly under the simplifications (`S1`–`S14`).
+These features are deliberately left out of this build. They're documented here so the design has a clear way to grow, but none of them will be implemented now. The reasons for each cut are in [ASSUMPTIONS.md](ASSUMPTIONS.md), mostly under the simplifications (`S1`–`S15`).
 
 Each entry covers:
 - **Replaces:** what's built today in its place.
@@ -13,7 +13,7 @@ Each entry covers:
 | Execution and infrastructure | [F1](#f1-temporal-for-durable-execution) · [F2](#f2-tamper-evident-audit-store) · [F3](#f3-splitting-into-services) · [F4](#f4-high-availability-and-multi-region) |
 | Policy and identity | [F5](#f5-cedar-or-opa-policy-engine) · [F6](#f6-richer-approval-routing) · [F7](#f7-per-agent-accounts-in-gitea-and-redmine) · [F8](#f8-secrets-vault-and-rotation) |
 | Knowledge and memory | [F9](#f9-permission-aware-search-index) · [F10](#f10-semantic-long-term-memory) · [F11](#f11-personal-data-redaction-for-the-model) |
-| Triggers and interface | [F12](#f12-passive-channel-listening) · [F13](#f13-web-console) · [F14](#f14-company-wide-agents) |
+| Triggers and interface | [F12](#f12-passive-channel-listening) · [F13](#f13-web-console) · [F14](#f14-company-wide-agents) · [F23](#f23-catch-up-for-missed-events) |
 | Extensibility and models | [F15](#f15-code-execution) · [F16](#f16-team-supplied-mcp-servers) · [F17](#f17-self-hosted-models) · [F20](#f20-mattermost-agents-as-a-chat-front-end) · [F21](#f21-coding-agent-backends) · [F22](#f22-self-service-tool-grants) |
 | Quality and rollout | [F18](#f18-online-evals) · [F19](#f19-staged-rollouts) |
 
@@ -72,7 +72,7 @@ Each entry covers:
 - **Adopt when:**
   - Policies need attributes or relationships, such as "the resource owner may approve", time windows, or data classification labels.
   - Security wants formal analysis, such as proving that no policy lets team A read team B's data.
-- **How it fits:** behind the `PolicyEngine` interface. The YAML rules translate directly into Cedar policies.
+- **How it fits:** the policy module's single entry point becomes a `PolicyEngine` interface ([M3](ASSUMPTIONS.md#composition)), so callers don't change. The YAML rules translate directly into Cedar policies.
 
 ### F6. Richer approval routing
 
@@ -167,6 +167,15 @@ Each entry covers:
   - A company layer in the policy hierarchy.
   - Cost is charged to the requesting team.
   - Owner-team permissions are combined carefully with each requester's.
+
+### F23. Catch-up for missed events
+
+- **Replaces:** dropping mentions and webhooks that arrive while the platform is down ([S15](ASSUMPTIONS.md#simplifications)).
+- **Why not now:** many comment-triggered bots behave the same way, and the reactions from [M35](ASSUMPTIONS.md#triggers) show whether a request was received.
+- **Adopt when:** outages happen often enough that people notice missing answers.
+- **How it fits:** on reconnect, the Mattermost adapter fetches posts since the last one it saw, and the Gitea and Redmine adapters poll for changes since their last event.
+  - **No changes downstream:** the recovered events go through the normal event format ([M19](ASSUMPTIONS.md#triggers)) and duplicate check ([M15](ASSUMPTIONS.md#execution)).
+  - **Stale requests are skipped:** anything older than a set age gets a reply asking the person to try again, rather than a late run.
 
 ---
 
