@@ -132,18 +132,70 @@ stateDiagram-v2
     Failed --> [*]
 ```
 
-- **Not designed:** the run-state and audit tables, and how state is saved at each step ([AQ3](#open-design-questions)); retry and timeout values.
+- **Decided:** one of the platform's capabilities saves the run's messages after every step, tool results included ([M14](ASSUMPTIONS.md#execution)). The tables are in [Data and storage](#data-and-storage).
+- **Decided:** a worker holds a lease on the job it runs and renews it. An expired lease is how a crash is noticed ([M14](ASSUMPTIONS.md#execution)). One worker runs a set number of jobs at once ([M18](ASSUMPTIONS.md#execution)).
+- **Not designed:** retry, lease and timeout values.
 
 ## Identity, permissions and policy
 
 **Outline.** [D4](ASSUMPTIONS.md#decided), [M8](ASSUMPTIONS.md#identity-and-policy)–[M13](ASSUMPTIONS.md#identity-and-policy), [S4](ASSUMPTIONS.md#simplifications).
 - Every run carries a principal: requester, agent and team. Scheduled runs use the agent's owning team.
 - Effective permissions are the overlap of agent grants, the requester's access and team policy.
-- **Not designed:** policy rule format ([AQ6](#open-design-questions)), the team lookup source ([AQ7](#open-design-questions)).
+- **Decided:** a person's team comes from the job-title field of their Mattermost profile ([H4](ASSUMPTIONS.md#high-confidence)). A run's team is the agent's owning team; the requester's team only decides whether rules treat them as a member.
+- **Decided:** the rule format ([M9](ASSUMPTIONS.md#identity-and-policy)). Inside a layer the first matching rule decides, and no match means deny. Across the company, team and agent layers the strictest answer wins. The agent's layer is the `tools` list of its spec.
+
+```yaml
+# config-repo/company/policy.yaml
+version: 1
+rules:
+  - {tools: ["*"], risk: [read, write], effect: allow}        # the risk-class defaults (M10)
+  - {tools: ["*"], risk: [hard_write, external], effect: ask}
+```
+
+```yaml
+# config-repo/teams/eng-api-gateway/policy.yaml
+version: 1
+rules:
+  - {tools: ["redmine.*"], requester: member, effect: allow}                 # the team's own people
+  - {tools: ["redmine.search_issues", "redmine.get_issue"], effect: allow}   # anyone else: reads only
+```
+
+- With these two files, a team member's `redmine.close_issue` call (`hard_write`) gets *ask*: the team says allow, the company says ask, and the strictest wins. The same call from someone outside the team gets *deny*, because no team rule matches.
+- **Not designed:** matching on a tool's arguments, for the company-wide deny on restricted sources ([Q9](ASSUMPTIONS.md#q9-agents-in-restricted-channels), MS4).
+
+## Events
+
+**Decided for v1** ([M19](ASSUMPTIONS.md#triggers)). Every trigger writes the same envelope:
+
+| Field | Holds |
+|---|---|
+| `version` | `1`. It changes only when a field changes meaning; a new `kind` doesn't change it |
+| `id` | Given at intake |
+| `source` | `mattermost` or `schedule` |
+| `kind` | `message` starts a run. `approval` continues a waiting one. MS6 adds `schedule` |
+| `dedup_key` | Unique per source event, such as `mattermost:post:<post id>`. A second event with the same key is dropped |
+| `occurred_at` | When it happened at the source |
+| `agent`, `team` | The agent addressed, and its owning team |
+| `requester` | The person's login, the same in all four systems; empty for schedules |
+| `reply_to` | Where the answer goes: channel, thread and post. Only the chat adapter reads it |
+| `payload` | By kind. `message`: the text. `approval`: the run, the tool call and the answer |
 
 ## Data and storage
 
-**Not designed.** Postgres holds events, jobs, run state, the audit log, the config cache and secrets ([M30](ASSUMPTIONS.md#delivery)). Every row of run data carries its team and its requester, if there is one, from the first table, and is read through one module that filters by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)). No row-level security ([S16](ASSUMPTIONS.md#simplifications)).
+**Decided for v1.** The platform has its own database and role in the existing Postgres container ([M30](ASSUMPTIONS.md#delivery)). Every row of run data carries its team and its requester, if there is one, and is read through one module that filters by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)). No row-level security ([S16](ASSUMPTIONS.md#simplifications)).
+
+| Table | Written by | Holds |
+|---|---|---|
+| `events` | `events` | One row per accepted event: the [envelope](#events) |
+| `jobs` | `jobs` | One row per piece of work, which is to start a run or to continue it after an answer: the run, the event, status, lease and attempts |
+| `runs` | `runs` | One row per run: agent, spec version, status (the states in [Execution model](#execution-model)), the saved messages, pending approvals, usage so far, and the error if it failed |
+| `audit_log` | `audit` | One row per thing that happened: kind, step, tool, tool call ID, write key, and a JSON body in a versioned schema |
+
+- **`audit_log` is append-only:** a trigger rejects updates and deletes ([S3](ASSUMPTIONS.md#simplifications)). Kinds in v1: run started, model call, policy decision, tool call with its result, approval asked, approval answered, run finished, run failed.
+- **The repeat check is a unique index** on the run and the write key in `audit_log` ([M15](ASSUMPTIONS.md#execution)).
+- **Workers claim jobs** with `FOR UPDATE SKIP LOCKED` ([S2](ASSUMPTIONS.md#simplifications)).
+- **Migrations are numbered SQL files** ([M43](ASSUMPTIONS.md#delivery)). Column types and indexes are settled in the MS1 migration.
+- **Not designed:** the secrets table (MS2, [M12](ASSUMPTIONS.md#identity-and-policy)) and the config cache (MS5).
 
 ## Platform-agent configuration
 
@@ -158,13 +210,33 @@ flowchart LR
     G -->|"merge webhook, reload"| L
 ```
 
-- **Not designed:** spec schema ([AQ5](#open-design-questions)), config repo layout ([AQ12](#open-design-questions)).
+- **Decided:** spec schema v1 ([M2](ASSUMPTIONS.md#composition)). The folder gives the team; unknown fields are rejected.
+
+```yaml
+# config-repo/teams/eng-api-gateway/agents/triage.yaml
+version: 1
+name: triage
+description: Files and follows up tickets for the API Gateway team.
+model: default            # an entry in the platform's model list, not a provider
+instructions: |
+  You are the API Gateway team's triage coworker.
+tools:                    # also the agent's policy layer (M9)
+  - redmine.search_issues
+  - redmine.create_issue
+limits:                   # optional; can only lower the platform's defaults (M17)
+  steps: 20
+```
+
+- **Decided:** three paths, because MS1 and MS2 read them: `teams/<team>/agents/<name>.yaml`, `teams/<team>/policy.yaml` and `company/policy.yaml`.
+- **Not designed:** the rest of the config repo layout: skills, evals, the tool catalog ([AQ12](#open-design-questions)).
 
 ## Tools and integrations
 
 **Outline.** One MCP server per system ([M4](ASSUMPTIONS.md#composition)), all reached through the tool gateway.
-- The tool gateway is a Pydantic AI capability around every tool call, plus the MCP client that carries the requester's identity to each server on every run ([M32](ASSUMPTIONS.md#delivery)).
-- **Not designed:** transport ([AQ8](#open-design-questions)), the tool list and risk class of each tool, and which side posts to Mattermost ([AQ11](#open-design-questions)).
+- The tool gateway is a Pydantic AI capability around every tool call, plus the MCP client that carries the requester's identity to each server on every call ([M32](ASSUMPTIONS.md#delivery)).
+- **Decided:** the servers run inside the worker process ([M4](ASSUMPTIONS.md#composition), [S21](ASSUMPTIONS.md#simplifications)). Identity travels in each call's MCP metadata, set by the gateway and never by the model. A server gets its credential when the gateway builds it.
+- **Decided:** each tool declares its risk class in its MCP metadata, and a tool with none is denied. Redmine's server comes first, with five tools ([M4](ASSUMPTIONS.md#composition)).
+- **Not designed:** the tools of the other servers, and which side posts to Mattermost ([AQ11](#open-design-questions)).
 
 ## Model access
 
@@ -180,7 +252,7 @@ flowchart LR
 
 **Outline.** Audit, cost and latency are read from the audit log ([S3](ASSUMPTIONS.md#simplifications)); traces are for debugging, and only platform admins can open them ([M25](ASSUMPTIONS.md#observability-and-quality), [M26](ASSUMPTIONS.md#observability-and-quality)).
 - **Decided:** traces go to Arize Phoenix as OpenTelemetry spans, redacted before export ([M25](ASSUMPTIONS.md#observability-and-quality); options, tests and settings in [decisions/tracing-ui.md](decisions/tracing-ui.md)).
-- **Not designed:** where Phoenix keeps its data ([decision](decisions/tracing-ui.md#not-designed)). Usage reports and budget alerts are cut ([F33](FUTURE_WORK.md#f33-usage-reports), [F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets)).
+- **Decided:** Phoenix keeps its data in its own SQLite volume ([settings](decisions/tracing-ui.md#settings-for-this-environment)). **Not designed:** how Phoenix's secrets are made ([plan](decisions/tracing-ui.md#not-designed)). Usage reports and budget alerts are cut ([F33](FUTURE_WORK.md#f33-usage-reports), [F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets)).
 
 ## Repo layout
 
@@ -244,17 +316,11 @@ Decide each one by the milestone that needs it, record the answer in [ASSUMPTION
 
 | ID | Question | Needed by |
 |---|---|---|
-| AQ3 | Run-state and audit-log tables, v1, and how state is saved at each step: our own hook, Harness `StepPersistence` or a durable-engine capability | [MS1](MILESTONES.md#ms1-execution-core) |
-| AQ4 | Event format, v1 | [MS1](MILESTONES.md#ms1-execution-core) |
-| AQ5 | Platform-agent spec schema, minimal v1 | [MS1](MILESTONES.md#ms1-execution-core) |
-| AQ6 | Policy rule format and layering details | [MS2](MILESTONES.md#ms2-policy-identity-and-the-tool-gateway) |
-| AQ7 | Team lookup: which source ([H4](ASSUMPTIONS.md#high-confidence), [S19](ASSUMPTIONS.md#simplifications)) | [MS2](MILESTONES.md#ms2-policy-identity-and-the-tool-gateway) |
-| AQ8 | MCP transport: in-process, subprocess or HTTP. Sending the requester's identity per run was only checked over HTTP headers; a subprocess has no headers, so identity would travel in call metadata | [MS2](MILESTONES.md#ms2-policy-identity-and-the-tool-gateway) |
 | AQ9 | LLM provider and models ([Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy)). The hosted gateway is answered: Vercel AI Gateway, with a per-machine switch to Anthropic ([D20](ASSUMPTIONS.md#decided)) | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
 | AQ10 | Which bot accounts and tokens the bootstrap creates, and how tokens reach the secrets store ([M41](ASSUMPTIONS.md#delivery)) | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
 | AQ11 | Chat adapter or Mattermost MCP server: which posts replies, reactions and approvals | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
 | AQ12 | Config repo layout. The defaults live in `config-repo/` ([M41](ASSUMPTIONS.md#delivery)) | [MS5](MILESTONES.md#ms5-configuration-as-code) |
 
-**Answered:** AQ1, the agent-loop framework: Pydantic AI ([M32](ASSUMPTIONS.md#delivery), [decision](decisions/agent-loop.md)). AQ2, the modules inside the core package: flat, one per component, in layers ([M43](ASSUMPTIONS.md#delivery)). AQ15, the tracing UI: Arize Phoenix ([M25](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/tracing-ui.md)). AQ16, the eval tool: pydantic-evals through pytest ([M27](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/eval-tool.md)).
+**Answered:** AQ1, the agent-loop framework: Pydantic AI ([M32](ASSUMPTIONS.md#delivery), [decision](decisions/agent-loop.md)). AQ2, the modules inside the core package: flat, one per component, in layers ([M43](ASSUMPTIONS.md#delivery)). AQ3, the tables and how state is saved: [Data and storage](#data-and-storage) and our own capability after every step ([M14](ASSUMPTIONS.md#execution)). AQ4, the event format: [Events](#events) ([M19](ASSUMPTIONS.md#triggers)). AQ5, the spec schema: [M2](ASSUMPTIONS.md#composition). AQ6, the policy rule format: [M9](ASSUMPTIONS.md#identity-and-policy). AQ7, the team lookup source: the Mattermost job-title field ([H4](ASSUMPTIONS.md#high-confidence)). AQ8, the MCP transport: in-process ([M4](ASSUMPTIONS.md#composition)). AQ15, the tracing UI: Arize Phoenix ([M25](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/tracing-ui.md)). AQ16, the eval tool: pydantic-evals through pytest ([M27](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/eval-tool.md)).
 
 **Dropped with their features:** AQ13, how spec PRs run evals ([F32](FUTURE_WORK.md#f32-eval-checks-on-spec-prs)). AQ14, the front-door bot's name ([F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot)).
