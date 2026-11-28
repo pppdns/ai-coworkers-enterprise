@@ -69,7 +69,11 @@ Commands are *not defined yet*. The plan is three tiers ([M36](docs/ASSUMPTIONS.
 ## Working on this repo
 
 - **Keep docs current in the same change** as the code or decision they describe.
-- **Put details next to what they describe.** Each part of the system gets its own `AGENTS.md`, with a sibling `CLAUDE.md` containing only `@AGENTS.md` so every Claude Code version loads it. Keep this file high level.
+- **Put details next to what they describe.** Each part of the system gets its own `AGENTS.md`. Keep this file high level.
+- **Keep the setup agent-neutral:**
+  - Use `AGENTS.md`, never `CLAUDE.md`. When both exist, Claude Code reads only `CLAUDE.md`, so a `CLAUDE.md` would hide these instructions from it.
+  - Where a tool only reads its own path (for example Claude Code's `.claude/skills/`), keep one shared copy and symlink the tool's path to it. Edit the real files, not the symlink.
+  - Where a symlink isn't practical, for example MCP configs that differ in format per tool, duplicate the config and keep the copies in sync.
 - **Record decisions with their reasons,** the alternatives considered, and a confidence level (Decided, High, Medium, Low). Future sessions need the why, not just the what.
 - **Mark what isn't designed or built yet,** and keep open questions listed until they're answered.
 - **Decide implementation details when they're needed,** not up front.
