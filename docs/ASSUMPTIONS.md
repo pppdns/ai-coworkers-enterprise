@@ -98,7 +98,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Consistent with [D14](#decided):** the stub runs no code, and real backends are treated as black boxes.
 - **D17. Every module and layer can be verified on its own, quickly.**
   - **During implementation,** checks cover only the module or layer being changed and finish in seconds, so Claude Code can change, check and fix in a tight loop.
-  - **Full gates run less often,** depending on how slow and expensive they are: when a piece of work is done, in PR checks, before merging, or before a release. Full gates are end-to-end scenarios, crash tests and evals with a real model.
+  - **Full gates run less often,** depending on how slow and expensive they are: when a piece of work is done, before merging to `main`, or before a release. Full gates are end-to-end scenarios, crash tests and evals with a real model.
   - Details are in [Verification](#verification).
 - **D18. The submission is a zip of this repo.** Docker volumes don't travel with it, and a reset wipes them anyway.
   - **Everything a reviewer needs is in tracked files:** code, the default platform agents ([M41](#delivery)) and the seed data.
