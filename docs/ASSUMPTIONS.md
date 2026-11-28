@@ -302,7 +302,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Still our own code,** because no framework provides it: the policy engine ([M9](#identity-and-policy)), acting as the requester ([S4](#simplifications)), team isolation ([M13](#identity-and-policy)), the audit log ([S3](#simplifications)), the queue and triggers, and the Mattermost interface.
   - **Teams never write Pydantic AI config.** Our spec schema ([M2](#composition)) is compiled to it and only allows the capabilities we list, so the framework can be replaced behind the compiler.
   - **Pydantic AI Harness modules are added one at a time,** each when a milestone needs it. Harness is a 0.x package that pins the exact core version. Its code-execution features stay out ([D14](#decided)).
-  - **Versions are pinned exactly** and bumped on purpose.
+  - **Versions are pinned exactly,** to releases at least 7 days old, and bumped on purpose ([AGENTS.md](../AGENTS.md#platform-tech-stack)).
 - **M33. Delivery is a thin end-to-end slice.** Interfaces exist only where [M3](#composition) calls for them.
   - **Fully built:**
     - fast checks for each module and layer ([D17](#decided))

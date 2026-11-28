@@ -10,6 +10,7 @@ Files that exist only so **coding agents** can build this repo ([terms](../AGENT
   LEARNINGS.md    lessons for coding agents
   skills/         shared skills; each has a symlink in .claude/skills/
   mcp/            run.sh, tokens.sh, and the gitignored .env with dev tokens
+  hooks/          scripts that coding-tool hooks run (Claude Code: .claude/settings.json)
 ```
 
 ## What goes here, and what doesn't
@@ -18,7 +19,7 @@ Put a file here only if **only coding agents use it**. Anything people or CI als
 
 | Coding-agent only: `.agents/` | Project-wide: `scripts/`, or the repo root for environment files |
 |---|---|
-| Skills, MCP launchers and their dev tokens | Verification commands for each tier ([M39](../docs/ASSUMPTIONS.md#verification)), used by people, CI and coding agents |
+| Skills, MCP launchers and their dev tokens, hook scripts | Verification commands for each tier ([M39](../docs/ASSUMPTIONS.md#verification)), used by people, CI and coding agents |
 | Notes and lessons for coding agents | Environment start, reset and seed tooling (`docker-compose.yml`, `seed/`, `*-init/`) |
 | Helpers that only make sense inside an agent session | Build, migration and doc-check scripts |
 
@@ -39,6 +40,29 @@ docker compose -p takehome up -d --wait
 - **Needs:** Docker, `uv`, Node, `jq`, `openssl`.
 - **Claude Code** asks you to approve the project MCP servers on first use, and asks before each Mattermost write ([.claude/settings.json](../.claude/settings.json)). Other tools rely on the shared rule in [AGENTS.md](../AGENTS.md#coding-agent-skills-and-mcp-servers) and `foo-env`: ask before posting.
 
+## Coding-tool setup
+
+What each coding tool reads. Shared files hold the logic; tool files only point at them ([AGENTS.md](../AGENTS.md#working-on-this-repo)).
+
+- **All tools:** the root and nested `AGENTS.md` files. Skills in `.agents/skills/`.
+- **Claude Code:**
+  - [.claude/settings.json](../.claude/settings.json): shared permissions, the `SessionStart` hooks, and `worktree.baseRef: head`, so CLI worktrees (`claude -w`) branch from your local `HEAD`. The desktop app ignores that setting and branches from the local `origin/main` ref.
+  - [.claude/agents/](../.claude/agents/): the subagents. `.claude/skills/`: one symlink per shared skill. [.mcp.json](../.mcp.json): the MCP servers.
+  - [.worktreeinclude](../.worktreeinclude): gitignored files copied into every new worktree (the MCP tokens).
+  - Personal settings go in `.claude/settings.local.json`, which is gitignored.
+- **Codex:** reads `AGENTS.md` and `.agents/skills/`. It stops reading once the `AGENTS.md` files on its path pass 32 KiB combined; raise `project_doc_max_bytes` in `~/.codex/config.toml` when that happens. User-invoked skills carry `agents/openai.yaml` with `allow_implicit_invocation: false`, the Codex equivalent of `disable-model-invocation: true`.
+- **Cursor:** not configured.
+- **Rules behind Claude-only prompts:** the prompts before reading `.env` files, resetting the stack, editing `seed/`, force-pushing or pushing to `main` are also rules in [AGENTS.md](../AGENTS.md#coding-agent-workflow), so tools without those prompts follow them too. The prompts match command text only. A bare `git push` while on `main`, or `cat .env` in a shell, doesn't trigger them, so the rule is what holds there.
+
+### Hooks
+
+Hook scripts read the hook's JSON input and work in the session's checkout (its `cwd`), because desktop-app worktree sessions run hooks from the main checkout. They print one line only when there's something to say.
+
+| Script | When | What |
+|---|---|---|
+| [hooks/sync-main.sh](hooks/sync-main.sh) | Session start | Fetches `origin`. Fast-forwards local `main` if it has no commits of its own and its checkout is clean, then fast-forwards a fresh worktree (on a branch, not pushed, clean, no commits of its own) to `origin/main`. Never merges, rebases or resets. |
+| [hooks/env-status.sh](hooks/env-status.sh) | Session start | Says when Docker or a `takehome` service isn't running, or when this checkout has no MCP tokens, with the command to fix it. |
+
 ## Installed
 
 | Name | What | Version | Access | Why this one | Alternatives |
@@ -51,6 +75,9 @@ docker compose -p takehome up -d --wait
 | `context7` | [Context7](https://github.com/upstash/context7), hosted | hosted | Read-only docs lookup | Current docs for Pydantic AI, the MCP SDK and the rest of the stack ([M32](../docs/ASSUMPTIONS.md#delivery)) | Web search |
 | skill `mcp-builder` | [anthropics/skills](https://github.com/anthropics/skills/tree/main/skills/mcp-builder) at `e4bb5d9` | copied | — | Guide for the four MCP servers we build ([M4](../docs/ASSUMPTIONS.md#composition)) | — |
 | skill `foo-env` | [our own](skills/foo-env/SKILL.md) | — | — | Start, reset, tokens, API auth, acting as a user, seed overview | — |
+| skills `brainstorm-plan`, `plan-review`, `simplify-plan`, `ask-clarifying-questions` | our own, adapted from the maintainer's other projects | — | User-invoked only | Repeatable planning prompts that follow the repo's milestones and IDs | Typing the prompt each time |
+| skills `caffeinate`, `caffeinate-kill` | our own | — | User-invoked only; macOS | Keeps the Mac awake and unlocked during long runs, so SSH commit signing keeps working ([LEARNINGS](LEARNINGS.md#commits-fail-with-agent-refused-operation-while-the-mac-is-locked)) | `caffeinate` by hand |
+| subagents `verifier`, `test-runner` | our own, in [.claude/agents/](../.claude/agents/), Sonnet | — | Claude Code only | Run checks on a cheaper model ([AGENTS.md](../AGENTS.md#coding-agent-workflow)). Generic until MS0 defines the check commands | Running checks in the main session |
 
 Skills live in `.agents/skills/`, a path several coding tools read. Claude Code reads `.claude/skills/`, so each skill gets a symlink there: `ln -s ../../.agents/skills/<name> .claude/skills/<name>`.
 
@@ -67,7 +94,8 @@ Each waits for the decision or milestone that makes it useful ([MILESTONES.md](.
 | LLM provider skill or docs server | [AQ9](../docs/ARCHITECTURE.md#open-design-questions) picks the provider for platform agents ([MS3](../docs/MILESTONES.md#ms3-mattermost-and-the-first-real-conversation)) | That provider's official skill or docs MCP |
 | The platform's own MCP servers, as coding-agent tools | Each one passes its contract tests against its seeded system: the first in [MS2](../docs/MILESTONES.md#ms2-policy-identity-and-the-tool-gateway), the rest in [MS4](../docs/MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases) | Replace the community server for that system, so we dogfood our own |
 | Coding-agent skills for writing platform-agent specs, policies and skills | Their formats are settled: spec [AQ5](../docs/ARCHITECTURE.md#open-design-questions) ([MS1](../docs/MILESTONES.md#ms1-execution-core)), policy [AQ6](../docs/ARCHITECTURE.md#open-design-questions) ([MS2](../docs/MILESTONES.md#ms2-policy-identity-and-the-tool-gateway)), config repo [AQ12](../docs/ARCHITECTURE.md#open-design-questions) ([MS5](../docs/MILESTONES.md#ms5-configuration-as-code)) | Write our own; [anthropics `skill-creator`](https://github.com/anthropics/skills/tree/main/skills/skill-creator) for the `SKILL.md` format. The specs and skills themselves are product content and stay out of `.agents/` ([terms](../AGENTS.md#terms)) |
-| Verification and eval skill | The module-check command exists ([MS0](../docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks), [M39](../docs/ASSUMPTIONS.md#verification)) | Our own, wrapping the tier commands |
+| Verification and eval skill | The module-check command exists ([MS0](../docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks), [M39](../docs/ASSUMPTIONS.md#verification)) | Our own, wrapping the tier commands; preload it in `verifier` and `test-runner` (`skills:` in their front matter) and replace their generic steps |
+| Formatter hook and git pre-commit hook | [MS0](../docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks) adds a formatter and the module-check command | A `PostToolUse` hook that formats each edited file; a pre-commit hook in a tracked hooks folder that runs the fast checks |
 | MCP configs for other coding tools | Someone uses Codex, Cursor or another tool here | A copy of `.mcp.json` in that tool's format, calling `.agents/mcp/run.sh` |
 
 ## Adding a server or skill
