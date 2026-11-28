@@ -254,7 +254,8 @@ limits:                   # optional; can only lower the platform's defaults (M1
 
 **Outline.** Audit, cost and latency are read from the audit log ([S3](ASSUMPTIONS.md#simplifications)); traces are for debugging, and only platform admins can open them ([M25](ASSUMPTIONS.md#observability-and-quality), [M26](ASSUMPTIONS.md#observability-and-quality)).
 - **Decided:** traces go to Arize Phoenix as OpenTelemetry spans, redacted before export ([M25](ASSUMPTIONS.md#observability-and-quality); options, tests and settings in [decisions/tracing-ui.md](decisions/tracing-ui.md)).
-- **Decided:** Phoenix keeps its data in Postgres, in its own schema of the platform's database ([settings](decisions/tracing-ui.md#settings-for-this-environment)). **Not designed:** how Phoenix's secrets are made and how people sign in to its UI ([plan](decisions/tracing-ui.md#not-designed)). Usage reports and budget alerts are cut ([F33](FUTURE_WORK.md#f33-usage-reports), [F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets)).
+- **Decided:** Phoenix keeps its data in Postgres, in its own schema of the platform's database ([settings](decisions/tracing-ui.md#settings-for-this-environment)). The stack generates its secrets, the app gets a system API key from the bootstrap, and people sign in with a preset dev password ([secrets and sign-in](decisions/tracing-ui.md#secrets-and-sign-in)). Usage reports and budget alerts are cut ([F33](FUTURE_WORK.md#f33-usage-reports), [F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets)).
+- **Decided:** redaction runs in one place per output: the JSON log formatter and a span exporter that wraps the real one, after Arize's OpenInference processor ([D13](ASSUMPTIONS.md#decided); [packages/platform/AGENTS.md](../packages/platform/AGENTS.md#layout)).
 
 ## Repo layout
 
@@ -268,7 +269,10 @@ packages/
   mcp-bookstack/
   mcp-mattermost/
 config-repo/         default platform agents, pushed to Gitea on first start (M41)
-scripts/             project-wide scripts
+platform-init/       one-shot setup of the platform's database, roles and generated secrets (M30)
+Dockerfile           the app image, one per role (S1)
+scripts/             project-wide scripts: check, test-layer, check-docs, setup-git-hooks
+.githooks/           the pre-commit hook (scripts/check --staged)
 .agents/             coding-agent tooling only
 seed/, *-init/       the provided environment
 ```
@@ -280,6 +284,7 @@ packages/platform/
   src/foo_platform/
     cli/            entry point: api, worker and bootstrap roles; run inspection from MS2 (M39)
     api/            HTTP: health; Mattermost callbacks (MS3); config-repo merge webhook (MS5)
+    bootstrap/      one-shot first-start setup, a part per milestone (M41)
     triggers/       schedules (MS6)
     runs/           workers: saved state, resume, waits (M14)
     agents/         compiles a spec into a Pydantic AI agent with the platform checks (M32)
@@ -303,6 +308,13 @@ packages/platform/
 ## Deployment
 
 **Outline.** The app joins the existing Docker Compose stack, next to one Arize Phoenix container ([M30](ASSUMPTIONS.md#delivery)). One command starts everything ([H9](ASSUMPTIONS.md#high-confidence)).
+- **Decided (MS0):** five services, started in this order on every `up`:
+  1. `platform-init` (one-shot) generates the secrets and creates the platform's database, its role and Phoenix's schema.
+  2. `phoenix` starts.
+  3. `platform-bootstrap` (one-shot, the app image) applies migrations and makes sure the app has a Phoenix key.
+  4. `platform-api` (127.0.0.1:8090) and `platform-worker` start.
+
+  Secrets sit in two volumes: `phoenix-secrets` for Phoenix and the bootstrap, and `platform-secrets` for the app. The api and worker never mount the first.
 - **Decided:** a one-shot bootstrap sets up the four systems on first start and only creates what's missing ([M41](ASSUMPTIONS.md#delivery)).
 - **Not designed:** which bot accounts and tokens, and how tokens reach the secrets store ([AQ10](#open-design-questions)).
 
@@ -310,7 +322,8 @@ packages/platform/
 
 **Outline.** Module checks, layer checks and full gates, with fakes at the interfaces ([D17](ASSUMPTIONS.md#decided), [M36](ASSUMPTIONS.md#verification)–[M39](ASSUMPTIONS.md#verification)).
 - **Decided:** ruff lints and formats, ty checks types ([M42](ASSUMPTIONS.md#verification)).
-- **Not designed:** the test tooling and commands.
+- **Decided (MS0):** pytest with pytest-asyncio for tests, import-linter for the layers ([M43](ASSUMPTIONS.md#delivery)). `scripts/check` runs the module checks, and the pre-commit hook runs it on staged files. `scripts/test-layer` runs layer checks against the running stack ([M39](ASSUMPTIONS.md#verification)). Usage: [AGENTS.md](../AGENTS.md#verifying-platform-code).
+- **Not designed:** `scripts/verify`, the full gates, which arrive with the first end-to-end test.
 
 ## Open design questions
 

@@ -56,7 +56,7 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
 
 ## Status
 
-- **Phase:** design. No platform code exists yet. Next milestone: [MS0](docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks).
+- **Phase:** building. [MS0](docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks) is done: the app skeleton runs in the stack beside Arize Phoenix, with module checks and redaction. Next milestone: [MS1](docs/MILESTONES.md#ms1-execution-core).
 - **Open questions** that would change scope: [docs/ASSUMPTIONS.md#open-questions](docs/ASSUMPTIONS.md#open-questions). Until they're answered, the defaults listed there apply.
 - **Not designed yet:** see the section labels and the open design questions in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#open-design-questions).
 
@@ -77,17 +77,21 @@ Read a doc when the task needs it, not up front.
 | [docs/research/](docs/research/README.md) | Reports, notes and test scripts behind decisions. Background only, and large: read a folder when you revisit the decision it backs. |
 | [.agents/LEARNINGS.md](.agents/LEARNINGS.md) | Hard-won lessons and recurring issues for coding agents. Read at the start of every task. |
 | [.agents/AGENTS.md](.agents/AGENTS.md) | Coding-agent tooling: what goes in `.agents/`, installed and planned skills and MCP servers, setup. |
-| Nested `AGENTS.md` | *None yet for the platform.* Coding-agent instructions for one part of the platform, next to its code. |
+| [packages/platform/AGENTS.md](packages/platform/AGENTS.md) | The core package: modules and layers, its rules, and its Verify section (module, layer and live checks). |
 
 ## Environment
 
 Mattermost, Gitea, BookStack and Redmine, seeded with Foo Corp's people, teams and history. Details and logins are in [README.md](README.md). The provided seed is presentational; evals use the scenario seed on top of it ([D19](docs/ASSUMPTIONS.md#decided)).
 
+The same stack runs the platform: its database in the shared Postgres, Arize Phoenix, and the app's `api` and `worker` roles, set up on every start by two one-shot services ([packages/platform/AGENTS.md](packages/platform/AGENTS.md)).
+
 ```sh
-docker compose -p takehome up -d --wait   # start (first run restores seed/)
+docker compose -p takehome up -d --wait   # start (first run restores seed/ and builds the app image)
 .agents/mcp/tokens.sh                     # tokens for the coding-agent MCP servers; rerun after every reset
 docker compose -p takehome down -v        # reset; ask first, every worktree shares this stack
 ```
+
+An unnamed `up` from a worktree other than the one that created the containers restarts `postgres` and `wiki-db`; name the services you need ([LEARNINGS](.agents/LEARNINGS.md#up-from-another-checkout-recreates-postgres-and-wiki-db)).
 
 ## Coding-agent skills and MCP servers
 
@@ -168,7 +172,7 @@ A coding agent's task is done only when a check it ran shows the work does what 
 
 **Document the loops,** so the next coding agent doesn't work them out again. Each part's nested `AGENTS.md` has a **Verify** section: its commands per tier, how to exercise it live, what a pass looks like, and known pitfalls, or that it has no working loop yet. Update it in the same change as the code. A non-obvious failure or command that spans parts goes in [LEARNINGS](.agents/LEARNINGS.md); a multi-step check that keeps coming back becomes a skill ([our own skills](.agents/AGENTS.md#our-own-skills)).
 
-**How to check each part.** None of the platform checks exist yet: build the one you need, and use the tier commands once they land ([Verifying platform code](#verifying-platform-code)). The real checks are layer checks or full gates.
+**How to check each part.** The tier commands are in [Verifying platform code](#verifying-platform-code), and the `verify` skill picks them for a change. Where a row has no command yet, build the check with the part. The real checks are layer checks or full gates.
 
 | Part | Fast loop | Real check |
 |---|---|---|
@@ -177,19 +181,20 @@ A coding agent's task is done only when a check it ran shows the work does what 
 | Policy and permissions | Policy table tests | Act as a seeded user who should be denied; check the denial and its audit entry ([D4](docs/ASSUMPTIONS.md#decided)) |
 | Platform MCP servers and tool gateway | Unit tests with the system's HTTP client stubbed | Contract tests against the seeded system; a call through the gateway as a test user, checked in the target system and the audit log |
 | Mattermost adapter and UI | Unit tests with the fake chat interface | The Mattermost test driver ([M37](docs/ASSUMPTIONS.md#verification)) in a throwaway channel; buttons and dialogs in a real browser (MCP `playwright`) |
-| Database migrations | Apply to a throwaway database on the shared server, rerun the runner (nothing applies), drop it | Inspect the schema; check existing rows survive |
-| Logs, traces and redaction | Redaction unit tests | Find the run's spans in Phoenix: the expected attributes are there, no secret is |
+| Database migrations | `scripts/check db`, then `scripts/test-layer db`: a throwaway database on the shared server, applied, rerun (nothing applies), an edited file refused, dropped | Inspect the schema; check existing rows survive |
+| Logs, traces and redaction | `scripts/check telemetry` (redaction table and pipeline tests) | Find the run's spans in Phoenix: the expected attributes are there, no secret is (`foo-platform trace-check`; [how](packages/platform/AGENTS.md#verify)) |
 | Compose and start automation | Run the start step you changed twice: the second run changes nothing | The stack comes up healthy. Ask first if that recreates shared services, and before the reset a from-scratch start needs |
 | Platform-agent specs and prompts | `FunctionModel` tests show the spec loads and its tools are wired; they ignore the prompt. Then one eval case with a real model | The full evals ([M27](docs/ASSUMPTIONS.md#observability-and-quality)); read failing traces, not just the score |
 | Coding-agent tooling | Run the script or hook with sample input | Use the skill or subagent on a real task, in a fresh session or subagent |
 
 ## Verifying platform code
 
-Commands are *not defined yet*. The plan is three tiers ([M36](docs/ASSUMPTIONS.md#verification)):
+Three tiers ([M36](docs/ASSUMPTIONS.md#verification), [M39](docs/ASSUMPTIONS.md#verification)); each prints one line per step and exits 1 on a failure:
 
-- **While iterating:** run only the checks for the module or layer you changed. They should be quick.
-- **When the work is done, before merging:** run the full gates (end-to-end, permission canaries, crash and resume).
-- **Before merging platform-agent spec or prompt changes, and before a release:** run the platform-agent evals with a real model.
+- **While iterating:** `scripts/check <module>` for each core module you changed (lint, format, types, import layers, its tests, docs; seconds), or `scripts/check` for everything. The pre-commit hook runs it on staged files (`scripts/setup-git-hooks` once per clone).
+- **When a layer is done:** `scripts/test-layer <layer>` against the running stack. Today: `db`.
+- **When the work is done, before merging:** the full gates (end-to-end, permission canaries, crash and resume), `scripts/verify`, *not built yet*; until then, the live checks in the changed part's `AGENTS.md`.
+- **Before merging platform-agent spec or prompt changes, and before a release:** the platform-agent evals with a real model, *not built yet*.
 
 **Keep only long-term useful tests.** Every test costs run time on every change for as long as it lives. A test stays only if it guards real branching logic, permissions (policy tables, permission canaries), repeated writes, crash and resume, redaction, a named past regression, or a schema drift. Temporary tests written while building are fine; delete the ones that fail this bar before finishing. Prefer one table-driven test over many near-identical ones. Never assert copy, constants, or that a fake received the test's own input.
 

@@ -16,7 +16,7 @@ Group entries by area. Keep each one to a few lines.
 
 - **When:** on a Mac that signs commits with SSH through the Secretive agent. Secretive won't sign behind the lock screen, so `git commit` fails with `fatal: failed to write commit object`, and an SSH `git push` with `Permission denied (publickey)`. It's not a key or config problem.
 - **Do:** ask the user to unlock the Mac, then retry; keep the finished work staged meanwhile. To prevent it during long runs, use `caffeinate -disu` (the `/caffeinate` skill). `caffeinate -di` isn't enough: the Mac stays awake but still locks; `-u` declares the user active.
-- **Seen:** 2026-10-25, 1x (in another project)
+- **Seen:** 2026-11-29, 2x (once in another project)
 
 ### Network calls hang or time out for no clear reason
 

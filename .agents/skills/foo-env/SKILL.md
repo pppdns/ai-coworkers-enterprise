@@ -15,7 +15,9 @@ docker compose -p takehome up -d --wait   # first run restores seed/
 docker compose -p takehome down -v        # reset: wipes all changes and the dev tokens
 ```
 
-`.agents/mcp/tokens.sh` also turns on personal access tokens in Mattermost (off in the seed).
+`.agents/mcp/tokens.sh` also turns on personal access tokens in Mattermost (off in the seed). It also needs the platform's services up: it mints a read-only database role and a Phoenix viewer key for the `postgres` and `phoenix` MCP servers.
+
+The same stack runs the platform: `platform-api` (http://localhost:8090/healthz), `platform-worker` and Arize Phoenix (http://localhost:6006), set up on every start by `platform-init` and `platform-bootstrap`. Its checks: [packages/platform/AGENTS.md](../../../packages/platform/AGENTS.md#verify). From a worktree, name the services you start ([LEARNINGS](../../LEARNINGS.md#up-from-another-checkout-recreates-postgres-and-wiki-db)).
 
 ## Calling the APIs
 
