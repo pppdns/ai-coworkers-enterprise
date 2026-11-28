@@ -1,6 +1,6 @@
 # Use cases
 
-What Foo's people actually ask for in Mattermost, turned into use cases for platform agents. It sets the direction for what to build and what to test: the **Core** set is the proposed demo and eval set for [MS4](MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases), and every use case lists the eval checks it should pass. The use cases set direction; the evals themselves run on the scenario seed ([D19](ASSUMPTIONS.md#decided), [below](#scenario-seed)). It expands [H7](ASSUMPTIONS.md#high-confidence). IDs are `UC1`–`UC15`.
+What Foo's people actually ask for in Mattermost, turned into use cases for platform agents. It sets the direction for what to build and what to test: the **Core** set is the proposed demo and eval set for [MS4](MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases), and every use case lists the eval checks it should pass. The evals run on the [scenario seed](#scenario-seed). It expands [H7](ASSUMPTIONS.md#high-confidence). IDs are `UC1`–`UC15`.
 
 ## How this was made
 
@@ -247,7 +247,6 @@ What the scenario seed ([D19](ASSUMPTIONS.md#decided)) must create, per Core use
 | [UC8](#uc8-keep-restricted-content-restricted) | Restricted items with synthetic canary phrases ([M38](ASSUMPTIONS.md#verification)), some linked from public threads |
 
 - **Each scenario has an ID** (for example `UC4-01`), the objects it creates or changes, and its expected result. The expected results become the eval cases in `config-repo/` ([M41](ASSUMPTIONS.md#delivery)); the eval tool is [AQ16](ARCHITECTURE.md#open-design-questions).
-- **Provided data is changed only where a scenario needs it,** for example adding reviewers to a PR or restoring an owner.
 
 ## What the data asks of the platform
 

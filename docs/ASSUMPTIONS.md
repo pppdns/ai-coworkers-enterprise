@@ -37,12 +37,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - Access requests stuck for 48 days.
   - Questions the wiki already answers.
   - Chat requests that get turned into tickets.
-- **The seed is trimmed and partly inconsistent,** probably from how it was generated. Most links resolve, but the data often doesn't match what the threads say ([details](USE_CASES.md#seed-quality)):
-  - Replies have nothing behind them: "left comments" and "approved" on PRs that have no reviews or reviewers.
-  - Template artifacts: every thread links `pulls/1`, the 29 PRs are identical and newer than the chat about them, and ticket bodies carry placeholders.
-  - The repos are skeletons.
-
-  So the seed is presentational, and evals use a scenario seed on top of it ([D19](#decided)).
+- **The seed is trimmed and partly inconsistent:** most links resolve, but the data often doesn't match what the threads say ([details](USE_CASES.md#seed-quality)). So it's presentational, and evals use a scenario seed on top of it ([D19](#decided)).
 - **No custom bots, webhooks or slash commands yet.** Only the Playbooks and Calls bots exist.
 - **Mattermost's Agents plugin (version 1.7.2) is installed and active but unconfigured.** It runs under Mattermost's auto-applied Entry license. Its current documentation describes a newer version that needs Mattermost v12 or later, and this environment runs 11.5.
 - **The environment is local-only and offline:** everything binds to localhost, Gitea runs in offline mode, and telemetry is off.
@@ -107,12 +102,12 @@ These are facts from the seed data. The assumptions below rely on them.
   - Details are in [Verification](#verification).
 - **D18. The submission is a zip of this repo.** Docker volumes don't travel with it, and a reset wipes them anyway.
   - **Everything a reviewer needs is in tracked files:** code, the default platform agents ([M41](#delivery)) and the seed data.
-  - **State in the four systems is created on first start,** by an idempotent bootstrap: the config repo, bot accounts, tokens and webhooks ([M41](#delivery)).
+  - **State in the four systems is created on first start,** by an idempotent bootstrap: the config repo, bot accounts, tokens, webhooks and the scenario seed ([M41](#delivery), [D19](#decided)).
   - **The zip is built from tracked files only,** so local tokens and other state stay out.
 - **D19. Evals and demos run on a scenario seed layered on the provided seed.**
   - **Why:** the provided seed's threads often point at missing or contradicting data. Evals graded on them would test the seed, not the agent.
   - **The provided seed stays presentational.** Agents and demos can still read and use it; evals aren't built on its thread replies or links.
-  - **The scenario seed adds working data for each Core use case** ([USE_CASES.md](USE_CASES.md#scenario-seed)): threads that point at tickets, PRs, pages and owners that exist and behave as the thread implies, each with a known expected result. It may change provided data where a scenario needs it, for example adding PR reviewers or restoring an owner, and only there.
+  - **The scenario seed adds working data for each Core use case** ([USE_CASES.md](USE_CASES.md#scenario-seed)): threads that point at tickets, PRs, pages and owners that exist and behave as the thread implies, each with a known expected result. Where a scenario needs it, it also adds to provided objects, for example a reviewer on a PR or a restored owner, and only there. Each such change carries the marker (below) and is skipped when the marker is already there, so a re-run changes nothing.
   - **How:** one more part of the idempotent bootstrap ([M41](#delivery)), built in [MS4](MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases). Its data lives in tracked files ([D18](#decided)) and is written through each system's API as the right users, so it comes back after `down -v`.
   - **Placement:** in the normal channels, projects and repos, so scenarios look like the rest of Foo's data. Each object carries a marker for tooling that never reaches platform agents' prompts, for example a Mattermost post property rather than visible text. The marker for each system is chosen in MS4.
   - **Who knows:** coding agents and eval tooling only. Platform-agent specs, prompts and skills never mention it, so evals test real behaviour.
@@ -134,7 +129,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **H3. Each agent has its own identity in Mattermost,** as a separate bot account. In Gitea and Redmine, agents share one account ([S12](#simplifications)). An agent only listens in channels it has been added to. Adding it is how a team opts in, and removing it revokes access. One front-door bot also routes requests to these agents ([M34](#triggers)).
 - **H4. "Team" means a unit of the organisation, not a Mattermost team.** A pluggable lookup works out team membership from channel membership, Gitea teams, or the job-title field.
 - **H5. Gitea, Redmine and BookStack are in scope,** both as tools and as knowledge sources. *Basis:* the data links them together throughout.
-- **H6. The restricted content is a deliberate test of permission handling.** That covers Payroll, HR Cases, Exec, Legal, Security Private and People Ops – Confidential, and it should appear in the evals.
+- **H6. The restricted content is a deliberate test of permission handling.** That covers Payroll, HR Cases, Exec, Legal, Security Private and People Ops – Confidential, and it should appear in the evals. The evals test it with synthetic canaries planted in the same kinds of places ([M38](#verification)), so fixtures never copy the real content.
 - **H7. The problems in the seed data are the target use cases** (full list, priorities and eval checks in [USE_CASES.md](USE_CASES.md); evals run on the scenario seed, [D19](#decided)):
   - finding owners
   - chasing stale reviews and stuck requests
@@ -274,7 +269,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **M27. Evals:**
   - Each agent has a test suite (fixed test cases, rule-based checks, an LLM grader).
   - A spec change only merges into the config repo if the suite passes in CI.
-  - Red-team tests try to leak restricted seed content, including through instructions planted in tickets, wiki pages and messages ([M22](#guardrails)).
+  - Red-team tests try to leak restricted content, using the planted canaries ([M38](#verification)), including through instructions planted in tickets, wiki pages and messages ([M22](#guardrails)).
   - The eval tool isn't chosen ([AQ16](ARCHITECTURE.md#open-design-questions)).
   - Grading samples of live runs is deferred ([F18](FUTURE_WORK.md#f18-online-evals)).
 - **M28. All model calls go through one model gateway.** It handles the provider abstraction, routing between cheap and strong models, caching, fallback, per-team keys and token accounting. It's a thin module over Pydantic AI's model layer ([M32](#delivery)), which supplies the provider abstraction and fallback, and it isn't a separate service.
@@ -361,8 +356,8 @@ These are facts from the seed data. The assumptions below rely on them.
 - **M41. Default platform agents live in `config-repo/` and are pushed to Gitea on first start** (decided; [D18](#decided)).
   - **`config-repo/` holds the default and demo content per team:** specs, prompts, skills, policies, evals, the tool catalog and grants. It mirrors the Gitea config repo ([S7](#simplifications)), whose layout is [AQ12](ARCHITECTURE.md#open-design-questions).
   - **Before MS5** the loader reads `config-repo/` directly. **From MS5** the bootstrap (below) also creates the Gitea config repo from it, and Gitea becomes the source of truth, so teams change agents through PRs.
-  - **A one-shot bootstrap does all first-start setup,** each part arriving with its milestone: bot accounts and tokens ([AQ10](ARCHITECTURE.md#open-design-questions), MS3), the config repo (MS5) and webhooks (MS6). It runs the app image in a bootstrap role ([S1](#simplifications)).
-  - **It only creates what's missing,** so changes made in Gitea survive restarts, and `down -v` brings back the defaults.
+  - **A one-shot bootstrap does all first-start setup,** each part arriving with its milestone: bot accounts and tokens ([AQ10](ARCHITECTURE.md#open-design-questions), MS3), the scenario seed ([D19](#decided), MS4), the config repo (MS5) and webhooks (MS6). It runs the app image in a bootstrap role ([S1](#simplifications)).
+  - **It only creates what's missing** (the scenario seed's additions to provided objects are skipped once marked, [D19](#decided)), so changes made in Gitea survive restarts, and `down -v` brings back the defaults.
   - *Alternatives:* a Gitea dump in `seed/`, which is binary, hard to review and must be redone after every content change; or reading only from this repo, which skips the PR flow that S7 exists to show.
 
 ---
