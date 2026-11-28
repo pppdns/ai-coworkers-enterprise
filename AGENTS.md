@@ -12,7 +12,7 @@ The repo is a platform for "agentic coworkers" that any team at Foo Corp can set
 |---|---|
 | **Coding agent** | An AI tool that develops this repo. This file, nested `AGENTS.md` files and coding-agent config (skills, MCP configs) are written for coding agents. |
 | **Platform agent** | An agentic coworker the platform runs for Foo's teams. Its spec, prompts, skills, tools and evals are product content, managed in the Gitea config repo ([S7](docs/ASSUMPTIONS.md#simplifications)). In [docs/](docs/), "agent" alone means a platform agent. |
-| **Coding-agent backend** | A platform feature: an external coding tool that platform agents hand coding tasks to ([D16](docs/ASSUMPTIONS.md#decided)). It's unrelated to the coding agents that build this repo, even when it's the same product. |
+| **Coding-agent backend** | A planned platform feature, not in this build: an external coding tool that platform agents hand coding tasks to ([D16](docs/ASSUMPTIONS.md#decided), [F21](docs/FUTURE_WORK.md#f21-coding-agent-backends)). It's unrelated to the coding agents that build this repo, even when it's the same product. |
 
 **Keep the two worlds apart:**
 - **Coding-agent config is about building the platform.** Never put platform-agent content in it.
@@ -126,7 +126,7 @@ For building the platform only; platform agents never use them. Versions, setup,
 
 High level only; see [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) for each part. One app with separate modules ([S1](docs/ASSUMPTIONS.md#simplifications)):
 
-- **Triggers:** Mattermost mentions, DMs and commands, schedules, Gitea and Redmine webhooks, all turned into one event format ([M19](docs/ASSUMPTIONS.md#triggers)).
+- **Triggers:** Mattermost mentions, DMs and commands, and schedules, all turned into one event format ([M19](docs/ASSUMPTIONS.md#triggers)).
 - **Management:** platform-agent specs, policies and skills, stored in the Gitea config repo ([S7](docs/ASSUMPTIONS.md#simplifications)).
 - **Execution:** Pydantic AI's agent loop; runs save their state in Postgres and resume after a crash or a wait ([M14](docs/ASSUMPTIONS.md#execution), [M32](docs/ASSUMPTIONS.md#delivery)).
 - **Policy:** default-deny YAML rules in layers; effective permissions are the overlap of platform agent, requester and team ([M8](docs/ASSUMPTIONS.md#identity-and-policy), [M9](docs/ASSUMPTIONS.md#identity-and-policy)).

@@ -32,16 +32,12 @@ flowchart LR
     MS0["MS0 Skeleton"] --> MS1["MS1 Execution core"] --> MS2["MS2 Policy and tool gateway"] --> MS3["MS3 Mattermost"] --> MS4["MS4 Knowledge and use cases"]
     MS4 --> MS5["MS5 Config as code"]
     MS4 --> MS6["MS6 Event triggers"]
-    MS4 --> MS7["MS7 Agents together"]
-    MS4 --> MS8["MS8 Coding handoff"]
     MS5 --> MS9["MS9 Hardening"]
     MS6 --> MS9
-    MS7 --> MS9
-    MS8 --> MS9
     MS9 --> MS10["MS10 Submission"]
 ```
 
-`MS5`–`MS8` depend only on `MS4`, so their order can change.
+`MS5` and `MS6` depend only on `MS4`, so their order can change. `MS7` and `MS8` were cut to future work.
 
 | ID | Milestone | Status |
 |---|---|---|
@@ -52,8 +48,8 @@ flowchart LR
 | MS4 | Knowledge and the seed-data use cases | Not started |
 | MS5 | Configuration as code | Not started |
 | MS6 | Event triggers and scheduled work | Not started |
-| MS7 | Agents working together | Not started |
-| MS8 | Coding-agent handoff | Not started |
+| MS7 | Agents working together | Cut: [F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot) |
+| MS8 | Coding-agent handoff | Cut: [F21](FUTURE_WORK.md#f21-coding-agent-backends) |
 | MS9 | Operations and hardening | Not started |
 | MS10 | Submission | Not started |
 
@@ -95,29 +91,26 @@ flowchart LR
 ## MS5. Configuration as code
 
 - **Goal:** teams change their agents through reviewed PRs, without a restart.
-- **Scope:** the bootstrap pushes `config-repo/` to Gitea, which replaces the local directory as the source ([S7](ASSUMPTIONS.md#simplifications), [M41](ASSUMPTIONS.md#delivery)); reload on merge; code owners for policies and grants ([M7](ASSUMPTIONS.md#composition)); skills ([M5](ASSUMPTIONS.md#composition)); spec versions recorded per run; evals on spec PRs; `/agent help` and `/agent runs` ([H1](ASSUMPTIONS.md#high-confidence)).
-- **Decide first:** [AQ12](ARCHITECTURE.md#open-design-questions) config repo layout, [AQ13](ARCHITECTURE.md#open-design-questions) evals on PRs.
+- **Scope:** the bootstrap pushes `config-repo/` to Gitea, which replaces the local directory as the source ([S7](ASSUMPTIONS.md#simplifications), [M41](ASSUMPTIONS.md#delivery)); reload on merge; code owners for policies and grants ([M7](ASSUMPTIONS.md#composition)); skills ([M5](ASSUMPTIONS.md#composition)); spec versions recorded per run; `/agent help` and `/agent runs` ([H1](ASSUMPTIONS.md#high-confidence)).
+- **Decide first:** [AQ12](ARCHITECTURE.md#open-design-questions) config repo layout.
 
 ## MS6. Event triggers and scheduled work
 
-- **Goal:** agents start from Gitea, Redmine and schedules, not only from chat.
-- **Scope:** Gitea and Redmine webhooks ([H2](ASSUMPTIONS.md#high-confidence)); the shared agent account ([S12](ASSUMPTIONS.md#simplifications)); schedules and scheduled scans, such as stale PRs and stuck requests ([M19](ASSUMPTIONS.md#triggers)).
+- **Goal:** agents also start on a schedule, not only from chat.
+- **Scope:** schedules and scheduled scans of Gitea and Redmine, such as stale PRs and stuck requests ([M19](ASSUMPTIONS.md#triggers)); the shared agent account that scheduled runs write through ([S12](ASSUMPTIONS.md#simplifications)). Starting agents from Gitea and Redmine is cut ([S18](ASSUMPTIONS.md#simplifications)).
 
 ## MS7. Agents working together
 
-- **Goal:** people don't need to know which agent to ask.
-- **Scope:** delegation and handoff ([M6](ASSUMPTIONS.md#composition)); the front-door bot ([M34](ASSUMPTIONS.md#triggers)).
-- **Decide first:** [AQ14](ARCHITECTURE.md#open-design-questions) the front-door bot's name.
+**Cut.** Delegation and the front-door bot moved to [F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot).
 
 ## MS8. Coding-agent handoff
 
-- **Goal:** platform agents hand coding tasks to a coding-agent backend.
-- **Scope:** the `coding-agent` MCP server with the stub backend, repo-scoped tokens and budget-based approval ([D16](ASSUMPTIONS.md#decided)). It reuses the pause and resume from MS1.
+**Cut.** The handoff designed in [D16](ASSUMPTIONS.md#decided) moved to [F21](FUTURE_WORK.md#f21-coding-agent-backends).
 
 ## MS9. Operations and hardening
 
 - **Goal:** the platform is safe to run for many teams.
-- **Scope:** cost and latency reports, `/agent usage` ([M25](ASSUMPTIONS.md#observability-and-quality)); circuit breakers and provider fallback ([M16](ASSUMPTIONS.md#execution)); trace access control; "approve similar actions"; the setup form ([M2](ASSUMPTIONS.md#composition)); one command for all gates.
+- **Scope:** cost and latency reports, `/agent usage` ([M25](ASSUMPTIONS.md#observability-and-quality)); the setup form ([M2](ASSUMPTIONS.md#composition)); one command for all gates.
 
 ## MS10. Submission
 

@@ -35,7 +35,7 @@ Set up at [MS0](../MILESTONES.md#ms0-project-skeleton-and-fast-checks):
 ## Not designed
 
 - Where Phoenix keeps its data: its own SQLite volume or the platform's Postgres.
-- How trace access by reader ([M25](../ASSUMPTIONS.md#observability-and-quality), [M13](../ASSUMPTIONS.md#identity-and-policy)) maps onto Phoenix's users and projects.
+- How trace access by reader maps onto Phoenix's users and projects. Deferred: only platform admins open Phoenix in this build ([F31](../FUTURE_WORK.md#f31-trace-access-by-reader)).
 
 ## When to revisit
 

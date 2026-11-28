@@ -12,17 +12,16 @@ A platform for "agentic coworkers" that any team at Foo Corp can set up and use.
 
 ## What the platform will do
 
-- **Meet people where they work:** mention an agent or DM it in Mattermost, or ask a front-door bot that routes to the right team's agent. Agents can also start from Gitea and Redmine (assign a ticket, ask for a review) or on a schedule.
+- **Meet people where they work:** mention an agent or DM it in Mattermost. Agents can also run on a schedule, for example to chase stale PR reviews.
 - **Respect permissions:** an agent only sees and does what the person who asked could do themselves.
 - **Ask only when it matters:** reads and easy-to-undo actions just happen; risky or hard-to-undo ones ask for approval in the conversation.
 - **Show progress and leave a trail:** reactions and a progress message show what's happening, and every action is audited, traced and costed.
 - **Survive failures:** runs resume after a crash from their last saved step, without repeating writes that already finished.
-- **Hand off coding work:** an agent can pass a coding task to an external coding agent that opens a draft PR (a stub in this build).
 
 ```mermaid
 flowchart LR
     P[People in Mattermost] --> PL[Platform]
-    E[Gitea and Redmine events, schedules] --> PL
+    E[Schedules] --> PL
     PL -->|policy check, approval if needed| T[Tools: Gitea, Redmine, BookStack, Mattermost]
     PL --> J[(Postgres: run state and audit log)]
 ```
