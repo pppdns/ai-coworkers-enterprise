@@ -51,7 +51,7 @@ type = "layers"
 containers = ["foo_platform"]
 exhaustive = true
 layers = [
-    "cli : api : (triggers)",
+    "cli : api : bootstrap : (triggers)",
     "(runs)",
     "(agents)",
     "(tool_gateway) : (model_gateway) : (chat) : (rundata)",

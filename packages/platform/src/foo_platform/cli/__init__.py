@@ -1,0 +1,119 @@
+"""The ``foo-platform`` command: one image, one role per process (S1).
+
+Roles: ``api``, ``worker``, ``bootstrap`` (one-shot first-start setup), ``migrate``, and
+``trace-check``, which sends one span through the real pipeline to check tracing.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import logging
+import sys
+from pathlib import Path
+
+from foo_platform.settings import Settings, load_settings
+from foo_platform.telemetry import get_redactor, register_secrets, setup_logging, setup_tracing
+
+log = logging.getLogger("foo_platform")
+
+
+def _start(settings: Settings, role: str, *, tracing: bool) -> None:
+    """Logging first, then secrets into the redactor, then tracing: nothing unmasked leaks."""
+    setup_logging(settings.log_level)
+    if settings.redaction_key is not None:
+        get_redactor().set_key(settings.redaction_key.get_secret_value().encode())
+    register_secrets(settings.secret_values())
+    if tracing:
+        api_key = settings.phoenix_api_key.get_secret_value() if settings.phoenix_api_key else None
+        setup_tracing(
+            service_name=f"foo-platform-{role}",
+            project=settings.phoenix_project,
+            phoenix_url=settings.phoenix_url,
+            api_key=api_key,
+        )
+
+
+def _api(settings: Settings) -> None:
+    import uvicorn
+
+    from foo_platform.api import create_app
+
+    uvicorn.run(
+        create_app(settings),
+        host=settings.api_host,
+        port=settings.api_port,
+        log_config=None,  # keep our JSON handler
+        proxy_headers=False,
+    )
+
+
+def _migrate(settings: Settings, directory: Path | None) -> None:
+    from foo_platform.db import migrate
+    from foo_platform.db.migrations import MIGRATIONS_DIR
+
+    applied = asyncio.run(
+        migrate(settings.database_url.get_secret_value(), directory or MIGRATIONS_DIR)
+    )
+    log.info("migrations applied", extra={"applied": applied})
+
+
+def _bootstrap(settings: Settings) -> None:
+    from foo_platform import bootstrap
+
+    asyncio.run(bootstrap.run(settings))
+
+
+def _worker(settings: Settings) -> None:
+    from foo_platform.cli.worker import run_worker
+
+    asyncio.run(run_worker(settings))
+
+
+def _trace_check(settings: Settings, text: str) -> None:
+    from opentelemetry import trace
+
+    with trace.get_tracer("foo_platform.cli").start_as_current_span("trace-check") as span:
+        span.set_attribute("check.text", text)
+        trace_id = format(span.get_span_context().trace_id, "032x")
+    provider = trace.get_tracer_provider()
+    flush = getattr(provider, "force_flush", None)
+    if flush is not None:
+        flush()
+    log.info("trace-check span sent", extra={"trace_id_sent": trace_id})
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="foo-platform", description=__doc__)
+    sub = parser.add_subparsers(dest="role", required=True)
+    sub.add_parser("api", help="serve the HTTP API")
+    sub.add_parser("worker", help="run jobs (MS0: idle, with a heartbeat)")
+    sub.add_parser("bootstrap", help="first-start setup: migrations, Phoenix API key")
+    m = sub.add_parser("migrate", help="apply pending database migrations")
+    m.add_argument("--dir", type=Path, help="migrations folder (default: the package's)")
+    t = sub.add_parser("trace-check", help="send one span with the given text to Phoenix")
+    t.add_argument("text")
+    args = parser.parse_args(argv)
+
+    settings = load_settings()
+    _start(settings, args.role, tracing=args.role in ("api", "worker", "trace-check"))
+    try:
+        match args.role:
+            case "api":
+                _api(settings)
+            case "worker":
+                _worker(settings)
+            case "bootstrap":
+                _bootstrap(settings)
+            case "migrate":
+                _migrate(settings, args.dir)
+            case "trace-check":
+                _trace_check(settings, args.text)
+    except Exception:
+        log.exception("role failed", extra={"role": args.role})
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

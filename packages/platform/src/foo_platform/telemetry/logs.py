@@ -15,6 +15,7 @@ from foo_platform.telemetry.redaction import Redactor, get_redactor
 
 # Attributes every LogRecord has; anything else on a record came from `extra=`.
 _STANDARD = set(vars(logging.makeLogRecord({}))) | {"message", "asctime", "taskName"}
+_STANDARD.add("color_message")  # uvicorn adds an ANSI-coloured copy of msg
 
 
 class JsonFormatter(logging.Formatter):
