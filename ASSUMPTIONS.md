@@ -56,6 +56,12 @@ These are facts from the seed data. The assumptions below rely on them.
 - **D10. Agents can be started by events and by people.**
 - **D11. Risky tools run in a sandbox.** How strongly isolated is still open ([Q3](#q3-writing-and-running-code)).
 - **D12. API keys and credentials are kept separate** per team and per agent.
+- **D13. Highly sensitive values are masked in traces, logs and the audit log.**
+  - **Masked:** credentials and secrets (API keys, tokens, passwords, private keys, connection strings, session cookies, auth headers), plus payment card numbers, bank account numbers and government IDs.
+  - **Not masked:** emails, usernames, user IDs, prompts and model outputs. Debugging and evals need them.
+  - **Where:** redaction runs inside the process, in the tracing and logging pipeline, before anything is exported. It covers span attributes, events, tool arguments and tool results.
+  - **How values are found:** by known field names (`authorization`, `api_key`, `password`, …), by known secret formats, and by exact match against values held in the secrets store.
+  - **Replacement:** a typed marker (`[REDACTED:api_key]`) with a short hash, so the same value can still be traced across spans without being revealed.
 
 ---
 
@@ -150,11 +156,12 @@ These are facts from the seed data. The assumptions below rely on them.
 
 - **M22. Everything read from outside is untrusted:** tool output, retrieved documents and messages. Once a run has read untrusted content, risky actions need approval. The danger is one run that combines private data, untrusted input and a way to send data out.
 - **M23. Output is checked against its audience.** Content is never posted where the audience is wider than the audience of its source.
-- **M24. Secrets and personal data are redacted** on the way into the model and on the way out.
+- **M24. Secrets and personal data are redacted** on the way into the model and on the way out. This is a separate step from the trace redaction in [D13](#decided).
 
 ### Observability and quality
 
 - **M25. Tracing uses OpenTelemetry,** with its conventions for LLM calls. Cost and latency are broken down by team, agent and user. There are budget alerts and hard stops.
+  - **Access to traces is restricted.** Traces keep prompts and outputs ([D13](#decided)), so a trace can contain restricted content, such as a Payroll answer. A trace is visible only to the run's team and to platform admins, and every trace view is audit-logged.
 - **M26. The audit log is separate from tracing** and is never sampled.
 - **M27. Evals:**
   - Each agent has a test suite (fixed test cases, rule-based checks, an LLM grader).
