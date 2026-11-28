@@ -158,6 +158,10 @@ Commands are *not defined yet*. The plan is three tiers ([M36](docs/ASSUMPTIONS.
 
 - **Keep docs current in the same change** as the code or decision they describe. That includes [README.md](README.md) (status, what the platform does, install and usage), the docs map in this file, and the section labels, open design questions and milestone status in [ARCHITECTURE.md](docs/ARCHITECTURE.md) and [MILESTONES.md](docs/MILESTONES.md).
 - **Run `scripts/check-docs` after changing Markdown.** It checks every relative link, `#anchor` and Mermaid diagram in the tracked `.md` files, offline, in about a second. It needs uv and Node; pass file paths to check only those.
+- **Keep the project reproducible from scratch.** Deleting every Docker volume, or unzipping the repo fresh, and running the one-command start must bring back everything the build relies on ([D18](docs/ASSUMPTIONS.md#decided)).
+  - **Data a feature needs goes into the seeders,** never made by hand in a running system: the data evals, end-to-end tests and the demo rely on belongs in the scenario seed or the bootstrap ([D19](docs/ASSUMPTIONS.md#decided), [M41](docs/ASSUMPTIONS.md#delivery)). The provided `seed/` dumps aren't the place; ask before editing them.
+  - **Configuration is automated too:** accounts, tokens, webhooks, plugin and tool settings. Whatever you'd have to set up again after a reset goes into the bootstrap, or for coding-agent tooling into a script in `.agents/`. Make each step idempotent, so a rerun changes nothing.
+  - **Data people create while using the systems may be lost on a reset.** Nothing may depend on it.
 - **Build in milestone order** ([docs/MILESTONES.md](docs/MILESTONES.md)). Settle a milestone's design questions before starting it, not earlier. If a change would rework an earlier milestone, stop and ask.
 - **README.md is for humans.** Keep it a brief overview; put details in [docs/](docs/) or nested `AGENTS.md` files and link to them.
 - **Put details next to what they describe.** Each part of the platform gets its own `AGENTS.md`. Keep this file high level.

@@ -104,6 +104,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Everything a reviewer needs is in tracked files:** code, the default platform agents ([M41](#delivery)) and the seed data.
   - **State in the four systems is created on first start** by a bootstrap that only creates what's missing: the config repo and its reload webhook, bot accounts, tokens and the scenario seed ([M41](#delivery), [D19](#decided)).
   - **The zip is built from tracked files only,** so local tokens and other state stay out.
+  - **Nothing may depend on state made by hand.** Data that evals, tests and the demo need, and every tool setting, come from the seeders and the bootstrap. Data people add while using the systems may be lost on a reset ([AGENTS.md](../AGENTS.md#working-on-this-repo)).
 - **D19. Evals and demos run on a scenario seed layered on the provided seed.**
   - **Why:** the provided seed's threads often point at missing or contradicting data. Evals graded on them would test the seed, not the agent.
   - **The provided seed stays presentational.** Agents and demos can still read and use it; evals aren't built on its thread replies or links.
