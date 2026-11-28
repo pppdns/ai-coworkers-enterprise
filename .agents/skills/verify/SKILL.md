@@ -25,7 +25,7 @@ Check the load first (`uptime`) and run these one at a time.
 
 | Changed | Run |
 |---|---|
-| A migration or the runner (`db`) | `scripts/test-layer db` |
+| A migration or the runner (`db`) | `docker compose -p takehome build platform-api`, then `scripts/test-layer db`: it runs the built image, not your working tree |
 | Compose, the Dockerfile, `platform-init/`, the bootstrap, settings | `docker compose -p takehome up -d --wait --build platform-init phoenix platform-bootstrap platform-api platform-worker`, twice: the second run recreates nothing but the one-shots. Then the live checks in [packages/platform/AGENTS.md](../../../packages/platform/AGENTS.md#verify) |
 | Logging, tracing or redaction (`telemetry`) | `scripts/check telemetry`, then the "Redaction reaches Phoenix" live check |
 

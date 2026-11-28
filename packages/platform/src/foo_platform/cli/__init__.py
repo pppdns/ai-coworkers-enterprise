@@ -34,10 +34,24 @@ def _start(settings: Settings, role: str, *, tracing: bool) -> None:
         )
 
 
+class _SkipHealthChecks(logging.Filter):
+    """Drops uvicorn's access line for health checks, which Compose makes every 5 seconds."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__()
+        self._path = path
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args if isinstance(record.args, tuple) else ()
+        return not (len(args) > 2 and args[2] == self._path)
+
+
 def _api(settings: Settings) -> None:
     import uvicorn
 
-    from foo_platform.api import create_app
+    from foo_platform.api import HEALTH_PATH, create_app
+
+    logging.getLogger("uvicorn.access").addFilter(_SkipHealthChecks(HEALTH_PATH))
 
     uvicorn.run(
         create_app(settings),

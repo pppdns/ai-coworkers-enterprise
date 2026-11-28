@@ -57,7 +57,7 @@ curl "${PC[@]}" "$PHX/graphql" -d "$(jq -n --arg q "$PATCH" --arg p "$PHX_PW" '{
 # A password change ends the user's sessions, so sign in again.
 curl "${PC[@]}" "$PHX/auth/login" -d "{\"email\":\"$PHX_EMAIL\",\"password\":\"$PHX_PW\"}" >/dev/null
 PHOENIX_MCP_API_KEY=$(curl "${PC[@]}" "$PHX/v1/user/api_keys" -d "{\"data\":{\"name\":\"$NAME\"}}" | jq -r .data.key)
-curl "${PC[@]}" -X POST "$PHX/auth/logout" >/dev/null 2>&1 || true
+curl "${PC[@]}" "$PHX/auth/logout" >/dev/null 2>&1 || true   # GET: Phoenix's logout refuses POST
 
 # --- Gitea: read-only scopes; the MCP server also runs with GITEA_READONLY.
 GA=(-sf -u "foo-admin:$PASS")

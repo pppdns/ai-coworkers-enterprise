@@ -43,6 +43,8 @@ A pass prints `all checks passed`. A failure prints the failing step's output an
 scripts/test-layer db          # migrations on a throwaway database: apply, rerun (nothing), edited file refused
 ```
 
+It runs the app image, so after changing `db/` or a migration, rebuild first: `docker compose -p takehome build platform-api`.
+
 **Live checks** (the running `takehome` stack). Start or update it with `docker compose -p takehome up -d --wait`; add `--build` after a code change. Then:
 
 | Check | Command | Pass |

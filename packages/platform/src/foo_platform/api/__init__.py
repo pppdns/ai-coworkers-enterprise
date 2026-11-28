@@ -11,6 +11,8 @@ from fastapi.responses import JSONResponse
 from foo_platform.db import create_pool, ping
 from foo_platform.settings import Settings
 
+HEALTH_PATH = "/healthz"
+
 
 def create_app(settings: Settings) -> FastAPI:
     pool = create_pool(settings.database_url.get_secret_value())
@@ -23,9 +25,17 @@ def create_app(settings: Settings) -> FastAPI:
         finally:
             await pool.close()
 
-    app = FastAPI(title="Foo agent platform", lifespan=lifespan, docs_url=None, redoc_url=None)
+    app = FastAPI(
+        title="Foo agent platform",
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        # FastAPI traces every request into the global tracer provider. Health checks run every
+        # few seconds and would bury real traces in Phoenix.
+        telemetry={"exclude": lambda scope: scope.get("path") == HEALTH_PATH},
+    )
 
-    @app.get("/healthz")
+    @app.get(HEALTH_PATH)
     async def healthz() -> JSONResponse:
         db_ok = await ping(pool)
         return JSONResponse(
@@ -36,4 +46,4 @@ def create_app(settings: Settings) -> FastAPI:
     return app
 
 
-__all__ = ["create_app"]
+__all__ = ["HEALTH_PATH", "create_app"]

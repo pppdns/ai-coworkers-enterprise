@@ -16,6 +16,7 @@ import httpx
 
 from foo_platform.db import migrate
 from foo_platform.settings import Settings
+from foo_platform.telemetry import register_secrets
 
 log = logging.getLogger(__name__)
 
@@ -81,7 +82,9 @@ def ensure_phoenix_key(settings: Settings) -> None:
         )
         if resp.status_code != 201:
             raise BootstrapError(f"Phoenix refused to create the API key: {resp.status_code}")
-        _write_secret(key_file, resp.json()["data"]["key"])
+        key = resp.json()["data"]["key"]
+        register_secrets([(key, "api_key")])  # masked if anything ever logs it
+        _write_secret(key_file, key)
         log.info("created the Phoenix API key")
 
 
