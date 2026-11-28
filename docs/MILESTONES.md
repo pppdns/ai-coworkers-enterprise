@@ -64,7 +64,7 @@ flowchart LR
 
 - **Goal:** runs that survive crashes and waits, built and tested entirely with fakes.
 - **Scope:** events table with a duplicate check; job queue with a cap on runs in parallel ([M18](ASSUMPTIONS.md#execution)); team and requester columns on run data ([M13](ASSUMPTIONS.md#identity-and-policy)); Pydantic AI's agent loop with the scripted fake model and fake tools behind the gateways ([M32](ASSUMPTIONS.md#delivery)); run state saved at each step, with resume after a crash ([M14](ASSUMPTIONS.md#execution)); pausing for an event and resuming; the audit log ([S3](ASSUMPTIONS.md#simplifications)); run limits ([M17](ASSUMPTIONS.md#execution)); a minimal spec loaded from `config-repo/` and compiled for the loop ([M41](ASSUMPTIONS.md#delivery)).
-- **Done when:** crash-and-resume tests pass ([M38](ASSUMPTIONS.md#verification)); a paused run resumes in a new process; duplicate events are dropped; a run stops at its limits.
+- **Done when:** crash-and-resume tests pass ([M38](ASSUMPTIONS.md#verification)); a run paused for an approval, or for a tool's late result ([D23](ASSUMPTIONS.md#decided)), resumes in a new process; duplicate events are dropped; a run stops at its limits.
 - **Decide first:** nothing open. Answered on 2026-11-28: the tables and how state is saved ([M14](ASSUMPTIONS.md#execution), [tables](ARCHITECTURE.md#data-and-storage)), the event format ([M19](ASSUMPTIONS.md#triggers), [fields](ARCHITECTURE.md#events)) and the minimal spec schema ([M2](ASSUMPTIONS.md#composition)).
 
 ## MS2. Policy, identity and the tool gateway

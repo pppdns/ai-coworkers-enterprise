@@ -121,6 +121,21 @@ These are facts from the seed data. The assumptions below rely on them.
   - *Alternatives:* Pydantic AI Gateway, which fits Pydantic AI best but logs only to Logfire, and we chose Phoenix ([M25](#observability-and-quality)); calling the provider directly by default; LiteLLM, ruled out after its supply-chain compromises. Details: [research](research/model-gateway/README.md).
 - **D21. The platform may change the environment** (answered 2026-11-28; was L4, for open question Q4). It may add services to `docker-compose.yml`, such as the app and Arize Phoenix ([M30](#delivery)), install Mattermost plugins, and create bot accounts and tokens with the admin logins ([M41](#delivery)).
   - **Still ruled out by design, not by permission:** Mattermost's Agents plugin ([D15](#decided)).
+- **D22. Foo's internal data may be sent to hosted LLM APIs** (answered 2026-11-28; was L2, for open question Q2). Model calls go to a hosted provider through [D20](#decided).
+  - **Still assumed:** the reviewer supplies their own key, a Vercel key or an Anthropic key through the per-machine switch.
+  - **Still open:** which models platform agents use ([AQ9](ARCHITECTURE.md#open-design-questions), MS3).
+  - Self-hosted models stay deferred ([F17](FUTURE_WORK.md#f17-self-hosted-models)).
+- **D23. Platform agents don't write or run code in this build** (answered 2026-11-28; was L3, for open question Q3). That includes small edits through PRs. Coding work is left to people.
+  - **Later, the platform still won't run code itself** ([D14](#decided)). Coding work goes to an external coding agent through MCP ([D16](#decided)), such as Claude Code's cloud agents, which gets the prompt and the context as text ([F21](FUTURE_WORK.md#f21-coding-agent-backends)).
+  - **The build keeps that way open:**
+    - Tools are only MCP servers ([M4](#composition)), so the handoff is one more server.
+    - A run can wait for a tool's late result the same way it waits for an approval ([M14](#execution)).
+    - The `external` risk class exists ([M10](#identity-and-policy)).
+- **D24. No time limit and no deadline** (answered 2026-11-28; was L5, for open question Q5). "A full working day" isn't a limit. The AI-assistance transcripts aren't part of the submission, which is a zip of the repo ([D18](#decided)). What gets built is still set by [M33](#delivery).
+- **D25. Platform agents serve the members of restricted channels, within [D4](#decided); there's no company-wide deny** (answered 2026-11-28; open question Q9). Foo's draft [Acceptable Use of AI Tools](http://localhost:6875/books/company-policies/page/acceptable-use-of-ai-tools-draft) policy would keep AI tools out of payroll, HR cases, security and exec. The answer was to build that deny only if it's easy, and it isn't ([F39](FUTURE_WORK.md#f39-company-wide-deny-on-restricted-sources)).
+  - **What still protects restricted content:** every tool call runs with the requester's own permissions ([D4](#decided), [S4](#simplifications)), an answer never goes where the audience is wider than its source ([M23](#guardrails)), an agent only listens in channels it was added to ([H3](#high-confidence)), and the permission canaries test for leaks ([M38](#verification)).
+  - *Trade-off:* this departs from the draft policy, which isn't approved. Restricted content that a requester can read can reach the hosted model ([D22](#decided)).
+- **D26. This build deletes no run data** (answered 2026-11-28; open question Q10). Foo's [Data Retention Policy](http://localhost:6875/books/company-policies/page/data-retention-policy) keeps chat for 2 years and applies to automated systems too. Run state, the audit log and traces all hold chat text and keep it. The answer was to build retention only if it's really simple; it's a demo, and it isn't ([F36](FUTURE_WORK.md#f36-retention-of-run-data)).
 
 ---
 
@@ -208,7 +223,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Across layers, every layer must answer and the strictest answer wins:** deny, then ask, then allow. A team or an agent can narrow what the company allows, never widen it.
   - **Each layer is one file:** `company/policy.yaml`, `teams/<team>/policy.yaml`, and the agent's spec, whose `tools` list is its layer: allow for a listed tool, deny for any other ([M2](#composition)). The company file ends with the risk-class defaults of [M10](#identity-and-policy). A team with no policy file has no tools, which is how grants work ([M7](#composition)).
   - **Every decision is audit-logged with the layer and the rule that made it** ([S3](#simplifications)).
-  - **Not in v1:** matching on a tool's arguments, such as a project, a book or a channel. The company-wide deny on restricted sources ([Q9](#q9-agents-in-restricted-channels)) needs it, so MS4 adds it. Also no condition for "this run has read untrusted content" ([M22](#guardrails)): the two risky classes ask by default anyway, and MS4 decides whether the rule needs more.
+  - **Not in v1:** matching on a tool's arguments, such as a project, a book or a channel. The company-wide deny on restricted sources needs it and is deferred ([F39](FUTURE_WORK.md#f39-company-wide-deny-on-restricted-sources)); the first use case that needs it adds it. Also no condition for "this run has read untrusted content" ([M22](#guardrails)): the two risky classes ask by default anyway, and MS4 decides whether the rule needs more.
   - *Alternatives:* one merged rule list for all layers, where a team rule could widen a company rule; strictest-wins inside a layer too, which leaves no way to loosen a default for one tool.
 - **M10. Approval is for actions that are risky, hard to undo, or unclear.** Each tool has a risk class: read, easy-to-undo write, hard-to-undo write, or external. The class decides whether the tool asks first, and policy can override it.
   - **Run without asking:** reads, and writes that are easy to undo, such as creating a ticket, adding a comment or label, or opening a draft PR (agents never merge). The agent reports what it did, with a link.
@@ -237,6 +252,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **M14. Runs survive crashes and long waits by saving their state in Postgres** ([S2](#simplifications), [S3](#simplifications)). The agent loop is Pydantic AI's ([M32](#delivery)).
   - **Saved state:** the run's conversation, meaning its messages, model responses, tool results and any pending approvals. It's saved after every settled step and at every pause.
   - **After a crash,** the job is claimed again and the run continues from its last saved state. Saved model responses and tool results are reused. The step that was in flight runs again, and a write that already finished isn't made a second time ([M15](#execution)).
+  - **One wait for approvals and for late tool results.** A tool can also end its call without a result and deliver it later, the way the coding handoff will ([D23](#decided)). The run waits and resumes the same way, and MS1 tests both.
   - **A wait ends the run in memory.** For an approval, the run saves its state and stops. The answer starts it again from that state, days later or after a deploy, so no worker is held while it waits.
   - **Not exact replay.** A run isn't rebuilt step by step from a journal, so a repeated step can make the model decide differently. *Why accepted:* most runs are short, and long work is left to people. *Alternative:* a durable engine, added as a Pydantic AI capability on Postgres or Temporal ([F1](FUTURE_WORK.md#f1-temporal-for-durable-execution)).
   - **How state is saved** (decided 2026-11-28; answers [AQ3](ARCHITECTURE.md#open-design-questions); tables in [ARCHITECTURE.md](ARCHITECTURE.md#data-and-storage)). One of the platform's own capabilities ([M32](#delivery)) writes the run's messages to its `runs` row after every step of the loop, as the JSON Pydantic AI produces. It's our own code so that the row carries the team and the requester ([M13](#identity-and-policy)).
@@ -503,9 +519,6 @@ These are cheap to build and are what reviewers will test.
 ## Low confidence (each tied to an open question)
 
 - **L1. The evaluation values design and judgment as much as working code,** so a thin slice with documented extensions is acceptable. See [Q1](#q1-what-is-being-evaluated).
-- **L2. Sending Foo's internal data to a hosted LLM API is acceptable,** and the reviewer supplies their own key. See [Q2](#q2-llm-provider-and-data-policy).
-- **L3. In this build, agents change code only by opening PRs through the Gitea API,** for small edits such as docs or config. Larger work is left to people; the coding-agent handoff is deferred ([D16](#decided), [F21](FUTURE_WORK.md#f21-coding-agent-backends)). See [Q3](#q3-writing-and-running-code).
-- **L5. "A full working day" is a guideline,** and running slightly over is fine if documented. See [Q5](#q5-logistics).
 
 ---
 
@@ -520,46 +533,18 @@ What weighs most: architecture and trade-offs, a working end-to-end slice, or co
 - **Why it matters:** the platform described above is far bigger than one day. The answer decides how the time splits between building and documenting.
 - **Default:** [L1](#low-confidence-each-tied-to-an-open-question), [M33](#delivery).
 
-### Q2. LLM provider and data policy
-
-Can Foo's internal data be sent to an external LLM API, or must it stay on-premises? Is there a preferred provider? Who provides the API key or budget?
-
-- **Why it matters:** the answer decides between a hosted API and self-hosted models ([F17](FUTURE_WORK.md#f17-self-hosted-models)), and how a reviewer runs the submission.
-- **Default:** [L2](#low-confidence-each-tied-to-an-open-question). A hosted API through Vercel AI Gateway ([D20](#decided)), configured with the reviewer's key: a Vercel key, or an Anthropic key through the per-machine switch.
-
-### Q3. Writing and running code
-
-Should agents be able to change code by opening PRs? Is running code (tests, a shell in a cloned repo) expected in this exercise?
-
-- **Why it matters:** code changes through PRs need almost no new infrastructure. Running code needs a full sandbox. It's out of this build ([D14](#decided)), so a "yes" would be a significant change of scope. The coding-agent handoff ([D16](#decided)) limits that change: a "yes" means building [F21](FUTURE_WORK.md#f21-coding-agent-backends): D16's interface plus a real backend, not a change to the platform core.
-- **Default:** [L3](#low-confidence-each-tied-to-an-open-question), [D14](#decided), [D16](#decided).
-
-### Q5. Logistics
-
-- Is "a full working day" a guideline or a hard limit?
-- What's the deadline?
-- How should I submit (Git repo, zip, PR)? *Answered:* a zip of the repo ([D18](#decided)).
-- Should I include my AI-assistance transcripts?
-- **Default:** [L5](#low-confidence-each-tied-to-an-open-question).
-
-### Q9. Agents in restricted channels
-
-Foo's draft [Acceptable Use of AI Tools](http://localhost:6875/books/company-policies/page/acceptable-use-of-ai-tools-draft) policy (not approved, no owner) says AI tools must not process the restricted channels: payroll, HR cases, security and exec. Should platform agents stay out of them entirely, or serve the members of those channels as [D4](#decided) allows?
-
-- **Why it matters:** staying out is stricter than D4. It means a company-level deny on the 17 private channels and the other restricted sources (private Redmine projects, the "People Ops – Confidential" book), and it changes which permission evals exist ([USE_CASES.md UC8](USE_CASES.md#uc8-keep-restricted-content-restricted)).
-- **Default:** follow the draft policy. The company policy layer ([M9](#identity-and-policy)) denies agents in those channels and on those sources, and members still use agents elsewhere for non-restricted work. The permission canaries ([M38](#verification)) test that nothing leaks either way.
-
-### Q10. Retention of chat data copied into the platform
-
-Foo's [Data Retention Policy](http://localhost:6875/books/company-policies/page/data-retention-policy) keeps chat for 2 years and says automated systems follow the same retention as the data they process. Run state ([M14](#execution)), the audit log with its tool arguments and results ([S3](#simplifications)) and traces all hold chat text, while the audit log's retention is set by audit requirements ([M26](#observability-and-quality)). How long may the platform keep that text, and does audit need longer?
-
-- **Why it matters:** the answer sets the retention rules for each of these stores, and whether audit needs a separate store sooner ([F2](FUTURE_WORK.md#f2-tamper-evident-audit-store)).
-- **Default:** run state and traces are deleted after 2 years. Audit log entries older than 2 years keep their metadata (who, on whose behalf, which tool, the policy decision and approval) and drop message and tool-result text. This default isn't built: this build deletes nothing ([F36](FUTURE_WORK.md#f36-retention-of-run-data)).
-
 ### Optional: ask only if the email has room
 
 - **Q6. Stakeholder role.** Can I treat you as Foo's product owner for follow-up questions?
 - **Q7. Coworker or assistant.** Should agents be persistent coworkers (assignable to work, with memory and long-running tasks) or assistants you call on demand? *Default:* coworkers ([H2](#high-confidence), [H3](#high-confidence), [M14](#execution)).
 - **Q8. Team-owned or company-wide agents.** Should agents belong to one team, serve the whole company (an IT helpdesk agent, for example), or both? *Default:* team-owned first ([H4](#high-confidence)). Company-wide agents are deferred ([F14](FUTURE_WORK.md#f14-company-wide-agents)).
 
-Whether to build the platform or extend Mattermost's Agents plugin is no longer an open question. It's decided in [D15](#decided). Q4, whether I may change the environment, is answered in [D21](#decided).
+### Answered
+
+- Whether to build the platform or extend Mattermost's Agents plugin: [D15](#decided).
+- **Q2,** LLM provider and data policy: hosted LLM APIs are allowed ([D22](#decided)).
+- **Q3,** writing and running code: not in this build; later through an external coding agent ([D23](#decided)).
+- **Q4,** whether I may change the environment: yes ([D21](#decided)).
+- **Q5,** logistics: no time limit, no deadline, no transcripts ([D24](#decided)).
+- **Q9,** agents in restricted channels: they serve the channels' members, with no company-wide deny ([D25](#decided)).
+- **Q10,** retention of chat data copied into the platform: nothing is deleted in this build ([D26](#decided)).

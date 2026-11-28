@@ -161,7 +161,7 @@ rules:
 ```
 
 - With these two files and an agent whose `tools` list names `redmine.close_issue` (`hard_write`): a team member's call gets *ask*, because the agent and the team say allow, the company says ask, and the strictest wins. The same call from someone outside the team gets *deny*, because no team rule matches. A tool that isn't in the agent's `tools` list is denied whatever the other layers say.
-- **Not designed:** matching on a tool's arguments, for the company-wide deny on restricted sources ([Q9](ASSUMPTIONS.md#q9-agents-in-restricted-channels), MS4).
+- **Not designed:** matching on a tool's arguments. The company-wide deny on restricted sources, which needs it, is deferred ([D25](ASSUMPTIONS.md#decided), [F39](FUTURE_WORK.md#f39-company-wide-deny-on-restricted-sources)).
 
 ## Events
 
@@ -317,7 +317,7 @@ Decide each one by the milestone that needs it, record the answer in [ASSUMPTION
 
 | ID | Question | Needed by |
 |---|---|---|
-| AQ9 | LLM provider and models ([Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy)). The hosted gateway is answered: Vercel AI Gateway, with a per-machine switch to Anthropic ([D20](ASSUMPTIONS.md#decided)) | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
+| AQ9 | Which models platform agents use. Hosted LLM APIs are allowed ([D22](ASSUMPTIONS.md#decided)), and the hosted gateway is answered: Vercel AI Gateway, with a per-machine switch to Anthropic ([D20](ASSUMPTIONS.md#decided)) | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
 | AQ10 | Which bot accounts and tokens the bootstrap creates for Mattermost intake. The one credential MS2 needs is decided ([M12](ASSUMPTIONS.md#identity-and-policy)), and tokens reach the secrets store through the bootstrap ([M41](ASSUMPTIONS.md#delivery)) | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
 | AQ11 | Chat adapter or Mattermost MCP server: which posts replies, reactions and approvals | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
 | AQ12 | Config repo layout. The defaults live in `config-repo/` ([M41](ASSUMPTIONS.md#delivery)) | [MS5](MILESTONES.md#ms5-configuration-as-code) |

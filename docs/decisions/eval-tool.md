@@ -15,7 +15,7 @@
 
 - **Same code path as production.** Evals run in process on the real pipeline, with the scripted fake model ([M37](../ASSUMPTIONS.md#verification)) or a real one. No provider wrapper or second process.
 - **The tool-call checks need no model.** `ToolCorrectness`, `TrajectoryMatch`, `ArgumentCorrectness` and `MaxToolCalls` read the run's OpenTelemetry spans in memory. They worked with the plain OpenTelemetry SDK, without the Logfire SDK or an account (tested).
-- **The LLM grader is a Pydantic AI model,** so its calls can go through the model gateway ([M28](../ASSUMPTIONS.md#observability-and-quality)) and follow the same provider and data policy ([Q2](../ASSUMPTIONS.md#q2-llm-provider-and-data-policy)).
+- **The LLM grader is a Pydantic AI model,** so its calls can go through the model gateway ([M28](../ASSUMPTIONS.md#observability-and-quality)) and follow the same provider and data policy ([D22](../ASSUMPTIONS.md#decided)).
 - **The same checks can grade live runs later.** The `OnlineEvaluation` capability attaches them to agent runs with a sample rate ([F18](../FUTURE_WORK.md#f18-online-evals)).
 - **Fast:** in the test below, a one-case run took about 1.4 s, including startup, against about 6 s for Promptfoo.
 - **One upgrade path.** pydantic-evals is released with Pydantic AI and pins the same version, so both move in one bump.

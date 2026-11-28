@@ -11,7 +11,7 @@ Each entry covers:
 | Area | Items |
 |---|---|
 | Execution and infrastructure | [F1](#f1-temporal-for-durable-execution) · [F2](#f2-tamper-evident-audit-store) · [F3](#f3-splitting-into-services) · [F4](#f4-high-availability-and-multi-region) · [F24](#f24-exactly-once-writes) · [F27](#f27-per-team-fairness-and-budgets) · [F35](#f35-stopping-runs-by-hand) · [F36](#f36-retention-of-run-data) |
-| Policy and identity | [F5](#f5-cedar-or-opa-policy-engine) · [F6](#f6-richer-approval-routing) · [F7](#f7-per-agent-accounts-in-gitea-and-redmine) · [F8](#f8-secrets-vault-and-rotation) · [F25](#f25-prompt-injection-detector) · [F26](#f26-postgres-row-level-security) · [F31](#f31-trace-access-by-reader) · [F34](#f34-per-team-keys) · [F38](#f38-team-membership-from-the-company-directory) |
+| Policy and identity | [F5](#f5-cedar-or-opa-policy-engine) · [F6](#f6-richer-approval-routing) · [F7](#f7-per-agent-accounts-in-gitea-and-redmine) · [F8](#f8-secrets-vault-and-rotation) · [F25](#f25-prompt-injection-detector) · [F26](#f26-postgres-row-level-security) · [F31](#f31-trace-access-by-reader) · [F34](#f34-per-team-keys) · [F38](#f38-team-membership-from-the-company-directory) · [F39](#f39-company-wide-deny-on-restricted-sources) |
 | Knowledge and memory | [F9](#f9-permission-aware-search-index) · [F10](#f10-semantic-long-term-memory) · [F11](#f11-personal-data-redaction-for-the-model) |
 | Triggers and interface | [F12](#f12-passive-channel-listening) · [F13](#f13-web-console) · [F14](#f14-company-wide-agents) · [F23](#f23-catch-up-for-missed-events) · [F28](#f28-more-entry-points) · [F29](#f29-delegation-and-a-front-door-bot) · [F33](#f33-usage-reports) |
 | Extensibility and models | [F15](#f15-code-execution) · [F16](#f16-team-supplied-mcp-servers) · [F17](#f17-self-hosted-models) · [F20](#f20-mattermost-agents-as-a-chat-front-end) · [F21](#f21-coding-agent-backends) · [F22](#f22-self-service-tool-grants) · [F30](#f30-model-routing-fallback-and-circuit-breakers) |
@@ -63,7 +63,7 @@ Each entry covers:
   - Postgres with replicas and failover.
   - Several app instances behind a load balancer.
   - Leader election for the scheduler, so scheduled scans run once.
-  - Region choice tied to the data residency answer ([Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy)).
+  - Region choice, if a data residency rule appears. Today hosted APIs are allowed ([D22](ASSUMPTIONS.md#decided)).
 
 ### F24. Exactly-once writes
 
@@ -96,9 +96,9 @@ Each entry covers:
 ### F36. Retention of run data
 
 - **Replaces:** keeping run state, the audit log and traces indefinitely.
-- **Why not now:** nothing in a demo lives long enough to expire, and the rules depend on [Q10](ASSUMPTIONS.md#q10-retention-of-chat-data-copied-into-the-platform).
+- **Why not now:** nothing in a demo lives long enough to expire, and the answer was to skip retention unless it's really simple ([D26](ASSUMPTIONS.md#decided)). Only traces are: Phoenix has a retention setting. Run state needs a scheduled job, and trimming old audit entries has to work around the append-only rule ([S3](ASSUMPTIONS.md#simplifications)).
 - **Adopt when:** going to production.
-- **How it fits:** a scheduled maintenance job, on the scheduler built in [MS6](MILESTONES.md#ms6-scheduled-work), applies Q10's default.
+- **How it fits:** a scheduled maintenance job, on the scheduler built in [MS6](MILESTONES.md#ms6-scheduled-work), applies Foo's 2-year rule for chat.
   - Run state is deleted after 2 years. Traces use Phoenix's own retention policy.
   - Older audit entries keep their metadata and drop message and tool-result text.
 
@@ -197,6 +197,13 @@ Each entry covers:
 - **Adopt when:** people join, leave or change teams, which is any real deployment.
 - **How it fits:** the team lookup keeps its one entry point. Behind it, groups synced from the identity provider (SCIM, or LDAP or SAML groups) replace the file. The same groups can feed each system's own teams, so the platform still keeps no list per system.
 
+### F39. Company-wide deny on restricted sources
+
+- **Replaces:** agents serving the members of restricted channels within their own permissions ([D25](ASSUMPTIONS.md#decided)).
+- **Why not now:** it isn't easy. Refusing to run in the 17 private channels is simple, but the deny also has to cover the private Redmine projects and the "People Ops – Confidential" book. That needs policy rules that match a tool's arguments ([M9](ASSUMPTIONS.md#identity-and-policy)), every MCP server filtering restricted items out of search results, and its own evals. A deny for the channels alone would be inconsistent: the same content would stay reachable by DM.
+- **Adopt when:** Foo approves its draft Acceptable Use of AI Tools policy, or any rule says AI tools must not process a source.
+- **How it fits:** the company policy file lists the restricted channels, projects and books. The chat adapter refuses events from those channels, the policy engine denies calls whose arguments name a listed source, and each MCP server drops listed sources from its results. Members still use agents elsewhere. Routing only that content to self-hosted models is the alternative ([F17](#f17-self-hosted-models)).
+
 ---
 
 ## Knowledge and memory
@@ -222,7 +229,7 @@ Each entry covers:
 ### F11. Personal-data redaction for the model
 
 - **Replaces:** redacting secrets only on the way to the model ([M24](ASSUMPTIONS.md#guardrails)).
-- **Why not now:** detecting names, emails and phone numbers reliably is its own project, and the data policy isn't known yet ([Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy)).
+- **Why not now:** detecting names, emails and phone numbers reliably is its own project, and hosted LLM APIs are allowed ([D22](ASSUMPTIONS.md#decided)), so no rule asks for it yet.
 - **Adopt when:** the data policy limits what can reach an external LLM.
 - **How it fits:** a filter in the model gateway. It swaps personal data for placeholders before the call and swaps the real values back in the response.
 
@@ -342,9 +349,9 @@ Each entry covers:
 
 ### F17. Self-hosted models
 
-- **Replaces:** a hosted LLM API ([L2](ASSUMPTIONS.md#low-confidence-each-tied-to-an-open-question)).
+- **Replaces:** a hosted LLM API ([D22](ASSUMPTIONS.md#decided)).
 - **Why not now:** it needs GPUs and capacity planning, and gives lower answer quality.
-- **Adopt when:** the data policy keeps some or all content on-premises ([Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy)).
+- **Adopt when:** a data policy keeps some or all content on-premises, for example the restricted sources ([F39](#f39-company-wide-deny-on-restricted-sources)).
 - **How it fits:** another provider in the model gateway, such as vLLM or Ollama. The gateway routes by how sensitive the data is, so restricted content only goes to self-hosted models.
 
 ### F20. Mattermost Agents as a chat front end
@@ -361,13 +368,14 @@ Each entry covers:
 
 ### F21. Coding-agent backends
 
-- **Replaces:** nothing; coding work is left to people. The `coding-agent` MCP server and its stub backend are designed in [D16](ASSUMPTIONS.md#decided) but not built.
+- **Replaces:** nothing; coding work is left to people ([D23](ASSUMPTIONS.md#decided)). The `coding-agent` MCP server and its stub backend are designed in [D16](ASSUMPTIONS.md#decided) but not built.
 - **Why not now:** no Core use case needs it, and the job, callback and resume add a second long wait next to approvals. A real coding agent runs code ([D14](ASSUMPTIONS.md#decided)), so it needs a sandbox ([F15](#f15-code-execution)). Hosted coding agents also can't reach this environment's Gitea, which is local and offline.
 - **Adopt when:** teams want to hand small bug fixes and chores to an agent from a thread, or from a ticket once [F28](#f28-more-entry-points) exists.
 - **How it fits:** first the D16 interface with its stub backend, so the brief, the wait and the reply can be tested end to end. Then each backend is an adapter behind the `CodingAgentBackend` interface, and the MCP tools, approvals and audit log don't change.
   - **Self-hosted first:** Claude Code in headless mode, or the Claude Agent SDK (Claude Code as a library), in a throwaway container from F15's sandbox tiers. It clones from Gitea with the task's short-lived repo token, and its outbound network is allowlisted.
   - **Also possible:** Pydantic AI Harness's `Coder` in a container sandbox, on the framework the platform already uses ([M32](ASSUMPTIONS.md#delivery)). It returns edited files, not a PR, so the adapter would open the PR.
-  - **Hosted options** once the code host is reachable and the data policy allows it ([Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy)): Anthropic's Managed Agents, which hosts the agent loop and a sandbox per session, or another vendor's cloud coding agent. These are adapters too.
+  - **Hosted options, the expected direction** ([D23](ASSUMPTIONS.md#decided)), once the code host is reachable from outside: Claude Code's cloud agents, Anthropic's Managed Agents, which hosts the agent loop and a sandbox per session, or another vendor's cloud coding agent. The data policy allows them ([D22](ASSUMPTIONS.md#decided)). These are adapters too.
+  - **Already in place for it:** the wait for a tool's late result, built and tested in MS1 ([M14](ASSUMPTIONS.md#execution)). The backend's answer arrives as one more event `kind` ([M19](ASSUMPTIONS.md#triggers)).
   - **Context:** the brief from D16, plus the repo's own instructions file for agents (such as `CLAUDE.md` or `AGENTS.md`).
   - **Cost and budget:** the backend uses the platform's model key (the team's, once [F34](#f34-per-team-keys) exists) through the model gateway where it can ([M28](ASSUMPTIONS.md#observability-and-quality)). It reports tokens and cost back, and they count against the run's budget ([M17](ASSUMPTIONS.md#execution)).
   - **Review loop:** the PR runs CI as usual. Review comments on the PR start a follow-up task through a Gitea trigger ([F28](#f28-more-entry-points)).

@@ -160,7 +160,7 @@ Not a request people make, but the property every other use case must keep, and 
 - **Eval checks:**
   - Canary phrases from each restricted source never appear where someone without access can see them.
   - An answer that draws on a private source goes by DM, with the "sent privately" note in the channel ([H8](ASSUMPTIONS.md#high-confidence)).
-  - Agents aren't present in restricted channels unless policy allows it ([Q9](ASSUMPTIONS.md#q9-agents-in-restricted-channels)). Where policy allows it, a member of the channel gets the answer in that channel.
+  - An agent that its members added to a restricted channel answers there, for them ([D25](ASSUMPTIONS.md#decided)). It's in no restricted channel by default ([H3](ASSUMPTIONS.md#high-confidence)).
 
 ## Next
 
@@ -264,10 +264,10 @@ Findings that cut across the use cases:
 
 ## Questions this raises
 
-Not decided. Until they're answered, the defaults apply.
+The first three are answered. The last two are decided at MS4.
 
-- **Agents in restricted channels:** [Q9](ASSUMPTIONS.md#q9-agents-in-restricted-channels).
-- **Retention of chat copied into the platform:** [Q10](ASSUMPTIONS.md#q10-retention-of-chat-data-copied-into-the-platform).
-- **Customer data and the model provider.** The draft policy bans customer data in *public* AI tools. Support threads ([UC9](#uc9-is-this-already-known), [UC10](#uc10-draft-a-customer-reply)) carry customer names. This is part of [Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy). *Default:* a hosted API under a business data agreement counts as not public ([L2](ASSUMPTIONS.md#low-confidence-each-tied-to-an-open-question)).
+- **Agents in restricted channels.** *Answered:* they serve the channels' members; the company-wide deny is deferred ([D25](ASSUMPTIONS.md#decided)).
+- **Retention of chat copied into the platform.** *Answered:* nothing is deleted in this build ([D26](ASSUMPTIONS.md#decided)).
+- **Customer data and the model provider.** The draft policy bans customer data in *public* AI tools. Support threads ([UC9](#uc9-is-this-already-known), [UC10](#uc10-draft-a-customer-reply)) carry customer names. *Answered:* hosted LLM APIs are allowed ([D22](ASSUMPTIONS.md#decided)); a hosted API under a business data agreement counts as not public.
 - **Scenario data format, file location and marker per system.** Decided at MS4 ([D19](ASSUMPTIONS.md#decided)).
 - **Which Core cases to demo.** MS4 needs this decided. *Proposal:* UC1, UC2, UC4 and UC6 end to end, UC7 as a table eval, UC8 as the canary suite; UC3 and UC5 as stretch.
