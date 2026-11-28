@@ -1,0 +1,4 @@
+# Local dev tokens written by dev/tokens.sh
+.env
+dev/.env
+dev/.attachments/

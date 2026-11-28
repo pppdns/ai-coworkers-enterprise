@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "ask": [
+      "mcp__mattermost__post_message",
+      "mcp__mattermost__update_message",
+      "mcp__mattermost__delete_message",
+      "mcp__mattermost__upload_file",
+      "mcp__mattermost__add_reaction",
+      "mcp__mattermost__remove_reaction",
+      "mcp__mattermost__pin_message",
+      "mcp__mattermost__unpin_message",
+      "mcp__mattermost__create_channel",
+      "mcp__mattermost__create_direct_channel",
+      "mcp__mattermost__add_user_to_channel",
+      "mcp__mattermost__join_channel",
+      "mcp__mattermost__leave_channel",
+      "mcp__mattermost__mark_channel_viewed",
+      "mcp__mattermost__create_bookmark",
+      "mcp__mattermost__update_bookmark",
+      "mcp__mattermost__update_bookmark_sort_order",
+      "mcp__mattermost__delete_bookmark"
+    ]
+  }
+}

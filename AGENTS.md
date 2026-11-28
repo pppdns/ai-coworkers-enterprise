@@ -38,7 +38,7 @@ Read a doc when the task needs it, not up front.
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | *Draft.* Platform design with diagrams; each section marked Decided, Outline or Not designed. IDs: `AQ` (open design questions). |
 | [docs/MILESTONES.md](docs/MILESTONES.md) | Build order: goal, scope, done-when and decisions needed for each milestone. IDs: `MS`. |
 | `docs/decisions/` | *Not created yet.* One file per decision that needs more than a few lines. |
-| Nested `AGENTS.md` | *None yet.* Coding-agent instructions for one part of the platform, next to its code. |
+| Nested `AGENTS.md` | Coding-agent instructions for one part of the repo, next to its code. So far: [dev/AGENTS.md](dev/AGENTS.md), the coding-agent skills and MCP servers. |
 
 ## Environment
 
@@ -46,8 +46,27 @@ Mattermost, Gitea, BookStack and Redmine, seeded with Foo Corp's people, teams a
 
 ```sh
 docker compose -p takehome up -d --wait   # start (first run restores seed/)
+dev/tokens.sh                              # tokens for the coding-agent MCP servers; rerun after every reset
 docker compose -p takehome down -v        # reset
 ```
+
+## Coding-agent skills and MCP servers
+
+For building the platform only; platform agents never use them. Versions, setup, and the ones planned for later are in [dev/AGENTS.md](dev/AGENTS.md).
+
+| Name | Use it when you need to |
+|---|---|
+| Skill `foo-env` | Start or reset the environment, get tokens, call a system's API, act as an employee, or look up what the seed contains |
+| Skill `mcp-builder` | Design or write one of the platform's MCP servers ([M4](docs/ASSUMPTIONS.md#composition)) |
+| MCP `gitea` | Read repos, files, issues, PRs and wikis in Gitea. Read-only |
+| MCP `redmine` | Read tickets, projects, time entries and wiki pages in Redmine. Read-only |
+| MCP `bookstack` | Search and read BookStack pages, books and shelves. Read-only |
+| MCP `mattermost` | Read channels, threads and users. It can also post, as admin: ask the user first |
+| MCP `playwright` | Check behaviour in a real browser, such as Mattermost buttons and dialogs |
+| MCP `context7` | Look up current docs for a library, SDK or framework |
+
+- **Use the MCP servers to explore** the seed data. Use direct API calls (see `foo-env`) when a test needs exact requests and responses.
+- **The dev tokens are admin tokens,** so they see restricted content. To check what one person can see, act as that person ([D4](docs/ASSUMPTIONS.md#decided)).
 
 ## Platform tech stack
 
@@ -94,6 +113,9 @@ Commands are *not defined yet*. The plan is three tiers ([M36](docs/ASSUMPTIONS.
   - Use `AGENTS.md`, never `CLAUDE.md`. When both exist, Claude Code reads only `CLAUDE.md`, so a `CLAUDE.md` would hide these instructions from it.
   - Where a coding tool only reads its own path (for example Claude Code's `.claude/skills/`), keep one shared copy and symlink the tool's path to it. Edit the real files, not the symlink.
   - Where a symlink isn't practical, for example coding-tool MCP configs that differ in format per tool, duplicate the config and keep the copies in sync.
+  - Put the logic in shared files: skills in `.agents/skills/`, MCP launch commands, versions and flags in [dev/mcp.sh](dev/mcp.sh). Tool-specific files such as `.mcp.json` only point at them, so adding another coding tool means adding one small config.
+  - Only Claude Code is configured today. Claude-only settings, such as the write prompts in `.claude/settings.json`, also need a rule in a shared file, so other tools follow it too.
+- **Add coding-agent skills and MCP servers when they're needed,** once the decision they depend on is made, usually an `AQ` question settled for its milestone (for example language and framework skills after [AQ1](docs/ARCHITECTURE.md#open-design-questions)). Record each in [dev/AGENTS.md](dev/AGENTS.md), which also lists the planned ones.
 - **Record decisions with their reasons,** the alternatives considered, and a confidence level (Decided, High, Medium, Low). Future sessions need the why, not just the what.
 - **Mark what isn't designed or built yet,** and keep open questions listed until they're answered.
 - **Decide implementation details when they're needed,** not up front.

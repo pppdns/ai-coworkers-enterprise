@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "gitea": { "command": "dev/mcp.sh", "args": ["gitea"] },
+    "redmine": { "command": "dev/mcp.sh", "args": ["redmine"] },
+    "bookstack": { "command": "dev/mcp.sh", "args": ["bookstack"] },
+    "mattermost": { "command": "dev/mcp.sh", "args": ["mattermost"] },
+    "playwright": { "command": "dev/mcp.sh", "args": ["playwright"] },
+    "context7": { "type": "http", "url": "https://mcp.context7.com/mcp" }
+  }
+}

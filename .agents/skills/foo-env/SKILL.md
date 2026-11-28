@@ -1,0 +1,44 @@
+---
+name: foo-env
+description: How a coding agent works with the local Foo Corp environment (Mattermost, Gitea, BookStack, Redmine) while building the platform. Use to start, reset or inspect these systems, call their APIs, act as a seeded employee, get dev tokens, or use the coding-agent MCP servers.
+---
+
+# Foo Corp environment
+
+Four seeded systems run in Docker Compose. URLs and logins are in [README.md](../../../README.md); the coding-agent MCP servers are described in [dev/AGENTS.md](../../../dev/AGENTS.md).
+
+## Start, tokens, reset
+
+```sh
+docker compose -p takehome up -d --wait   # first run restores seed/
+dev/tokens.sh                              # writes dev/.env; rerun after every reset
+docker compose -p takehome down -v        # reset: wipes all changes and the dev tokens
+```
+
+`dev/tokens.sh` also turns on personal access tokens in Mattermost (off in the seed).
+
+## Calling the APIs
+
+Load tokens with `set -a; . dev/.env; set +a`. Quote URLs that contain `?` (zsh globbing). Never print token values.
+
+| System | Base URL | Auth header | Act as another user |
+|---|---|---|---|
+| Gitea | `http://localhost:3000/api/v1` | `Authorization: token $GITEA_ACCESS_TOKEN` | `Sudo: <login>` (admin token; the dev token is read-only) |
+| Redmine | `http://localhost:3080` (`.json` suffix) | `X-Redmine-API-Key: $REDMINE_API_KEY` | `X-Redmine-Switch-User: <login>` |
+| Mattermost | `http://localhost:8065/api/v4` | `Authorization: Bearer $MATTERMOST_TOKEN` | none: log in as the user (`POST /users/login`) |
+| BookStack | `http://localhost:6875/api` | `Authorization: Token $BOOKSTACK_TOKEN_ID:$BOOKSTACK_TOKEN_SECRET` | none: needs that user's own API token |
+
+All dev tokens belong to the admin accounts, so they see everything, including restricted content.
+
+## Seed at a glance
+
+- About 3,000 employees, same login everywhere: `first.last` / `Foo-User-2026!` (BookStack uses `first.last@foo.example`).
+- Mattermost teams `foo` (Foo Corp) and `labs` (Foo Labs); Gitea org `foo` with about 40 service repos; BookStack shelf "Foo Corp Handbook" with books per department.
+- Redmine projects: `eng`, `people` and `security` are private; `data`, `finance`, `it`, `legal`, `support` are public.
+- Restricted content (Payroll, HR Cases, Exec, Legal, Security Private, People Ops – Confidential) is a deliberate permission test ([H6](../../../docs/ASSUMPTIONS.md#high-confidence)). Don't copy it into docs, fixtures or commits.
+
+## Rules
+
+- The MCP servers for Gitea, Redmine and BookStack are read-only. Mattermost has no read-only mode: ask before posting.
+- Prefer writes as a test user in a throwaway place, and reset afterwards. Never write to the seed files in `seed/`.
+- Admin dev tokens are for inspection. To check what a person can see, act as that person, not as admin ([D4](../../../docs/ASSUMPTIONS.md#decided)).
