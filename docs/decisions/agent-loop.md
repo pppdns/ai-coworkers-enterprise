@@ -15,7 +15,7 @@
 
 ## Why
 
-- **Exact replay was the only reason to own the loop,** and it's no longer required. Most runs are short, and long work is handed to other systems.
+- **Exact replay was the only reason to own the loop,** and it's no longer required. Most runs are short, and long work is left to people.
 - **The loop, provider access, the MCP client, approvals, YAML specs, traces and fake models already exist** in a maintained library. Writing them again would take most of the build time.
 - **Policy can stay ours while the loop is theirs.** A capability wraps every tool call and can allow it, refuse it or ask for approval.
 - **Durability can be added later as one capability** ([F1](../FUTURE_WORK.md#f1-temporal-for-durable-execution)), without changing agent definitions.

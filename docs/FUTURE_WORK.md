@@ -119,7 +119,7 @@ Each entry covers:
 - **Why not now:** it means creating and managing an account for every agent in every tool.
 - **Adopt when:**
   - people in Gitea and Redmine need to see which agent acted
-  - an agent should be assignable directly, without naming it in a comment
+  - an agent should be assignable directly, without naming it in a comment ([F28](#f28-more-entry-points))
   - permissions there should differ per agent
 - **How it fits:** the identity resolver maps each agent to an account in each system. The tool gateway picks the account per call.
 
@@ -225,7 +225,7 @@ Each entry covers:
   - **Access:** checked by company policy ([M9](ASSUMPTIONS.md#identity-and-policy)), not granted by adding the bot to a channel ([H3](ASSUMPTIONS.md#high-confidence)). Channel membership is then only how it hears mentions. People also reach it by DM, or through the front-door bot once it exists ([F29](#f29-delegation-and-a-front-door-bot)).
   - **Each run records two teams:** the requester's and the owner's. The owner team sees its agent's runs as metadata, for support. Who sees the content stays as in [M13](ASSUMPTIONS.md#identity-and-policy).
   - **Credentials and model keys** belong to the owner team ([D12](ASSUMPTIONS.md#decided)), and cost is charged back to the requester's team. Team budgets come with [F27](#f27-per-team-fairness-and-budgets), plus a cap the owner team sets on its agent overall.
-  - **Event-triggered runs need their own actor.** With no person behind a webhook or schedule, [M8](ASSUMPTIONS.md#identity-and-policy) uses the owning team, which for a company-wide agent would be far too broad. Such runs either act within the owner team's own systems only, or start only from a person's action.
+  - **Event-triggered runs need their own actor.** With no person behind a schedule, [M8](ASSUMPTIONS.md#identity-and-policy) uses the owning team, which for a company-wide agent would be far too broad. Such runs either act within the owner team's own systems only, or start only from a person's action.
 
 ### F23. Catch-up for missed events
 
@@ -314,13 +314,13 @@ Each entry covers:
 - **How it fits:** the platform's Gitea, Redmine and BookStack MCP servers are exposed over Streamable HTTP with OAuth, so each user signs in separately.
   - **Calls still go through the tool gateway,** so policy, approvals, the audit log and redaction apply to every call, whichever client makes it.
   - **Approval settings are aligned with the gateway's:** the plugin's own approval settings for these tools stay at least as strict, so neither layer quietly overrides the other.
-  - **Background work stays on the platform:** scheduled scans, webhook triggers and runs that resume after a crash are still started and run there.
+  - **Background work stays on the platform:** scheduled scans, other triggers ([F28](#f28-more-entry-points)) and runs that resume after a crash are still started and run there.
 
 ### F21. Coding-agent backends
 
 - **Replaces:** nothing; coding work is left to people. The `coding-agent` MCP server and its stub backend are designed in [D16](ASSUMPTIONS.md#decided) but not built.
-- **Why not now:** no Core use case needs it, and the job, callback and resume add a second long wait next to approvals. A real coding agent also runs code ([D14](ASSUMPTIONS.md#decided)), so it needs a sandbox ([F15](#f15-code-execution)). Hosted coding agents also can't reach this environment's Gitea, which is local and offline.
-- **Adopt when:** teams want to hand small bug fixes and chores to an agent from a thread or a ticket.
+- **Why not now:** no Core use case needs it, and the job, callback and resume add a second long wait next to approvals. A real coding agent runs code ([D14](ASSUMPTIONS.md#decided)), so it needs a sandbox ([F15](#f15-code-execution)). Hosted coding agents also can't reach this environment's Gitea, which is local and offline.
+- **Adopt when:** teams want to hand small bug fixes and chores to an agent from a thread, or from a ticket once [F28](#f28-more-entry-points) exists.
 - **How it fits:** first the D16 interface with its stub backend, so the brief, the wait and the reply can be tested end to end. Then each backend is an adapter behind the `CodingAgentBackend` interface, and the MCP tools, approvals and audit log don't change.
   - **Self-hosted first:** Claude Code in headless mode, or the Claude Agent SDK (Claude Code as a library), in a throwaway container from F15's sandbox tiers. It clones from Gitea with the task's short-lived repo token, and its outbound network is allowlisted.
   - **Also possible:** Pydantic AI Harness's `Coder` in a container sandbox, on the framework the platform already uses ([M32](ASSUMPTIONS.md#delivery)). It returns edited files, not a PR, so the adapter would open the PR.
@@ -355,7 +355,7 @@ Each entry covers:
 
 ### F18. Online evals
 
-- **Replaces:** test suites run in CI only ([M27](ASSUMPTIONS.md#observability-and-quality)).
+- **Replaces:** test suites run before merging only ([M27](ASSUMPTIONS.md#observability-and-quality)).
 - **Why not now:** it needs real traffic to sample.
 - **Adopt when:** agents are in real use.
 - **How it fits:**
@@ -367,7 +367,7 @@ Each entry covers:
 ### F19. Staged rollouts
 
 - **Replaces:** a spec change goes live for all runs once it's merged and its suite passes.
-- **Why not now:** with few agents and little traffic, CI checks are enough.
+- **Why not now:** with few agents and little traffic, running the suite before merging is enough.
 - **Adopt when:** many teams depend on shared agents, skills or tools.
 - **How it fits:**
   - A new agent version first runs for a percentage of runs or in one channel.
@@ -376,8 +376,8 @@ Each entry covers:
 
 ### F32. Eval checks on spec PRs
 
-- **Replaces:** running a spec's suite with the eval command before merging ([M27](ASSUMPTIONS.md#observability-and-quality)).
+- **Replaces:** the platform team running a spec's suite with the eval command before merging ([M27](ASSUMPTIONS.md#observability-and-quality)).
 - **Why not now:** a required check needs a Gitea Actions runner or a platform service that posts commit statuses, and the stack has neither.
-- **Adopt when:** teams other than the platform team change specs.
+- **Adopt when:** the platform team can't keep up with running suites for spec PRs.
 - **How it fits:** the check runs the suite on the PR's version of the config repo and blocks the merge when it fails.
 

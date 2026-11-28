@@ -21,7 +21,7 @@ flowchart LR
     MM <-->|"REST and WebSocket"| P["Agent platform"]
     G["Gitea"] -->|"config repo, reload on merge"| P
     P -->|"tools, as the requester"| G
-    P -->|"tools, as the requester"| R
+    P -->|"tools, as the requester"| R["Redmine"]
     P -->|"tools"| B["BookStack"]
     P -->|"model calls"| L["LLM provider"]
     P -->|"redacted traces"| T["Arize Phoenix"]
@@ -64,7 +64,7 @@ flowchart TB
 | Component | Does | Status | Refs |
 |---|---|---|---|
 | Chat adapter | Mattermost intake, reactions, progress, approval cards, replies, audience check | Outline | [H1](ASSUMPTIONS.md#high-confidence), [M23](ASSUMPTIONS.md#guardrails), [M35](ASSUMPTIONS.md#triggers) |
-| Trigger adapter | Schedules and scheduled scans | Outline | [M19](ASSUMPTIONS.md#triggers) |
+| Trigger adapter | Schedules, including scheduled scans | Outline | [M19](ASSUMPTIONS.md#triggers) |
 | Events and jobs | One event format, duplicate check, one queue | Outline | [S2](ASSUMPTIONS.md#simplifications), [M18](ASSUMPTIONS.md#execution) |
 | Execution | Pydantic AI's agent loop, runs that resume, waits, budgets | Outline | [M14](ASSUMPTIONS.md#execution), [M17](ASSUMPTIONS.md#execution), [M32](ASSUMPTIONS.md#delivery) |
 | Management | Loads versioned specs, policies and skills from the config repo | Outline | [M2](ASSUMPTIONS.md#composition), [S7](ASSUMPTIONS.md#simplifications) |
@@ -123,7 +123,7 @@ stateDiagram-v2
     [*] --> Queued: event accepted
     Queued --> Running: worker claims the job
     Running --> Running: step finished, state saved
-    Running --> Waiting: needs an approval or an external job
+    Running --> Waiting: needs an approval
     Waiting --> Queued: answer arrives
     Running --> Queued: worker crashed, job claimed again
     Running --> Done: reply posted
@@ -137,7 +137,7 @@ stateDiagram-v2
 ## Identity, permissions and policy
 
 **Outline.** [D4](ASSUMPTIONS.md#decided), [M8](ASSUMPTIONS.md#identity-and-policy)–[M13](ASSUMPTIONS.md#identity-and-policy), [S4](ASSUMPTIONS.md#simplifications).
-- Every run carries a principal: requester, agent and team. Event runs use the agent's owning team.
+- Every run carries a principal: requester, agent and team. Scheduled runs use the agent's owning team.
 - Effective permissions are the overlap of agent grants, the requester's access and team policy.
 - **Not designed:** policy rule format ([AQ6](#open-design-questions)), the team lookup source ([AQ7](#open-design-questions)).
 
@@ -224,7 +224,7 @@ Decide each one by the milestone that needs it, record the answer in [ASSUMPTION
 | AQ4 | Event format, v1 | [MS1](MILESTONES.md#ms1-execution-core) |
 | AQ5 | Platform-agent spec schema, minimal v1 | [MS1](MILESTONES.md#ms1-execution-core) |
 | AQ6 | Policy rule format and layering details | [MS2](MILESTONES.md#ms2-policy-identity-and-the-tool-gateway) |
-| AQ7 | Team lookup: which one source ([H4](ASSUMPTIONS.md#high-confidence), [S19](ASSUMPTIONS.md#simplifications)) | [MS2](MILESTONES.md#ms2-policy-identity-and-the-tool-gateway) |
+| AQ7 | Team lookup: which source ([H4](ASSUMPTIONS.md#high-confidence), [S19](ASSUMPTIONS.md#simplifications)) | [MS2](MILESTONES.md#ms2-policy-identity-and-the-tool-gateway) |
 | AQ8 | MCP transport: in-process, subprocess or HTTP. Sending the requester's identity per run was only checked over HTTP headers; a subprocess has no headers, so identity would travel in call metadata | [MS2](MILESTONES.md#ms2-policy-identity-and-the-tool-gateway) |
 | AQ9 | LLM provider and models ([Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy)). The hosted gateway is answered: Vercel AI Gateway, with a per-machine switch to Anthropic ([D20](ASSUMPTIONS.md#decided)) | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
 | AQ10 | Which bot accounts and tokens the bootstrap creates, and how tokens reach the secrets store ([M41](ASSUMPTIONS.md#delivery)) | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |

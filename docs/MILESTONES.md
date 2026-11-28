@@ -31,13 +31,13 @@ Adding these later would mean rewriting earlier work, so they're part of `MS0` a
 flowchart LR
     MS0["MS0 Skeleton"] --> MS1["MS1 Execution core"] --> MS2["MS2 Policy and tool gateway"] --> MS3["MS3 Mattermost"] --> MS4["MS4 Knowledge and use cases"]
     MS4 --> MS5["MS5 Config as code"]
-    MS4 --> MS6["MS6 Event triggers"]
+    MS4 --> MS6["MS6 Scheduled work"]
     MS5 --> MS9["MS9 Hardening"]
     MS6 --> MS9
     MS9 --> MS10["MS10 Submission"]
 ```
 
-`MS5` and `MS6` depend only on `MS4`, so their order can change. `MS7` and `MS8` were cut to future work.
+`MS5` and `MS6` depend only on `MS4`, so their order can change.
 
 | ID | Milestone | Status |
 |---|---|---|
@@ -47,7 +47,7 @@ flowchart LR
 | MS3 | Mattermost and the first real conversation | Not started |
 | MS4 | Knowledge and the seed-data use cases | Not started |
 | MS5 | Configuration as code | Not started |
-| MS6 | Event triggers and scheduled work | Not started |
+| MS6 | Scheduled work | Not started |
 | MS7 | Agents working together | Cut: [F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot) |
 | MS8 | Coding-agent handoff | Cut: [F21](FUTURE_WORK.md#f21-coding-agent-backends) |
 | MS9 | Operations and hardening | Not started |
@@ -94,7 +94,7 @@ flowchart LR
 - **Scope:** the bootstrap pushes `config-repo/` to Gitea, which replaces the local directory as the source ([S7](ASSUMPTIONS.md#simplifications), [M41](ASSUMPTIONS.md#delivery)); reload on merge; code owners for policies and grants ([M7](ASSUMPTIONS.md#composition)); skills ([M5](ASSUMPTIONS.md#composition)); spec versions recorded per run; `/agent help` and `/agent runs` ([H1](ASSUMPTIONS.md#high-confidence)).
 - **Decide first:** [AQ12](ARCHITECTURE.md#open-design-questions) config repo layout.
 
-## MS6. Event triggers and scheduled work
+## MS6. Scheduled work
 
 - **Goal:** agents also start on a schedule, not only from chat.
 - **Scope:** schedules and scheduled scans of Gitea and Redmine, such as stale PRs and stuck requests ([M19](ASSUMPTIONS.md#triggers)); the shared agent account that scheduled runs write through ([S12](ASSUMPTIONS.md#simplifications)). Starting agents from Gitea and Redmine is cut ([S18](ASSUMPTIONS.md#simplifications)).
