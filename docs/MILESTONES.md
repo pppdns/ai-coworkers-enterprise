@@ -39,7 +39,7 @@ flowchart LR
     MS11 --> MS10
 ```
 
-`MS5` and `MS6` depend only on `MS4`, so their order can change. `MS11` also depends only on `MS4`, but it's tuning, so it runs last before `MS10`.
+`MS5` and `MS6` depend only on `MS4`, so their order can change. `MS11` also depends only on `MS4`. Our pick is to run it last before `MS10`, because it's tuning and it needs real models, not fakes.
 
 | ID | Milestone | Status |
 |---|---|---|
@@ -117,11 +117,11 @@ flowchart LR
 
 ## MS11. Model benchmarks and a second provider
 
-Runs after `MS9` and before `MS10`.
+Runs after `MS9` and before `MS10` (our pick; see the overview).
 
 - **Goal:** the models platform agents use are chosen from measurements, across Anthropic and OpenAI models.
-- **Scope:** OpenAI models as entries in the model list, reached through the same Vercel gateway ([M28](ASSUMPTIONS.md#observability-and-quality), [D20](ASSUMPTIONS.md#decided)); a benchmark command that runs the eval suites ([M27](ASSUMPTIONS.md#observability-and-quality)) once per model and writes one table of quality, cost and latency per model, with cost and latency read from the audit log ([S3](ASSUMPTIONS.md#simplifications)); the defaults in the model list confirmed or changed from that table. Routing between models during a run stays deferred ([F30](FUTURE_WORK.md#f30-model-routing-fallback-and-circuit-breakers)).
-- **Done when:** the table covers the three Anthropic entries and at least one OpenAI model on the Core use cases; the Core evals run end to end on an OpenAI model, through the same policy checks, approvals and audit entries; [M28](ASSUMPTIONS.md#observability-and-quality) records the chosen defaults and the table behind them.
+- **Scope:** OpenAI models as entries in the model list, by default through the same Vercel gateway ([M28](ASSUMPTIONS.md#observability-and-quality), [AQ17](ARCHITECTURE.md#open-design-questions)), so a Vercel key is needed to run them; a benchmark command that runs the eval suites ([M27](ASSUMPTIONS.md#observability-and-quality)) once per model and writes one table of quality, cost and latency per model, with cost and latency read from the audit log ([S3](ASSUMPTIONS.md#simplifications)); the platform's owner confirms or changes the defaults in the model list from that table. Routing between models during a run stays deferred ([F30](FUTURE_WORK.md#f30-model-routing-fallback-and-circuit-breakers)).
+- **Done when** (our proposal): the table covers the three Anthropic entries and at least one OpenAI model on the Core use cases; the Core evals run end to end on an OpenAI model, through the same policy checks, approvals and audit entries; [M28](ASSUMPTIONS.md#observability-and-quality) records the chosen defaults and the table behind them.
 - **Decide first:** [AQ17](ARCHITECTURE.md#open-design-questions) which OpenAI models, how they're reached and how many runs per case. Benchmark runs call real models and cost money, so the budget is agreed before a run.
 
 ## MS10. Submission

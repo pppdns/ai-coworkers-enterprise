@@ -291,7 +291,7 @@ Each entry covers:
 
 - **Replaces:** each agent works alone, and `/agent help` says which agent can help ([M6](ASSUMPTIONS.md#composition), [M34](ASSUMPTIONS.md#triggers)).
 - **Why not now:** no Core use case needs it, and routing, handoff and the permission rule for sub-agents each need their own tests and evals.
-- **Adopt when:** people often ask the wrong agent, or a task needs several agents' tools. The user may bring it back as a milestone once the early ones are done ([D1](ASSUMPTIONS.md#decided)).
+- **Adopt when:** people often ask the wrong agent, or a task needs several agents' tools. The user may bring it back as a milestone once the early ones are done, reviving the cut [MS7](MILESTONES.md#ms7-agents-working-together) ([D1](ASSUMPTIONS.md#decided)).
 - **How it fits:**
   - **Delegation:** an agent calls another as a tool or hands the thread off. A sub-agent never gets more permissions than the agent that called it, and its permissions are still the overlap in [M8](ASSUMPTIONS.md#identity-and-policy). It's a hand-written tool, because Pydantic AI's `SubAgents` can't be declared in a YAML spec ([decisions/agent-loop.md](decisions/agent-loop.md)).
   - **The front-door bot:** one well-known bot, owned by the platform team. It's a configuration-only agent ([S6](ASSUMPTIONS.md#simplifications)) whose only tool is a handoff.
@@ -396,7 +396,7 @@ Each entry covers:
 - **Why not now:** one model is enough for the demo, and each extra path needs its own tests.
 - **Adopt when:** cheap models should handle simple steps, or outages of a provider or a system start to hurt.
 - **How it fits:** inside the model gateway and the tool gateway, with no change to agents.
-  - Routing between cheap and strong models, by step or by agent.
+  - Routing between cheap and strong models, by step or by agent, using the benchmark table from [MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider).
   - Fallback to another provider through Pydantic AI's model layer.
   - A circuit breaker per integration, so a failing system is paused rather than retried endlessly.
 

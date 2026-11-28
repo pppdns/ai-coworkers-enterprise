@@ -47,7 +47,7 @@ These are facts from the seed data. The assumptions below rely on them.
 ## Decided
 
 - **D1. A production-grade platform for agents, built to be extended and combined.** Not a single bot. Any team can set up and run its own agents.
-  - **May be revisited in a later milestone** (noted 2026-11-28): one agent that people talk to could help, in front of the team agents. Not needed in the early milestones. The front-door bot in [F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot) is the starting point.
+  - **May be revisited in a later milestone** (noted 2026-11-28): a single agent that people talk to could help. Not needed in the early milestones. How it relates to the team agents is open; the front-door bot in [F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot) is one way.
 - **D2. Human approval** for actions above a risk threshold. Approvals happen inside the conversation. Reads and easy-to-undo actions don't need approval ([M10](#identity-and-policy)).
 - **D3. An append-only audit trail** of every action: who did it, on whose behalf, the policy decision, and the approval.
 - **D4. Strict permission enforcement.** An agent never lets a user reach anything they couldn't access directly. No raising your own privileges through an agent.
@@ -123,7 +123,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **D21. The platform may change the environment** (answered 2026-11-28; was L4, for open question Q4). It may add services to `docker-compose.yml`, such as the app and Arize Phoenix ([M30](#delivery)), install Mattermost plugins, and create bot accounts and tokens with the admin logins ([M41](#delivery)).
   - **Still ruled out by design, not by permission:** Mattermost's Agents plugin ([D15](#decided)).
 - **D22. Foo's internal data may be sent to hosted LLM APIs** (answered 2026-11-28; was L2, for open question Q2). Model calls go to a hosted provider through [D20](#decided).
-  - **Still assumed:** the reviewer supplies their own key, a Vercel key or an Anthropic key through the per-machine switch.
+  - **Still assumed:** the reviewer supplies their own key, a Vercel key or an Anthropic key through the per-machine switch. The OpenAI entries added in [MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider) need the Vercel key, because the switch only reaches Anthropic ([D20](#decided)); with only an Anthropic key they can't run.
   - **Anthropic models first** (answered 2026-11-28). The first version should work well with sensible defaults ([M28](#observability-and-quality)). Trying OpenAI models and benchmarking models against each other is a milestone of this build, once the system works and is being tuned ([MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider)).
   - Self-hosted models stay deferred ([F17](FUTURE_WORK.md#f17-self-hosted-models)).
 - **D23. Platform agents don't write or run code in this build** (answered 2026-11-28; was L3, for open question Q3). That includes docs and config edits through PRs. Coding work is left to people.
@@ -328,7 +328,7 @@ These are facts from the seed data. The assumptions below rely on them.
     - `default`: Claude Opus 5.5 (`claude-opus-5-5`)
     - `balanced`: Claude Sonnet 5.5 (`claude-sonnet-5-5`), at about half the price
     - `fast`: Claude Haiku 5.5 (`claude-haiku-5-5`), the cheapest
-  - **MS11 adds OpenAI models to the list and benchmarks every entry** on the eval suites ([MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider)). The defaults are confirmed or changed from that table.
+  - **MS11 adds OpenAI models to the list and benchmarks every entry** on the eval suites ([MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider)). The platform's owner confirms or changes the defaults from that table.
   - *Why Opus as the default:* the answer asked for models that make sense, and this pick is ours. Opus 5.5 is Anthropic's stated default model, and the first version should work well before it's made cheap. Choosing a cheaper default is a cost decision for the platform's owner.
   - **To check at MS3,** in the live test with Pydantic AI's `AnthropicModel`. These models are stricter than earlier ones (Anthropic's `claude-api` skill, model table dated 2026-11-03):
     - Thinking can't be turned off on Opus 5.5, and its effort defaults to `medium`.
