@@ -2,7 +2,7 @@
 
 The task statement ([TAKEHOME_TASK.md](TAKEHOME_TASK.md)) is a single paragraph. This document records how I interpret it before designing anything: what I'm treating as given, how sure I am of each point, which simplifications I've chosen, and the few questions whose answers would change the scope or direction.
 
-Each item has an ID so the design doc and decision records can refer to it. Until an open question is answered, the default listed with it applies. Features that are cut for now but planned are described in [FUTURE_WORK.md](FUTURE_WORK.md) (IDs `F1`–`F19`).
+Each item has an ID so the design doc and decision records can refer to it. Until an open question is answered, the default listed with it applies. Features that are cut for now but planned are described in [FUTURE_WORK.md](FUTURE_WORK.md) (IDs `F1`–`F20`).
 
 **Confidence levels**
 
@@ -36,6 +36,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - Questions the wiki already answers.
   - Chat requests that get turned into tickets.
 - **No custom bots, webhooks or slash commands yet.** Only the Playbooks and Calls bots exist.
+- **Mattermost's Agents plugin (version 1.7.2) is installed and active but unconfigured.** It runs under Mattermost's auto-applied Entry license. Its current documentation describes a newer version that needs Mattermost v12 or later, and this environment runs 11.5.
 - **The environment is local-only and offline:** everything binds to localhost, Gitea runs in offline mode, and telemetry is off.
 
 ---
@@ -65,6 +66,25 @@ These are facts from the seed data. The assumptions below rely on them.
   - **How values are found:** by known field names (`authorization`, `api_key`, `password`, …), by known secret formats, and by exact match against values held in the secrets store.
   - **Replacement:** a typed marker (`[REDACTED:api_key]`) with a short hash, so the same value can still be traced across spans without being revealed.
 - **D14. No code execution in this build.** Code execution can be added later as an MCP tool or external service ([F15](FUTURE_WORK.md#f15-code-execution)). The platform would treat it as a black box: it records the inputs, outputs, artifacts, duration and cost of each call in the run journal, but not the tool's internal state.
+- **D15. The platform is built on its own, not on Mattermost's Agents plugin.** The plugin is evaluated as the alternative and left installed but unconfigured.
+  - **Why not:** the plugin covers the conversation side well, but not the platform side this task is about.
+    - **No event-driven or scheduled triggers** ([D10](#decided)). Webhook posts never trigger an agent, auto-reply in channels needs Enterprise Advanced, and there's no scheduler.
+    - **No documented durable runs, retries or idempotency** ([D7](#decided)).
+    - **No policy-as-code by team** ([D8](#decided)). It has allow and block lists, and attribute-based rules need Enterprise Advanced.
+    - **No documented evals.**
+    - **Its audit records exclude tool arguments and results** ([D3](#decided)).
+    - **It only works inside Mattermost,** so agents can't be started from Gitea or Redmine ([H2](#high-confidence)).
+    - **Features are gated by Mattermost's license tiers,** which would tie Foo's agent platform to its Mattermost licence.
+    - **A version mismatch:** the current plugin needs Mattermost v12, and this environment runs 11.5 with plugin 1.7.2.
+    - **Combining the plugin with the platform** (the plugin for chat, the platform for tools and background work) would mean two runtimes, two policy systems, two audit trails and two trace streams. That undoes the single run journal ([S3](#simplifications)).
+  - **Ideas borrowed from it:**
+    - tools run as the person who started the conversation
+    - each tool has an approval mode: *ask every time*, *run automatically in DMs*, or *run automatically everywhere*
+    - only the requester can approve
+    - after an approved tool call in a channel, the user chooses whether to share the result in the channel or keep it private
+    - numbered version history for each agent
+    - bot and plugin posts must be explicitly marked before they can trigger an agent
+  - **Kept compatible:** the Gitea, Redmine and BookStack tools are standard MCP servers ([M4](#composition)), so the plugin or another MCP client could use them later ([F20](FUTURE_WORK.md#f20-mattermost-agents-as-a-chat-front-end)).
 
 ---
 
@@ -104,7 +124,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - Specs live in a config repo in Gitea ([S7](#simplifications)).
   - Non-technical staff create specs from templates with a Mattermost slash command, which opens a PR for them.
 - **M3. Every capability sits behind an interface:** LLM provider, tool, memory, retriever, sandbox, policy engine, and chat interface. Adding one means writing an adapter and configuring it, not changing the core.
-- **M4. MCP is the only tool protocol.** The Gitea, Redmine, BookStack and Mattermost integrations are built as MCP servers, and every tool call goes through one tool gateway. Engineers extend the platform by writing MCP servers, not agent code ([S6](#simplifications)).
+- **M4. MCP is the only tool protocol.** The Gitea, Redmine, BookStack and Mattermost integrations are built as MCP servers, and every tool call goes through one tool gateway. Engineers extend the platform by writing MCP servers, not agent code ([S6](#simplifications)). The servers use the standard protocol, so other MCP clients could use them later ([F20](FUTURE_WORK.md#f20-mattermost-agents-as-a-chat-front-end)).
 - **M5. Skills are versioned `SKILL.md` packages in the config repo** ([S7](#simplifications)): instructions, optional tool bindings and supporting files. They load only when needed.
 - **M6. Agents can delegate to other agents,** either by calling one as a tool or by handing off. A sub-agent never gets more permissions than the agent that called it.
 - **M7. Teams can't add arbitrary MCP servers yet.** Custom tools go through review into an approved catalog ([F16](FUTURE_WORK.md#f16-team-supplied-mcp-servers)). Teams can add their own instructions and skills freely.
@@ -122,7 +142,10 @@ These are facts from the seed data. The assumptions below rely on them.
   - Policies stack in layers: company, then team, then agent.
   - Every tool call gets one of three answers: *allow*, *deny*, or *needs approval*.
   - Cedar or OPA can replace the engine later ([F5](FUTURE_WORK.md#f5-cedar-or-opa-policy-engine)).
-- **M10. Each tool has a risk class:** read, reversible write, irreversible write, or external. The risk class decides when approval is needed. The requester approves, and the team lead approves high-risk tools ([S13](#simplifications)).
+- **M10. Each tool has a risk class:** read, reversible write, irreversible write, or external.
+  - **The risk class sets the tool's default approval mode:** *ask every time*, *run automatically in DMs*, or *run automatically everywhere* ([D15](#decided)). Policy can override it.
+  - **Who approves:** the requester, plus the team lead for high-risk tools ([S13](#simplifications)).
+  - **Sharing results:** after an approved call in a channel, the requester chooses whether to share the result there or keep it private.
 - **M11. Source systems enforce their own permissions where they can** ([S4](#simplifications)). Gitea and Redmine are called as the requesting user. Mattermost and BookStack get explicit checks: channel membership and content permissions. The platform never keeps its own copy of each system's permissions as the source of truth.
 - **M12. Credentials live in a secrets store.** The tool gateway adds them on the server side, so they never appear in prompts or logs. For this build the store is an encrypted Postgres table; a dedicated vault comes later ([F8](FUTURE_WORK.md#f8-secrets-vault-and-rotation)).
 - **M13. The team is the unit of isolation in the database.** Postgres row-level security filters every row by team. Quotas, budgets, LLM keys and policies are all set per team.
@@ -177,10 +200,20 @@ These are facts from the seed data. The assumptions below rely on them.
 
 ### Delivery
 
-- **M29. The platform runs as an external service** that uses Mattermost's REST and WebSocket APIs, not as a Mattermost plugin. Mattermost's own Agents plugin is considered and documented as an alternative.
+- **M29. The platform runs as an external service** that uses Mattermost's REST and WebSocket APIs, not as a Mattermost plugin, and without Mattermost's Agents plugin ([D15](#decided)).
 - **M30. The full stack is one app container, Postgres and one tracing UI container,** alongside the four existing systems ([S1](#simplifications), [S2](#simplifications), [S10](#simplifications)). Postgres is the store for runs, the job queue, notes, config cache and secrets.
 - **M31. There is no web console.** Mattermost is the only interface ([S10](#simplifications)). A web console is deferred ([F13](FUTURE_WORK.md#f13-web-console)).
-- **M32. No stack is mandated.** I choose the language and libraries (TypeScript or Python, to be decided).
+- **M32. No stack is mandated, and the language and agent framework aren't decided yet.**
+  - **Language:** TypeScript or Python.
+  - **Framework options:** a custom agent loop on the provider SDK and the official MCP SDK, LangGraph, Pydantic AI, Mastra, or others.
+  - **Whatever is chosen must let every step pass through the platform's own checks:**
+    - a journal entry
+    - a policy check
+    - an idempotency key
+    - redaction
+    - a budget check
+
+    Frameworks that run the whole loop internally and hide individual tool calls don't meet this.
 - **M33. Delivery is a thin end-to-end slice with every interface defined:**
   - **Fully built:**
     - permissions and policy
@@ -313,4 +346,5 @@ May I add services to the provided docker-compose setup (the platform app and a 
 - **Q6. Stakeholder role.** Can I treat you as Foo's product owner for follow-up questions?
 - **Q7. Coworker or assistant.** Should agents be persistent coworkers (assignable to work, with memory and long-running tasks) or assistants you call on demand? *Default:* coworkers ([H2](#high-confidence), [H3](#high-confidence), [M14](#execution)).
 - **Q8. Team-owned or company-wide agents.** Should agents belong to one team, serve the whole company (an IT helpdesk agent, for example), or both? *Default:* team-owned first ([H4](#high-confidence), [M13](#identity-and-policy)). Company-wide agents are deferred ([F14](FUTURE_WORK.md#f14-company-wide-agents)).
-- **Q9. Build or extend.** Is extending Mattermost's Agents plugin or Playbooks preferred over a separate platform? *Default:* a separate platform ([M29](#delivery)).
+
+Whether to build the platform or extend Mattermost's Agents plugin is no longer an open question. It's decided in [D15](#decided).

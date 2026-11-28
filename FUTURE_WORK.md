@@ -14,7 +14,7 @@ Each entry covers:
 | Policy and identity | [F5](#f5-cedar-or-opa-policy-engine) · [F6](#f6-richer-approval-routing) · [F7](#f7-per-agent-accounts-in-gitea-and-redmine) · [F8](#f8-secrets-vault-and-rotation) |
 | Knowledge and memory | [F9](#f9-permission-aware-search-index) · [F10](#f10-semantic-long-term-memory) · [F11](#f11-personal-data-redaction-for-the-model) |
 | Triggers and interface | [F12](#f12-passive-channel-listening) · [F13](#f13-web-console) · [F14](#f14-company-wide-agents) |
-| Extensibility and models | [F15](#f15-code-execution) · [F16](#f16-team-supplied-mcp-servers) · [F17](#f17-self-hosted-models) |
+| Extensibility and models | [F15](#f15-code-execution) · [F16](#f16-team-supplied-mcp-servers) · [F17](#f17-self-hosted-models) · [F20](#f20-mattermost-agents-as-a-chat-front-end) |
 | Quality and rollout | [F18](#f18-online-evals) · [F19](#f19-staged-rollouts) |
 
 ---
@@ -210,6 +210,18 @@ Each entry covers:
 - **Why not now:** it needs GPUs and capacity planning, and gives lower answer quality.
 - **Adopt when:** the data policy keeps some or all content on-premises ([Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy)).
 - **How it fits:** another provider in the model gateway, such as vLLM or Ollama. The gateway routes by how sensitive the data is, so restricted content only goes to self-hosted models.
+
+### F20. Mattermost Agents as a chat front end
+
+- **Replaces:** the platform's own Mattermost interface, as the only way to reach the platform's tools ([D15](ASSUMPTIONS.md#decided)).
+- **Why not now:** the plugin lacks event triggers, durable runs, policy-as-code and evals. Combining it with the platform would split runtimes, policy, audit and traces in two. The current version also needs Mattermost v12.
+- **Adopt when:**
+  - **Foo licenses Mattermost Enterprise and upgrades to v12 or later,** and wants the plugin's built-in chat features, such as thread and channel summaries.
+  - **Engineers want platform tools in their own MCP clients,** such as Claude Code, Cursor or VS Code.
+- **How it fits:** the platform's Gitea, Redmine and BookStack MCP servers are exposed over Streamable HTTP with OAuth, so each user signs in separately.
+  - **Calls still go through the tool gateway,** so policy, approvals, the run journal, audit and redaction apply to every call, whichever client makes it.
+  - **Approval settings are aligned with the gateway's:** the plugin's own approval settings for these tools stay at least as strict, so neither layer quietly overrides the other.
+  - **Background work stays on the platform:** scheduled scans, webhook triggers and durable runs are still started and run there.
 
 ---
 
