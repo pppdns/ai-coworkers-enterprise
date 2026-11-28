@@ -35,7 +35,7 @@ Set up at [MS0](../MILESTONES.md#ms0-project-skeleton-and-fast-checks):
 ## Not designed
 
 - Where Phoenix keeps its data: its own SQLite volume or the platform's Postgres.
-- How trace access by reader ([M25](../ASSUMPTIONS.md#observability-and-quality), [M13](../ASSUMPTIONS.md#identity-and-policy)) maps onto Phoenix's users and projects.
+- Deferred to [F31](../FUTURE_WORK.md#f31-trace-access-by-reader): how trace access by reader maps onto Phoenix's users and projects. Only platform admins open Phoenix in this build.
 - How `PHOENIX_SECRET` and `PHOENIX_ADMIN_SECRET` are made. The plan, to settle at [MS0](../MILESTONES.md#ms0-project-skeleton-and-fast-checks):
   - **The stack generates them, not a person.** A one-shot service writes random values (`openssl rand -hex 32`) to a named volume if they're missing. Phoenix starts after it (`service_completed_successfully`), and the bootstrap reads the admin secret there to create the app's API key ([M41](../ASSUMPTIONS.md#delivery)).
   - **Why not a `.env`:** each worktree has its own, and the stack is shared. Starting it from another worktree would change the secret, which invalidates Phoenix's API keys. In a volume, `down -v` resets the secrets together with Phoenix's data.

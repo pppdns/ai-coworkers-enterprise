@@ -15,7 +15,7 @@
 
 ## Why
 
-- **Exact replay was the only reason to own the loop,** and it's no longer required. Most runs are short, and long work is handed to other systems.
+- **Exact replay was the only reason to own the loop,** and it's no longer required. Most runs are short, and long work is left to people.
 - **The loop, provider access, the MCP client, approvals, YAML specs, traces and fake models already exist** in a maintained library. Writing them again would take most of the build time.
 - **Policy can stay ours while the loop is theirs.** A capability wraps every tool call and can allow it, refuse it or ask for approval.
 - **Durability can be added later as one capability** ([F1](../FUTURE_WORK.md#f1-temporal-for-durable-execution)), without changing agent definitions.
@@ -25,7 +25,7 @@
 | Area | From Pydantic AI | Ours |
 |---|---|---|
 | Loop, retries, timeouts, limits, cancelling | Core | Stopping all runs of one agent |
-| Model access ([M28](../ASSUMPTIONS.md#observability-and-quality)) | Core: providers, fallback, thinking | Per-team keys, routing rules, accounting |
+| Model access ([M28](../ASSUMPTIONS.md#observability-and-quality)) | Core: providers, fallback, thinking | Per-team keys, accounting |
 | Tools ([M4](../ASSUMPTIONS.md#composition)) | Core: MCP client with per-run headers | The MCP servers; the check that a finished write isn't repeated ([M15](../ASSUMPTIONS.md#execution)) |
 | Approvals ([M10](../ASSUMPTIONS.md#identity-and-policy)) | Core: the run ends with the pending calls and resumes from the stored conversation | The Mattermost card; who may approve |
 | Permissions ([D4](../ASSUMPTIONS.md#decided), [M9](../ASSUMPTIONS.md#identity-and-policy)) | The hook around each tool call | The policy engine; acting as the requester |
@@ -52,7 +52,7 @@ Candidates, not decisions. Each is decided at the milestone that needs it, and r
 
 **Not used:**
 - **The Postgres conversation and step stores.** They have no team or requester column, and the docs say row-level security breaks the conversation store.
-- **`SubAgents`.** It can't be declared in a YAML spec. Delegation ([M6](../ASSUMPTIONS.md#composition)) is a hand-written tool, which the Pydantic AI docs describe.
+- **`SubAgents`.** It can't be declared in a YAML spec. Delegation, when it's built ([F29](../FUTURE_WORK.md#f29-delegation-and-a-front-door-bot)), is a hand-written tool, which the Pydantic AI docs describe.
 - **`Permissions`.** It covers file and shell rules for coding agents, not requesters and teams.
 - **The model-based judges.** Their own docs call each "a filter, not a security boundary".
 

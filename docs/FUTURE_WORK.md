@@ -1,6 +1,6 @@
 # Future work
 
-These features are deliberately left out of this build. They're documented here so the design has a clear way to grow, but none of them will be implemented now. The reasons for each cut are in [ASSUMPTIONS.md](ASSUMPTIONS.md), mostly under the simplifications (`S1`–`S17`). Terms follow [ASSUMPTIONS.md](ASSUMPTIONS.md): "agent" means a platform agent.
+These features are deliberately left out of this build. They're documented here so the design has a clear way to grow, but none of them will be implemented now. The reasons for each cut are in [ASSUMPTIONS.md](ASSUMPTIONS.md), mostly under the simplifications (`S1`–`S19`). Terms follow [ASSUMPTIONS.md](ASSUMPTIONS.md): "agent" means a platform agent.
 
 Each entry covers:
 - **Replaces:** what's built today in its place.
@@ -11,11 +11,11 @@ Each entry covers:
 | Area | Items |
 |---|---|
 | Execution and infrastructure | [F1](#f1-temporal-for-durable-execution) · [F2](#f2-tamper-evident-audit-store) · [F3](#f3-splitting-into-services) · [F4](#f4-high-availability-and-multi-region) · [F24](#f24-exactly-once-writes) · [F27](#f27-per-team-fairness-and-budgets) |
-| Policy and identity | [F5](#f5-cedar-or-opa-policy-engine) · [F6](#f6-richer-approval-routing) · [F7](#f7-per-agent-accounts-in-gitea-and-redmine) · [F8](#f8-secrets-vault-and-rotation) · [F25](#f25-prompt-injection-detector) · [F26](#f26-postgres-row-level-security) |
+| Policy and identity | [F5](#f5-cedar-or-opa-policy-engine) · [F6](#f6-richer-approval-routing) · [F7](#f7-per-agent-accounts-in-gitea-and-redmine) · [F8](#f8-secrets-vault-and-rotation) · [F25](#f25-prompt-injection-detector) · [F26](#f26-postgres-row-level-security) · [F31](#f31-trace-access-by-reader) |
 | Knowledge and memory | [F9](#f9-permission-aware-search-index) · [F10](#f10-semantic-long-term-memory) · [F11](#f11-personal-data-redaction-for-the-model) |
-| Triggers and interface | [F12](#f12-passive-channel-listening) · [F13](#f13-web-console) · [F14](#f14-company-wide-agents) · [F23](#f23-catch-up-for-missed-events) |
-| Extensibility and models | [F15](#f15-code-execution) · [F16](#f16-team-supplied-mcp-servers) · [F17](#f17-self-hosted-models) · [F20](#f20-mattermost-agents-as-a-chat-front-end) · [F21](#f21-coding-agent-backends) · [F22](#f22-self-service-tool-grants) |
-| Quality and rollout | [F18](#f18-online-evals) · [F19](#f19-staged-rollouts) |
+| Triggers and interface | [F12](#f12-passive-channel-listening) · [F13](#f13-web-console) · [F14](#f14-company-wide-agents) · [F23](#f23-catch-up-for-missed-events) · [F28](#f28-more-entry-points) · [F29](#f29-delegation-and-a-front-door-bot) |
+| Extensibility and models | [F15](#f15-code-execution) · [F16](#f16-team-supplied-mcp-servers) · [F17](#f17-self-hosted-models) · [F20](#f20-mattermost-agents-as-a-chat-front-end) · [F21](#f21-coding-agent-backends) · [F22](#f22-self-service-tool-grants) · [F30](#f30-model-routing-fallback-and-circuit-breakers) |
+| Quality and rollout | [F18](#f18-online-evals) · [F19](#f19-staged-rollouts) · [F32](#f32-eval-checks-on-spec-prs) |
 
 ---
 
@@ -101,13 +101,17 @@ Each entry covers:
 
 ### F6. Richer approval routing
 
-- **Replaces:** the requester approves, and the team lead approves high-risk tools ([S13](ASSUMPTIONS.md#simplifications)).
-- **Why not now:** each extra routing rule adds UI, timeout handling and edge cases.
-- **Adopt when:** actions affect resources owned by someone other than the requester, or need sign-off from more than one person.
+- **Replaces:** the requester approves every action that asks first ([S13](ASSUMPTIONS.md#simplifications), [M10](ASSUMPTIONS.md#identity-and-policy)).
+- **Why not now:** each extra rule adds UI, timeout handling and edge cases.
+- **Adopt when:** actions affect resources owned by someone other than the requester, need sign-off from more than one person, or runs ask too often.
 - **How it fits:** approval routing becomes a policy output: who approves, how many, and by when.
   - Supports approval by the resource owner, by several people, and delegated while someone is away.
   - Approvals expire and escalate.
   - Approvers can come from outside the original thread.
+  - The team lead approves high-risk tools.
+  - Each tool gets an approval mode from [D15](ASSUMPTIONS.md#decided): *ask every time*, *run automatically in DMs* or *run automatically everywhere*.
+  - The approval card offers *approve similar actions for this run*.
+  - After an approved call in a channel, the requester chooses whether to share the result there or keep it private.
 
 ### F7. Per-agent accounts in Gitea and Redmine
 
@@ -115,7 +119,7 @@ Each entry covers:
 - **Why not now:** it means creating and managing an account for every agent in every tool.
 - **Adopt when:**
   - people in Gitea and Redmine need to see which agent acted
-  - an agent should be assignable directly, without naming it in a comment
+  - an agent should be assignable directly, without naming it in a comment ([F28](#f28-more-entry-points))
   - permissions there should differ per agent
 - **How it fits:** the identity resolver maps each agent to an account in each system. The tool gateway picks the account per call.
 
@@ -153,6 +157,13 @@ Each entry covers:
   - security wants isolation enforced by the database itself
 - **How it fits:** the team and requester columns already exist. The app sets the reader on each transaction, policies check it, and the workers that read across teams use a separate role that skips row-level security.
 
+### F31. Trace access by reader
+
+- **Replaces:** Phoenix open to platform admins only ([M25](ASSUMPTIONS.md#observability-and-quality)).
+- **Why not now:** traces hold the same content as runs, so they need the per-person rule in [M13](ASSUMPTIONS.md#identity-and-policy), and Phoenix's users and projects probably can't express it ([decisions/tracing-ui.md](decisions/tracing-ui.md)).
+- **Adopt when:** people outside the platform team need to debug their own runs.
+- **How it fits:** the platform sits in front of Phoenix and shows a trace only to people who can see its run, logging each view in the audit log. Another trace backend is the alternative.
+
 ---
 
 ## Knowledge and memory
@@ -188,7 +199,7 @@ Each entry covers:
 
 ### F12. Passive channel listening
 
-- **Replaces:** mentions, DMs, slash commands, schedules and webhooks, with proactive behaviour from scheduled scans ([S8](ASSUMPTIONS.md#simplifications)).
+- **Replaces:** mentions, DMs, slash commands and schedules, with proactive behaviour from scheduled scans ([S8](ASSUMPTIONS.md#simplifications)).
 - **Why not now:** reading every message needs a filter before the LLM, per-team budgets ([F27](#f27-per-team-fairness-and-budgets)), and agreement from teams that agents may read everything in their channels.
 - **Adopt when:** teams want agents to step in without being asked, beyond what scheduled scans catch.
 - **How it fits:** a trigger adapter that subscribes to Mattermost's WebSocket events in channels where the agent has been added.
@@ -211,19 +222,42 @@ Each entry covers:
 - **Adopt when:** a service team, such as IT Helpdesk or People Ops, wants one agent that serves everyone.
 - **How it fits:** the permission model already holds, because every run is limited to what the requester can reach ([M8](ASSUMPTIONS.md#identity-and-policy), [D4](ASSUMPTIONS.md#decided)). What changes:
   - **Config:** a company folder in the config repo next to the team folders ([S7](ASSUMPTIONS.md#simplifications), [AQ12](ARCHITECTURE.md#open-design-questions)). The owner team writes the spec, and the platform team reviews it, as for company policy ([M7](ASSUMPTIONS.md#composition)).
-  - **Access:** checked by company policy ([M9](ASSUMPTIONS.md#identity-and-policy)), not granted by adding the bot to a channel ([H3](ASSUMPTIONS.md#high-confidence)). Channel membership is then only how it hears mentions. People also reach it by DM or through the front-door bot ([M34](ASSUMPTIONS.md#triggers)).
+  - **Access:** checked by company policy ([M9](ASSUMPTIONS.md#identity-and-policy)), not granted by adding the bot to a channel ([H3](ASSUMPTIONS.md#high-confidence)). Channel membership is then only how it hears mentions. People also reach it by DM, or through the front-door bot once it exists ([F29](#f29-delegation-and-a-front-door-bot)).
   - **Each run records two teams:** the requester's and the owner's. The owner team sees its agent's runs as metadata, for support. Who sees the content stays as in [M13](ASSUMPTIONS.md#identity-and-policy).
   - **Credentials and model keys** belong to the owner team ([D12](ASSUMPTIONS.md#decided)), and cost is charged back to the requester's team. Team budgets come with [F27](#f27-per-team-fairness-and-budgets), plus a cap the owner team sets on its agent overall.
-  - **Event-triggered runs need their own actor.** With no person behind a webhook or schedule, [M8](ASSUMPTIONS.md#identity-and-policy) uses the owning team, which for a company-wide agent would be far too broad. Such runs either act within the owner team's own systems only, or start only from a person's action.
+  - **Event-triggered runs need their own actor.** With no person behind a schedule, [M8](ASSUMPTIONS.md#identity-and-policy) uses the owning team, which for a company-wide agent would be far too broad. Such runs either act within the owner team's own systems only, or start only from a person's action.
 
 ### F23. Catch-up for missed events
 
-- **Replaces:** dropping mentions and webhooks that arrive while the platform is down ([S15](ASSUMPTIONS.md#simplifications)).
+- **Replaces:** dropping mentions that arrive while the platform is down ([S15](ASSUMPTIONS.md#simplifications)).
 - **Why not now:** many comment-triggered bots behave the same way, and the reactions from [M35](ASSUMPTIONS.md#triggers) show whether a request was received.
 - **Adopt when:** outages happen often enough that people notice missing answers.
-- **How it fits:** on reconnect, the Mattermost adapter fetches posts since the last one it saw, and the Gitea and Redmine adapters poll for changes since their last event.
+- **How it fits:** on reconnect, the Mattermost adapter fetches posts since the last one it saw. Trigger adapters added later ([F28](#f28-more-entry-points)) poll for changes since their last event.
   - **No changes downstream:** the recovered events go through the normal event format ([M19](ASSUMPTIONS.md#triggers)) and duplicate check ([M15](ASSUMPTIONS.md#execution)).
   - **Stale requests are skipped:** anything older than a set age gets a reply asking the person to try again, rather than a late run.
+
+### F28. More entry points
+
+- **Replaces:** Mattermost mentions, DMs, slash commands and schedules only ([S18](ASSUMPTIONS.md#simplifications)).
+- **Why not now:** the Mattermost flow is what the demo needs. Each new entry point needs its own intake, a mapping from that system's user to a person, a way to pick the agent through the shared account ([S12](ASSUMPTIONS.md#simplifications)), and replies in that system. Redmine 6.0.12 in this environment has no webhooks, and message actions need a Mattermost plugin.
+- **Adopt when:** people want to hand work to agents where it lives, by assigning a ticket or requesting a PR review.
+- **How it fits:** each source is one more trigger adapter producing the same event format ([M19](ASSUMPTIONS.md#triggers)), so runs don't change.
+  - **Gitea:** webhooks for comments that name an agent and for review requests to the shared agent account.
+  - **Redmine:** a scan for tickets assigned to the shared agent account, or webhooks if Foo installs a plugin for them.
+  - **Message actions** ("send to agent"): a small Mattermost plugin adds the menu item and forwards the post. The platform itself stays outside Mattermost ([M29](ASSUMPTIONS.md#delivery)).
+  - **Replies:** a short comment in Gitea or Redmine does the job the reactions do in Mattermost ([M35](ASSUMPTIONS.md#triggers)).
+
+### F29. Delegation and a front-door bot
+
+- **Replaces:** each agent works alone, and `/agent help` says which agent can help ([M6](ASSUMPTIONS.md#composition), [M34](ASSUMPTIONS.md#triggers)).
+- **Why not now:** no Core use case needs it, and routing, handoff and the permission rule for sub-agents each need their own tests and evals.
+- **Adopt when:** people often ask the wrong agent, or a task needs several agents' tools.
+- **How it fits:**
+  - **Delegation:** an agent calls another as a tool or hands the thread off. A sub-agent never gets more permissions than the agent that called it, and its permissions are still the overlap in [M8](ASSUMPTIONS.md#identity-and-policy). It's a hand-written tool, because Pydantic AI's `SubAgents` can't be declared in a YAML spec ([decisions/agent-loop.md](decisions/agent-loop.md)).
+  - **The front-door bot:** one well-known bot, owned by the platform team. It's a configuration-only agent ([S6](ASSUMPTIONS.md#simplifications)) whose only tool is a handoff.
+  - **Routing narrows the choice before the model chooses:** an agent named explicitly; otherwise the agents added to this channel; otherwise the agents of the channel's owning team ([H4](ASSUMPTIONS.md#high-confidence)). If the model isn't sure, it asks with buttons.
+  - **The handoff is visible:** it posts which agent took the request, and that agent continues in the thread under its own bot account.
+  - **Routing grants nothing:** it only offers agents the requester may use.
 
 ---
 
@@ -280,20 +314,20 @@ Each entry covers:
 - **How it fits:** the platform's Gitea, Redmine and BookStack MCP servers are exposed over Streamable HTTP with OAuth, so each user signs in separately.
   - **Calls still go through the tool gateway,** so policy, approvals, the audit log and redaction apply to every call, whichever client makes it.
   - **Approval settings are aligned with the gateway's:** the plugin's own approval settings for these tools stay at least as strict, so neither layer quietly overrides the other.
-  - **Background work stays on the platform:** scheduled scans, webhook triggers and runs that resume after a crash are still started and run there.
+  - **Background work stays on the platform:** scheduled scans, other triggers ([F28](#f28-more-entry-points)) and runs that resume after a crash are still started and run there.
 
 ### F21. Coding-agent backends
 
-- **Replaces:** the stub backend of the `coding-agent` MCP server ([D16](ASSUMPTIONS.md#decided)).
-- **Why not now:** a real coding agent runs code ([D14](ASSUMPTIONS.md#decided)), so it needs a sandbox ([F15](#f15-code-execution)). Hosted coding agents also can't reach this environment's Gitea, which is local and offline.
-- **Adopt when:** teams want to hand small bug fixes and chores to an agent from a thread or a ticket.
-- **How it fits:** each backend is an adapter behind the `CodingAgentBackend` interface. The MCP tools, approvals and audit log don't change.
+- **Replaces:** nothing; coding work is left to people. The `coding-agent` MCP server and its stub backend are designed in [D16](ASSUMPTIONS.md#decided) but not built.
+- **Why not now:** no Core use case needs it, and the job, callback and resume add a second long wait next to approvals. A real coding agent runs code ([D14](ASSUMPTIONS.md#decided)), so it needs a sandbox ([F15](#f15-code-execution)). Hosted coding agents also can't reach this environment's Gitea, which is local and offline.
+- **Adopt when:** teams want to hand small bug fixes and chores to an agent from a thread, or from a ticket once [F28](#f28-more-entry-points) exists.
+- **How it fits:** first the D16 interface with its stub backend, so the brief, the wait and the reply can be tested end to end. Then each backend is an adapter behind the `CodingAgentBackend` interface, and the MCP tools, approvals and audit log don't change.
   - **Self-hosted first:** Claude Code in headless mode, or the Claude Agent SDK (Claude Code as a library), in a throwaway container from F15's sandbox tiers. It clones from Gitea with the task's short-lived repo token, and its outbound network is allowlisted.
   - **Also possible:** Pydantic AI Harness's `Coder` in a container sandbox, on the framework the platform already uses ([M32](ASSUMPTIONS.md#delivery)). It returns edited files, not a PR, so the adapter would open the PR.
   - **Hosted options** once the code host is reachable and the data policy allows it ([Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy)): Anthropic's Managed Agents, which hosts the agent loop and a sandbox per session, or another vendor's cloud coding agent. These are adapters too.
   - **Context:** the brief from D16, plus the repo's own instructions file for agents (such as `CLAUDE.md` or `AGENTS.md`).
   - **Cost and budget:** the backend uses the team's model key through the model gateway where it can ([M28](ASSUMPTIONS.md#observability-and-quality)). It reports tokens and cost back, and they count against the run's budget ([M17](ASSUMPTIONS.md#execution)).
-  - **Review loop:** the PR runs CI as usual. Review comments on the PR start a follow-up task through the Gitea webhook trigger ([H2](ASSUMPTIONS.md#high-confidence)).
+  - **Review loop:** the PR runs CI as usual. Review comments on the PR start a follow-up task through a Gitea trigger ([F28](#f28-more-entry-points)).
 
 ### F22. Self-service tool grants
 
@@ -305,13 +339,23 @@ Each entry covers:
   - **Write and external tools** still need platform-team review.
   - **Unused grants expire** after a set time.
 
+### F30. Model routing, fallback and circuit breakers
+
+- **Replaces:** one model per agent, with retries for errors that can be retried ([M16](ASSUMPTIONS.md#execution), [M28](ASSUMPTIONS.md#observability-and-quality)).
+- **Why not now:** one model is enough for the demo, and each extra path needs its own tests.
+- **Adopt when:** cheap models should handle simple steps, or outages of a provider or a system start to hurt.
+- **How it fits:** inside the model gateway and the tool gateway, with no change to agents.
+  - Routing between cheap and strong models, by step or by agent.
+  - Fallback to another provider through Pydantic AI's model layer.
+  - A circuit breaker per integration, so a failing system is paused rather than retried endlessly.
+
 ---
 
 ## Quality and rollout
 
 ### F18. Online evals
 
-- **Replaces:** test suites run in CI only ([M27](ASSUMPTIONS.md#observability-and-quality)).
+- **Replaces:** test suites run before merging only ([M27](ASSUMPTIONS.md#observability-and-quality)).
 - **Why not now:** it needs real traffic to sample.
 - **Adopt when:** agents are in real use.
 - **How it fits:**
@@ -323,9 +367,17 @@ Each entry covers:
 ### F19. Staged rollouts
 
 - **Replaces:** a spec change goes live for all runs once it's merged and its suite passes.
-- **Why not now:** with few agents and little traffic, CI checks are enough.
+- **Why not now:** with few agents and little traffic, running the suite before merging is enough.
 - **Adopt when:** many teams depend on shared agents, skills or tools.
 - **How it fits:**
   - A new agent version first runs for a percentage of runs or in one channel.
   - It's rolled back automatically if eval scores or error rates get worse.
   - The pinned spec version on each run ([M2](ASSUMPTIONS.md#composition)) makes this a routing decision.
+
+### F32. Eval checks on spec PRs
+
+- **Replaces:** the platform team running a spec's suite with the eval command before merging ([M27](ASSUMPTIONS.md#observability-and-quality)).
+- **Why not now:** a required check needs a Gitea Actions runner or a platform service that posts commit statuses, and the stack has neither.
+- **Adopt when:** the platform team can't keep up with running suites for spec PRs.
+- **How it fits:** the check runs the suite on the PR's version of the config repo and blocks the merge when it fails.
+
