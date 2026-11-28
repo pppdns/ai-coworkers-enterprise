@@ -14,7 +14,7 @@ Each entry covers:
 | Policy and identity | [F5](#f5-cedar-or-opa-policy-engine) · [F6](#f6-richer-approval-routing) · [F7](#f7-per-agent-accounts-in-gitea-and-redmine) · [F8](#f8-secrets-vault-and-rotation) |
 | Knowledge and memory | [F9](#f9-permission-aware-search-index) · [F10](#f10-semantic-long-term-memory) · [F11](#f11-personal-data-redaction-for-the-model) |
 | Triggers and interface | [F12](#f12-passive-channel-listening) · [F13](#f13-web-console) · [F14](#f14-company-wide-agents) |
-| Extensibility and models | [F15](#f15-code-execution) · [F16](#f16-team-supplied-mcp-servers) · [F17](#f17-self-hosted-models) · [F20](#f20-mattermost-agents-as-a-chat-front-end) |
+| Extensibility and models | [F15](#f15-code-execution) · [F16](#f16-team-supplied-mcp-servers) · [F17](#f17-self-hosted-models) · [F20](#f20-mattermost-agents-as-a-chat-front-end) · [F21](#f21-coding-agent-backends) · [F22](#f22-self-service-tool-grants) |
 | Quality and rollout | [F18](#f18-online-evals) · [F19](#f19-staged-rollouts) |
 
 ---
@@ -192,6 +192,7 @@ Each entry covers:
     - outbound network blocked or allowlisted
     - CPU, memory and time limits
     - results returned as a diff or artifacts; the platform does any pushing itself
+  - **Coding agents are the first user:** a self-hosted coding-agent backend ([F21](#f21-coding-agent-backends)) runs inside one of these tiers.
 
 ### F16. Team-supplied MCP servers
 
@@ -222,6 +223,28 @@ Each entry covers:
   - **Calls still go through the tool gateway,** so policy, approvals, the run journal, audit and redaction apply to every call, whichever client makes it.
   - **Approval settings are aligned with the gateway's:** the plugin's own approval settings for these tools stay at least as strict, so neither layer quietly overrides the other.
   - **Background work stays on the platform:** scheduled scans, webhook triggers and durable runs are still started and run there.
+
+### F21. Coding-agent backends
+
+- **Replaces:** the stub backend of the `coding-agent` MCP server ([D16](ASSUMPTIONS.md#decided)).
+- **Why not now:** a real coding agent runs code ([D14](ASSUMPTIONS.md#decided)), so it needs a sandbox ([F15](#f15-code-execution)). Hosted coding agents also can't reach this environment's Gitea, which is local and offline.
+- **Adopt when:** teams want to hand small bug fixes and chores to an agent from a thread or a ticket.
+- **How it fits:** each backend is an adapter behind the `CodingAgentBackend` interface. The MCP tools, approvals, run journal and audit trail don't change.
+  - **Self-hosted first:** Claude Code in headless mode, or the Claude Agent SDK (Claude Code as a library), in a throwaway container from F15's sandbox tiers. It clones from Gitea with the task's short-lived repo token, and its outbound network is allowlisted.
+  - **Hosted options** once the code host is reachable and the data policy allows it ([Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy)): Anthropic's Managed Agents, which hosts the agent loop and a sandbox per session, or another vendor's cloud coding agent. These are adapters too.
+  - **Context:** the brief from D16, plus the repo's own instructions file for agents (such as `CLAUDE.md` or `AGENTS.md`).
+  - **Cost and budget:** the backend uses the team's model key through the model gateway where it can ([M28](ASSUMPTIONS.md#observability-and-quality)). It reports tokens and cost back, and they count against the run's budget ([M17](ASSUMPTIONS.md#execution)).
+  - **Review loop:** the PR runs CI as usual. Review comments on the PR start a follow-up task through the Gitea webhook trigger ([H2](ASSUMPTIONS.md#high-confidence)).
+
+### F22. Self-service tool grants
+
+- **Replaces:** tool grants set only by the platform team ([M7](ASSUMPTIONS.md#composition)).
+- **Why not now:** with many teams, grants by hand are a bottleneck, but at this scale a platform-team review is simpler and safer.
+- **Adopt when:** grant requests pile up for the platform team.
+- **How it fits:** a team lead requests a catalog tool with a slash command, which opens a PR to the team's policy file ([S7](ASSUMPTIONS.md#simplifications)).
+  - **Read tools** from the catalog are approved automatically, within company policy.
+  - **Write and external tools** still need platform-team review.
+  - **Unused grants expire** after a set time.
 
 ---
 

@@ -2,7 +2,7 @@
 
 The task statement ([TAKEHOME_TASK.md](TAKEHOME_TASK.md)) is a single paragraph. This document records how I interpret it before designing anything: what I'm treating as given, how sure I am of each point, which simplifications I've chosen, and the few questions whose answers would change the scope or direction.
 
-Each item has an ID so the design doc and decision records can refer to it. Until an open question is answered, the default listed with it applies. Features that are cut for now but planned are described in [FUTURE_WORK.md](FUTURE_WORK.md) (IDs `F1`–`F20`).
+Each item has an ID so the design doc and decision records can refer to it. Until an open question is answered, the default listed with it applies. Features that are cut for now but planned are described in [FUTURE_WORK.md](FUTURE_WORK.md) (IDs `F1`–`F22`).
 
 **Confidence levels**
 
@@ -47,7 +47,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **D2. Human approval** for actions above a risk threshold. Approvals happen inside the conversation.
 - **D3. An append-only audit trail** of every action: who did it, on whose behalf, the policy decision, and the approval.
 - **D4. Strict permission enforcement.** An agent never lets a user reach anything they couldn't access directly. No raising your own privileges through an agent.
-- **D5. Serves people with different technical skills and scopes of work.** Non-technical staff configure agents from templates. Engineers write specs, tools and skills.
+- **D5. Serves people with different technical skills and scopes of work.** Non-technical staff configure agents from templates. Engineers write specs, tools and skills. The platform team decides which tools each team can use ([M7](#composition)).
 - **D6. Platform capabilities:**
   - guardrails, evals and tracing
   - cost and latency tracking
@@ -85,6 +85,14 @@ These are facts from the seed data. The assumptions below rely on them.
     - numbered version history for each agent
     - bot and plugin posts must be explicitly marked before they can trigger an agent
   - **Kept compatible:** the Gitea, Redmine and BookStack tools are standard MCP servers ([M4](#composition)), so the plugin or another MCP client could use them later ([F20](FUTURE_WORK.md#f20-mattermost-agents-as-a-chat-front-end)).
+- **D16. Coding work is handed to an external coding agent** through one `coding-agent` MCP server. The platform agent gathers the context and writes the brief; the coding agent works out the implementation and returns a PR. This build defines the interface and ships a stub backend. Real backends come later ([F21](FUTURE_WORK.md#f21-coding-agent-backends)).
+  - **Tools:** `start_coding_task`, `get_coding_task` and `cancel_coding_task`.
+  - **The brief:** the repo and base branch, the task, acceptance criteria, and the context the calling agent collected (the thread, linked tickets, PRs and wiki pages). That context was read as the requester, so it already respects their permissions ([M8](#identity-and-policy)).
+  - **The result:** a branch and a draft PR in Gitea, a summary, cost and duration. A person reviews and merges; agents never merge.
+  - **A long-running job:** starting a task returns a job ID and the run waits, the same way it waits for an approval ([M14](#execution)). It resumes when the backend calls back or a status check finds the job finished. The step's idempotency key ([M15](#execution)) is passed to the backend, so a retry never starts a second job.
+  - **Permissions:** the requester must be able to push to the repo, checked as that user ([S4](#simplifications)). Starting a task is in the *external* risk class, so it needs approval ([M10](#identity-and-policy)), and the approval shows the budget cap. The backend gets a short-lived token for that one repo that can push a branch and open a PR. It never gets the user's credentials or the gateway's admin token.
+  - **Backends sit behind a `CodingAgentBackend` interface** ([M3](#composition)). The stub accepts the brief, waits briefly and returns a canned result, so approval, waiting, resuming and the reply in the thread can all be tested end to end. The briefs it receives are kept as eval cases ([M27](#observability-and-quality)).
+  - **Consistent with [D14](#decided):** the stub runs no code, and real backends are treated as black boxes.
 
 ---
 
@@ -99,7 +107,7 @@ These are facts from the seed data. The assumptions below rely on them.
 
   *Basis:* "Company foo is running its business on Mattermost."
 - **H2. People can also start agents from Gitea and Redmine,** by assigning a ticket to an agent or asking an agent to review a PR. Every entry point produces the same event format. Because Gitea and Redmine use one shared agent account ([S12](#simplifications)), the agent is chosen by its name mentioned in the comment, or by the project's owning team. *Basis:* agents are meant to act as coworkers, and the seed data links all four systems.
-- **H3. Each agent has its own identity in Mattermost,** as a separate bot account. In Gitea and Redmine, agents share one account ([S12](#simplifications)). An agent only listens in channels it has been added to. Adding it is how a team opts in, and removing it revokes access.
+- **H3. Each agent has its own identity in Mattermost,** as a separate bot account. In Gitea and Redmine, agents share one account ([S12](#simplifications)). An agent only listens in channels it has been added to. Adding it is how a team opts in, and removing it revokes access. One front-door bot also routes requests to these agents ([M34](#triggers)).
 - **H4. "Team" means a unit of the organisation, not a Mattermost team.** A pluggable lookup works out team membership from channel membership, Gitea teams, or the job-title field.
 - **H5. Gitea, Redmine and BookStack are in scope,** both as tools and as knowledge sources. *Basis:* the data links them together throughout.
 - **H6. The restricted content is a deliberate test of permission handling.** That covers Payroll, HR Cases, Exec, Legal, Security Private and People Ops – Confidential, and it should appear in the evals.
@@ -123,11 +131,15 @@ These are facts from the seed data. The assumptions below rely on them.
   - Every run records which spec version it used.
   - Specs live in a config repo in Gitea ([S7](#simplifications)).
   - Non-technical staff create specs from templates with a Mattermost slash command, which opens a PR for them.
-- **M3. Every capability sits behind an interface:** LLM provider, tool, memory, retriever, sandbox, policy engine, and chat interface. Adding one means writing an adapter and configuring it, not changing the core.
+- **M3. Every capability sits behind an interface:** LLM provider, tool, memory, retriever, sandbox, policy engine, chat interface, trigger source and coding-agent backend ([D16](#decided)). Adding one means writing an adapter and configuring it, not changing the core.
 - **M4. MCP is the only tool protocol.** The Gitea, Redmine, BookStack and Mattermost integrations are built as MCP servers, and every tool call goes through one tool gateway. Engineers extend the platform by writing MCP servers, not agent code ([S6](#simplifications)). The servers use the standard protocol, so other MCP clients could use them later ([F20](FUTURE_WORK.md#f20-mattermost-agents-as-a-chat-front-end)).
 - **M5. Skills are versioned `SKILL.md` packages in the config repo** ([S7](#simplifications)): instructions, optional tool bindings and supporting files. They load only when needed.
-- **M6. Agents can delegate to other agents,** either by calling one as a tool or by handing off. A sub-agent never gets more permissions than the agent that called it.
-- **M7. Teams can't add arbitrary MCP servers yet.** Custom tools go through review into an approved catalog ([F16](FUTURE_WORK.md#f16-team-supplied-mcp-servers)). Teams can add their own instructions and skills freely.
+- **M6. Agents can delegate to other agents,** either by calling one as a tool or by handing off. A sub-agent never gets more permissions than the agent that called it. The front-door bot ([M34](#triggers)) is an agent whose only tool is a handoff.
+- **M7. The platform team owns the tool catalog and decides which tools each team can use.**
+  - **Grants live in the company and team policy files** ([M9](#identity-and-policy)). Changes to them need review by the platform team, enforced with code owners in the config repo ([S7](#simplifications)).
+  - **Teams choose from their granted tools** in their own agent specs, and can add their own instructions and skills freely.
+  - **Teams can't add MCP servers yet.** New tools are built or reviewed by the platform team and added to the catalog ([F16](FUTURE_WORK.md#f16-team-supplied-mcp-servers)).
+  - **Self-service requests for tool grants are deferred** ([F22](FUTURE_WORK.md#f22-self-service-tool-grants)).
 
 ### Identity and policy
 
@@ -152,7 +164,7 @@ These are facts from the seed data. The assumptions below rely on them.
 
 ### Execution
 
-- **M14. Runs execute durably,** from an append-only run journal in Postgres ([S2](#simplifications), [S3](#simplifications)). Every LLM call, tool call, policy decision and approval is a saved step. A run resumes where it stopped after a crash, and a wait for approval can last days. Temporal is the scaling path ([F1](FUTURE_WORK.md#f1-temporal-for-durable-execution)).
+- **M14. Runs execute durably,** from an append-only run journal in Postgres ([S2](#simplifications), [S3](#simplifications)). Every LLM call, tool call, policy decision and approval is a saved step. A run resumes where it stopped after a crash. A run can wait for days, for an approval or for an external job such as a coding task ([D16](#decided)); both are the same "wait for an event" step. Temporal is the scaling path ([F1](FUTURE_WORK.md#f1-temporal-for-durable-execution)).
 - **M15. Every action with side effects has an idempotency key** made from the run ID and step ID. Duplicate incoming events are dropped.
 - **M16. Errors are sorted into retryable and non-retryable.**
   - Retryable errors retry with increasing, randomised delays.
@@ -169,6 +181,12 @@ These are facts from the seed data. The assumptions below rely on them.
   - Gitea and Redmine webhooks
 
   Proactive behaviour comes from scheduled scans. Passive channel listening is deferred ([F12](FUTURE_WORK.md#f12-passive-channel-listening)).
+- **M34. One front-door bot routes requests to team agents.** People who don't know which agent to ask can mention or DM one well-known bot (name not decided yet). It's a configuration-only agent ([S6](#simplifications)) whose only tool is a handoff ([M6](#composition)).
+  - **Routing narrows the choice before the model chooses:** an agent named explicitly; otherwise the agents added to this channel; otherwise the agents of the channel's owning team ([H4](#high-confidence)). The model only picks among those candidates. If it isn't sure, it asks with buttons instead of guessing.
+  - **The handoff is visible:** it posts which agent took the request, and that agent continues in the thread under its own bot account, so the replies and the audit trail show who acted.
+  - **Routing grants nothing.** The front door only offers agents the requester may use, and the chosen agent's permissions are still the overlap in [M8](#identity-and-policy).
+  - **Per-agent bots stay** ([H3](#high-confidence)). Teams can still mention their agents directly, and adding an agent's bot to a channel is still how a team opts in.
+  - **It also answers "which agents can help here?"** from the registry.
 
 ### Memory and knowledge
 
@@ -229,6 +247,8 @@ These are facts from the seed data. The assumptions below rely on them.
     - thread memory plus notes
     - skills in the config repo
     - scheduled and webhook triggers
+    - the front-door routing bot ([M34](#triggers))
+    - the `coding-agent` MCP server with a stub backend ([D16](#decided))
   - **Not built:** everything in [FUTURE_WORK.md](FUTURE_WORK.md).
 
   Depends on [Q1](#q1-what-is-being-evaluated).
@@ -257,7 +277,7 @@ Each simplification is decided. It lists what changes, the trade-off accepted, a
 - **S6. Agents are configuration only.** Every agent is a YAML spec run by one generic agent loop. Custom logic means writing an MCP server or a skill, never deploying agent code.
   - *Trade-off:* complex custom orchestration has to become a tool or a scheduled job.
   - *Later:* none. This holds in production too, and keeps untrusted code behind the tool gateway.
-- **S7. A Gitea repo stores specs, policies and skills.** One folder per team. A Gitea webhook reloads the platform after each merge. Versioning, diffs, review and rollback come from git. A Mattermost slash command opens PRs for non-technical users, and review by the team lead is the approval step.
+- **S7. A Gitea repo stores specs, policies and skills.** One folder per team. A Gitea webhook reloads the platform after each merge. Versioning, diffs, review and rollback come from git. A Mattermost slash command opens PRs for non-technical users, and review by the team lead is the approval step. Changes to tool grants and company policy also need review by the platform team ([M7](#composition)).
   - *Trade-off:* changes take effect only after review and merge.
   - *Later:* editing through the web console ([F13](FUTURE_WORK.md#f13-web-console)), with the repo still the source of truth.
 - **S8. No passive listening to channels.** Agents start from mentions, DMs, slash commands, message actions, schedules, and Gitea or Redmine webhooks. Scheduled scans provide proactive behaviour.
@@ -280,7 +300,7 @@ Each simplification is decided. It lists what changes, the trade-off accepted, a
   - *Later:* [F6](FUTURE_WORK.md#f6-richer-approval-routing).
 - **S14. No sandbox and no code execution** ([D14](#decided)).
   - *Trade-off:* agents can't run tests or builds.
-  - *Later:* [F15](FUTURE_WORK.md#f15-code-execution), as an external MCP tool or service.
+  - *Later:* [F15](FUTURE_WORK.md#f15-code-execution), as an external MCP tool or service, and real coding-agent backends behind the stub from [D16](#decided) ([F21](FUTURE_WORK.md#f21-coding-agent-backends)).
 
 **Not simplified, on purpose:**
 - permission enforcement and the output audience check (D4, M23)
@@ -295,7 +315,7 @@ These are cheap to build and are what reviewers will test.
 
 - **L1. The evaluation values design and judgment as much as working code,** so a thin slice with documented extensions is acceptable. See [Q1](#q1-what-is-being-evaluated).
 - **L2. Sending Foo's internal data to a hosted LLM API is acceptable,** and the reviewer supplies their own key. See [Q2](#q2-llm-provider-and-data-policy).
-- **L3. Agents may change code only by opening PRs through the Gitea API.** See [Q3](#q3-writing-and-running-code).
+- **L3. In this build, agents change code only by opening PRs through the Gitea API,** for small edits such as docs or config. Larger work goes to the coding-agent handoff ([D16](#decided)), whose backend is a stub. See [Q3](#q3-writing-and-running-code).
 - **L4. I may change the environment:** add services to `docker-compose.yml`, install Mattermost plugins, and create bot accounts and tokens with the admin logins. See [Q4](#q4-changing-the-environment).
 - **L5. "A full working day" is a guideline,** and running slightly over is fine if documented. See [Q5](#q5-logistics).
 
@@ -323,8 +343,8 @@ Can Foo's internal data be sent to an external LLM API, or must it stay on-premi
 
 Should agents be able to change code by opening PRs? Is running code (tests, a shell in a cloned repo) expected in this exercise?
 
-- **Why it matters:** code changes through PRs need almost no new infrastructure. Running code needs a full sandbox. It's out of this build ([D14](#decided)), so a "yes" would be a significant change of scope.
-- **Default:** [L3](#low-confidence-each-tied-to-an-open-question), [D14](#decided).
+- **Why it matters:** code changes through PRs need almost no new infrastructure. Running code needs a full sandbox. It's out of this build ([D14](#decided)), so a "yes" would be a significant change of scope. The coding-agent handoff ([D16](#decided)) limits that change: a "yes" means building a real backend behind the existing interface, not changing the platform.
+- **Default:** [L3](#low-confidence-each-tied-to-an-open-question), [D14](#decided), [D16](#decided).
 
 ### Q4. Changing the environment
 
