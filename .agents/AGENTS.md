@@ -83,7 +83,7 @@ Hook scripts read the hook's JSON input and work in the session's checkout (its 
 | skill `foo-env` | [our own](skills/foo-env/SKILL.md) | — | — | Start, reset, tokens, API auth, acting as a user, seed overview | — |
 | skills `brainstorm-plan`, `plan-review`, `simplify-plan`, `ask-clarifying-questions` | our own, adapted from the maintainer's other projects | — | User-invoked only | Repeatable planning prompts that follow the repo's milestones and IDs | Typing the prompt each time |
 | skills `caffeinate`, `caffeinate-kill` | our own | — | User-invoked only; macOS | Keeps the Mac awake and unlocked during long runs, so SSH commit signing keeps working ([LEARNINGS](LEARNINGS.md#commits-fail-with-agent-refused-operation-while-the-mac-is-locked)) | `caffeinate` by hand |
-| subagents `verifier`, `test-runner` | our own, in [.claude/agents/](../.claude/agents/), Sonnet | — | Claude Code only | Run checks on a cheaper model ([AGENTS.md](../AGENTS.md#coding-agent-workflow)). Generic until MS0 defines the check commands | Running checks in the main session |
+| subagents `verifier`, `test-runner` | our own, in [.claude/agents/](../.claude/agents/); `verifier` on Opus, `test-runner` on Sonnet | — | Claude Code only | Review and run checks outside the main session, `test-runner` on a cheaper model ([AGENTS.md](../AGENTS.md#coding-agent-workflow)). Generic until MS0 defines the check commands | Running checks in the main session |
 
 Skills live in `.agents/skills/`, a path several coding tools read. Claude Code reads `.claude/skills/`, so each skill gets a symlink there: `ln -s ../../.agents/skills/<name> .claude/skills/<name>`.
 
