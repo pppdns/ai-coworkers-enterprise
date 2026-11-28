@@ -291,7 +291,7 @@ Each entry covers:
 
 - **Replaces:** each agent works alone, and `/agent help` says which agent can help ([M6](ASSUMPTIONS.md#composition), [M34](ASSUMPTIONS.md#triggers)).
 - **Why not now:** no Core use case needs it, and routing, handoff and the permission rule for sub-agents each need their own tests and evals.
-- **Adopt when:** people often ask the wrong agent, or a task needs several agents' tools.
+- **Adopt when:** people often ask the wrong agent, or a task needs several agents' tools. The user may bring it back as a milestone once the early ones are done ([D1](ASSUMPTIONS.md#decided)).
 - **How it fits:**
   - **Delegation:** an agent calls another as a tool or hands the thread off. A sub-agent never gets more permissions than the agent that called it, and its permissions are still the overlap in [M8](ASSUMPTIONS.md#identity-and-policy). It's a hand-written tool, because Pydantic AI's `SubAgents` can't be declared in a YAML spec ([decisions/agent-loop.md](decisions/agent-loop.md)).
   - **The front-door bot:** one well-known bot, owned by the platform team. It's a configuration-only agent ([S6](ASSUMPTIONS.md#simplifications)) whose only tool is a handoff.

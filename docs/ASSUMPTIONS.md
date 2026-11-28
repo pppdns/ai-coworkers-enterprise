@@ -47,6 +47,7 @@ These are facts from the seed data. The assumptions below rely on them.
 ## Decided
 
 - **D1. A production-grade platform for agents, built to be extended and combined.** Not a single bot. Any team can set up and run its own agents.
+  - **May be revisited in a later milestone** (noted 2026-11-28): one agent that people talk to could help, in front of the team agents. Not needed in the early milestones. The front-door bot in [F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot) is the starting point.
 - **D2. Human approval** for actions above a risk threshold. Approvals happen inside the conversation. Reads and easy-to-undo actions don't need approval ([M10](#identity-and-policy)).
 - **D3. An append-only audit trail** of every action: who did it, on whose behalf, the policy decision, and the approval.
 - **D4. Strict permission enforcement.** An agent never lets a user reach anything they couldn't access directly. No raising your own privileges through an agent.
