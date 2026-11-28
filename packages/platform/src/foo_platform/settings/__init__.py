@@ -1,0 +1,78 @@
+"""App settings from the environment (``FOO_*``) and from secret files in mounted volumes.
+
+Secret files are written by the stack, never by a person (docs/decisions/tracing-ui.md):
+- ``FOO_SECRETS_DIR`` (volume ``platform-secrets``): ``phoenix_api_key``, ``redaction_key``.
+- ``FOO_PHOENIX_SECRETS_DIR`` (volume ``phoenix-secrets``): ``admin_secret``. Mounted only into
+  the bootstrap, which uses it to create the app's Phoenix API key.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Self
+from urllib.parse import urlsplit
+
+from pydantic import SecretStr, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _read(directory: Path | None, name: str) -> SecretStr | None:
+    if directory is None:
+        return None
+    path = directory / name
+    if not path.is_file():
+        return None
+    value = path.read_text().strip()
+    return SecretStr(value) if value else None
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="FOO_", extra="ignore", frozen=False)
+
+    database_url: SecretStr
+    log_level: str = "INFO"
+    api_host: str = "127.0.0.1"
+    api_port: int = 8000
+    phoenix_url: str | None = None
+    phoenix_project: str = "foo-platform"
+    secrets_dir: Path | None = None
+    phoenix_secrets_dir: Path | None = None
+    worker_heartbeat_file: Path = Path("/tmp/foo-platform-worker.heartbeat")  # noqa: S108
+    worker_heartbeat_seconds: float = 10.0
+
+    # Filled from the secret files, unless set in the environment (tests, local runs).
+    phoenix_api_key: SecretStr | None = None
+    phoenix_admin_secret: SecretStr | None = None
+    redaction_key: SecretStr | None = None
+
+    @model_validator(mode="after")
+    def _load_secret_files(self) -> Self:
+        self.phoenix_api_key = self.phoenix_api_key or _read(self.secrets_dir, "phoenix_api_key")
+        self.redaction_key = self.redaction_key or _read(self.secrets_dir, "redaction_key")
+        self.phoenix_admin_secret = self.phoenix_admin_secret or _read(
+            self.phoenix_secrets_dir, "admin_secret"
+        )
+        return self
+
+    def secret_values(self) -> list[tuple[str, str]]:
+        """``(value, kind)`` for every secret loaded, for the redactor (D13)."""
+        out: list[tuple[str, str]] = []
+        url = self.database_url.get_secret_value()
+        out.append((url, "connection_string"))
+        if password := urlsplit(url).password:
+            out.append((password, "password"))
+        for value, kind in (
+            (self.phoenix_api_key, "api_key"),
+            (self.phoenix_admin_secret, "secret"),
+            (self.redaction_key, "secret"),
+        ):
+            if value is not None:
+                out.append((value.get_secret_value(), kind))
+        return out
+
+
+def load_settings() -> Settings:
+    return Settings()  # required fields come from the environment
+
+
+__all__ = ["Settings", "load_settings"]
