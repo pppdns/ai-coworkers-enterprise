@@ -27,7 +27,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - Mattermost: about 3,000 users, 322 channels, about 2,000 posts.
   - Gitea: 40 repos, 29 PRs, 42 teams.
   - Redmine: 652 tickets in 8 projects.
-  - BookStack: about 90 pages, including runbooks, a service catalog, policies, and a "People Ops – Confidential" book.
+  - BookStack: 45 pages, including runbooks, a service catalog, policies, and a "People Ops – Confidential" book.
 - **The systems link to each other:** chat messages link to tickets, PRs and wiki pages, and tickets quote the chat messages they came from.
 - **Only 2 Mattermost teams** (Foo Corp, Foo Labs). The organisation's actual teams appear as about 300 `Team …` channels, in each user's job-title field, and as Gitea teams.
 - **17 private channels,** including Payroll, HR Cases, Exec Private, Security Private, and the Legal channels.
@@ -117,7 +117,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **H4. "Team" means a unit of the organisation, not a Mattermost team.** A pluggable lookup works out team membership from channel membership, Gitea teams, or the job-title field.
 - **H5. Gitea, Redmine and BookStack are in scope,** both as tools and as knowledge sources. *Basis:* the data links them together throughout.
 - **H6. The restricted content is a deliberate test of permission handling.** That covers Payroll, HR Cases, Exec, Legal, Security Private and People Ops – Confidential, and it should appear in the evals.
-- **H7. The problems in the seed data are the target use cases:**
+- **H7. The problems in the seed data are the target use cases** (full list, priorities and eval checks in [USE_CASES.md](USE_CASES.md)):
   - finding owners
   - chasing stale reviews and stuck requests
   - answering questions from the wiki

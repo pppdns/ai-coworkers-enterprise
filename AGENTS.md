@@ -63,6 +63,7 @@ Read a doc when the task needs it, not up front.
 | [docs/FUTURE_WORK.md](docs/FUTURE_WORK.md) | Platform features cut for now, and how each fits later. IDs: `F`. |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | *Draft.* Platform design with diagrams; each section marked Decided, Outline or Not designed. IDs: `AQ` (open design questions). |
 | [docs/MILESTONES.md](docs/MILESTONES.md) | Build order: goal, scope, done-when and decisions needed for each milestone. IDs: `MS`. |
+| [docs/USE_CASES.md](docs/USE_CASES.md) | Use cases found in the Mattermost seed, checked against the other systems, with priorities and eval checks. IDs: `UC`. |
 | `docs/decisions/` | *Not created yet.* One file per decision that needs more than a few lines. |
 | [.agents/LEARNINGS.md](.agents/LEARNINGS.md) | Hard-won lessons and recurring issues for coding agents. Read at the start of every task. |
 | [.agents/AGENTS.md](.agents/AGENTS.md) | Coding-agent tooling: what goes in `.agents/`, installed and planned skills and MCP servers, setup. |

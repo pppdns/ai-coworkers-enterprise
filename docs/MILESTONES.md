@@ -87,9 +87,9 @@ flowchart LR
 ## MS4. Knowledge and the seed-data use cases
 
 - **Goal:** agents do useful work across all four systems.
-- **Scope:** MCP servers for the remaining systems; retrieval through search APIs with citations ([M21](ASSUMPTIONS.md#memory-and-knowledge)); easy-to-undo write tools; the untrusted-content rule ([M22](ASSUMPTIONS.md#guardrails)); the seed-data use cases ([H7](ASSUMPTIONS.md#high-confidence)); agent evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality)).
+- **Scope:** MCP servers for the remaining systems; retrieval through search APIs with citations ([M21](ASSUMPTIONS.md#memory-and-knowledge)); easy-to-undo write tools; the untrusted-content rule ([M22](ASSUMPTIONS.md#guardrails)); the Core seed-data use cases ([H7](ASSUMPTIONS.md#high-confidence), [USE_CASES.md](USE_CASES.md#core)); agent evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality)).
 - **Done when:** each use case has an eval that passes its threshold.
-- **Decide first:** eval thresholds; which use cases to demo.
+- **Decide first:** eval thresholds; which use cases to demo (proposal in [USE_CASES.md](USE_CASES.md#questions-this-raises)).
 
 ## MS5. Configuration as code
 
