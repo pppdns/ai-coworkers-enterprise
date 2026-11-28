@@ -14,7 +14,7 @@ Each entry covers:
 | Policy and identity | [F5](#f5-cedar-or-opa-policy-engine) · [F6](#f6-richer-approval-routing) · [F7](#f7-per-agent-accounts-in-gitea-and-redmine) · [F8](#f8-secrets-vault-and-rotation) · [F25](#f25-prompt-injection-detector) · [F26](#f26-postgres-row-level-security) · [F31](#f31-trace-access-by-reader) · [F34](#f34-per-team-keys) · [F38](#f38-team-membership-from-the-company-directory) · [F39](#f39-company-wide-deny-on-restricted-sources) |
 | Knowledge and memory | [F9](#f9-permission-aware-search-index) · [F10](#f10-semantic-long-term-memory) · [F11](#f11-personal-data-redaction-for-the-model) |
 | Triggers and interface | [F12](#f12-passive-channel-listening) · [F13](#f13-web-console) · [F14](#f14-company-wide-agents) · [F23](#f23-catch-up-for-missed-events) · [F28](#f28-more-entry-points) · [F29](#f29-delegation-and-a-front-door-bot) · [F33](#f33-usage-reports) |
-| Extensibility and models | [F15](#f15-code-execution) · [F16](#f16-team-supplied-mcp-servers) · [F17](#f17-self-hosted-models) · [F20](#f20-mattermost-agents-as-a-chat-front-end) · [F21](#f21-coding-agent-backends) · [F22](#f22-self-service-tool-grants) · [F30](#f30-model-routing-fallback-and-circuit-breakers) · [F40](#f40-other-providers-and-model-benchmarks) |
+| Extensibility and models | [F15](#f15-code-execution) · [F16](#f16-team-supplied-mcp-servers) · [F17](#f17-self-hosted-models) · [F20](#f20-mattermost-agents-as-a-chat-front-end) · [F21](#f21-coding-agent-backends) · [F22](#f22-self-service-tool-grants) · [F30](#f30-model-routing-fallback-and-circuit-breakers) |
 | Quality and rollout | [F18](#f18-online-evals) · [F19](#f19-staged-rollouts) · [F32](#f32-eval-checks-on-spec-prs) · [F37](#f37-recorded-model-tests) |
 
 ---
@@ -399,13 +399,6 @@ Each entry covers:
   - Routing between cheap and strong models, by step or by agent.
   - Fallback to another provider through Pydantic AI's model layer.
   - A circuit breaker per integration, so a failing system is paused rather than retried endlessly.
-
-### F40. Other providers and model benchmarks
-
-- **Replaces:** Anthropic models only, chosen by judgment ([M28](ASSUMPTIONS.md#observability-and-quality), [D22](ASSUMPTIONS.md#decided)).
-- **Why not now:** the first version should just work, with sensible defaults. A fair comparison also needs the eval suites that MS4 builds.
-- **Adopt when:** the system works end to end and is being tuned for quality, cost or speed.
-- **How it fits:** the model list gains entries for other providers, starting with OpenAI. Pydantic AI already supports them, and the same Vercel gateway reaches them ([D20](ASSUMPTIONS.md#decided)). The same eval suites ([M27](ASSUMPTIONS.md#observability-and-quality)) run once per model, with cost and latency from the audit log ([S3](ASSUMPTIONS.md#simplifications)), which gives one table of quality, cost and speed per model. Routing between models builds on that table ([F30](#f30-model-routing-fallback-and-circuit-breakers)).
 
 ---
 

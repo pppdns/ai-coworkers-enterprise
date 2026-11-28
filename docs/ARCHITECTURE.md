@@ -243,8 +243,8 @@ limits:                   # optional; can only lower the platform's defaults (M1
 
 **Outline.** All model calls go through the model gateway ([M28](ASSUMPTIONS.md#observability-and-quality)), a thin module over Pydantic AI's model layer.
 - **Decided:** upstream calls go through Vercel AI Gateway's Anthropic Messages endpoint; a per-machine switch calls Anthropic directly, for local evals and for anyone with only an Anthropic key ([D20](ASSUMPTIONS.md#decided)). Until a live multi-turn test shows Vercel passes thinking blocks and caching through, the switch is the fallback.
-- **Decided:** Anthropic models first. Our pick for the model list is Claude Opus 5.5 as the default, with two cheaper entries ([M28](ASSUMPTIONS.md#observability-and-quality)). Other providers and benchmarks come later ([F40](FUTURE_WORK.md#f40-other-providers-and-model-benchmarks)).
-- **Not designed:** the switch's variable names.
+- **Decided:** Anthropic models first. Our pick for the model list is Claude Opus 5.5 as the default, with two cheaper entries ([M28](ASSUMPTIONS.md#observability-and-quality)). OpenAI models join the list in [MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider), which benchmarks every entry.
+- **Not designed:** the switch's variable names; how OpenAI models are reached ([AQ17](#open-design-questions)).
 
 ## Interfaces
 
@@ -321,6 +321,7 @@ Decide each one by the milestone that needs it, record the answer in [ASSUMPTION
 | AQ10 | Which bot accounts and tokens the bootstrap creates for Mattermost intake. The one credential MS2 needs is decided ([M12](ASSUMPTIONS.md#identity-and-policy)), and tokens reach the secrets store through the bootstrap ([M41](ASSUMPTIONS.md#delivery)) | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
 | AQ11 | Chat adapter or Mattermost MCP server: which posts replies, reactions and approvals | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
 | AQ12 | Config repo layout. The defaults live in `config-repo/` ([M41](ASSUMPTIONS.md#delivery)) | [MS5](MILESTONES.md#ms5-configuration-as-code) |
+| AQ17 | Which OpenAI models to benchmark; how they're reached (by default the Vercel gateway's OpenAI-format endpoint, since the per-machine switch only reaches Anthropic, [D20](ASSUMPTIONS.md#decided)); how many runs per case; the budget | [MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider) |
 
 **Answered:** AQ1, the agent-loop framework: Pydantic AI ([M32](ASSUMPTIONS.md#delivery), [decision](decisions/agent-loop.md)). AQ2, the modules inside the core package: flat, one per component, in layers ([M43](ASSUMPTIONS.md#delivery)). AQ3, the tables and how state is saved: [Data and storage](#data-and-storage) and our own capability after every step ([M14](ASSUMPTIONS.md#execution)). AQ4, the event format: [Events](#events) ([M19](ASSUMPTIONS.md#triggers)). AQ5, the spec schema: [M2](ASSUMPTIONS.md#composition). AQ6, the policy rule format: [M9](ASSUMPTIONS.md#identity-and-policy). AQ7, the team lookup source: a frozen team file, generated from the Mattermost job titles ([H4](ASSUMPTIONS.md#high-confidence)). AQ8, the MCP transport: in-process ([M4](ASSUMPTIONS.md#composition)). AQ9, the provider and models: Anthropic, with a three-entry model list ([M28](ASSUMPTIONS.md#observability-and-quality)). AQ15, the tracing UI: Arize Phoenix ([M25](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/tracing-ui.md)). AQ16, the eval tool: pydantic-evals through pytest ([M27](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/eval-tool.md)).
 

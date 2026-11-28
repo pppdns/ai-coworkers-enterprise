@@ -123,7 +123,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Still ruled out by design, not by permission:** Mattermost's Agents plugin ([D15](#decided)).
 - **D22. Foo's internal data may be sent to hosted LLM APIs** (answered 2026-11-28; was L2, for open question Q2). Model calls go to a hosted provider through [D20](#decided).
   - **Still assumed:** the reviewer supplies their own key, a Vercel key or an Anthropic key through the per-machine switch.
-  - **Anthropic models first** (answered 2026-11-28). The first version should work well with sensible defaults ([M28](#observability-and-quality)). Trying OpenAI models and benchmarking models against each other comes later, when the system is tuned ([F40](FUTURE_WORK.md#f40-other-providers-and-model-benchmarks)).
+  - **Anthropic models first** (answered 2026-11-28). The first version should work well with sensible defaults ([M28](#observability-and-quality)). Trying OpenAI models and benchmarking models against each other is a milestone of this build, once the system works and is being tuned ([MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider)).
   - Self-hosted models stay deferred ([F17](FUTURE_WORK.md#f17-self-hosted-models)).
 - **D23. Platform agents don't write or run code in this build** (answered 2026-11-28; was L3, for open question Q3). That includes docs and config edits through PRs. Coding work is left to people.
   - **Later, the platform still won't run code itself** ([D14](#decided)). Coding work goes to an external coding agent through MCP ([D16](#decided)), such as Claude Code's cloud agents, which gets the prompt and the context as text ([F21](FUTURE_WORK.md#f21-coding-agent-backends)).
@@ -320,12 +320,14 @@ These are facts from the seed data. The assumptions below rely on them.
   - Red-team tests try to leak restricted content, using the planted canaries ([M38](#verification)), including through instructions planted in tickets, wiki pages and messages ([M22](#guardrails)).
   - **The tool is pydantic-evals, run through pytest** (decided; answers [AQ16](ARCHITECTURE.md#open-design-questions); reasons, alternatives and tests in [decisions/eval-tool.md](decisions/eval-tool.md)). Teams write cases in YAML; evals run on the real pipeline, and the LLM grader goes through the model gateway ([M28](#observability-and-quality)).
   - On a developer's machine, eval runs call Anthropic directly, paid from the Console API credits of the developer's Claude plan. CI and a reviewer's evals go through Vercel ([D20](#decided)).
+  - The same suites benchmark the models in the model list ([MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider)).
   - Grading samples of live runs is deferred ([F18](FUTURE_WORK.md#f18-online-evals)).
 - **M28. All model calls go through one model gateway.** It handles the provider abstraction, the platform's LLM key ([S20](#simplifications)) and token accounting. It's a thin module over Pydantic AI's model layer ([M32](#delivery)), which supplies the provider abstraction, and it isn't a separate service. Routing between models and fallback are deferred ([F30](FUTURE_WORK.md#f30-model-routing-fallback-and-circuit-breakers)). Upstream, it reaches providers through Vercel AI Gateway, or Anthropic directly through a per-machine switch ([D20](#decided)).
   - **The model list** (decided 2026-11-28; answers [AQ9](ARCHITECTURE.md#open-design-questions); [D22](#decided)). A spec picks an entry by name ([M2](#composition)):
     - `default`: Claude Opus 5.5 (`claude-opus-5-5`)
     - `balanced`: Claude Sonnet 5.5 (`claude-sonnet-5-5`), at about half the price
     - `fast`: Claude Haiku 5.5 (`claude-haiku-5-5`), the cheapest
+  - **MS11 adds OpenAI models to the list and benchmarks every entry** on the eval suites ([MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider)). The defaults are confirmed or changed from that table.
   - *Why Opus as the default:* the answer asked for models that make sense, and this pick is ours. Opus 5.5 is Anthropic's stated default model, and the first version should work well before it's made cheap. Choosing a cheaper default is a cost decision for the platform's owner.
   - **To check at MS3,** in the live test with Pydantic AI's `AnthropicModel`. These models are stricter than earlier ones (Anthropic's `claude-api` skill, model table dated 2026-11-03):
     - Thinking can't be turned off on Opus 5.5, and its effort defaults to `medium`.
@@ -401,6 +403,7 @@ These are facts from the seed data. The assumptions below rely on them.
     - evals
     - the Mattermost interface
     - MCP servers for at least two systems
+    - a model benchmark across Anthropic and OpenAI models ([MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider))
   - **Thin versions:**
     - retrieval through each system's search API
     - the thread as memory
