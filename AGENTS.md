@@ -49,7 +49,7 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
 - **Verify honestly.** A check that couldn't run is reported as outstanding, never as passed. Claim a live integration works only if it was exercised live. Check library, SDK and framework APIs against current docs (MCP `context7`, official docs) before writing code; APIs remembered from training are often outdated.
 - **Use subagents** for exploration, test runs and fixes, not for the main implementation, and give them all the context they need. Claude Code: the `verifier` and `test-runner` agents in [.claude/agents/](.claude/agents/).
 - **Share the environment carefully.** Every worktree and session uses the same `takehome` stack and the same machine.
-  - Never reset, stop or restart the stack without asking: it wipes or interrupts everyone's state, and the MCP tokens with it.
+  - Destroy and recreate the stack without asking when the work needs it: to run new seeders or setup scripts that can't run otherwise, or to test that state meant to persist does persist. Not for convenience: it wipes every session's state and the MCP tokens. Rerun `.agents/mcp/tokens.sh` afterwards.
   - Writes to the seeded systems are visible to every session. Write as a test user in a throwaway place.
   - Check the load (`uptime`) before a heavy command and run heavy commands one at a time. A timeout under high load isn't a code failure: re-run it alone once the machine is quiet.
   - Stop the servers and background processes you started when you're done. Never stop ones you didn't start.
@@ -88,7 +88,7 @@ The same stack runs the platform: its database in the shared Postgres, Arize Pho
 ```sh
 docker compose -p takehome up -d --wait   # start (first run restores seed/ and builds the app image)
 .agents/mcp/tokens.sh                     # tokens for the coding-agent MCP servers; rerun after every reset
-docker compose -p takehome down -v        # reset; ask first, every worktree shares this stack
+docker compose -p takehome down -v        # reset; only when needed, every worktree shares this stack
 ```
 
 An unnamed `up` from a worktree other than the one that created the containers restarts `postgres` and `wiki-db`; name the services you need ([LEARNINGS](.agents/LEARNINGS.md#up-from-another-checkout-recreates-postgres-and-wiki-db)).
@@ -120,7 +120,7 @@ For building the platform only; platform agents never use them. Versions, setup,
 
 - **Use the MCP servers to explore** the seed data. Use direct API calls (see `foo-env`) when a test needs exact requests and responses.
 - **The dev tokens are admin tokens,** so they see restricted content. To check what one person can see, act as that person ([D4](docs/ASSUMPTIONS.md#decided)).
-- **Third-party skills are general advice; this repo's rules win.** Pin exact versions with `uv add` (no bare `pip`, `uvx` or `npx` installs), trace to the self-hosted Phoenix (never Logfire, Phoenix Cloud or the Pydantic AI Gateway), use plain Postgres 16 without TimescaleDB or hosted forks, and never run code-execution features ([D14](docs/ASSUMPTIONS.md#decided)). The Postgres server and the Compose stack are shared: ask before anything that restarts, recreates or cancels others' work.
+- **Third-party skills are general advice; this repo's rules win.** Pin exact versions with `uv add` (no bare `pip`, `uvx` or `npx` installs), trace to the self-hosted Phoenix (never Logfire, Phoenix Cloud or the Pydantic AI Gateway), use plain Postgres 16 without TimescaleDB or hosted forks, and never run code-execution features ([D14](docs/ASSUMPTIONS.md#decided)). The Postgres server and the Compose stack are shared: recreate the stack only when the work needs it ([rule](#coding-agent-workflow)), and ask before cancelling others' work.
 
 ## Platform tech stack
 
