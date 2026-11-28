@@ -1,4 +1,4 @@
-# Local dev tokens written by .agents/mcp/tokens.sh
+# Personal keys (root .env) and the dev tokens written by .agents/mcp/tokens.sh
 .env
 .agents/mcp/.env
 .agents/mcp/.attachments/

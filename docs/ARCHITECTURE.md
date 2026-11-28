@@ -19,13 +19,11 @@ Open design questions have IDs `AQ1`… and are listed [at the end](#open-design
 flowchart LR
     U["Foo employees"] -->|"mention, DM, slash command"| MM["Mattermost"]
     MM <-->|"REST and WebSocket"| P["Agent platform"]
-    G["Gitea"] -->|"webhooks, config repo"| P
-    R["Redmine"] -->|"webhooks"| P
+    G["Gitea"] -->|"config repo, reload on merge"| P
     P -->|"tools, as the requester"| G
-    P -->|"tools, as the requester"| R
+    P -->|"tools, as the requester"| R["Redmine"]
     P -->|"tools"| B["BookStack"]
     P -->|"model calls"| L["LLM provider"]
-    P -->|"coding tasks"| C["Coding-agent backend (stub)"]
     P -->|"redacted traces"| T["Arize Phoenix"]
     PT["Platform team and team leads"] -->|"specs, policies, skills as PRs"| G
 ```
@@ -38,7 +36,7 @@ flowchart LR
 flowchart TB
     subgraph APP["Platform app"]
         CH["Chat adapter (Mattermost)"]
-        TR["Trigger adapters: webhooks, scheduler"]
+        TR["Trigger adapter: scheduler"]
         EV["Events and jobs"]
         EX["Execution: workers, agent loop"]
         MGMT["Management: specs, policies, skills"]
@@ -56,7 +54,7 @@ flowchart TB
     EX --> MG
     EX --> TG
     TG -->|"allow, deny or needs approval"| PO
-    TG --> MCP["MCP servers: Gitea, Redmine, BookStack, Mattermost, coding-agent"]
+    TG --> MCP["MCP servers: Gitea, Redmine, BookStack, Mattermost"]
     MG --> LLM["LLM provider or scripted fake"]
     EX --> DB[("Postgres: events, jobs, run state, audit log, secrets")]
     EV --> DB
@@ -66,16 +64,14 @@ flowchart TB
 | Component | Does | Status | Refs |
 |---|---|---|---|
 | Chat adapter | Mattermost intake, reactions, progress, approval cards, replies, audience check | Outline | [H1](ASSUMPTIONS.md#high-confidence), [M23](ASSUMPTIONS.md#guardrails), [M35](ASSUMPTIONS.md#triggers) |
-| Trigger adapters | Gitea and Redmine webhooks, schedules | Outline | [M19](ASSUMPTIONS.md#triggers) |
+| Trigger adapter | Schedules, including scheduled scans | Outline | [M19](ASSUMPTIONS.md#triggers) |
 | Events and jobs | One event format, duplicate check, one queue | Outline | [S2](ASSUMPTIONS.md#simplifications), [M18](ASSUMPTIONS.md#execution) |
 | Execution | Pydantic AI's agent loop, runs that resume, waits, budgets | Outline | [M14](ASSUMPTIONS.md#execution), [M17](ASSUMPTIONS.md#execution), [M32](ASSUMPTIONS.md#delivery) |
 | Management | Loads versioned specs, policies and skills from the config repo | Outline | [M2](ASSUMPTIONS.md#composition), [S7](ASSUMPTIONS.md#simplifications) |
 | Policy | Default-deny layered rules, risk classes, approval decisions | Outline | [M9](ASSUMPTIONS.md#identity-and-policy), [M10](ASSUMPTIONS.md#identity-and-policy) |
 | Tool gateway | Policy check, credentials, acting as the user, no repeated writes | Outline | [M4](ASSUMPTIONS.md#composition), [M15](ASSUMPTIONS.md#execution), [S4](ASSUMPTIONS.md#simplifications) |
-| Model gateway | Provider access through Pydantic AI, routing, keys, token accounting | Outline | [M28](ASSUMPTIONS.md#observability-and-quality) |
+| Model gateway | Provider access through Pydantic AI, keys, token accounting | Outline | [M28](ASSUMPTIONS.md#observability-and-quality) |
 | Telemetry | OpenTelemetry spans and JSON logs, redacted before export | Decided | [D13](ASSUMPTIONS.md#decided), [M25](ASSUMPTIONS.md#observability-and-quality) |
-
-The front-door bot isn't a component: it's a platform agent whose only tool is a handoff ([M34](ASSUMPTIONS.md#triggers)).
 
 ## Request lifecycle
 
@@ -127,7 +123,7 @@ stateDiagram-v2
     [*] --> Queued: event accepted
     Queued --> Running: worker claims the job
     Running --> Running: step finished, state saved
-    Running --> Waiting: needs an approval or an external job
+    Running --> Waiting: needs an approval
     Waiting --> Queued: answer arrives
     Running --> Queued: worker crashed, job claimed again
     Running --> Done: reply posted
@@ -141,9 +137,9 @@ stateDiagram-v2
 ## Identity, permissions and policy
 
 **Outline.** [D4](ASSUMPTIONS.md#decided), [M8](ASSUMPTIONS.md#identity-and-policy)–[M13](ASSUMPTIONS.md#identity-and-policy), [S4](ASSUMPTIONS.md#simplifications).
-- Every run carries a principal: requester, agent and team. Event runs use the agent's owning team.
+- Every run carries a principal: requester, agent and team. Scheduled runs use the agent's owning team.
 - Effective permissions are the overlap of agent grants, the requester's access and team policy.
-- **Not designed:** policy rule format ([AQ6](#open-design-questions)), team lookup sources ([AQ7](#open-design-questions)).
+- **Not designed:** policy rule format ([AQ6](#open-design-questions)), the team lookup source ([AQ7](#open-design-questions)).
 
 ## Data and storage
 
@@ -166,7 +162,7 @@ flowchart LR
 
 ## Tools and integrations
 
-**Outline.** One MCP server per system plus `coding-agent` ([M4](ASSUMPTIONS.md#composition), [D16](ASSUMPTIONS.md#decided)), all reached through the tool gateway.
+**Outline.** One MCP server per system ([M4](ASSUMPTIONS.md#composition)), all reached through the tool gateway.
 - The tool gateway is a Pydantic AI capability around every tool call, plus the MCP client that carries the requester's identity to each server on every run ([M32](ASSUMPTIONS.md#delivery)).
 - **Not designed:** transport ([AQ8](#open-design-questions)), the tool list and risk class of each tool, and which side posts to Mattermost ([AQ11](#open-design-questions)).
 
@@ -174,17 +170,17 @@ flowchart LR
 
 **Outline.** All model calls go through the model gateway ([M28](ASSUMPTIONS.md#observability-and-quality)), a thin module over Pydantic AI's model layer.
 - **Decided:** upstream calls go through Vercel AI Gateway's Anthropic Messages endpoint; a per-machine switch calls Anthropic directly, for local evals and for anyone with only an Anthropic key ([D20](ASSUMPTIONS.md#decided)). Until a live multi-turn test shows Vercel passes thinking blocks and caching through, the switch is the fallback.
-- **Not designed:** provider and models ([AQ9](#open-design-questions)), routing rules, the switch's variable names.
+- **Not designed:** provider and models ([AQ9](#open-design-questions)), the switch's variable names.
 
 ## Interfaces
 
-**Decided.** Only where a second implementation exists now ([M3](ASSUMPTIONS.md#composition)): model provider, tools, chat interface, trigger sources, coding-agent backend. Everything else is a plain module with one entry point.
+**Decided.** Only where a second implementation exists now ([M3](ASSUMPTIONS.md#composition)): model provider, tools, chat interface, trigger sources. Everything else is a plain module with one entry point.
 
 ## Observability, audit and cost
 
-**Outline.** Audit, cost and latency are read from the audit log ([S3](ASSUMPTIONS.md#simplifications)); traces are for debugging and are access-controlled ([M25](ASSUMPTIONS.md#observability-and-quality), [M26](ASSUMPTIONS.md#observability-and-quality)).
+**Outline.** Audit, cost and latency are read from the audit log ([S3](ASSUMPTIONS.md#simplifications)); traces are for debugging, and only platform admins can open them ([M25](ASSUMPTIONS.md#observability-and-quality), [M26](ASSUMPTIONS.md#observability-and-quality)).
 - **Decided:** traces go to Arize Phoenix as OpenTelemetry spans, redacted before export ([M25](ASSUMPTIONS.md#observability-and-quality); options, tests and settings in [decisions/tracing-ui.md](decisions/tracing-ui.md)).
-- **Not designed:** where Phoenix keeps its data, how trace access by reader ([M13](ASSUMPTIONS.md#identity-and-policy)) maps onto Phoenix ([decision](decisions/tracing-ui.md#not-designed)), reports and alert thresholds.
+- **Not designed:** where Phoenix keeps its data ([decision](decisions/tracing-ui.md#not-designed)), reports and alert thresholds.
 
 ## Repo layout
 
@@ -197,7 +193,6 @@ packages/
   mcp-redmine/
   mcp-bookstack/
   mcp-mattermost/
-  mcp-coding-agent/
 config-repo/         default platform agents, pushed to Gitea on first start (M41)
 scripts/             project-wide scripts
 .agents/             coding-agent tooling only
@@ -210,9 +205,9 @@ seed/, *-init/       the provided environment
 packages/platform/
   src/foo_platform/
     cli/            entry point: api, worker and bootstrap roles; run inspection (M39)
-    api/            HTTP: health now, webhooks from MS6
+    api/            HTTP: health now, the config-repo merge webhook from MS5
     chat/           Mattermost adapter (MS3)
-    triggers/       webhooks and schedules (MS6)
+    triggers/       schedules (MS6)
     runs/           workers: saved state, resume, waits (M14)
     agents/         compiles a spec into a Pydantic AI agent with the platform checks (M32)
     tool_gateway/   MCP client, credentials, repeat check (M4, M15)
@@ -241,7 +236,7 @@ packages/platform/
 
 **Outline.** Module checks, layer checks and full gates, with fakes at the interfaces ([D17](ASSUMPTIONS.md#decided), [M36](ASSUMPTIONS.md#verification)–[M39](ASSUMPTIONS.md#verification)).
 - **Decided:** ruff lints and formats, ty checks types ([M42](ASSUMPTIONS.md#verification)).
-- **Not designed:** the test tooling and commands, how spec PRs run evals ([AQ13](#open-design-questions)).
+- **Not designed:** the test tooling and commands.
 
 ## Open design questions
 
@@ -253,13 +248,13 @@ Decide each one by the milestone that needs it, record the answer in [ASSUMPTION
 | AQ4 | Event format, v1 | [MS1](MILESTONES.md#ms1-execution-core) |
 | AQ5 | Platform-agent spec schema, minimal v1 | [MS1](MILESTONES.md#ms1-execution-core) |
 | AQ6 | Policy rule format and layering details | [MS2](MILESTONES.md#ms2-policy-identity-and-the-tool-gateway) |
-| AQ7 | Team lookup: which sources, in which order ([H4](ASSUMPTIONS.md#high-confidence)) | [MS2](MILESTONES.md#ms2-policy-identity-and-the-tool-gateway) |
+| AQ7 | Team lookup: which source ([H4](ASSUMPTIONS.md#high-confidence), [S19](ASSUMPTIONS.md#simplifications)) | [MS2](MILESTONES.md#ms2-policy-identity-and-the-tool-gateway) |
 | AQ8 | MCP transport: in-process, subprocess or HTTP. Sending the requester's identity per run was only checked over HTTP headers; a subprocess has no headers, so identity would travel in call metadata | [MS2](MILESTONES.md#ms2-policy-identity-and-the-tool-gateway) |
 | AQ9 | LLM provider and models ([Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy)). The hosted gateway is answered: Vercel AI Gateway, with a per-machine switch to Anthropic ([D20](ASSUMPTIONS.md#decided)) | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
 | AQ10 | Which bot accounts and tokens the bootstrap creates, and how tokens reach the secrets store ([M41](ASSUMPTIONS.md#delivery)) | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
 | AQ11 | Chat adapter or Mattermost MCP server: which posts replies, reactions and approvals | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
 | AQ12 | Config repo layout. The defaults live in `config-repo/` ([M41](ASSUMPTIONS.md#delivery)) | [MS5](MILESTONES.md#ms5-configuration-as-code) |
-| AQ13 | How spec PRs run evals: Gitea Actions or a platform check | [MS5](MILESTONES.md#ms5-configuration-as-code) |
-| AQ14 | Front-door bot name | [MS7](MILESTONES.md#ms7-agents-working-together) |
 
 **Answered:** AQ2, the modules inside the core package: flat, one per component, in layers ([M43](ASSUMPTIONS.md#delivery)). AQ1, the agent-loop framework: Pydantic AI ([M32](ASSUMPTIONS.md#delivery), [decision](decisions/agent-loop.md)). AQ15, the tracing UI: Arize Phoenix ([M25](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/tracing-ui.md)). AQ16, the eval tool: pydantic-evals through pytest ([M27](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/eval-tool.md)).
+
+**Dropped with their features:** AQ13, how spec PRs run evals ([F32](FUTURE_WORK.md#f32-eval-checks-on-spec-prs)). AQ14, the front-door bot's name ([F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot)).

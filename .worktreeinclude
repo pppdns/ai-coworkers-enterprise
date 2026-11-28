@@ -2,3 +2,5 @@
 # The MCP dev tokens belong to the shared takehome stack, so they work in every worktree.
 # After a stack reset they're stale everywhere: rerun .agents/mcp/tokens.sh in each checkout.
 .agents/mcp/.env
+# Personal keys, such as the Vercel AI Gateway key (D20). Only the root file: the pattern is anchored.
+/.env

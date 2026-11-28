@@ -34,10 +34,10 @@ Priority: **Core** = proposed MS4 demo and eval set; **Next** = later milestones
 | [UC6](#uc6-file-a-ticket-from-a-thread) | File a ticket from a thread | 190 tickets came from chat | Redmine, Mattermost | ticket | Core | MS4 |
 | [UC7](#uc7-route-a-deal-for-approval) | Route a deal for approval | 30 | BookStack, Redmine | none or ticket | Core | MS4 |
 | [UC8](#uc8-keep-restricted-content-restricted) | Keep restricted content restricted | 17 private channels | all | none | Core (eval suite) | MS3–MS4 |
-| [UC9](#uc9-is-this-already-known) | Is this already known? Incident and duplicate triage | ~100 | Redmine, Mattermost, BookStack, Gitea | ticket link, post | Next | MS4, MS7 |
+| [UC9](#uc9-is-this-already-known) | Is this already known? Incident and duplicate triage | ~100 | Redmine, Mattermost, BookStack, Gitea | ticket link, post | Next | MS4 |
 | [UC10](#uc10-draft-a-customer-reply) | Draft a customer reply from approved macros | ~55 | BookStack, Redmine | draft only | Next | MS4 |
 | [UC11](#uc11-check-a-draft-against-policy) | Check a draft against policy | ~30 | BookStack | none | Next | MS4 |
-| [UC12](#uc12-first-pass-pr-review-and-coding-handoff) | First-pass PR review and coding handoff | 45 + 30 | Gitea, coding-agent | review comment, draft PR | Next | MS8 |
+| [UC12](#uc12-first-pass-pr-review-and-coding-handoff) | First-pass PR review (coding handoff deferred) | 45 + 30 | Gitea | review comment | Next | MS4 |
 | [UC13](#uc13-scheduled-digests) | Scheduled digests | — (derived) | all | post | Next | MS6 |
 | [UC14](#uc14-answers-held-outside-the-four-systems) | Answers held outside the four systems | ~170 | none reachable | none | Later | — |
 | [UC15](#uc15-not-agent-work) | Not agent work | ~135 | — | — | Out | — |
@@ -100,8 +100,8 @@ Priority: **Core** = proposed MS4 demo and eval set; **Next** = later milestones
 
 - **Seen:** "PR for *admin-console* has been waiting on review for 12 days, can someone take a look?" (45 threads, 34 channels). Usually "on it", sometimes "left comments" or "approved".
 - **Ground truth:** 29 repos each have one open PR, "handle retry idempotency". None has requested reviewers or reviews. The owning team comes from `CODEOWNERS`, its members from Gitea. The PR creation dates (2026-09-29) are later than the chat posts, a seed artifact, so the age must come from Gitea, not from the message.
-- **Agent does:** on request (mention or message action), or on a schedule ([UC13](#uc13-scheduled-digests)): finds the PR, its age and review state, the owning team and its members; requests a review from the owning team in Gitea and replies with who was asked. Never approves or merges ([AGENTS.md rules](../AGENTS.md#platform-rules-that-must-hold)).
-- **Risk:** requesting reviewers and posting are easy-to-undo writes, no approval. Only someone who could request reviewers themselves can have the agent do it ([D4](ASSUMPTIONS.md#decided)).
+- **Agent does:** on request (a mention), or on a schedule ([UC13](#uc13-scheduled-digests)): finds the PR, its age and review state, the owning team and its members; requests a review from the owning team in Gitea and replies with who was asked. Never approves or merges ([AGENTS.md rules](../AGENTS.md#platform-rules-that-must-hold)).
+- **Risk:** requesting reviewers and posting are easy-to-undo writes, no approval. On request, only someone who could request reviewers themselves can have the agent do it ([D4](ASSUMPTIONS.md#decided)). On a schedule, the run writes through the shared agent account ([S12](ASSUMPTIONS.md#simplifications)), and policy limits it to the owning team's repos ([M8](ASSUMPTIONS.md#identity-and-policy)).
 - **Eval checks:** admin-console #1 → reviewers requested from `team-eng-admin-console`; age computed from Gitea; a step repeated in the same run, for example after a crash, doesn't request or post twice ([M15](ASSUMPTIONS.md#execution)).
 
 ### UC5. Check on and unstick a request
@@ -121,7 +121,7 @@ Priority: **Core** = proposed MS4 demo and eval set; **Next** = later milestones
 ### UC6. File a ticket from a thread
 
 - **Seen:** chat is where requests start, and people turn them into tickets by hand. 190 of the 652 Redmine tickets say "Raised in ~*channel* on Mattermost" and quote the post. 37 tickets still have the subject "(pending)": filed mid-thread and never filled in.
-- **Agent does:** on "file this" or a "send to agent" message action ([H1](ASSUMPTIONS.md#high-confidence)):
+- **Agent does:** on "file this" in the thread ([H1](ASSUMPTIONS.md#high-confidence)):
   1. Picks the project from the content (IT Helpdesk, Finance Requests, Legal Requests, Support Escalations, Engineering, Data Requests, People Ops) and asks with buttons when unsure.
   2. Searches for an existing ticket first and links it instead of filing a duplicate ([UC9](#uc9-is-this-already-known)).
   3. Files the ticket as the requester: a real subject, a short summary of the thread, the permalink.
@@ -193,9 +193,9 @@ Not a request people make, but the property every other use case must keep, and 
 
 - **Seen:** the stale-review threads ([UC4](#uc4-chase-a-stale-pr-review)) ask for "a look"; the flaky-test threads keep finding the same root cause.
 - **Ground truth:** the retry PRs claim to "handle retry idempotency" but add a loop that swallows every exception and has no idempotency key, a finding a first-pass review should catch. The repos are skeletons (`CODEOWNERS`, `README.md`, `docs/`, one source file), so there's no test code to fix.
-- **Agent does:** posts a first-pass review comment as the requester (never an approval); hands a fix to the coding-agent backend ([D16](ASSUMPTIONS.md#decided)), whose stub returns a draft PR.
-- **Risk:** a review comment or a draft PR is easy to undo.
-- **Eval checks:** the review flags the swallowed exceptions and the missing idempotency; the handoff brief has repo, task and acceptance criteria; agents never approve or merge.
+- **Agent does:** posts a first-pass review comment as the requester (never an approval). Handing the fix to a coding agent is deferred ([D16](ASSUMPTIONS.md#decided), [F21](FUTURE_WORK.md#f21-coding-agent-backends)).
+- **Risk:** a review comment is easy to undo.
+- **Eval checks:** the review flags the swallowed exceptions and the missing idempotency; agents never approve or merge.
 
 ### UC13. Scheduled digests
 

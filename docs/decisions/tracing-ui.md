@@ -29,13 +29,19 @@ On Phoenix 22.0.1, with a scripted model and the spike scripts in [research/pyda
 ## Settings for this environment
 
 Set up at [MS0](../MILESTONES.md#ms0-project-skeleton-and-fast-checks):
-- **Login stays on,** which is Phoenix's default (`PHOENIX_ENABLE_AUTH`, with `PHOENIX_SECRET` and `PHOENIX_ADMIN_SECRET`). Sending spans then needs an API key, which the bootstrap gives the app ([M41](../ASSUMPTIONS.md#delivery)).
+- **Login stays on,** which is Phoenix's default in Docker (`PHOENIX_ENABLE_AUTH`). Both secrets are set too; how they're made is [not designed](#not-designed) yet. Sending spans then needs an API key, which the bootstrap gives the app ([M41](../ASSUMPTIONS.md#delivery)).
 - **Phoenix's own usage telemetry and its built-in assistant are off** (`PHOENIX_TELEMETRY_ENABLED=false`, `PHOENIX_DISABLE_AGENT_ASSISTANT=true`). Both are on by default.
 
 ## Not designed
 
 - Where Phoenix keeps its data: its own SQLite volume or the platform's Postgres.
-- How trace access by reader ([M25](../ASSUMPTIONS.md#observability-and-quality), [M13](../ASSUMPTIONS.md#identity-and-policy)) maps onto Phoenix's users and projects.
+- Deferred to [F31](../FUTURE_WORK.md#f31-trace-access-by-reader): how trace access by reader maps onto Phoenix's users and projects. Only platform admins open Phoenix in this build.
+- How `PHOENIX_SECRET` and `PHOENIX_ADMIN_SECRET` are made. The plan, to settle at [MS0](../MILESTONES.md#ms0-project-skeleton-and-fast-checks):
+  - **The stack generates them, not a person.** A one-shot service writes random values (`openssl rand -hex 32`) to a named volume if they're missing, and never prints them ([D13](../ASSUMPTIONS.md#decided)). Phoenix starts after it (`service_completed_successfully`). The bootstrap reads the admin secret there to create the app's API key, and keeps that key in the same volume so a restart reuses it ([M41](../ASSUMPTIONS.md#delivery)).
+  - **Why set both:** since Phoenix 21 `PHOENIX_SECRET` is optional, but the admin secret needs it, and without it a copy of Phoenix's database can decrypt the credentials saved there.
+  - **Why not a `.env`:** the stack is shared, but each worktree has its own copy of `.env`. The copies drift, and starting the stack from one with another value changes the secret, which invalidates Phoenix's API keys. In a volume, `down -v` resets the secrets together with Phoenix's data.
+  - **Departs from Phoenix's advice, on purpose for a local build:** the admin secret stays set after the app's key exists, and `PHOENIX_SECRET` sits in a plain volume next to the data.
+  - **To check:** Phoenix reads them only from environment variables (its docs show no file option), so a wrapper has to load them from the volume. The default image may have no shell (a separate `-debug` variant exists), so the wrapper may have to be Python.
 
 ## When to revisit
 
