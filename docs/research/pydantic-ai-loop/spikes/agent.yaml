@@ -1,0 +1,10 @@
+# What a team would commit to the config repo (our own schema would compile to this).
+name: triage-bot
+model: test                      # replaced per run
+instructions: |
+  You are the triage coworker for the {{team}} team. You act for {{requester}}.
+retries: 2
+capabilities:
+  - PolicyGate: {approve_risk: [write]}
+  - AuditLog
+  - Thinking: {effort: low}

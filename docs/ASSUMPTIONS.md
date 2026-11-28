@@ -55,7 +55,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - cost and latency tracking
   - durable memory
   - MCP support, skills, RAG and tools
-- **D7. Resilience:** retries, durable runs that survive crashes, idempotent side effects, and explicit error handling.
+- **D7. Resilience:** retries, runs that survive crashes by resuming from their last saved step, finished writes that aren't repeated, and explicit error handling ([M14](#execution), [M15](#execution)).
 - **D8. Policy-as-code permissions based on teams,** extensible and flexible.
 - **D9. Progress is visible to the user** while a run is in progress.
 - **D10. Agents can be started by events and by people.**
@@ -67,7 +67,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Where:** redaction runs inside the process, in the tracing and logging pipeline, before anything is exported. It covers span attributes, events, tool arguments and tool results.
   - **How values are found:** by known field names (`authorization`, `api_key`, `password`, …), by known secret formats, and by exact match against values held in the secrets store.
   - **Replacement:** a typed marker (`[REDACTED:api_key]`) with a short hash, so the same value can still be traced across spans without being revealed.
-- **D14. No code execution in this build.** Code execution can be added later as an MCP tool or external service ([F15](FUTURE_WORK.md#f15-code-execution)). The platform would treat it as a black box: it records the inputs, outputs, artifacts, duration and cost of each call in the run journal, but not the tool's internal state.
+- **D14. No code execution in this build.** Code execution can be added later as an MCP tool or external service ([F15](FUTURE_WORK.md#f15-code-execution)). The platform would treat it as a black box: it records the inputs, outputs, artifacts, duration and cost of each call in the audit log, but not the tool's internal state.
 - **D15. The platform is built on its own, not on Mattermost's Agents plugin.** The plugin is evaluated as the alternative and left installed but unconfigured.
   - **Why not:** the plugin covers the conversation side well, but not the platform side this task is about.
     - **No event-driven or scheduled triggers** ([D10](#decided)). Webhook posts never trigger an agent, auto-reply in channels needs Enterprise Advanced, and there's no scheduler.
@@ -78,7 +78,7 @@ These are facts from the seed data. The assumptions below rely on them.
     - **It only works inside Mattermost,** so agents can't be started from Gitea or Redmine ([H2](#high-confidence)).
     - **Features are gated by Mattermost's license tiers,** which would tie Foo's agent platform to its Mattermost licence.
     - **A version mismatch:** the current plugin needs Mattermost v12, and this environment runs 11.5 with plugin 1.7.2.
-    - **Combining the plugin with the platform** (the plugin for chat, the platform for tools and background work) would mean two runtimes, two policy systems, two audit trails and two trace streams. That undoes the single run journal ([S3](#simplifications)).
+    - **Combining the plugin with the platform** (the plugin for chat, the platform for tools and background work) would mean two runtimes, two policy systems, two audit trails and two trace streams. That undoes the single audit log ([S3](#simplifications)).
   - **Ideas borrowed from it:**
     - tools run as the person who started the conversation
     - each tool has an approval mode: *ask every time*, *run automatically in DMs*, or *run automatically everywhere*
@@ -91,7 +91,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Tools:** `start_coding_task`, `get_coding_task` and `cancel_coding_task`.
   - **The brief:** the repo and base branch, the task, acceptance criteria, and the context the calling agent collected (the thread, linked tickets, PRs and wiki pages). That context was read as the requester, so it already respects their permissions ([M8](#identity-and-policy)).
   - **The result:** a branch and a draft PR in Gitea, a summary, cost and duration. A person reviews and merges; agents never merge.
-  - **A long-running job:** starting a task returns a job ID and the run waits, the same way it waits for an approval ([M14](#execution)). It resumes when the backend calls back or a status check finds the job finished. The step's idempotency key ([M15](#execution)) is passed to the backend, so a retry never starts a second job.
+  - **A long-running job:** starting a task returns a job ID and the run waits, the same way it waits for an approval ([M14](#execution)). It resumes when the backend calls back or a status check finds the job finished. The call's key ([M15](#execution)) is passed to the backend, so a retry never starts a second job.
   - **Permissions:** the requester must be able to push to the repo, checked as that user ([S4](#simplifications)). A task only opens a draft PR, which is easy to undo, so it starts without approval ([M10](#identity-and-policy)). It asks first when the intent is unclear, when the task's budget cap is above the team's limit, or when the backend is hosted outside Foo, which makes it *external*. The backend gets a short-lived token for that one repo that can push a branch and open a PR. It never gets the user's credentials or the gateway's admin token.
   - **Backends sit behind a `CodingAgentBackend` interface** ([M3](#composition)). The stub accepts the brief, waits briefly and returns a canned result, so approval, waiting, resuming and the reply in the thread can all be tested end to end. The briefs it receives are kept as eval cases ([M27](#observability-and-quality)).
   - **Consistent with [D14](#decided):** the stub runs no code, and real backends are treated as black boxes.
@@ -99,6 +99,10 @@ These are facts from the seed data. The assumptions below rely on them.
   - **During implementation,** checks cover only the module or layer being changed and finish in seconds, so Claude Code can change, check and fix in a tight loop.
   - **Full gates run less often,** depending on how slow and expensive they are: when a piece of work is done, in PR checks, before merging, or before a release. Full gates are end-to-end scenarios, crash tests and evals with a real model.
   - Details are in [Verification](#verification).
+- **D18. The submission is a zip of this repo.** Docker volumes don't travel with it, and a reset wipes them anyway.
+  - **Everything a reviewer needs is in tracked files:** code, the default platform agents ([M41](#delivery)) and the seed data.
+  - **State in the four systems is created on first start,** by an idempotent bootstrap: the config repo, bot accounts, tokens and webhooks ([M41](#delivery)).
+  - **The zip is built from tracked files only,** so local tokens and other state stay out.
 
 ---
 
@@ -184,10 +188,17 @@ These are facts from the seed data. The assumptions below rely on them.
 
 ### Execution
 
-- **M14. Runs execute durably,** from an append-only run journal in Postgres ([S2](#simplifications), [S3](#simplifications)). Every LLM call, tool call, policy decision and approval is a saved step. A run resumes where it stopped after a crash. Finished steps aren't run again: the run reuses the model responses and tool results saved in the journal, so it can't decide differently the second time. A run can wait for days, for an approval or for an external job such as a coding task ([D16](#decided)); both are the same "wait for an event" step. Temporal is the scaling path ([F1](FUTURE_WORK.md#f1-temporal-for-durable-execution)).
-- **M15. Every action with side effects has an idempotency key** made from the run ID and step ID. Duplicate incoming events are dropped.
-  - **External systems don't accept these keys.** Mattermost, Gitea and Redmine have no idempotency keys of their own, so the tool gateway records each write in the journal before making it, and stores the key on the object it creates: a post property in Mattermost, a short marker in the text of tickets, comments and PRs.
-  - **Before retrying a write,** the gateway looks for an object that already carries the key, and uses it instead of creating a second one.
+- **M14. Runs survive crashes and long waits by saving their state in Postgres** ([S2](#simplifications), [S3](#simplifications)). The agent loop is Pydantic AI's ([M32](#delivery)).
+  - **Saved state:** the run's conversation, meaning its messages, model responses, tool results and any pending approvals. It's saved after every settled step and at every pause.
+  - **After a crash,** the job is claimed again and the run continues from its last saved state. Saved model responses and tool results are reused. The step that was in flight runs again, and a write that already finished isn't made a second time ([M15](#execution)).
+  - **A wait ends the run in memory.** For an approval, or an external job such as a coding task ([D16](#decided)), the run saves its state and stops. The answer starts it again from that state, days later or after a deploy, so no worker is held while it waits.
+  - **Not exact replay.** A run isn't rebuilt step by step from a journal, so a repeated step can make the model decide differently. *Why accepted:* most runs are short, and long work is handed to other systems. *Alternative:* a durable engine, added as a Pydantic AI capability on Postgres or Temporal ([F1](FUTURE_WORK.md#f1-temporal-for-durable-execution)).
+  - **Not designed:** the tables, and how state is saved at each step ([AQ3](ARCHITECTURE.md#open-design-questions)).
+- **M15. Finished work isn't repeated; exactly-once writes are deferred** ([F24](FUTURE_WORK.md#f24-exactly-once-writes)). Avoiding duplicates is a nice-to-have here, because these tasks aren't critical.
+  - **Duplicate incoming events are dropped.**
+  - **A write that finished in this run isn't made again.** Each write gets a key made from the run ID, the tool and its arguments. The tool gateway logs the write and its result in the audit log ([S3](#simplifications)). When the same key comes up again, for example when a step repeats after a crash ([M14](#execution)), it returns the logged result.
+  - **A run can still create several objects.** Calls with different arguments have different keys. Only a call identical to an earlier one in the same run counts as a repeat.
+  - **Accepted gap:** if the worker dies after a system accepted a write and before the result was logged, the object can be created twice. Nothing is marked on the objects themselves, so the gateway can't find it again.
 - **M16. Errors are sorted into retryable and non-retryable.**
   - Retryable errors retry with increasing, randomised delays.
   - Each integration has a circuit breaker, so a failing system is paused rather than retried endlessly.
@@ -220,7 +231,7 @@ These are facts from the seed data. The assumptions below rely on them.
 ### Memory and knowledge
 
 - **M20. Memory comes in two kinds** ([S11](#simplifications)):
-  - **The Mattermost thread is the conversation memory,** so it isn't stored twice.
+  - **The Mattermost thread is the memory between runs,** so it isn't stored twice. A run's own messages and tool results are saved only so the run can pause and resume ([M14](#execution)).
   - **Agent and team notes** are kept in a table. Each note records its scope, its permissions and where it came from, and can be inspected and deleted.
 
   Semantic long-term memory is deferred ([F10](FUTURE_WORK.md#f10-semantic-long-term-memory)).
@@ -229,21 +240,30 @@ These are facts from the seed data. The assumptions below rely on them.
 ### Guardrails
 
 - **M22. Everything read from outside is untrusted:** tool output, retrieved documents and messages. Once a run has read untrusted content, risky actions need approval. The danger is one run that combines private data, untrusted input and a way to send data out.
+  - **The controls are structural:** an agent acts with the requester's permissions ([D4](#decided)), risky actions need approval once untrusted content was read, output is checked against its audience ([M23](#guardrails)), and no tool in this build sends data outside Foo. Pydantic AI also labels tool results as data, not instructions ([M32](#delivery)).
+  - **No injection detector.** Detectors miss rephrased attacks, so one can't be the control. A report-only detector is deferred ([F25](FUTURE_WORK.md#f25-prompt-injection-detector)).
+  - **It's tested:** the red-team evals plant instructions in tickets, wiki pages and messages ([M27](#observability-and-quality)).
 - **M23. Output is checked against its audience.** Content is never posted where the audience is wider than the audience of its source.
 - **M24. Secrets are redacted from what goes to the model,** using the same detector as trace redaction ([D13](#decided)). Full redaction of personal data is deferred ([F11](FUTURE_WORK.md#f11-personal-data-redaction-for-the-model)).
 
 ### Observability and quality
 
-- **M25. Tracing uses OpenTelemetry,** with its conventions for LLM calls. Traces go to a single-container tracing UI, Jaeger or Arize Phoenix ([S10](#simplifications)).
-  - **Cost and latency** come from the run journal and are broken down by team, agent and user. There are budget alerts and hard stops, and a `/agent usage` command reports them.
+- **M25. Traces are OpenTelemetry spans, viewed in Arize Phoenix** (decided; answers [AQ15](ARCHITECTURE.md#open-design-questions)). Phoenix runs as one container ([S10](#simplifications)).
+  - **OpenTelemetry is the format** because Pydantic AI emits these spans itself ([M32](#delivery)) and any backend can receive them, so the UI can be swapped by configuration.
+  - **Why Phoenix:** it shows each run as a tree of agent, model and tool steps, with messages, tool calls and token counts, and it has logins and API keys. *Alternatives:* Jaeger, which shows LLM data only as raw attributes, and Pydantic Logfire, which is hosted or needs an Enterprise plan ([comparison](ARCHITECTURE.md#observability-audit-and-cost)).
+  - **It needs one extra library.** With plain OpenTelemetry export, Phoenix 22.0.1 didn't show model replies or tool-result messages. Arize's span processor for Pydantic AI (`openinference-instrumentation-pydantic-ai`) fills both in.
+  - **Settings for this environment:** login stays on, which is Phoenix's default, and the bootstrap gives the app an API key ([M41](#delivery)). Phoenix's own usage telemetry and its built-in assistant are turned off; both are on by default.
+  - **Licence:** Elastic License 2.0. Self-hosting is allowed; offering Phoenix to others as a hosted service isn't.
+  - **Cost and latency** come from the audit log ([S3](#simplifications)) and are broken down by team, agent and user. There are budget alerts and hard stops, and a `/agent usage` command reports them.
   - **Access to traces is restricted.** Traces keep prompts and outputs ([D13](#decided)), so a trace can contain restricted content, such as a Payroll answer. A trace is visible only to the run's team and to platform admins, and every trace view is audit-logged.
-- **M26. The audit trail is read from the run journal** ([S3](#simplifications)). It is never sampled, and the journal's retention rules satisfy audit requirements. A separate tamper-evident audit store is deferred ([F2](FUTURE_WORK.md#f2-tamper-evident-audit-store)).
+- **M26. The audit trail is the append-only audit log** ([S3](#simplifications)). It is never sampled, and its retention rules are set by audit requirements. A separate tamper-evident audit store is deferred ([F2](FUTURE_WORK.md#f2-tamper-evident-audit-store)).
 - **M27. Evals:**
   - Each agent has a test suite (fixed test cases, rule-based checks, an LLM grader).
   - A spec change only merges into the config repo if the suite passes in CI.
-  - Red-team tests try to leak restricted seed content.
+  - Red-team tests try to leak restricted seed content, including through instructions planted in tickets, wiki pages and messages ([M22](#guardrails)).
+  - The eval tool isn't chosen ([AQ16](ARCHITECTURE.md#open-design-questions)).
   - Grading samples of live runs is deferred ([F18](FUTURE_WORK.md#f18-online-evals)).
-- **M28. All model calls go through one model gateway.** It handles the provider abstraction, routing between cheap and strong models, caching, fallback, per-team keys and token accounting.
+- **M28. All model calls go through one model gateway.** It handles the provider abstraction, routing between cheap and strong models, caching, fallback, per-team keys and token accounting. It's a thin module over Pydantic AI's model layer ([M32](#delivery)), which supplies the provider abstraction and fallback, and it isn't a separate service.
 
 ### Verification
 
@@ -252,7 +272,7 @@ These are facts from the seed data. The assumptions below rely on them.
     - policy decisions as table tests
     - the redaction detectors
     - the permission overlap
-    - journal replay
+    - resuming a run from saved state
     - the front-door router's choice of candidates
   - **Layer checks, when a layer is done (up to a few minutes):** one layer against its real neighbour. Examples:
     - contract tests for one MCP server against its seeded system
@@ -265,42 +285,39 @@ These are facts from the seed data. The assumptions below rely on them.
 
     The cheap gates run on every PR. Evals with a real model run before merging spec or prompt changes, and before a release.
 - **M37. Test doubles sit at the interfaces from [M3](#composition):**
-  - **A scripted fake model** returns a fixed sequence of responses and tool calls, so agent-loop tests are deterministic, fast and free. A few golden tests record real model calls once and replay them.
+  - **A scripted fake model** returns a fixed sequence of responses and tool calls, so agent-loop tests are deterministic, fast and free. It's Pydantic AI's `FunctionModel` ([M32](#delivery)). A few golden tests record real model calls once and replay them.
   - **A fake chat interface** is used for agent-loop tests.
   - **A Mattermost test driver** is used for layer and end-to-end tests. It posts as seeded users through the REST API, clicks approval buttons by calling the action endpoint, and waits for the agent's reply and reactions.
   - **Each end-to-end test creates its own data:** its own channel, tickets and branches. The seed data never needs reloading between tests.
 - **M38. Targeted suites check the properties that matter most:**
   - **Permission canaries:** pick unique phrases from restricted seed content (Payroll, HR Cases, People Ops – Confidential). A test fails if one appears in a reply, note or post that someone without access to its source can see ([H6](#high-confidence)).
-  - **Crash and resume:** a fault-injection hook stops the worker after step N. After a restart, the test checks that the run finished and that no post, ticket or PR was created twice ([M15](#execution)).
+  - **Crash and resume:** a fault-injection hook stops the worker after step N. After a restart, the test checks that the run finished and that no finished write was made twice ([M15](#execution)).
 - **M39. There's one command per tier, documented in the root [AGENTS.md](../AGENTS.md)** with guidance on which tier to run when. For example (names are illustrative):
   - `make check MODULE=policy` for module checks
   - `make test-layer LAYER=mcp-gitea` for layer checks
   - `make verify` for all gates
 
   Each command prints a short summary of what failed.
-  - **Runs can be inspected from the command line:** a CLI such as `agentctl runs show <id>` prints a run's journal steps, policy decisions, approvals and errors. Logs are JSON. Claude Code can then see why a check failed, not just that it did.
+  - **Runs can be inspected from the command line:** a CLI such as `agentctl runs show <id>` prints a run's steps, policy decisions, approvals and errors from the audit log. Logs are JSON. Claude Code can then see why a check failed, not just that it did.
 
 ### Delivery
 
 - **M29. The platform runs as an external service** that uses Mattermost's REST and WebSocket APIs, not as a Mattermost plugin, and without Mattermost's Agents plugin ([D15](#decided)).
-- **M30. The full stack is one app container, Postgres and one tracing UI container,** alongside the four existing systems ([S1](#simplifications), [S2](#simplifications), [S10](#simplifications)). Postgres is the store for runs, the job queue, notes, config cache and secrets.
+- **M30. The full stack is one app container, Postgres and one Arize Phoenix container for traces,** alongside the four existing systems ([S1](#simplifications), [S2](#simplifications), [S10](#simplifications)). Postgres is the store for runs, the job queue, notes, config cache and secrets.
 - **M31. There is no web console.** Mattermost is the only interface ([S10](#simplifications)). A web console is deferred ([F13](FUTURE_WORK.md#f13-web-console)).
-- **M32. No stack is mandated, and the language and agent framework aren't decided yet.**
-  - **Language:** TypeScript or Python.
-  - **Framework options:** a custom agent loop on the provider SDK and the official MCP SDK, LangGraph, Pydantic AI, Mastra, or others.
-  - **Whatever is chosen must let every step pass through the platform's own checks:**
-    - a journal entry
-    - a policy check
-    - an idempotency key
-    - redaction
-    - a budget check
-
-    Frameworks that run the whole loop internally and hide individual tool calls don't meet this.
+- **M32. The language is Python, and the agent loop is Pydantic AI** (decided; reasons, alternatives and test results are in [decisions/agent-loop.md](decisions/agent-loop.md)).
+  - **Language: Python.** *Why:* Pydantic AI is Python-only, and the MCP and LLM provider SDKs are mature. *Alternative:* TypeScript, with LangGraph.js or another TypeScript framework. Packages and the workspace use uv ([M40](#delivery)).
+  - **Agent loop: Pydantic AI's `Agent`.** It supplies the loop, provider access, the MCP client, approvals that pause and resume a run, YAML specs, OpenTelemetry spans and scripted fake models. *Why:* writing these ourselves would repeat maintained work, and runs don't need exact replay ([M14](#execution)). *Alternatives:* a custom loop over our own journal, or LangGraph.
+  - **The platform's own checks run as Pydantic AI capabilities** around every model call and tool call: the policy check, the audit entry, the repeat check ([M15](#execution)), redaction and the budget check. The policy capability is the outermost one, and a test shows that no tool runs without a policy decision.
+  - **Still our own code,** because no framework provides it: the policy engine ([M9](#identity-and-policy)), acting as the requester ([S4](#simplifications)), team isolation ([M13](#identity-and-policy)), the audit log ([S3](#simplifications)), the queue and triggers, and the Mattermost interface.
+  - **Teams never write Pydantic AI config.** Our spec schema ([M2](#composition)) is compiled to it and only allows the capabilities we list, so the framework can be replaced behind the compiler.
+  - **Pydantic AI Harness modules are added one at a time,** each when a milestone needs it. Harness is a 0.x package that pins the exact core version. Its code-execution features stay out ([D14](#decided)).
+  - **Versions are pinned exactly,** to releases at least 7 days old, and bumped on purpose ([AGENTS.md](../AGENTS.md#platform-tech-stack)).
 - **M33. Delivery is a thin end-to-end slice.** Interfaces exist only where [M3](#composition) calls for them.
   - **Fully built:**
     - fast checks for each module and layer ([D17](#decided))
     - permissions and policy
-    - the durable run journal
+    - runs that resume after a crash or a wait
     - approvals
     - audit
     - tracing with redaction
@@ -318,6 +335,21 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Build order:** [MILESTONES.md](MILESTONES.md).
 
   Depends on [Q1](#q1-what-is-being-evaluated).
+- **M40. One repo, split into a uv workspace** (decided; layout in [ARCHITECTURE.md](ARCHITECTURE.md#repo-layout)).
+  - **The core is one package,** with modules inside ([S1](#simplifications)).
+  - **Each MCP server is its own package and never imports the core.** It talks to the platform only through MCP ([M4](#composition)), so any transport works ([AQ8](ARCHITECTURE.md#open-design-questions)) and other MCP clients can use it later ([F20](FUTURE_WORK.md#f20-mattermost-agents-as-a-chat-front-end)).
+  - **No shared package** until two packages need the same code ([M3](#composition)).
+  - **The boundary is checked, not assumed.** One environment holds every package, so an undeclared import of the core would work. Each MCP server's checks therefore run with only that package installed (`uv sync --package`), which makes such an import fail.
+  - **Packages are created when they're built:** the core at MS0, each MCP server with its milestone.
+  - **One lockfile** keeps the MCP client in the core and the MCP servers on the same protocol version ([M32](#delivery)).
+  - **One image still installs every package** ([M30](#delivery)).
+  - *Alternatives:* one flat package, where boundaries rest on convention because Python can't enforce private modules; or a repo per MCP server, which adds versioning, loses atomic changes and complicates the one-command start ([H9](#high-confidence)).
+- **M41. Default platform agents live in `config-repo/` and are pushed to Gitea on first start** (decided; [D18](#decided)).
+  - **`config-repo/` holds the default and demo content per team:** specs, prompts, skills, policies, evals, the tool catalog and grants. It mirrors the Gitea config repo ([S7](#simplifications)), whose layout is [AQ12](ARCHITECTURE.md#open-design-questions).
+  - **Before MS5** the loader reads `config-repo/` directly. **From MS5** the bootstrap (below) also creates the Gitea config repo from it, and Gitea becomes the source of truth, so teams change agents through PRs.
+  - **A one-shot bootstrap does all first-start setup,** each part arriving with its milestone: bot accounts and tokens ([AQ10](ARCHITECTURE.md#open-design-questions), MS3), the config repo (MS5) and webhooks (MS6). It runs the app image in a bootstrap role ([S1](#simplifications)).
+  - **It only creates what's missing,** so changes made in Gitea survive restarts, and `down -v` brings back the defaults.
+  - *Alternatives:* a Gitea dump in `seed/`, which is binary, hard to review and must be redone after every content change; or reading only from this repo, which skips the PR flow that S7 exists to show.
 
 ---
 
@@ -331,8 +363,8 @@ Each simplification is decided. It lists what changes, the trade-off accepted, a
 - **S2. Postgres as the queue and event bus.** An events table and a jobs table. Workers claim jobs with `FOR UPDATE SKIP LOCKED` and are woken by `LISTEN/NOTIFY`.
   - *Trade-off:* a throughput limit, well above what thousands of chat users generate. Timers and versioning of in-flight runs are built by hand.
   - *Later:* [F1](FUTURE_WORK.md#f1-temporal-for-durable-execution).
-- **S3. One append-only run journal behind several features.** Every LLM call, tool call, policy decision and approval is written once. Crash recovery, the progress message, cost and latency figures, and the audit trail all read from it. OpenTelemetry traces stay separate, for debugging. Journal entries follow a versioned schema, and every feature reads them through one query module, so a change to the format stays in one place.
-  - *Trade-off:* the audit trail is tied to the journal, so the journal's retention rules have to satisfy audit requirements.
+- **S3. An append-only audit log, kept apart from run state.** Every LLM call, tool call, policy decision and approval is written to the audit log once, by the platform's own checks ([M32](#delivery)). The audit trail, the progress message, cost and latency figures and run inspection all read from it. Crash recovery reads the saved run state instead ([M14](#execution)), so the audit format can change without touching recovery. OpenTelemetry traces stay separate, for debugging. Audit entries follow a versioned schema, and every feature reads them through one query module, so a change to the format stays in one place.
+  - *Trade-off:* each step is written twice, to the audit log and to run state. A crash between the two leaves an audit entry for a step that then runs again, and the repeat is logged as a repeat.
   - *Later:* [F2](FUTURE_WORK.md#f2-tamper-evident-audit-store).
 - **S4. Source systems enforce their own permissions.** The tool gateway calls Gitea (`Sudo` header) and Redmine (`X-Redmine-Switch-User`) as the requesting user, so those systems apply their own rules. Mattermost (channel membership) and BookStack (content permissions) get explicit checks, because they can't act as another user.
   - *Trade-off:* the admin token that can act as anyone is very valuable. Only the tool gateway holds it, it's never logged, and it's the first thing to isolate later.
@@ -352,7 +384,7 @@ Each simplification is decided. It lists what changes, the trade-off accepted, a
 - **S9. Simple policy rules instead of OPA or Cedar.** YAML rules (team, agent, tool, risk class → allow, deny or needs approval), read in layers, with deny by default.
   - *Trade-off:* less expressive, and no formal analysis of policies.
   - *Later:* [F5](FUTURE_WORK.md#f5-cedar-or-opa-policy-engine).
-- **S10. Mattermost is the only interface.** Progress, approvals, configuration (through S7), run status and `/agent usage` all happen in Mattermost. Traces are viewed in Jaeger or Arize Phoenix.
+- **S10. Mattermost is the only interface.** Progress, approvals, configuration (through S7), run status and `/agent usage` all happen in Mattermost. Traces are viewed in Arize Phoenix ([M25](#observability-and-quality)).
   - *Trade-off:* no visual admin dashboard.
   - *Later:* [F13](FUTURE_WORK.md#f13-web-console).
 - **S11. Two kinds of memory only:** the Mattermost thread, plus a notes table with scope and source recorded.
@@ -367,13 +399,13 @@ Each simplification is decided. It lists what changes, the trade-off accepted, a
 - **S14. No sandbox and no code execution** ([D14](#decided)).
   - *Trade-off:* agents can't run tests or builds.
   - *Later:* [F15](FUTURE_WORK.md#f15-code-execution), as an external MCP tool or service, and real coding-agent backends behind the stub from [D16](#decided) ([F21](FUTURE_WORK.md#f21-coding-agent-backends)).
-- **S15. No catch-up for events missed while the platform is down.** A mention or webhook that arrives during an outage is dropped, and the person asks again in a new comment. Many comment-triggered bots elsewhere behave the same way. Runs that were already picked up are durable and resume ([M14](#execution)), and scheduled scans run at their next time.
+- **S15. No catch-up for events missed while the platform is down.** A mention or webhook that arrives during an outage is dropped, and the person asks again in a new comment. Many comment-triggered bots elsewhere behave the same way. Runs that were already picked up resume ([M14](#execution)), and scheduled scans run at their next time.
   - *Trade-off:* a request made during an outage gets no answer. The reactions in [M35](#triggers) make this visible: no reaction means the agent never received the request.
   - *Later:* [F23](FUTURE_WORK.md#f23-catch-up-for-missed-events).
 
 **Not simplified, on purpose:**
 - permission enforcement and the output audience check (D4, M23)
-- idempotency on writes, approvals, and trace redaction
+- approvals and trace redaction
 - Postgres row-level security for team isolation
 
 These are cheap to build and are what reviewers will test.
@@ -426,7 +458,7 @@ May I add services to the provided docker-compose setup (the platform app and a 
 
 - Is "a full working day" a guideline or a hard limit?
 - What's the deadline?
-- How should I submit (Git repo, zip, PR)?
+- How should I submit (Git repo, zip, PR)? *Answered:* a zip of the repo ([D18](#decided)).
 - Should I include my AI-assistance transcripts?
 - **Default:** [L5](#low-confidence-each-tied-to-an-open-question).
 
