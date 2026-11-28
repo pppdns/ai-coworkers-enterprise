@@ -7,17 +7,17 @@
 ## Decision
 
 - **pydantic-evals** provides the eval cases, the checks and the LLM grader.
-- **pytest runs them.** Locally that gives one-case runs (`-k`), and in CI an exit code and a JUnit report (`--junitxml`).
+- **pytest runs them.** Its standard options then give one-case runs (`-k`) locally, and an exit code and a JUnit report (`--junitxml`) in CI. The wrapper isn't built or tested yet.
 - **Teams write cases as YAML** next to each platform agent's spec in the config repo ([M41](../ASSUMPTIONS.md#delivery)). They can use the built-in checks by name. Custom checks are Python and live in the platform, not in the config repo.
 - **The run calls the platform's own runner,** so an eval goes through the same spec compiler, capabilities, policy and tool gateway as a real run.
 
 ## Why
 
 - **Same code path as production.** Evals run in process on the real pipeline, with the scripted fake model ([M37](../ASSUMPTIONS.md#verification)) or a real one. No provider wrapper or second process.
-- **The tool-call checks need no model.** `ToolCorrectness`, `TrajectoryMatch`, `ArgumentCorrectness` and `MaxToolCalls` read the run's OpenTelemetry spans in memory. No Logfire account is needed.
+- **The tool-call checks need no model.** `ToolCorrectness`, `TrajectoryMatch`, `ArgumentCorrectness` and `MaxToolCalls` read the run's OpenTelemetry spans in memory. They worked with the plain OpenTelemetry SDK, without the Logfire SDK or an account (tested).
 - **The LLM grader is a Pydantic AI model,** so its calls can go through the model gateway ([M28](../ASSUMPTIONS.md#observability-and-quality)) and follow the same provider and data policy ([Q2](../ASSUMPTIONS.md#q2-llm-provider-and-data-policy)).
 - **The same checks can grade live runs later.** The `OnlineEvaluation` capability attaches them to agent runs with a sample rate ([F18](../FUTURE_WORK.md#f18-online-evals)).
-- **Fast:** a one-case run took about 1.4 s, including startup, against about 6 s for Promptfoo.
+- **Fast:** in the test below, a one-case run took about 1.4 s, including startup, against about 6 s for Promptfoo.
 - **One upgrade path.** pydantic-evals is released with Pydantic AI and pins the same version, so both move in one bump.
 
 ## What we build ourselves
@@ -31,7 +31,7 @@
 | Option | For | Against |
 |---|---|---|
 | **pydantic-evals** | In process, model-free trajectory checks, grader through our gateway, online evals as a capability | No command-line runner, cache, viewer or threshold; pytest and our own code fill the gaps |
-| Promptfoo (0.126, MIT) | YAML-first, local web viewer, response cache, watch mode, pass-rate threshold and JUnit output; trajectory checks over OpenTelemetry work with Pydantic AI's spans (tested) | Needs Node 22 and about 650 MB of packages. Calls our agent through a Python worker process. Its graders bypass our model gateway. Its indirect-injection, data-exfiltration, BOLA and MCP red-team generators run only on Promptfoo's cloud in the open-source edition, which would send restricted seed content out. OpenAI announced buying it in March 2026 |
+| Promptfoo (0.126, MIT) | YAML-first, local web viewer, response cache, watch mode, pass-rate threshold and JUnit output; trajectory checks over OpenTelemetry work with Pydantic AI's spans (tested) | Needs Node 22 and about 650 MB of packages (measured in the test below). Calls our agent through a Python worker process. Its graders bypass our model gateway. Its indirect-injection, data-exfiltration, BOLA and MCP red-team generators run only on Promptfoo's cloud in the open-source edition, which would send restricted seed content out. OpenAI announced buying it in March 2026 |
 | Arize Phoenix experiments | Results next to the traces, in the Phoenix we already run; a pytest plugin | No YAML datasets; online evals on live traces aren't released in v22; its tool-call checks are LLM judges |
 | Inspect AI | Strong viewer and fake model | With Pydantic AI, tools run by the agent only show up in the model calls; no trajectory check or pass threshold found |
 | DeepEval | Pytest-style runner, tool-call metric, local red teaming | Telemetry on by default; online evals and dashboards need its cloud; no YAML datasets |

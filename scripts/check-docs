@@ -37,6 +37,11 @@ def slug(heading: str) -> str:
     return text.replace(" ", "-")
 
 
+def rel(p: Path) -> Path:
+    """Path relative to the repo when it's inside it, else as given."""
+    return p.relative_to(ROOT) if p.is_relative_to(ROOT) else p
+
+
 def scan(path: Path) -> tuple[set[str], list[tuple[int, str]]]:
     """Return the file's anchors and its (line, link target) pairs, skipping code."""
     anchors: set[str] = set()
@@ -74,13 +79,13 @@ def check_links(files: list[Path]) -> tuple[int, list[str]]:
             if re.match(r"^[a-z][a-z0-9+.-]*:", target, re.I):  # http:, mailto:, ...
                 continue
             total += 1
-            where = f"{f.relative_to(ROOT)}:{n}"
+            where = f"{rel(f)}:{n}"
             path_part, _, anchor = target.partition("#")
             dest = (f.parent / unquote(path_part)).resolve() if path_part else f
             if not dest.exists():
                 errors.append(f"{where}: missing file {path_part}")
             elif anchor and dest.suffix == ".md" and unquote(anchor).lower() not in anchors_of(dest):
-                errors.append(f"{where}: missing anchor #{anchor} in {dest.relative_to(ROOT)}")
+                errors.append(f"{where}: missing anchor #{anchor} in {rel(dest)}")
     return total, errors
 
 
@@ -89,7 +94,7 @@ def check_mermaid(files: list[Path]) -> int:
         subprocess.run(
             ["npm", "ci", "--no-audit", "--no-fund", "--silent"], cwd=MERMAID, check=True
         )
-    paths = [f.relative_to(ROOT) for f in files]
+    paths = [rel(f) for f in files]
     return subprocess.run(["node", MERMAID / "check.mjs", *paths], cwd=ROOT).returncode
 
 
