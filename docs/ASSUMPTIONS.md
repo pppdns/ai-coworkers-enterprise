@@ -91,7 +91,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Tools:** `start_coding_task`, `get_coding_task` and `cancel_coding_task`.
   - **The brief:** the repo and base branch, the task, acceptance criteria, and the context the calling agent collected (the thread, linked tickets, PRs and wiki pages). That context was read as the requester, so it already respects their permissions ([M8](#identity-and-policy)).
   - **The result:** a branch and a draft PR in Gitea, a summary, cost and duration. A person reviews and merges; agents never merge.
-  - **A long-running job:** starting a task returns a job ID and the run waits, the same way it waits for an approval ([M14](#execution)). It resumes when the backend calls back or a status check finds the job finished. The call's key ([M15](#execution)) is passed to the backend, so a retry never starts a second job.
+  - **A long-running job:** starting a task returns a job ID and the run waits, the same way it waits for an approval ([M14](#execution)). It resumes when the backend calls back or a status check finds the job finished. A repeated call in the same run returns the logged job instead of starting a second one ([M15](#execution)), with the same accepted gap.
   - **Permissions:** the requester must be able to push to the repo, checked as that user ([S4](#simplifications)). A task only opens a draft PR, which is easy to undo, so it starts without approval ([M10](#identity-and-policy)). It asks first when the intent is unclear, when the task's budget cap is above the team's limit, or when the backend is hosted outside Foo, which makes it *external*. The backend gets a short-lived token for that one repo that can push a branch and open a PR. It never gets the user's credentials or the gateway's admin token.
   - **Backends sit behind a `CodingAgentBackend` interface** ([M3](#composition)). The stub accepts the brief, waits briefly and returns a canned result, so approval, waiting, resuming and the reply in the thread can all be tested end to end. The briefs it receives are kept as eval cases ([M27](#observability-and-quality)).
   - **Consistent with [D14](#decided):** the stub runs no code, and real backends are treated as black boxes.
@@ -101,7 +101,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - Details are in [Verification](#verification).
 - **D18. The submission is a zip of this repo.** Docker volumes don't travel with it, and a reset wipes them anyway.
   - **Everything a reviewer needs is in tracked files:** code, the default platform agents ([M41](#delivery)) and the seed data.
-  - **State in the four systems is created on first start,** by an idempotent bootstrap: the config repo, bot accounts, tokens and webhooks ([M41](#delivery)).
+  - **State in the four systems is created on first start** by a bootstrap that only creates what's missing ([M41](#delivery)).
   - **The zip is built from tracked files only,** so local tokens and other state stay out.
 
 ---
@@ -250,10 +250,7 @@ These are facts from the seed data. The assumptions below rely on them.
 
 - **M25. Traces are OpenTelemetry spans, viewed in Arize Phoenix** (decided; answers [AQ15](ARCHITECTURE.md#open-design-questions)). Phoenix runs as one container ([S10](#simplifications)).
   - **OpenTelemetry is the format** because Pydantic AI emits these spans itself ([M32](#delivery)) and any backend can receive them, so the UI can be swapped by configuration.
-  - **Why Phoenix:** it shows each run as a tree of agent, model and tool steps, with messages, tool calls and token counts, and it has logins and API keys. *Alternatives:* Jaeger, which shows LLM data only as raw attributes, and Pydantic Logfire, which is hosted or needs an Enterprise plan ([comparison](ARCHITECTURE.md#observability-audit-and-cost)).
-  - **It needs one extra library.** With plain OpenTelemetry export, Phoenix 22.0.1 didn't show model replies or tool-result messages. Arize's span processor for Pydantic AI (`openinference-instrumentation-pydantic-ai`) fills both in.
-  - **Settings for this environment:** login stays on, which is Phoenix's default, and the bootstrap gives the app an API key ([M41](#delivery)). Phoenix's own usage telemetry and its built-in assistant are turned off; both are on by default.
-  - **Licence:** Elastic License 2.0. Self-hosting is allowed; offering Phoenix to others as a hosted service isn't.
+  - **Why Phoenix:** it shows each run as a tree of agent, model and tool steps, with messages, tool calls and token counts, and it has logins and API keys. Alternatives, test results, settings and the licence are in [decisions/tracing-ui.md](decisions/tracing-ui.md).
   - **Cost and latency** come from the audit log ([S3](#simplifications)) and are broken down by team, agent and user. There are budget alerts and hard stops, and a `/agent usage` command reports them.
   - **Access to traces is restricted.** Traces keep prompts and outputs ([D13](#decided)), so a trace can contain restricted content, such as a Payroll answer. A trace is visible only to the run's team and to platform admins, and every trace view is audit-logged.
 - **M26. The audit trail is the append-only audit log** ([S3](#simplifications)). It is never sampled, and its retention rules are set by audit requirements. A separate tamper-evident audit store is deferred ([F2](FUTURE_WORK.md#f2-tamper-evident-audit-store)).
@@ -311,8 +308,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **The platform's own checks run as Pydantic AI capabilities** around every model call and tool call: the policy check, the audit entry, the repeat check ([M15](#execution)), redaction and the budget check. The policy capability is the outermost one, and a test shows that no tool runs without a policy decision.
   - **Still our own code,** because no framework provides it: the policy engine ([M9](#identity-and-policy)), acting as the requester ([S4](#simplifications)), team isolation ([M13](#identity-and-policy)), the audit log ([S3](#simplifications)), the queue and triggers, and the Mattermost interface.
   - **Teams never write Pydantic AI config.** Our spec schema ([M2](#composition)) is compiled to it and only allows the capabilities we list, so the framework can be replaced behind the compiler.
-  - **Pydantic AI Harness modules are added one at a time,** each when a milestone needs it. Harness is a 0.x package that pins the exact core version. Its code-execution features stay out ([D14](#decided)).
-  - **Versions are pinned exactly,** to releases at least 7 days old, and bumped on purpose ([AGENTS.md](../AGENTS.md#platform-tech-stack)).
+  - **Pydantic AI Harness modules are added one at a time,** each when a milestone needs it ([candidates](decisions/agent-loop.md#harness-modules-to-consider)). Its code-execution features stay out ([D14](#decided)).
 - **M33. Delivery is a thin end-to-end slice.** Interfaces exist only where [M3](#composition) calls for them.
   - **Fully built:**
     - fast checks for each module and layer ([D17](#decided))
