@@ -32,7 +32,7 @@ Read a doc when the task needs it, not up front.
 | Doc | What it holds |
 |---|---|
 | [TAKEHOME_TASK.md](TAKEHOME_TASK.md) | The original task statement. Don't edit. |
-| [README.md](README.md) | The provided environment: systems, URLs, logins, start and reset. Don't edit. |
+| [README.md](README.md) | Overview for humans: what the platform does, status, install, systems and logins. |
 | [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) | Platform decisions, assumptions with confidence levels, simplifications, open questions. IDs: `D`, `H`, `M`, `L`, `S`, `Q`. |
 | [docs/FUTURE_WORK.md](docs/FUTURE_WORK.md) | Platform features cut for now, and how each fits later. IDs: `F`. |
 | `docs/ARCHITECTURE.md` | *Not written yet.* The platform design, once it's settled. |
@@ -85,7 +85,8 @@ Commands are *not defined yet*. The plan is three tiers ([M36](docs/ASSUMPTIONS.
 
 ## Working on this repo
 
-- **Keep docs current in the same change** as the code or decision they describe.
+- **Keep docs current in the same change** as the code or decision they describe. That includes [README.md](README.md) (status, what the platform does, install and usage) and the docs map in this file.
+- **README.md is for humans.** Keep it a brief overview; put details in [docs/](docs/) or nested `AGENTS.md` files and link to them.
 - **Put details next to what they describe.** Each part of the platform gets its own `AGENTS.md`. Keep this file high level.
 - **Keep the coding-agent setup tool-neutral:**
   - Use `AGENTS.md`, never `CLAUDE.md`. When both exist, Claude Code reads only `CLAUDE.md`, so a `CLAUDE.md` would hide these instructions from it.
