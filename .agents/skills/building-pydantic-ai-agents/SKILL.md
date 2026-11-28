@@ -8,7 +8,6 @@ metadata:
   author: pydantic
 ---
 
-<!-- Modified for this repo; see .agents/AGENTS.md#installed. -->
 
 <!-- Modified for this repo; see .agents/AGENTS.md#copied-third-party-skills. -->
 
