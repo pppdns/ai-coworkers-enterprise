@@ -21,9 +21,9 @@ The repo is a platform for "agentic coworkers" that any team at Foo Corp can set
 
 ## Status
 
-- **Phase:** design. No platform code exists yet.
+- **Phase:** design. No platform code exists yet. Next milestone: [MS0](docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks).
 - **Open questions** that would change scope: [docs/ASSUMPTIONS.md#open-questions](docs/ASSUMPTIONS.md#open-questions). Until they're answered, the defaults listed there apply.
-- **Not designed yet:** detailed architecture, data model, module layout, language and framework.
+- **Not designed yet:** see the section labels and the open design questions in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#open-design-questions).
 
 ## Docs map
 
@@ -35,7 +35,8 @@ Read a doc when the task needs it, not up front.
 | [README.md](README.md) | Overview for humans: what the platform does, status, install, systems and logins. |
 | [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) | Platform decisions, assumptions with confidence levels, simplifications, open questions. IDs: `D`, `H`, `M`, `L`, `S`, `Q`. |
 | [docs/FUTURE_WORK.md](docs/FUTURE_WORK.md) | Platform features cut for now, and how each fits later. IDs: `F`. |
-| `docs/ARCHITECTURE.md` | *Not written yet.* The platform design, once it's settled. |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | *Draft.* Platform design with diagrams; each section marked Decided, Outline or Not designed. IDs: `AQ` (open design questions). |
+| [docs/MILESTONES.md](docs/MILESTONES.md) | Build order: goal, scope, done-when and decisions needed for each milestone. IDs: `MS`. |
 | `docs/decisions/` | *Not created yet.* One file per decision that needs more than a few lines. |
 | Nested `AGENTS.md` | *None yet.* Coding-agent instructions for one part of the platform, next to its code. |
 
@@ -85,7 +86,8 @@ Commands are *not defined yet*. The plan is three tiers ([M36](docs/ASSUMPTIONS.
 
 ## Working on this repo
 
-- **Keep docs current in the same change** as the code or decision they describe. That includes [README.md](README.md) (status, what the platform does, install and usage) and the docs map in this file.
+- **Keep docs current in the same change** as the code or decision they describe. That includes [README.md](README.md) (status, what the platform does, install and usage), the docs map in this file, and the section labels, open design questions and milestone status in [ARCHITECTURE.md](docs/ARCHITECTURE.md) and [MILESTONES.md](docs/MILESTONES.md).
+- **Build in milestone order** ([docs/MILESTONES.md](docs/MILESTONES.md)). Settle a milestone's design questions before starting it, not earlier. If a change would rework an earlier milestone, stop and ask.
 - **README.md is for humans.** Keep it a brief overview; put details in [docs/](docs/) or nested `AGENTS.md` files and link to them.
 - **Put details next to what they describe.** Each part of the platform gets its own `AGENTS.md`. Keep this file high level.
 - **Keep the coding-agent setup tool-neutral:**

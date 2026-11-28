@@ -315,6 +315,7 @@ These are facts from the seed data. The assumptions below rely on them.
     - the front-door routing bot ([M34](#triggers))
     - the `coding-agent` MCP server with a stub backend ([D16](#decided))
   - **Not built:** everything in [FUTURE_WORK.md](FUTURE_WORK.md).
+  - **Build order:** [MILESTONES.md](MILESTONES.md).
 
   Depends on [Q1](#q1-what-is-being-evaluated).
 

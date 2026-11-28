@@ -8,7 +8,7 @@ A platform for "agentic coworkers" that any team at Foo Corp can set up and use.
 |---|---|
 | Foo Corp's internal systems, with seed data | Works: see [Install](#install) |
 | Design: decisions, assumptions, open questions | In progress: [docs/](docs/) |
-| The platform | Not built yet |
+| The platform | Not built yet: next is [MS0](docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks) |
 
 ## What the platform will do
 
@@ -60,6 +60,8 @@ Every employee has an account, e.g. `lee.kowalski` / `Foo-User-2026!` (BookStack
 
 ## Docs
 
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the platform design (draft), with diagrams.
+- [docs/MILESTONES.md](docs/MILESTONES.md): the order the platform is built in.
 - [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md): decisions, assumptions with confidence levels, simplifications and open questions.
 - [docs/FUTURE_WORK.md](docs/FUTURE_WORK.md): features cut for now, and how each fits later.
 - [AGENTS.md](AGENTS.md): instructions for coding agents working on this repo.
