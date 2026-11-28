@@ -11,3 +11,9 @@
 
 # Node dependencies of scripts/ (installed by scripts/check-docs)
 node_modules/
+
+# Python: the workspace venv and tool caches
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
