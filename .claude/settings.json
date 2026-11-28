@@ -88,6 +88,9 @@
       "mcp__mattermost__update_bookmark",
       "mcp__mattermost__update_bookmark_sort_order",
       "mcp__mattermost__delete_bookmark"
+    ],
+    "deny": [
+      "mcp__phoenix-docs__submit_feedback"
     ]
   },
   "hooks": {

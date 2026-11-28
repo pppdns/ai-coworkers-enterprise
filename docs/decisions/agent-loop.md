@@ -30,7 +30,7 @@
 | Approvals ([M10](../ASSUMPTIONS.md#identity-and-policy)) | Core: the run ends with the pending calls and resumes from the stored conversation | The Mattermost card; who may approve |
 | Permissions ([D4](../ASSUMPTIONS.md#decided), [M9](../ASSUMPTIONS.md#identity-and-policy)) | The hook around each tool call | The policy engine; acting as the requester |
 | Untrusted content ([M22](../ASSUMPTIONS.md#guardrails)) | Core labels tool results as data, not instructions | The approval rule after untrusted reads; the audience check |
-| Run state ([M14](../ASSUMPTIONS.md#execution)) | Core: the `Conversation` as JSON | Our tables, with a team on every row ([M13](../ASSUMPTIONS.md#identity-and-policy)) |
+| Run state ([M14](../ASSUMPTIONS.md#execution)) | Core: the `Conversation` as JSON | Our tables, with a team and a requester on every row ([M13](../ASSUMPTIONS.md#identity-and-policy)) |
 | Specs ([M2](../ASSUMPTIONS.md#composition)) | Core: YAML specs that can name our capabilities | Our schema and compiler, with an allowlist |
 | Traces ([M25](../ASSUMPTIONS.md#observability-and-quality)) | Core: OpenTelemetry spans, no vendor needed | Redaction before export; the Phoenix span processor ([tracing-ui.md](tracing-ui.md)) |
 | Tests ([M37](../ASSUMPTIONS.md#verification)) | Core: `FunctionModel` as the scripted fake model | The fake chat interface, the Mattermost driver |
@@ -44,14 +44,14 @@ Candidates, not decisions. Each is decided at the milestone that needs it, and r
 |---|---|---|
 | Secret redaction ([M24](../ASSUMPTIONS.md#guardrails)) | `guardrails` detectors | The ready-made tool-result guard handles text only; structured results need a small guard of our own |
 | Skills ([M5](../ASSUMPTIONS.md#composition)) | `skills` | Loads from a directory, so the config repo must be synced to one. Instructions only |
-| Notes ([M20](../ASSUMPTIONS.md#memory-and-knowledge)) | `memory` | Records the source per file, not per note |
-| Budgets ([M17](../ASSUMPTIONS.md#execution)) | `spend_limits` | The limit is checked before the next request, so parallel runs can overshoot |
+| Notes, deferred ([F10](../FUTURE_WORK.md#f10-semantic-long-term-memory)) | `memory` | Records the source per file, not per note |
+| Run limits ([M17](../ASSUMPTIONS.md#execution)) | `spend_limits` | The limit is checked before the next request, so parallel runs can overshoot |
 | Long threads | `compaction`, `tool_output_limits` | Not checked yet |
 | Injection alerts ([F25](../FUTURE_WORK.md#f25-prompt-injection-detector)) | `prompt_injection_defender` | Report-only by default. Pattern matching misses rephrased attacks, so it can't be the control |
 | Coding backend ([F21](../FUTURE_WORK.md#f21-coding-agent-backends)) | `coder` in a sandbox | Needs code execution ([D14](../ASSUMPTIONS.md#decided)). Returns edited files, not a PR |
 
 **Not used:**
-- **The Postgres conversation and step stores.** They have no team column, and the docs say row-level security breaks the conversation store.
+- **The Postgres conversation and step stores.** They have no team or requester column, and the docs say row-level security breaks the conversation store.
 - **`SubAgents`.** It can't be declared in a YAML spec. Delegation ([M6](../ASSUMPTIONS.md#composition)) is a hand-written tool, which the Pydantic AI docs describe.
 - **`Permissions`.** It covers file and shell rules for coding agents, not requesters and teams.
 - **The model-based judges.** Their own docs call each "a filter, not a security boundary".

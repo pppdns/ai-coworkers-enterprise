@@ -35,9 +35,9 @@ Set up at [MS0](../MILESTONES.md#ms0-project-skeleton-and-fast-checks):
 ## Not designed
 
 - Where Phoenix keeps its data: its own SQLite volume or the platform's Postgres.
-- How per-team trace access ([M25](../ASSUMPTIONS.md#observability-and-quality)) maps onto Phoenix's users and projects.
+- How trace access by reader ([M25](../ASSUMPTIONS.md#observability-and-quality), [M13](../ASSUMPTIONS.md#identity-and-policy)) maps onto Phoenix's users and projects.
 
 ## When to revisit
 
-- **Per-team trace access can't be built on Phoenix's users and projects:** put the platform in front of it, or move to another backend.
+- **Trace access by reader can't be built on Phoenix's users and projects:** put the platform in front of it, or move to another backend.
 - **The platform is offered to others as a hosted service:** the licence doesn't allow Phoenix there.

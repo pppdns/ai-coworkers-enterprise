@@ -15,7 +15,7 @@ How far the take-home build gets depends on [Q1](ASSUMPTIONS.md#q1-what-is-being
 
 Adding these later would mean rewriting earlier work, so they're part of `MS0` and `MS1` even in their simplest form:
 
-- **A team on every row,** with row-level security ([M13](ASSUMPTIONS.md#identity-and-policy)).
+- **A team and a requester on every row of run data,** read through one module that filters by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)).
 - **A principal on every run and step:** requester, agent and team ([H8](ASSUMPTIONS.md#high-confidence), [M8](ASSUMPTIONS.md#identity-and-policy)).
 - **Every model call through the model gateway, every tool call through the tool gateway,** even while both are fakes ([M4](ASSUMPTIONS.md#composition), [M28](ASSUMPTIONS.md#observability-and-quality)).
 - **The audit log as the single record of what happened,** with a versioned schema ([S3](ASSUMPTIONS.md#simplifications)).
@@ -60,21 +60,21 @@ flowchart LR
 ## MS0. Project skeleton and fast checks
 
 - **Goal:** an empty app that runs in the stack and can be checked in seconds.
-- **Scope:** the uv workspace with the core package ([M40](ASSUMPTIONS.md#delivery)), with Pydantic AI pinned ([M32](ASSUMPTIONS.md#delivery)); one app image with API and worker roles in Docker Compose ([S1](ASSUMPTIONS.md#simplifications)); Postgres migrations; config loading; JSON logs and OpenTelemetry with redaction, sent to Arize Phoenix in Compose ([M25](ASSUMPTIONS.md#observability-and-quality)); the module-check command ([M39](ASSUMPTIONS.md#verification)), which also runs the existing `scripts/check-docs`.
+- **Scope:** the uv workspace with the core package ([M40](ASSUMPTIONS.md#delivery)), with Pydantic AI pinned ([M32](ASSUMPTIONS.md#delivery)); one app image with API and worker roles in Docker Compose ([S1](ASSUMPTIONS.md#simplifications)); Postgres migrations; config loading; JSON logs and OpenTelemetry with redaction, sent to Arize Phoenix in Compose ([M25](ASSUMPTIONS.md#observability-and-quality)); the module-check command ([M39](ASSUMPTIONS.md#verification)), with ruff and ty ([M42](ASSUMPTIONS.md#verification)), which also runs the existing `scripts/check-docs`.
 - **Done when:** one command starts the app healthy beside the four systems; module checks run in seconds; a test shows a secret in a log or span is redacted.
 - **Decide first:** [AQ2](ARCHITECTURE.md#open-design-questions) module layout.
 
 ## MS1. Execution core
 
 - **Goal:** runs that survive crashes and waits, built and tested entirely with fakes.
-- **Scope:** events table with a duplicate check; job queue; Pydantic AI's agent loop with the scripted fake model and fake tools behind the gateways ([M32](ASSUMPTIONS.md#delivery)); run state saved at each step, with resume after a crash ([M14](ASSUMPTIONS.md#execution)); pausing for an event and resuming; the audit log ([S3](ASSUMPTIONS.md#simplifications)); budgets and limits ([M17](ASSUMPTIONS.md#execution)); a minimal spec loaded from `config-repo/` and compiled for the loop ([M41](ASSUMPTIONS.md#delivery)); row-level security.
-- **Done when:** crash-and-resume tests pass ([M38](ASSUMPTIONS.md#verification)); a paused run resumes in a new process; duplicate events are dropped; a run stops at its budget.
+- **Scope:** events table with a duplicate check; job queue with a cap on runs in parallel ([M18](ASSUMPTIONS.md#execution)); team and requester columns on run data ([M13](ASSUMPTIONS.md#identity-and-policy)); Pydantic AI's agent loop with the scripted fake model and fake tools behind the gateways ([M32](ASSUMPTIONS.md#delivery)); run state saved at each step, with resume after a crash ([M14](ASSUMPTIONS.md#execution)); pausing for an event and resuming; the audit log ([S3](ASSUMPTIONS.md#simplifications)); run limits ([M17](ASSUMPTIONS.md#execution)); a minimal spec loaded from `config-repo/` and compiled for the loop ([M41](ASSUMPTIONS.md#delivery)).
+- **Done when:** crash-and-resume tests pass ([M38](ASSUMPTIONS.md#verification)); a paused run resumes in a new process; duplicate events are dropped; a run stops at its limits.
 - **Decide first:** [AQ3](ARCHITECTURE.md#open-design-questions) run-state and audit tables, [AQ4](ARCHITECTURE.md#open-design-questions) event format, [AQ5](ARCHITECTURE.md#open-design-questions) minimal spec schema.
 
 ## MS2. Policy, identity and the tool gateway
 
 - **Goal:** every tool call is checked, runs as the requester, and can't be duplicated.
-- **Scope:** principals and team lookup ([H4](ASSUMPTIONS.md#high-confidence)); layered default-deny policy ([M9](ASSUMPTIONS.md#identity-and-policy)); risk classes and approval decisions, using the pause and resume from MS1 ([M10](ASSUMPTIONS.md#identity-and-policy)); secrets store ([M12](ASSUMPTIONS.md#identity-and-policy)); acting as the user ([S4](ASSUMPTIONS.md#simplifications)); no repeated writes within a run ([M15](ASSUMPTIONS.md#execution)); the audit view; the first real MCP server.
+- **Scope:** principals and team lookup ([H4](ASSUMPTIONS.md#high-confidence)); layered default-deny policy ([M9](ASSUMPTIONS.md#identity-and-policy)); risk classes and approval decisions, using the pause and resume from MS1 ([M10](ASSUMPTIONS.md#identity-and-policy)); secrets store ([M12](ASSUMPTIONS.md#identity-and-policy)); acting as the user ([S4](ASSUMPTIONS.md#simplifications)); no repeated writes within a run ([M15](ASSUMPTIONS.md#execution)); the audit view, through the module that filters run data by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)); the first real MCP server.
 - **Done when:** policy table tests pass; contract tests pass for the first MCP server; a write repeated in the same run never creates a second object.
 - **Decide first:** [AQ6](ARCHITECTURE.md#open-design-questions) policy format, [AQ7](ARCHITECTURE.md#open-design-questions) team lookup, [AQ8](ARCHITECTURE.md#open-design-questions) MCP transport, and which system gets the first MCP server.
 
@@ -106,7 +106,7 @@ flowchart LR
 ## MS7. Agents working together
 
 - **Goal:** people don't need to know which agent to ask.
-- **Scope:** delegation and handoff ([M6](ASSUMPTIONS.md#composition)); the front-door bot ([M34](ASSUMPTIONS.md#triggers)); agent and team notes ([M20](ASSUMPTIONS.md#memory-and-knowledge)).
+- **Scope:** delegation and handoff ([M6](ASSUMPTIONS.md#composition)); the front-door bot ([M34](ASSUMPTIONS.md#triggers)).
 - **Decide first:** [AQ14](ARCHITECTURE.md#open-design-questions) the front-door bot's name.
 
 ## MS8. Coding-agent handoff
@@ -116,8 +116,8 @@ flowchart LR
 
 ## MS9. Operations and hardening
 
-- **Goal:** the platform is safe and affordable to run for many teams.
-- **Scope:** cost and latency reports, `/agent usage` and budget alerts ([M25](ASSUMPTIONS.md#observability-and-quality)); per-team fairness and rate limits ([M18](ASSUMPTIONS.md#execution)); circuit breakers and provider fallback ([M16](ASSUMPTIONS.md#execution)); trace access control; "approve similar actions"; the setup form ([M2](ASSUMPTIONS.md#composition)); one command for all gates.
+- **Goal:** the platform is safe to run for many teams.
+- **Scope:** cost and latency reports, `/agent usage` ([M25](ASSUMPTIONS.md#observability-and-quality)); circuit breakers and provider fallback ([M16](ASSUMPTIONS.md#execution)); trace access control; "approve similar actions"; the setup form ([M2](ASSUMPTIONS.md#composition)); one command for all gates.
 
 ## MS10. Submission
 

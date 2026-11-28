@@ -37,13 +37,16 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
 
 - **Plan thoroughly.** Explore the code and docs before planning complex work, ask clarifying questions iteratively, and review the plan several times for issues and missed scope. Avoid over-engineering. Where a small trade-off or a changed decision would make a part much simpler, say so and ask.
 - **Commit and push without asking.** Commit after every small verified step, not at the end of a milestone, and push to the current branch right after (first push: `git push -u origin HEAD`). Never force-push. Imperative subject line; the body says why and records the decisions made. Never commit secrets or `.env` files. Ask before reading a `.env` file or editing `seed/`.
-- **Merge to `main` without asking when a feature is ready; this project uses no pull requests.**
+- **Merge to `main` when a feature is ready and the user says yes; this project uses no pull requests.**
   1. Bring the branch up to date: `git fetch origin && git merge origin/main`, resolve conflicts, and re-run the checks.
   2. Get an independent review in a subagent. Give it the diff against `origin/main` and the task, not your conclusions. Fix what it finds and re-check. Claude Code: the `verifier` agent, plus the `/code-review` skill when code changed.
-  3. Fast-forward `main` to the branch: `git push origin HEAD:main`. If it's rejected, `main` moved: repeat from step 1. Never force it.
-  4. Tell the user what was merged, with a short summary of the change and the review.
+  3. Ask the user whether to merge, with a short summary of the change and the review. Wait for a clear yes.
+  4. Fast-forward `main` to the branch: `git push origin HEAD:main`. If it's rejected, `main` moved: repeat from step 1, and ask again only if the merge brought in conflicts or changed what was reviewed. Never force it.
+  5. Update the local `main`: run `.agents/hooks/sync-main.sh </dev/null`. It fetches and fast-forwards `main` only if its checkout is clean and has no commits of its own.
+  6. Tell the user it's merged.
+- **Keep the local `main` current.** Other worktrees merge and push to `main` all the time. Run `.agents/hooks/sync-main.sh </dev/null` before creating a worktree or branching from `main`. Claude Code also runs it at session start.
 - **Verify honestly.** A check that couldn't run is reported as outstanding, never as passed. Claim a live integration works only if it was exercised live. Check library, SDK and framework APIs against current docs (MCP `context7`, official docs) before writing code; APIs remembered from training are often outdated.
-- **Use subagents** for exploration, test runs and fixes, not for the main implementation, and give them all the context they need. Run automated checks on a cheaper model; keep the most capable one for planning and high-risk work. Claude Code: the `verifier` and `test-runner` agents in [.claude/agents/](.claude/agents/) run on Sonnet.
+- **Use subagents** for exploration, test runs and fixes, not for the main implementation, and give them all the context they need. Claude Code: the `verifier` and `test-runner` agents in [.claude/agents/](.claude/agents/).
 - **Share the environment carefully.** Every worktree and session uses the same `takehome` stack and the same machine.
   - Never reset, stop or restart the stack without asking: it wipes or interrupts everyone's state, and the MCP tokens with it.
   - Writes to the seeded systems are visible to every session. Write as a test user in a throwaway place.
@@ -99,14 +102,21 @@ For building the platform only; platform agents never use them. Versions, setup,
 | MCP `mattermost` | Read channels, threads and users. It can also post, as admin: ask the user first |
 | MCP `playwright` | Check behaviour in a real browser, such as Mattermost buttons and dialogs |
 | MCP `context7` | Look up current docs for a library, SDK or framework |
+| MCP `phoenix-docs` | Look up Arize Phoenix docs (hosted). Never call its `submit_feedback` tool |
+| Skills `uv`, `ruff`, `ty` | Manage the workspace and dependencies, lint and format, check types ([M42](docs/ASSUMPTIONS.md#verification)) |
+| Skill `building-pydantic-ai-agents` | Write agent-loop code: agents, tools, capabilities, hooks, tests with `FunctionModel` ([M32](docs/ASSUMPTIONS.md#delivery)) |
+| Skill `phoenix-tracing` | Shape spans for Phoenix: span kinds, attributes, sessions, masking ([M25](docs/ASSUMPTIONS.md#observability-and-quality)) |
+| Skills `docker-compose-patterns`, `docker-build-strategies` | Write the app's Dockerfile and Compose services |
+| Skills `design-postgres-tables`, `postgres-database-migration` | Design the platform's tables and write safe migrations |
 | User-invoked skills | Never on your own; the user runs them as commands: `brainstorm-plan`, `plan-review`, `simplify-plan`, `ask-clarifying-questions`, `caffeinate`, `caffeinate-kill` |
 
 - **Use the MCP servers to explore** the seed data. Use direct API calls (see `foo-env`) when a test needs exact requests and responses.
 - **The dev tokens are admin tokens,** so they see restricted content. To check what one person can see, act as that person ([D4](docs/ASSUMPTIONS.md#decided)).
+- **Third-party skills are general advice; this repo's rules win.** Pin exact versions with `uv add` (no bare `pip`, `uvx` or `npx` installs), trace to the self-hosted Phoenix (never Logfire, Phoenix Cloud or the Pydantic AI Gateway), use plain Postgres 16 without TimescaleDB or hosted forks, and never run code-execution features ([D14](docs/ASSUMPTIONS.md#decided)). The Postgres server and the Compose stack are shared: ask before anything that restarts, recreates or cancels others' work.
 
 ## Platform tech stack
 
-- **Decided:** Python in a uv workspace ([M40](docs/ASSUMPTIONS.md#delivery); layout in [ARCHITECTURE.md](docs/ARCHITECTURE.md#repo-layout)), Pydantic AI for the agent loop ([M32](docs/ASSUMPTIONS.md#delivery), [why](docs/decisions/agent-loop.md)), Docker Compose, Postgres 16 for run state, the queue and the audit log ([S2](docs/ASSUMPTIONS.md#simplifications), [S3](docs/ASSUMPTIONS.md#simplifications)), OpenTelemetry traces viewed in Arize Phoenix ([M25](docs/ASSUMPTIONS.md#observability-and-quality)), evals with pydantic-evals run through pytest ([M27](docs/ASSUMPTIONS.md#observability-and-quality)), Vercel AI Gateway for upstream model calls ([D20](docs/ASSUMPTIONS.md#decided)).
+- **Decided:** Python in a uv workspace ([M40](docs/ASSUMPTIONS.md#delivery); layout in [ARCHITECTURE.md](docs/ARCHITECTURE.md#repo-layout)), Pydantic AI for the agent loop ([M32](docs/ASSUMPTIONS.md#delivery), [why](docs/decisions/agent-loop.md)), Docker Compose, Postgres 16 for run state, the queue and the audit log ([S2](docs/ASSUMPTIONS.md#simplifications), [S3](docs/ASSUMPTIONS.md#simplifications)), OpenTelemetry traces viewed in Arize Phoenix ([M25](docs/ASSUMPTIONS.md#observability-and-quality)), evals with pydantic-evals run through pytest ([M27](docs/ASSUMPTIONS.md#observability-and-quality)), Vercel AI Gateway for upstream model calls ([D20](docs/ASSUMPTIONS.md#decided)), ruff for linting and formatting and ty for type checks ([M42](docs/ASSUMPTIONS.md#verification)).
 - **Assumed, medium confidence:** MCP for all platform-agent tools ([M4](docs/ASSUMPTIONS.md#composition)).
 - **Not decided:** LLM provider for platform agents ([Q2](docs/ASSUMPTIONS.md#q2-llm-provider-and-data-policy)).
 - **Using the framework:** follow [M32](docs/ASSUMPTIONS.md#delivery): checks as capabilities with policy outermost, no Pydantic AI config in platform-agent specs, Harness modules one at a time.
@@ -138,7 +148,7 @@ Each has its reason in [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md). Ask before br
 
 Commands are *not defined yet*. The plan is three tiers ([M36](docs/ASSUMPTIONS.md#verification)):
 
-- **While iterating:** run only the checks for the module or layer you changed. They should take seconds.
+- **While iterating:** run only the checks for the module or layer you changed. They should be quick.
 - **When the work is done, before merging:** run the full gates (end-to-end, permission canaries, crash and resume).
 - **Before merging platform-agent spec or prompt changes, and before a release:** run the platform-agent evals with a real model.
 
