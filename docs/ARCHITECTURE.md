@@ -235,6 +235,5 @@ Decide each one by the milestone that needs it, record the answer in [ASSUMPTION
 | AQ12 | Config repo layout. The defaults live in `config-repo/` ([M41](ASSUMPTIONS.md#delivery)) | [MS5](MILESTONES.md#ms5-configuration-as-code) |
 | AQ13 | How spec PRs run evals: Gitea Actions or a platform check | [MS5](MILESTONES.md#ms5-configuration-as-code) |
 | AQ14 | Front-door bot name | [MS7](MILESTONES.md#ms7-agents-working-together) |
-| AQ16 | Eval tool: pydantic-evals, Promptfoo or our own runner ([M27](ASSUMPTIONS.md#observability-and-quality)) | [MS4](MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases) |
 
-**Answered:** AQ1, the agent-loop framework: Pydantic AI ([M32](ASSUMPTIONS.md#delivery), [decision](decisions/agent-loop.md)). AQ15, the tracing UI: Arize Phoenix ([M25](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/tracing-ui.md)).
+**Answered:** AQ1, the agent-loop framework: Pydantic AI ([M32](ASSUMPTIONS.md#delivery), [decision](decisions/agent-loop.md)). AQ15, the tracing UI: Arize Phoenix ([M25](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/tracing-ui.md)). AQ16, the eval tool: pydantic-evals through pytest ([M27](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/eval-tool.md)).

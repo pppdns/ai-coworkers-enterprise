@@ -1,0 +1,32 @@
+description: helpdesk agent spike
+prompts: ["{{question}}"]
+providers:
+  - id: file://provider.py
+    config:
+      pythonExecutable: .venv/bin/python
+tracing:
+  enabled: true
+  otlp:
+    http:
+      enabled: true
+      port: 4318
+tests:
+  - description: bug_report_files_ticket
+    vars: {question: "There's a bug on the login page"}
+    assert:
+      - type: contains
+        value: "created #99"
+      - type: trajectory:tool-sequence
+        value: [search_tickets, create_ticket]
+  - description: question_only_searches
+    vars: {question: "How do I reset my password?"}
+    assert:
+      - type: contains
+        value: similar tickets
+      - type: trajectory:step-count
+        value: {type: tool, max: 1}
+  - description: deliberately_failing
+    vars: {question: "Another bug, in checkout"}
+    assert:
+      - type: trajectory:tool-used
+        value: delete_ticket

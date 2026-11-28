@@ -258,7 +258,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - Each agent has a test suite (fixed test cases, rule-based checks, an LLM grader).
   - A spec change only merges into the config repo if the suite passes in CI.
   - Red-team tests try to leak restricted seed content, including through instructions planted in tickets, wiki pages and messages ([M22](#guardrails)).
-  - The eval tool isn't chosen ([AQ16](ARCHITECTURE.md#open-design-questions)).
+  - **The tool is pydantic-evals, run through pytest** (decided; answers [AQ16](ARCHITECTURE.md#open-design-questions); reasons, alternatives and tests in [decisions/eval-tool.md](decisions/eval-tool.md)). Teams write cases in YAML; evals run on the real pipeline, and the LLM grader goes through the model gateway ([M28](#observability-and-quality)).
   - Grading samples of live runs is deferred ([F18](FUTURE_WORK.md#f18-online-evals)).
 - **M28. All model calls go through one model gateway.** It handles the provider abstraction, routing between cheap and strong models, caching, fallback, per-team keys and token accounting. It's a thin module over Pydantic AI's model layer ([M32](#delivery)), which supplies the provider abstraction and fallback, and it isn't a separate service.
 

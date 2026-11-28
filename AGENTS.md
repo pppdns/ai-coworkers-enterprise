@@ -100,9 +100,9 @@ For building the platform only; platform agents never use them. Versions, setup,
 
 ## Platform tech stack
 
-- **Decided:** Python in a uv workspace ([M40](docs/ASSUMPTIONS.md#delivery); layout in [ARCHITECTURE.md](docs/ARCHITECTURE.md#repo-layout)), Pydantic AI for the agent loop ([M32](docs/ASSUMPTIONS.md#delivery), [why](docs/decisions/agent-loop.md)), Docker Compose, Postgres 16 for run state, the queue and the audit log ([S2](docs/ASSUMPTIONS.md#simplifications), [S3](docs/ASSUMPTIONS.md#simplifications)), OpenTelemetry traces viewed in Arize Phoenix ([M25](docs/ASSUMPTIONS.md#observability-and-quality)).
+- **Decided:** Python in a uv workspace ([M40](docs/ASSUMPTIONS.md#delivery); layout in [ARCHITECTURE.md](docs/ARCHITECTURE.md#repo-layout)), Pydantic AI for the agent loop ([M32](docs/ASSUMPTIONS.md#delivery), [why](docs/decisions/agent-loop.md)), Docker Compose, Postgres 16 for run state, the queue and the audit log ([S2](docs/ASSUMPTIONS.md#simplifications), [S3](docs/ASSUMPTIONS.md#simplifications)), OpenTelemetry traces viewed in Arize Phoenix ([M25](docs/ASSUMPTIONS.md#observability-and-quality)), evals with pydantic-evals run through pytest ([M27](docs/ASSUMPTIONS.md#observability-and-quality)).
 - **Assumed, medium confidence:** MCP for all platform-agent tools ([M4](docs/ASSUMPTIONS.md#composition)).
-- **Not decided:** the eval tool ([AQ16](docs/ARCHITECTURE.md#open-design-questions)); LLM provider for platform agents ([Q2](docs/ASSUMPTIONS.md#q2-llm-provider-and-data-policy)).
+- **Not decided:** LLM provider for platform agents ([Q2](docs/ASSUMPTIONS.md#q2-llm-provider-and-data-policy)).
 - **Using the framework:** follow [M32](docs/ASSUMPTIONS.md#delivery): checks as capabilities with policy outermost, no Pydantic AI config in platform-agent specs, Harness modules one at a time.
 - **Dependencies:** pin exact versions, prefer releases at least 7 days old, and bump on purpose. The package manager is uv ([M40](docs/ASSUMPTIONS.md#delivery)); enforce the minimum age in its config from MS0 (`exclude-newer = "7 days"`).
 

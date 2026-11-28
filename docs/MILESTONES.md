@@ -90,7 +90,7 @@ flowchart LR
 - **Goal:** agents do useful work across all four systems.
 - **Scope:** MCP servers for the remaining systems; retrieval through search APIs with citations ([M21](ASSUMPTIONS.md#memory-and-knowledge)); easy-to-undo write tools; the untrusted-content rule ([M22](ASSUMPTIONS.md#guardrails)); the seed-data use cases ([H7](ASSUMPTIONS.md#high-confidence)); agent evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality)).
 - **Done when:** each use case has an eval that passes its threshold.
-- **Decide first:** [AQ16](ARCHITECTURE.md#open-design-questions) eval tool; eval thresholds; which use cases to demo.
+- **Decide first:** eval thresholds; which use cases to demo. The eval tool is decided ([M27](ASSUMPTIONS.md#observability-and-quality)).
 
 ## MS5. Configuration as code
 
