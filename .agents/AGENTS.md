@@ -52,7 +52,7 @@ What each coding tool reads. Shared files hold the logic; tool files only point 
   - Personal settings go in `.claude/settings.local.json`, which is gitignored.
 - **Codex:** reads `AGENTS.md` and `.agents/skills/`. It stops reading once the `AGENTS.md` files on its path pass 32 KiB combined; raise `project_doc_max_bytes` in `~/.codex/config.toml` when that happens. User-invoked skills carry `agents/openai.yaml` with `allow_implicit_invocation: false`, the Codex equivalent of `disable-model-invocation: true`.
 - **Cursor:** not configured.
-- **Rules behind Claude-only prompts:** the prompts before reading `.env` files, resetting the stack, editing `seed/`, force-pushing or pushing to `main` are also rules in [AGENTS.md](../AGENTS.md#coding-agent-workflow), so tools without those prompts follow them too. The prompts match command text only. A bare `git push` while on `main`, or `cat .env` in a shell, doesn't trigger them, so the rule is what holds there.
+- **Rules behind Claude-only prompts:** the prompts before reading `.env` files, resetting the stack, editing `seed/` or force-pushing are also rules in [AGENTS.md](../AGENTS.md#coding-agent-workflow), so tools without those prompts follow them too. The prompts match command text only. A force push written as `git -C <dir> push -f`, or `cat .env` in a shell, doesn't trigger them, so the rule is what holds there.
 
 ### Hooks
 
