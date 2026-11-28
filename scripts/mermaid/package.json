@@ -1,0 +1,10 @@
+{
+  "name": "check-docs-mermaid",
+  "private": true,
+  "type": "module",
+  "description": "Parses Mermaid blocks for scripts/check-docs",
+  "dependencies": {
+    "jsdom": "31.0.1",
+    "mermaid": "12.3.0"
+  }
+}

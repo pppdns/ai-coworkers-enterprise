@@ -293,7 +293,7 @@ Each entry covers:
 - **Why not now:** it needs real traffic to sample.
 - **Adopt when:** agents are in real use.
 - **How it fits:**
-  - A sample of live runs is graded by an LLM.
+  - A sample of live runs is graded with the same checks as the test suites, through pydantic-evals' `OnlineEvaluation` capability ([M27](ASSUMPTIONS.md#observability-and-quality)). Not yet tested.
   - User reactions in Mattermost (👍/👎) are collected as feedback.
   - Scores are shown per agent, with alerts when quality drops.
   - Failed runs become new test cases.

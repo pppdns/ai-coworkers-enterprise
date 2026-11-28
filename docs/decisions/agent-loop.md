@@ -32,7 +32,7 @@
 | Untrusted content ([M22](../ASSUMPTIONS.md#guardrails)) | Core labels tool results as data, not instructions | The approval rule after untrusted reads; the audience check |
 | Run state ([M14](../ASSUMPTIONS.md#execution)) | Core: the `Conversation` as JSON | Our tables, with a team on every row ([M13](../ASSUMPTIONS.md#identity-and-policy)) |
 | Specs ([M2](../ASSUMPTIONS.md#composition)) | Core: YAML specs that can name our capabilities | Our schema and compiler, with an allowlist |
-| Traces ([M25](../ASSUMPTIONS.md#observability-and-quality)) | Core: OpenTelemetry spans, no vendor needed | Redaction before export; Arize's span processor, so Phoenix shows model replies |
+| Traces ([M25](../ASSUMPTIONS.md#observability-and-quality)) | Core: OpenTelemetry spans, no vendor needed | Redaction before export; the Phoenix span processor ([tracing-ui.md](tracing-ui.md)) |
 | Tests ([M37](../ASSUMPTIONS.md#verification)) | Core: `FunctionModel` as the scripted fake model | The fake chat interface, the Mattermost driver |
 | Audit trail, queue, triggers, Mattermost | None | Ours |
 
@@ -75,7 +75,7 @@ Four throwaway scripts on Pydantic AI 2.77.0 and Harness 0.77.0, with a scripted
 | Do secrets stay out of the model and the traces? | Yes, on a plain OpenTelemetry exporter, with our own guard for structured results |
 | What happens if the worker dies right after a write? | With only a saved conversation, the write ran twice. On pgtask no model call repeated, but the write still ran twice |
 
-- **Consequence of the last row:** no option prevents a repeated write by itself. The tool gateway skips writes that already finished ([M15](../ASSUMPTIONS.md#execution)), and exactly-once writes are deferred ([F24](../FUTURE_WORK.md#f24-exactly-once-writes)).
+- **Consequence of the last row:** no option prevents a repeated write by itself, hence [M15](../ASSUMPTIONS.md#execution) and [F24](../FUTURE_WORK.md#f24-exactly-once-writes).
 - **Not tested:** a real provider, streaming progress, the Harness stores for memory and budgets, delegation, Temporal and DBOS.
 - **These checks become real tests** in MS1 (resume) and MS2 (policy, approvals, repeated writes).
 
