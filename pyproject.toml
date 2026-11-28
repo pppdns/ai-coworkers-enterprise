@@ -17,7 +17,7 @@ dev = [
 
 [tool.ruff]
 line-length = 100
-target-version = "py313"
+target-version = "py314"
 extend-exclude = ["docs/research", ".agents/skills"]  # spike scripts; copied third-party skills
 
 [tool.ruff.lint]
@@ -29,7 +29,7 @@ ignore = ["S101"]  # assert is how pytest checks
 "packages/*/tests/**" = ["S105", "S106"]  # tests hold fake secrets on purpose
 
 [tool.ty.environment]
-python-version = "3.13"
+python-version = "3.14"
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

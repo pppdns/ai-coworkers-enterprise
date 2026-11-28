@@ -420,7 +420,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **No shared package** until two packages need the same code ([M3](#composition)).
   - **The boundary is checked, not assumed.** One environment holds every package, so an undeclared import of the core would work. Each MCP server's checks therefore run with only that package installed (`uv sync --package`), which makes such an import fail.
   - **Packages are created when they're built:** the core at MS0, each MCP server with its milestone.
-  - **Python 3.13,** pinned in `.python-version` and installed by uv (decided 2026-11-28). Spikes 1 to 5 ran on 3.12; spike 6 also ran on 3.13.
+  - **Python 3.14,** pinned in `.python-version` and installed by uv (decided 2026-11-28; changed from 3.13 the same day, when MS0 found every pinned dependency ships 3.14 wheels for Linux on arm64 and x86_64). Spikes 1 to 5 ran on 3.12 and spike 6 also on 3.13, none on 3.14; MS1's tests cover the same behaviour.
   - **One lockfile** keeps the MCP client in the core and the MCP servers on the same protocol version ([M32](#delivery)).
   - **One image still installs every package** ([M30](#delivery)).
   - *Alternatives:* one flat package, where boundaries rest on convention because Python can't enforce private modules; or a repo per MCP server, which adds versioning, loses atomic changes and complicates the one-command start ([H9](#high-confidence)).
