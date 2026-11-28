@@ -99,7 +99,7 @@ For building the platform only; platform agents never use them. Versions, setup,
 | MCP `mattermost` | Read channels, threads and users. It can also post, as admin: ask the user first |
 | MCP `playwright` | Check behaviour in a real browser, such as Mattermost buttons and dialogs |
 | MCP `context7` | Look up current docs for a library, SDK or framework |
-| MCP `phoenix-docs` | Look up Arize Phoenix docs (hosted, read-only) |
+| MCP `phoenix-docs` | Look up Arize Phoenix docs (hosted). Never call its `submit_feedback` tool |
 | Skills `uv`, `ruff`, `ty` | Manage the workspace and dependencies, lint and format, check types ([M42](docs/ASSUMPTIONS.md#verification)) |
 | Skill `building-pydantic-ai-agents` | Write agent-loop code: agents, tools, capabilities, hooks, tests with `FunctionModel` ([M32](docs/ASSUMPTIONS.md#delivery)) |
 | Skill `phoenix-tracing` | Shape spans for Phoenix: span kinds, attributes, sessions, masking ([M25](docs/ASSUMPTIONS.md#observability-and-quality)) |

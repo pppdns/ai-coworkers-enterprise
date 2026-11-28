@@ -1,3 +1,5 @@
+<!-- Modified for this repo; see .agents/AGENTS.md#installed. -->
+
 <!-- Modified for this repo; see .agents/AGENTS.md#copied-third-party-skills. -->
 
 # Task Reference Map
@@ -13,7 +15,7 @@ Prefer the narrower task-family guides below so the agent loads only the materia
 - [NATIVE-TOOLS.md](./NATIVE-TOOLS.md) — provider-native tools like `WebSearchTool` and `CodeExecutionTool`
 - [TOOLS-ADVANCED.md](./TOOLS-ADVANCED.md) — approval, retries, `ToolReturn`, timeouts, validators, tool search, and tool-level deferred loading
 - [INPUT-AND-HISTORY.md](./INPUT-AND-HISTORY.md) — multimodal input, message history, `run_id` / `conversation_id`, history processors
-- [TESTING-AND-DEBUGGING.md](./TESTING-AND-DEBUGGING.md) — `TestModel`, `FunctionModel`, `capture_run_messages`, Logfire
+- [TESTING-AND-DEBUGGING.md](./TESTING-AND-DEBUGGING.md) — `TestModel`, `FunctionModel`, `capture_run_messages`, tracing
 - [ORCHESTRATION-AND-INTEGRATIONS.md](./ORCHESTRATION-AND-INTEGRATIONS.md) — multi-agent patterns, graphs, A2A, direct API, durable execution, embeddings, image generation, evals, third-party tools
 
 ## Add Capabilities to an Agent

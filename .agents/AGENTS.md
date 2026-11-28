@@ -73,7 +73,7 @@ Hook scripts read the hook's JSON input and work in the session's checkout (its 
 | `mattermost` | [mcp-server-mattermost](https://github.com/cloud-ru-tech/mcp-server-mattermost), `uvx` | 0.6.1 | **Read and write.** No read-only mode; the client asks before writes | Needs only a token, no plugin | Official server, which needs the Agents plugin configured ([D15](../docs/ASSUMPTIONS.md#decided)) |
 | `playwright` | [Playwright MCP](https://github.com/microsoft/playwright-mcp), `npx` | 0.0.85 | Isolated browser profile | Lets any coding tool check Mattermost UI flows, such as approval buttons | A coding tool's built-in browser, where it has one |
 | `context7` | [Context7](https://github.com/upstash/context7), hosted | hosted | Read-only docs lookup | Current docs for Pydantic AI, the MCP SDK and the rest of the stack ([M32](../docs/ASSUMPTIONS.md#delivery)) | Web search |
-| `phoenix-docs` | [Phoenix Docs MCP](https://arize.com/docs/phoenix/integrations/mcp#phoenix-docs-mcp), hosted by Mintlify | hosted | Read-only search; its `submit_feedback` tool is denied in [.claude/settings.json](../.claude/settings.json) | Official, current docs for the tracing UI ([M25](../docs/ASSUMPTIONS.md#observability-and-quality)) | context7; Phoenix's `llms.txt` |
+| `phoenix-docs` | [Phoenix Docs MCP](https://arize.com/docs/phoenix/integrations/mcp#phoenix-docs-mcp), Arize's docs on Mintlify's host (`arizeai-433a7140.mintlify.app`) | hosted | Read-only search; its `submit_feedback` tool is denied in [.claude/settings.json](../.claude/settings.json) | Official, current docs for the tracing UI ([M25](../docs/ASSUMPTIONS.md#observability-and-quality)) | context7; Phoenix's `llms.txt` |
 | skill `mcp-builder` | [anthropics/skills](https://github.com/anthropics/skills/tree/main/skills/mcp-builder) at `e4bb5d9` | copied | — | Guide for the four MCP servers we build ([M4](../docs/ASSUMPTIONS.md#composition)) | — |
 | skills `uv`, `ruff`, `ty` | [astral-sh/agent-plugins](https://github.com/astral-sh/agent-plugins) at `855418f` (no releases) | copied | — | Official, for the decided Python tooling ([M40](../docs/ASSUMPTIONS.md#delivery), [M42](../docs/ASSUMPTIONS.md#verification)) | The `astral` plugin, which also starts an unpinned `uvx ty@latest` language server |
 | skill `building-pydantic-ai-agents` | Official, from the `pydantic-ai-slim` 2.71.0 wheel (`pydantic_ai/.agents/skills/`) | copied | — | The agent loop ([M32](../docs/ASSUMPTIONS.md#delivery)). The wheel's copy is newer than the [pydantic/skills](https://github.com/pydantic/skills) repo's | The `ai` plugin from pydantic/skills, which tracks `main`; `library-skills` (third party) |
@@ -89,14 +89,14 @@ Skills live in `.agents/skills/`, a path several coding tools read. Claude Code 
 
 ### Copied third-party skills
 
-Copied with their license files. Where a skill's text would make a coding agent break a repo rule, it's patched, and each patched file carries a `Modified for this repo` comment. Everything else in them is general guidance that the repo's rules override ([AGENTS.md](../AGENTS.md#coding-agent-skills-and-mcp-servers)).
+Copied with their license files. Where a skill's text would make a coding agent break a repo rule, it's patched, and each patched file carries a `Modified for this repo` comment. Everything else in them is general guidance that the repo's rules override ([AGENTS.md](../AGENTS.md#coding-agent-skills-and-mcp-servers)). Left as is on purpose: unpinned `pip`/`npx` examples and Phoenix Cloud notes in `phoenix-tracing`, pip-based Dockerfiles in `docker-build-strategies`, TimescaleDB and Neon mentions in the Postgres skills.
 
 | Skill | Patched |
 |---|---|
 | `ty` | Dropped the claim that the plugin configures a language server |
-| `building-pydantic-ai-agents` | Logfire, its setup wizard and the Gateway are no longer the default: tracing goes to Phoenix over OpenTelemetry ([M25](../docs/ASSUMPTIONS.md#observability-and-quality)). A hook example that told the model to follow a discovered `AGENTS.md` now only logs it |
+| `building-pydantic-ai-agents` | In `SKILL.md`, `AGENTS-CORE.md`, `TESTING-AND-DEBUGGING.md` and `COMMON-TASKS.md`: Logfire code and its setup wizard, Gateway model strings and the Logfire-only HTTP capture are gone; tracing goes to Phoenix over OpenTelemetry ([M25](../docs/ASSUMPTIONS.md#observability-and-quality)). In `CAPABILITIES-AND-HOOKS.md`, a hook example that told the model to follow a discovered `AGENTS.md` now only logs it |
 | `phoenix-tracing` | Dropped `instrumentation-atif-python.md`, which uploads coding-agent transcripts to Phoenix |
-| `docker-compose-patterns` | Keeps this repo's `docker-compose.yml` name; asks before restarting the shared stack; drops links to Docker skills not copied here |
+| `docker-compose-patterns` | Keeps this repo's `docker-compose.yml` name (`SKILL.md`, `checks/verification.md`, `assets/bad-vs-good.md`); asks before restarting the shared stack; drops links to Docker skills not copied here |
 | `docker-build-strategies` | Drops links to Docker skills not copied here; asks before destructive commands |
 | `postgres-database-migration` | Asks before cancelling another session's query, because the server is shared |
 

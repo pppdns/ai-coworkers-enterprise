@@ -8,6 +8,8 @@ metadata:
   author: pydantic
 ---
 
+<!-- Modified for this repo; see .agents/AGENTS.md#installed. -->
+
 <!-- Modified for this repo; see .agents/AGENTS.md#copied-third-party-skills. -->
 
 # Building AI Agents with Pydantic AI
@@ -452,7 +454,7 @@ Load only the most relevant reference first. Read additional references only if 
 | Use advanced tool features such as approval, retries, failed tool results, `ToolReturn`, validators, timeouts, tool search, or tools added mid-run | [Tools Advanced](./references/TOOLS-ADVANCED.md) |
 | Work with multimodal or structured input (including files the model can't read natively, via `FileUnderstanding`), message history, `run_id` / `conversation_id`, or context trimming | [Input and History](./references/INPUT-AND-HISTORY.md) |
 | Test or debug agent behavior, or recover a failed run's messages | [Testing and Debugging](./references/TESTING-AND-DEBUGGING.md) |
-| Set up observability with Logfire, or reach every model with one Gateway key | [Set Up Observability and Model Access](#set-up-observability-and-model-access), then [Testing and Debugging](./references/TESTING-AND-DEBUGGING.md#debug-and-validate-agent-behavior) |
+| Set up tracing and model access | [Set Up Observability and Model Access](#set-up-observability-and-model-access), then [Testing and Debugging](./references/TESTING-AND-DEBUGGING.md#debug-and-validate-agent-behavior) |
 | Coordinate multiple agents or build graph workflows | [Orchestration and Integrations](./references/ORCHESTRATION-AND-INTEGRATIONS.md#coordinate-multiple-agents) |
 | Call the model directly, expose A2A, use durable execution, embeddings, image generation, evals, or third-party integrations | [Orchestration and Integrations](./references/ORCHESTRATION-AND-INTEGRATIONS.md) |
 | Compare abstractions, output modes, decorators, or model-string patterns | [Architecture and Decision Guide](./references/ARCHITECTURE.md) |
@@ -469,7 +471,7 @@ Load [Architecture and Decision Guide](./references/ARCHITECTURE.md) only when t
 | Comparison Tables | Output modes, model provider prefixes, tool decorators, built-in capabilities, agent methods |
 | Architecture Overview | Execution flow, generic types, construction patterns, lifecycle hooks, model string format |
 
-**Quick reference (model string format):** `"provider:model-name"` (e.g., `"openai:gpt-6-sol"`, `"anthropic:claude-fable-5-2"`, `"google:gemini-3-pro-preview"`), or `"gateway/provider:model-name"` through the Pydantic AI Gateway (e.g., `"gateway/openai:gpt-6-sol"`)
+**Quick reference (model string format):** `"provider:model-name"` (e.g., `"openai:gpt-6-sol"`, `"anthropic:claude-fable-5-2"`, `"google:gemini-3-pro-preview"`)
 
 **Quick reference (key agent methods):** `run()`, `run_sync()`, `run_stream()`, `run_stream_sync()`, `run_stream_events()`, `iter()`
 
@@ -511,7 +513,7 @@ Load exactly one of these unless the task clearly spans multiple families:
 | Provider-native tools | [Native Tools](./references/NATIVE-TOOLS.md) |
 | Approval, retries, failed tool results, validators, timeouts, rich tool returns, tool search, tool-level deferred loading, and mid-run tool additions | [Tools Advanced](./references/TOOLS-ADVANCED.md) |
 | Multimodal or structured input (`StructuredContent`, `FileUnderstanding`), message history, `run_id` / `conversation_id`, history processors | [Input and History](./references/INPUT-AND-HISTORY.md) |
-| Testing, request inspection, failed-run recovery, and Logfire debugging | [Testing and Debugging](./references/TESTING-AND-DEBUGGING.md) |
+| Testing, request inspection, failed-run recovery, and tracing | [Testing and Debugging](./references/TESTING-AND-DEBUGGING.md) |
 | Multi-agent patterns, graphs, direct API, A2A, durable execution, embeddings, image generation, evals, third-party integrations | [Orchestration and Integrations](./references/ORCHESTRATION-AND-INTEGRATIONS.md) |
 
 Use [Task Reference Map](./references/COMMON-TASKS.md) only for compatibility with older links or when you need a pointer from an old section name to the new file.

@@ -1,3 +1,5 @@
+<!-- Modified for this repo; see .agents/AGENTS.md#installed. -->
+
 <!-- Modified for this repo; see .agents/AGENTS.md#copied-third-party-skills. -->
 
 # Agents Core
@@ -21,7 +23,7 @@ result = agent.run_sync('Where does "hello world" come from?')
 print(result.output)
 ```
 
-Pass an explicit `name=` to each agent: it labels the agent's run span in Logfire. When omitted, the name is inferred from the variable the agent is assigned to and falls back to `'agent'` when it can't be (e.g. agents kept in a list or dict), which matters once more than one agent runs in the same app.
+Pass an explicit `name=` to each agent: it labels the agent's run span. When omitted, the name is inferred from the variable the agent is assigned to and falls back to `'agent'` when it can't be (e.g. agents kept in a list or dict), which matters once more than one agent runs in the same app.
 
 ## Structured Output with Pydantic Models
 
@@ -239,11 +241,6 @@ Examples:
 - `openai:gpt-5.2`
 - `anthropic:claude-sonnet-4-6`
 - `google:gemini-3-pro-preview`
-
-Through the [Pydantic AI Gateway](https://pydantic.dev/docs/ai/overview/gateway/), one `PYDANTIC_AI_GATEWAY_API_KEY` reaches models from several providers, with spending limits and cost monitoring in Logfire. Prefix the model string with `gateway/`, using the provider's API format:
-
-- `gateway/anthropic:claude-fable-5-2`
-- `gateway/openai:gpt-6-sol`
 
 Use a model instance instead of a string when the user needs provider-specific constructor arguments.
 
