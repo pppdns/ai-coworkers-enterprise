@@ -36,6 +36,7 @@ All dev tokens belong to the admin accounts, so they see everything, including r
 - Mattermost teams `foo` (Foo Corp) and `labs` (Foo Labs); Gitea org `foo` with about 40 service repos; BookStack shelf "Foo Corp Handbook" with books per department.
 - Redmine projects: `eng`, `people` and `security` are private; `data`, `finance`, `it`, `legal`, `support` are public.
 - Restricted content (Payroll, HR Cases, Exec, Legal, Security Private, People Ops – Confidential) is a deliberate permission test ([H6](../../../docs/ASSUMPTIONS.md#high-confidence)). Don't copy it into docs, fixtures or commits.
+- **The provided seed is presentational** ([D19](../../../docs/ASSUMPTIONS.md#decided)): many threads point at data that's missing or says otherwise ([seed quality](../../../docs/USE_CASES.md#seed-quality)). Explore and demo with it, but never build an eval on its thread replies or links. Evals use the scenario seed, which MS4 adds on top and marks per object (*not built yet*).
 
 ## Rules
 

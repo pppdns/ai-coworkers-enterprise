@@ -88,9 +88,9 @@ flowchart LR
 ## MS4. Knowledge and the seed-data use cases
 
 - **Goal:** agents do useful work across all four systems.
-- **Scope:** MCP servers for the remaining systems; retrieval through search APIs with citations ([M21](ASSUMPTIONS.md#memory-and-knowledge)); easy-to-undo write tools; the untrusted-content rule ([M22](ASSUMPTIONS.md#guardrails)); the Core seed-data use cases ([H7](ASSUMPTIONS.md#high-confidence), [USE_CASES.md](USE_CASES.md#core)); agent evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality)).
-- **Done when:** each use case has an eval that passes its threshold.
-- **Decide first:** [AQ16](ARCHITECTURE.md#open-design-questions) eval tool; eval thresholds; which use cases to demo (proposal in [USE_CASES.md](USE_CASES.md#questions-this-raises)).
+- **Scope:** MCP servers for the remaining systems; retrieval through search APIs with citations ([M21](ASSUMPTIONS.md#memory-and-knowledge)); easy-to-undo write tools; the untrusted-content rule ([M22](ASSUMPTIONS.md#guardrails)); the Core seed-data use cases ([H7](ASSUMPTIONS.md#high-confidence), [USE_CASES.md](USE_CASES.md#core)); the scenario seed, as a bootstrap part ([D19](ASSUMPTIONS.md#decided), [what it needs](USE_CASES.md#scenario-seed)); agent evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality)).
+- **Done when:** each Core use case has at least one seeded scenario with its expected result, and its eval passes its threshold.
+- **Decide first:** [AQ16](ARCHITECTURE.md#open-design-questions) eval tool; the scenario data format, location and marker per system; eval thresholds; which use cases to demo (proposal in [USE_CASES.md](USE_CASES.md#questions-this-raises)).
 
 ## MS5. Configuration as code
 

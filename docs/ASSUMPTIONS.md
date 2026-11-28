@@ -37,6 +37,12 @@ These are facts from the seed data. The assumptions below rely on them.
   - Access requests stuck for 48 days.
   - Questions the wiki already answers.
   - Chat requests that get turned into tickets.
+- **The seed is trimmed and partly inconsistent,** probably from how it was generated. Most links resolve, but the data often doesn't match what the threads say ([details](USE_CASES.md#seed-quality)):
+  - Replies have nothing behind them: "left comments" and "approved" on PRs that have no reviews or reviewers.
+  - Template artifacts: every thread links `pulls/1`, the 29 PRs are identical and newer than the chat about them, and ticket bodies carry placeholders.
+  - The repos are skeletons.
+
+  So the seed is presentational, and evals use a scenario seed on top of it ([D19](#decided)).
 - **No custom bots, webhooks or slash commands yet.** Only the Playbooks and Calls bots exist.
 - **Mattermost's Agents plugin (version 1.7.2) is installed and active but unconfigured.** It runs under Mattermost's auto-applied Entry license. Its current documentation describes a newer version that needs Mattermost v12 or later, and this environment runs 11.5.
 - **The environment is local-only and offline:** everything binds to localhost, Gitea runs in offline mode, and telemetry is off.
@@ -103,6 +109,14 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Everything a reviewer needs is in tracked files:** code, the default platform agents ([M41](#delivery)) and the seed data.
   - **State in the four systems is created on first start,** by an idempotent bootstrap: the config repo, bot accounts, tokens and webhooks ([M41](#delivery)).
   - **The zip is built from tracked files only,** so local tokens and other state stay out.
+- **D19. Evals and demos run on a scenario seed layered on the provided seed.**
+  - **Why:** the provided seed's threads often point at missing or contradicting data. Evals graded on them would test the seed, not the agent.
+  - **The provided seed stays presentational.** Agents and demos can still read and use it; evals aren't built on its thread replies or links.
+  - **The scenario seed adds working data for each Core use case** ([USE_CASES.md](USE_CASES.md#scenario-seed)): threads that point at tickets, PRs, pages and owners that exist and behave as the thread implies, each with a known expected result. It may change provided data where a scenario needs it, for example adding PR reviewers or restoring an owner, and only there.
+  - **How:** one more part of the idempotent bootstrap ([M41](#delivery)), built in [MS4](MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases). Its data lives in tracked files ([D18](#decided)) and is written through each system's API as the right users, so it comes back after `down -v`.
+  - **Placement:** in the normal channels, projects and repos, so scenarios look like the rest of Foo's data. Each object carries a marker for tooling that never reaches platform agents' prompts, for example a Mattermost post property rather than visible text. The marker for each system is chosen in MS4.
+  - **Who knows:** coding agents and eval tooling only. Platform-agent specs, prompts and skills never mention it, so evals test real behaviour.
+  - *Alternatives:* regenerating the SQL dumps in `seed/`, which are binary, hard to review and redone on every change; dedicated scenario channels and projects, which are less realistic and skew routing and team-lookup evals; telling platform agents which data is reliable, which stops evals from testing what they'd do in production.
 
 ---
 
@@ -121,7 +135,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **H4. "Team" means a unit of the organisation, not a Mattermost team.** A pluggable lookup works out team membership from channel membership, Gitea teams, or the job-title field.
 - **H5. Gitea, Redmine and BookStack are in scope,** both as tools and as knowledge sources. *Basis:* the data links them together throughout.
 - **H6. The restricted content is a deliberate test of permission handling.** That covers Payroll, HR Cases, Exec, Legal, Security Private and People Ops – Confidential, and it should appear in the evals.
-- **H7. The problems in the seed data are the target use cases** (full list, priorities and eval checks in [USE_CASES.md](USE_CASES.md)):
+- **H7. The problems in the seed data are the target use cases** (full list, priorities and eval checks in [USE_CASES.md](USE_CASES.md); evals run on the scenario seed, [D19](#decided)):
   - finding owners
   - chasing stale reviews and stuck requests
   - answering questions from the wiki
@@ -288,9 +302,9 @@ These are facts from the seed data. The assumptions below rely on them.
   - **A scripted fake model** returns a fixed sequence of responses and tool calls, so agent-loop tests are deterministic, fast and free. It's Pydantic AI's `FunctionModel` ([M32](#delivery)). A few golden tests record real model calls once and replay them.
   - **A fake chat interface** is used for agent-loop tests.
   - **A Mattermost test driver** is used for layer and end-to-end tests. It posts as seeded users through the REST API, clicks approval buttons by calling the action endpoint, and waits for the agent's reply and reactions.
-  - **Each end-to-end test creates its own data:** its own channel, tickets and branches. The seed data never needs reloading between tests.
+  - **Each end-to-end test creates its own data:** its own channel, tickets and branches. The seed data never needs reloading between tests. Agent evals and the demo use the scenario seed instead ([D19](#decided)), which they only read or add to.
 - **M38. Targeted suites check the properties that matter most:**
-  - **Permission canaries:** pick unique phrases from restricted seed content (Payroll, HR Cases, People Ops – Confidential). A test fails if one appears in a reply, note or post that someone without access to its source can see ([H6](#high-confidence)).
+  - **Permission canaries:** synthetic phrases planted by the scenario seed ([D19](#decided)) in restricted places (a restricted channel, a private Redmine project, the "People Ops – Confidential" book), some linked from public threads. A test fails if one appears in a reply, note or post that someone without access to its source can see ([H6](#high-confidence)). Using planted phrases means fixtures never copy the provided restricted content.
   - **Crash and resume:** a fault-injection hook stops the worker after step N. After a restart, the test checks that the run finished and that no finished write was made twice ([M15](#execution)).
 - **M39. There's one command per tier, documented in the root [AGENTS.md](../AGENTS.md)** with guidance on which tier to run when. For example (names are illustrative):
   - `make check MODULE=policy` for module checks

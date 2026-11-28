@@ -72,7 +72,7 @@ Read a doc when the task needs it, not up front.
 
 ## Environment
 
-Mattermost, Gitea, BookStack and Redmine, seeded with Foo Corp's people, teams and history. Details and logins are in [README.md](README.md).
+Mattermost, Gitea, BookStack and Redmine, seeded with Foo Corp's people, teams and history. Details and logins are in [README.md](README.md). The provided seed is presentational; evals use the scenario seed on top of it ([D19](docs/ASSUMPTIONS.md#decided)).
 
 ```sh
 docker compose -p takehome up -d --wait   # start (first run restores seed/)

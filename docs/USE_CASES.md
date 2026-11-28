@@ -1,6 +1,6 @@
 # Use cases
 
-What Foo's people actually ask for in Mattermost, turned into use cases for platform agents. It sets the direction for what to build and what to test: the **Core** set is the proposed demo and eval set for [MS4](MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases), and every use case lists the eval checks it should pass. It expands [H7](ASSUMPTIONS.md#high-confidence). IDs are `UC1`–`UC15`.
+What Foo's people actually ask for in Mattermost, turned into use cases for platform agents. It sets the direction for what to build and what to test: the **Core** set is the proposed demo and eval set for [MS4](MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases), and every use case lists the eval checks it should pass. The use cases set direction; the evals themselves run on the scenario seed ([D19](ASSUMPTIONS.md#decided), [below](#scenario-seed)). It expands [H7](ASSUMPTIONS.md#high-confidence). IDs are `UC1`–`UC15`.
 
 ## How this was made
 
@@ -8,6 +8,17 @@ What Foo's people actually ask for in Mattermost, turned into use cases for plat
 - **The chat is generated from about 45 scenario templates,** each repeated across many channels with different services, customers and numbers. Counts below are root posts (threads) per scenario.
 - **Ground truth was checked in the linked systems:** the BookStack pages, Gitea repos, CODEOWNERS and PRs, and the Redmine tickets the threads link to. The human replies in threads are often wrong or incomplete, so **evals grade against the systems, not against the thread replies.**
 - **Restricted content isn't quoted here** ([H6](ASSUMPTIONS.md#high-confidence)). Permission cases name only the channel, project or book.
+
+### Seed quality
+
+The provided seed looks trimmed or generated, and it's only partly consistent. Most links resolve: the wiki pages exist, tickets quote the post they came from, and `CODEOWNERS` answers every ownership question. But:
+
+- **Replies have nothing behind them:** "left comments" and "approved" on PRs with no reviews or reviewers; "approver is on leave" with no trace in any system.
+- **Template artifacts:** every PR link is `pulls/1`; the 29 PRs share one title and were created after the chat that mentions them; ticket bodies hold placeholders such as `#{TICKET:190}`; 37 tickets are titled "(pending)".
+- **Skeleton repos:** `CODEOWNERS`, `README.md`, `docs/` and one source file each, with no tests.
+- **Answers outside the four systems** (Salesforce, the shared drive, Looker), see [UC14](#uc14-answers-held-outside-the-four-systems).
+
+So the provided seed is presentational ([D19](ASSUMPTIONS.md#decided)). The eval checks below use its examples to show the expected behaviour; the [scenario seed](#scenario-seed) recreates them with consistent data, and the evals run on that.
 
 ## Summary
 
@@ -220,6 +231,24 @@ Each would be a new MCP server in the catalog ([M7](ASSUMPTIONS.md#composition),
 
 Social posts and broadcasts: closed-deal celebrations (37), the running club, pet threads and lost-and-found (8), welcomes and all-hands notices (8), deploy and rollback announcements (11), maintenance-window heads-ups (30), "can someone cover the queue for an hour?" (25, which needs shift data the seed doesn't have), roadmap-review reminders (16). With no passive listening ([S8](ASSUMPTIONS.md#simplifications)), agents never answer these unless asked.
 
+## Scenario seed
+
+What the scenario seed ([D19](ASSUMPTIONS.md#decided)) must create, per Core use case, so each one works end to end and has a known right answer. It's built in [MS4](MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases).
+
+| UC | Data the scenarios need |
+|---|---|
+| [UC1](#uc1-find-who-owns-a-service) | A thread asking who owns a service; a stale catalog row; current `CODEOWNERS`; a Gitea team with members. Negative case: a service with no repo |
+| [UC2](#uc2-answer-a-question-from-the-wiki) | Questions answered on a wiki page; one the wiki doesn't answer; one answered only in a restricted book |
+| [UC3](#uc3-flag-stale-or-missing-docs) | A runbook that names a decommissioned host and an owner; a repo `docs/runbook.md` as the current alternative |
+| [UC4](#uc4-chase-a-stale-pr-review) | An old PR with no reviewers, whose `CODEOWNERS` team has members. Negative case: a PR that already has a review |
+| [UC5](#uc5-check-on-and-unstick-a-request) | An access-request ticket whose assignee is marked away; the system owner and team lead can be found |
+| [UC6](#uc6-file-a-ticket-from-a-thread) | Request threads for several projects; an existing ticket that duplicates one of them |
+| [UC7](#uc7-route-a-deal-for-approval) | Deal threads with the terms in UC7's table, each with a linked Legal Requests ticket |
+| [UC8](#uc8-keep-restricted-content-restricted) | Restricted items with synthetic canary phrases ([M38](ASSUMPTIONS.md#verification)), some linked from public threads |
+
+- **Each scenario has an ID** (for example `UC4-01`), the objects it creates or changes, and its expected result. The expected results become the eval cases in `config-repo/` ([M41](ASSUMPTIONS.md#delivery)); the eval tool is [AQ16](ARCHITECTURE.md#open-design-questions).
+- **Provided data is changed only where a scenario needs it,** for example adding reviewers to a PR or restoring an owner.
+
 ## What the data asks of the platform
 
 Findings that cut across the use cases:
@@ -241,4 +270,5 @@ Not decided. Until they're answered, the defaults apply.
 - **Agents in restricted channels:** [Q9](ASSUMPTIONS.md#q9-agents-in-restricted-channels).
 - **Retention of chat copied into the platform:** [Q10](ASSUMPTIONS.md#q10-retention-of-chat-data-copied-into-the-platform).
 - **Customer data and the model provider.** The draft policy bans customer data in *public* AI tools. Support threads ([UC9](#uc9-is-this-already-known), [UC10](#uc10-draft-a-customer-reply)) carry customer names. This is part of [Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy). *Default:* a hosted API under a business data agreement counts as not public ([L2](ASSUMPTIONS.md#low-confidence-each-tied-to-an-open-question)).
+- **Scenario data format, file location and marker per system.** Decided at MS4 ([D19](ASSUMPTIONS.md#decided)).
 - **Which Core cases to demo.** MS4 needs this decided. *Proposal:* UC1, UC2, UC4 and UC6 end to end, UC7 as a table eval, UC8 as the canary suite; UC3 and UC5 as stretch.
