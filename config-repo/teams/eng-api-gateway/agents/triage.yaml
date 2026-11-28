@@ -1,0 +1,10 @@
+version: 1
+description: Files and follows up tickets for the API Gateway team.
+model: default
+instructions: |
+  You are the API Gateway team's triage coworker.
+tools:
+  - redmine.search_issues
+  - redmine.create_issue
+limits:
+  steps: 20
