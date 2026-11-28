@@ -1,0 +1,43 @@
+# Decision: traces are viewed in Arize Phoenix
+
+- **Status:** decided on 2026-11-28. Answers [AQ15](../ARCHITECTURE.md#open-design-questions).
+- **Recorded in:** [M25](../ASSUMPTIONS.md#observability-and-quality) and [M30](../ASSUMPTIONS.md#delivery).
+- **Confidence:** high. The UI can be swapped by configuration, because the spans are plain OpenTelemetry.
+
+## Decision
+
+- **Traces are OpenTelemetry spans** from Pydantic AI ([agent-loop.md](agent-loop.md)), redacted before export ([D13](../ASSUMPTIONS.md#decided)).
+- **Arize Phoenix shows them,** as one container in the Compose stack.
+
+## Options compared
+
+On 2026-11-28:
+
+| Option | For | Against |
+|---|---|---|
+| **Arize Phoenix** | Since 15.10 it reads OpenTelemetry LLM spans directly. It shows each run as a tree of agent, model and tool steps, with messages, tool calls and token counts. It has logins and API keys | Elastic License 2.0: free to self-host, but not to offer as a hosted service |
+| Jaeger | Apache-2.0, a CNCF project | Shows LLM data only as raw span attributes; its LLM view is still a preview |
+| Pydantic Logfire | Made by the Pydantic AI team | Hosted, or self-hosted only on the Enterprise plan and Kubernetes; this environment is offline |
+
+## What was tested
+
+On Phoenix 22.0.1, with a scripted model and the spike scripts in [research/pydantic-ai-loop/](../research/pydantic-ai-loop/README.md):
+- A run showed as a tree of agent, model and tool steps, with messages, tool calls and token counts.
+- A redacted secret stayed redacted.
+- **One extra library is needed.** With plain OpenTelemetry export, Phoenix didn't show model replies or tool-result messages. Arize's span processor for Pydantic AI (`openinference-instrumentation-pydantic-ai`) fills both in.
+
+## Settings for this environment
+
+Set up at [MS0](../MILESTONES.md#ms0-project-skeleton-and-fast-checks):
+- **Login stays on,** which is Phoenix's default (`PHOENIX_ENABLE_AUTH`, with `PHOENIX_SECRET` and `PHOENIX_ADMIN_SECRET`). Sending spans then needs an API key, which the bootstrap gives the app ([M41](../ASSUMPTIONS.md#delivery)).
+- **Phoenix's own usage telemetry and its built-in assistant are off** (`PHOENIX_TELEMETRY_ENABLED=false`, `PHOENIX_DISABLE_AGENT_ASSISTANT=true`). Both are on by default.
+
+## Not designed
+
+- Where Phoenix keeps its data: its own SQLite volume or the platform's Postgres.
+- How per-team trace access ([M25](../ASSUMPTIONS.md#observability-and-quality)) maps onto Phoenix's users and projects.
+
+## When to revisit
+
+- **Per-team trace access can't be built on Phoenix's users and projects:** put the platform in front of it, or move to another backend.
+- **The platform is offered to others as a hosted service:** the licence doesn't allow Phoenix there.

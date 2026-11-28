@@ -1,6 +1,6 @@
 # Learnings
 
-Hard-won lessons for coding agents working on this repo, so nobody has to relearn them. Every coding agent reads this file at the start of a task, so each entry has to be worth that. Rules for adding, updating and removing entries (what never goes here, search first, about 150 lines at most) are in [AGENTS.md](../AGENTS.md#learnings).
+Hard-won lessons for coding agents working on this repo, so nobody has to relearn them. Every coding agent reads this file at the start of a task, so each entry has to be worth that. Rules for adding, updating and removing entries are in [AGENTS.md](../AGENTS.md#learnings).
 
 **Entry format:** a short title, then
 - **When:** the situation where it bites.
@@ -9,21 +9,8 @@ Hard-won lessons for coding agents working on this repo, so nobody has to relear
 
 Group entries by area. Keep each one to a few lines.
 
-## Git
-
-### `main` can be rewritten and force-pushed
-
-- **When:** step 1 of the [merge steps](../AGENTS.md#coding-agent-workflow). The history of `main` has been rewritten before (commit dates), so a branch made earlier no longer shares its history: `git merge origin/main` fails with "refusing to merge unrelated histories", and `git push origin HEAD:main` is rejected.
-- **Do:** after `git fetch origin`, check `git merge-base --is-ancestor origin/main HEAD`. If the histories are unrelated, compare trees (`git diff --stat <old-base> origin/main` is empty when only metadata changed), then cherry-pick the branch's own commits onto a new branch made from `origin/main` and continue the merge steps from that branch. Never force-push.
-- **Seen:** 2026-11-28, 1x
 
 ## Environment
-
-### Mattermost's container has no shell
-
-- **When:** inspecting Mattermost's state or config. `docker exec … sh` or `ls` fail because the image ships no shell.
-- **Do:** use the REST API at `http://localhost:8065/api/v4` with the admin login from [README.md](../README.md).
-- **Seen:** 2026-11-28, 1x
 
 ### Commits fail with "agent refused operation" while the Mac is locked
 
@@ -39,20 +26,11 @@ Group entries by area. Keep each one to a few lines.
 
 ## Shell
 
-### zsh expands `?` and `*` in unquoted arguments
+### zsh expands `*` in unquoted arguments
 
-- **When:** running `curl` with a query string, or `grep --include=*.md`. zsh fails with "no matches found".
-- **Do:** quote them: `curl "…?per_page=200"`, `grep --include='*.md'`.
+- **When:** passing a glob meant for the command, such as `grep --include=*.md`. zsh fails with "no matches found". URLs with `?` are covered in the `foo-env` skill.
+- **Do:** quote it: `grep --include='*.md'`.
 - **Seen:** 2026-11-28, 1x
-
-## Docs
-
-### Checking Mermaid diagrams and links
-
-- **When:** verifying docs. The desktop app's browser pane shows local HTML files as static snapshots and doesn't run their scripts, so it can't parse Mermaid.
-- **Do:** in a scratch folder, `npm i mermaid@11.4.1 jsdom@25.0.1`, set `window` and `document` from a jsdom instance, import `mermaid.core.mjs`, and call `mermaid.parse()` on each fenced block. For links, resolve every relative link and check its `#anchor` against the target's headings (lowercase, punctuation removed, spaces to hyphens).
-- **Improvement not made:** a `scripts/check-docs` command in the repo that does both. Once it exists, replace this entry with a pointer to it.
-- **Seen:** 2026-11-28, 4x
 
 ## Third-party docs and packages
 

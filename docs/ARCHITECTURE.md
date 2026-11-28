@@ -7,6 +7,8 @@ Each section is marked:
 - **Outline:** the shape is agreed, details are open.
 - **Not designed:** placeholder.
 
+Inside an Outline section, a bullet that starts with **Decided:** or **Not designed:** has that status.
+
 Open design questions have IDs `AQ1`… and are listed [at the end](#open-design-questions).
 
 ## Context
@@ -117,9 +119,8 @@ sequenceDiagram
 **Outline.** [M14](ASSUMPTIONS.md#execution), [M15](ASSUMPTIONS.md#execution), [M17](ASSUMPTIONS.md#execution), [M32](ASSUMPTIONS.md#delivery), [S3](ASSUMPTIONS.md#simplifications).
 - **Decided:** Pydantic AI's `Agent` runs the loop ([decision](decisions/agent-loop.md)). One generic loop runs every agent from its spec ([S6](ASSUMPTIONS.md#simplifications)).
 - An event becomes a job; a worker claims it and starts or continues a run.
-- The platform's checks are Pydantic AI capabilities around each model call and tool call: policy, audit entry, repeat check, redaction and budget. Policy is the outermost one.
-- A run's state is its conversation, saved after every settled step. After a crash the run continues from the last saved state, and the step that was in flight runs again.
-- A wait saves the state and ends the run in memory. The answer queues the run again. Each continuation is a new Pydantic AI run on the same conversation, so one platform run can span several.
+- The platform's checks run as Pydantic AI capabilities around each model call and tool call, with policy outermost ([M32](ASSUMPTIONS.md#delivery)).
+- Saved state, crash recovery and waits follow [M14](ASSUMPTIONS.md#execution). Each continuation after a wait is a new Pydantic AI run on the same conversation, so one platform run can span several.
 
 ```mermaid
 stateDiagram-v2
@@ -182,19 +183,8 @@ flowchart LR
 ## Observability, audit and cost
 
 **Outline.** Audit, cost and latency are read from the audit log ([S3](ASSUMPTIONS.md#simplifications)); traces are for debugging and are access-controlled ([M25](ASSUMPTIONS.md#observability-and-quality), [M26](ASSUMPTIONS.md#observability-and-quality)).
-- **Decided:** traces go to Arize Phoenix as OpenTelemetry spans ([M25](ASSUMPTIONS.md#observability-and-quality)). The export passes through redaction and through Arize's span processor for Pydantic AI, which Phoenix needs to show model replies.
-- **Checked on Phoenix 22.0.1:** a run shows as a tree of agent, model and tool steps with messages, tool calls and token counts; a redacted secret stayed redacted; sending spans needs an API key, because login is on by default.
-- **Not designed:** where Phoenix keeps its data (its own SQLite volume or the platform's Postgres), and how per-team trace access maps onto Phoenix's users and projects.
-
-The options compared, on 2026-11-28:
-
-| Option | For | Against |
-|---|---|---|
-| Arize Phoenix | Since 15.10 it reads OpenTelemetry LLM spans directly and shows messages, tool calls and token counts | Elastic License 2.0: free to self-host, but not to offer as a hosted service |
-| Jaeger | Apache-2.0, a CNCF project | Shows LLM data only as raw span attributes; its LLM view is still a preview |
-| Pydantic Logfire | Made by the Pydantic AI team | Hosted, or self-hosted only on the Enterprise plan and Kubernetes; this environment is offline |
-
-- **Not designed:** reports and alert thresholds.
+- **Decided:** traces go to Arize Phoenix as OpenTelemetry spans, redacted before export ([M25](ASSUMPTIONS.md#observability-and-quality); options, tests and settings in [decisions/tracing-ui.md](decisions/tracing-ui.md)).
+- **Not designed:** where Phoenix keeps its data, how per-team trace access maps onto Phoenix ([decision](decisions/tracing-ui.md#not-designed)), reports and alert thresholds.
 
 ## Repo layout
 
@@ -214,12 +204,12 @@ scripts/             project-wide scripts
 seed/, *-init/       the provided environment
 ```
 
-- **Not designed:** modules inside the core package ([AQ2](#open-design-questions)). Package names may change when they're created.
+- **Not designed:** modules inside the core package ([AQ2](#open-design-questions)).
 
 ## Deployment
 
 **Outline.** The app joins the existing Docker Compose stack, next to one Arize Phoenix container ([M30](ASSUMPTIONS.md#delivery)). One command starts everything ([H9](ASSUMPTIONS.md#high-confidence)).
-- **Decided:** a one-shot bootstrap, the app image in a bootstrap role, sets up the four systems on first start: the config repo, bot accounts, tokens and webhooks. It only creates what's missing ([M41](ASSUMPTIONS.md#delivery)).
+- **Decided:** a one-shot bootstrap sets up the four systems on first start and only creates what's missing ([M41](ASSUMPTIONS.md#delivery)).
 - **Not designed:** which bot accounts and tokens, and how tokens reach the secrets store ([AQ10](#open-design-questions)).
 
 ## Verification
@@ -229,11 +219,10 @@ seed/, *-init/       the provided environment
 
 ## Open design questions
 
-Decide each one by the milestone that needs it, then record the answer here and in [ASSUMPTIONS.md](ASSUMPTIONS.md).
+Decide each one by the milestone that needs it, record the answer in [ASSUMPTIONS.md](ASSUMPTIONS.md), and move it to the answered list below the table.
 
 | ID | Question | Needed by |
 |---|---|---|
-| AQ1 | Agent-loop framework. **Answered:** Pydantic AI ([M32](ASSUMPTIONS.md#delivery), [decision](decisions/agent-loop.md)) | Answered |
 | AQ2 | Module layout inside the core package. The repo layout is settled ([Repo layout](#repo-layout)) | [MS0](MILESTONES.md#ms0-project-skeleton-and-fast-checks) |
 | AQ3 | Run-state and audit-log tables, v1, and how state is saved at each step: our own hook, Harness `StepPersistence` or a durable-engine capability | [MS1](MILESTONES.md#ms1-execution-core) |
 | AQ4 | Event format, v1 | [MS1](MILESTONES.md#ms1-execution-core) |
@@ -247,5 +236,5 @@ Decide each one by the milestone that needs it, then record the answer here and 
 | AQ12 | Config repo layout. The defaults live in `config-repo/` ([M41](ASSUMPTIONS.md#delivery)) | [MS5](MILESTONES.md#ms5-configuration-as-code) |
 | AQ13 | How spec PRs run evals: Gitea Actions or a platform check | [MS5](MILESTONES.md#ms5-configuration-as-code) |
 | AQ14 | Front-door bot name | [MS7](MILESTONES.md#ms7-agents-working-together) |
-| AQ15 | Tracing UI. **Answered:** Arize Phoenix ([M25](ASSUMPTIONS.md#observability-and-quality)) | Answered |
-| AQ16 | Eval tool: pydantic-evals, Promptfoo or our own runner ([M27](ASSUMPTIONS.md#observability-and-quality)) | [MS4](MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases) |
+
+**Answered:** AQ1, the agent-loop framework: Pydantic AI ([M32](ASSUMPTIONS.md#delivery), [decision](decisions/agent-loop.md)). AQ15, the tracing UI: Arize Phoenix ([M25](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/tracing-ui.md)). AQ16, the eval tool: pydantic-evals through pytest ([M27](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/eval-tool.md)).

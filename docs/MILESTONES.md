@@ -9,7 +9,7 @@ How far the take-home build gets depends on [Q1](ASSUMPTIONS.md#q1-what-is-being
 - **Foundations first:** anything expensive to retrofit is in place from the start (below).
 - **Fakes before real systems:** each milestone is fully testable with the test doubles ([M37](ASSUMPTIONS.md#verification)) before it depends on a real system or model.
 - **Decide when needed:** each milestone lists the design questions to settle before starting it. No need to decide earlier than that.
-- **Done means verified and documented:** the milestone's checks pass ([D17](ASSUMPTIONS.md#decided)), and README.md, ARCHITECTURE.md, other docs, and this file are updated, and if needed, new docs and nested AGENTS.md files.
+- **Done means verified and documented:** the milestone's checks pass ([D17](ASSUMPTIONS.md#decided)) and the docs are current, as [AGENTS.md](../AGENTS.md#working-on-this-repo) lists, including this file.
 
 ## In place from the start
 
@@ -60,7 +60,7 @@ flowchart LR
 ## MS0. Project skeleton and fast checks
 
 - **Goal:** an empty app that runs in the stack and can be checked in seconds.
-- **Scope:** the uv workspace with the core package ([M40](ASSUMPTIONS.md#delivery)), with Pydantic AI pinned ([M32](ASSUMPTIONS.md#delivery)); one app image with API and worker roles in Docker Compose ([S1](ASSUMPTIONS.md#simplifications)); Postgres migrations; config loading; JSON logs and OpenTelemetry with redaction, sent to Arize Phoenix in Compose ([M25](ASSUMPTIONS.md#observability-and-quality)); the module-check command ([M39](ASSUMPTIONS.md#verification)).
+- **Scope:** the uv workspace with the core package ([M40](ASSUMPTIONS.md#delivery)), with Pydantic AI pinned ([M32](ASSUMPTIONS.md#delivery)); one app image with API and worker roles in Docker Compose ([S1](ASSUMPTIONS.md#simplifications)); Postgres migrations; config loading; JSON logs and OpenTelemetry with redaction, sent to Arize Phoenix in Compose ([M25](ASSUMPTIONS.md#observability-and-quality)); the module-check command ([M39](ASSUMPTIONS.md#verification)), which also runs the existing `scripts/check-docs`.
 - **Done when:** one command starts the app healthy beside the four systems; module checks run in seconds; a test shows a secret in a log or span is redacted.
 - **Decide first:** [AQ2](ARCHITECTURE.md#open-design-questions) module layout.
 
@@ -90,7 +90,7 @@ flowchart LR
 - **Goal:** agents do useful work across all four systems.
 - **Scope:** MCP servers for the remaining systems; retrieval through search APIs with citations ([M21](ASSUMPTIONS.md#memory-and-knowledge)); easy-to-undo write tools; the untrusted-content rule ([M22](ASSUMPTIONS.md#guardrails)); the Core seed-data use cases ([H7](ASSUMPTIONS.md#high-confidence), [USE_CASES.md](USE_CASES.md#core)); the scenario seed, as a bootstrap part ([D19](ASSUMPTIONS.md#decided), [what it needs](USE_CASES.md#scenario-seed)); agent evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality)).
 - **Done when:** each Core use case has at least one seeded scenario with its expected result, and its eval passes its threshold.
-- **Decide first:** [AQ16](ARCHITECTURE.md#open-design-questions) eval tool; the scenario data format, location and marker per system; eval thresholds; which use cases to demo (proposal in [USE_CASES.md](USE_CASES.md#questions-this-raises)).
+- **Decide first:** the scenario data format, location and marker per system; eval thresholds; which use cases to demo (proposal in [USE_CASES.md](USE_CASES.md#questions-this-raises)). The eval tool is decided ([M27](ASSUMPTIONS.md#observability-and-quality)).
 
 ## MS5. Configuration as code
 

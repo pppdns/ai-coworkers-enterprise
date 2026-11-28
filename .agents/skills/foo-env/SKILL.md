@@ -30,6 +30,8 @@ Load tokens with `set -a; . .agents/mcp/.env; set +a`. Quote URLs that contain `
 
 All dev tokens belong to the admin accounts, so they see everything, including restricted content.
 
+Mattermost's container ships no shell, so `docker exec … sh` and `ls` fail there. Inspect its state and config through the API instead.
+
 ## Seed at a glance
 
 - About 3,000 employees, same login everywhere: `first.last` / `Foo-User-2026!` (BookStack uses `first.last@foo.example`).

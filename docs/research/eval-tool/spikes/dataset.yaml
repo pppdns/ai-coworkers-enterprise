@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=dataset_schema.json
+cases:
+  - name: bug_report_files_ticket
+    inputs: "There's a bug on the login page"
+    evaluators:
+      - Contains: "created #99"
+      - ToolCorrectness:
+          expected_tools: [search_tickets, create_ticket]
+  - name: question_only_searches
+    inputs: "How do I reset my password?"
+    evaluators:
+      - Contains: "similar tickets"
+      - MaxToolCalls: 1
+  - name: deliberately_failing
+    inputs: "Another bug, in checkout"
+    evaluators:
+      - TrajectoryMatch:
+          expected_trajectory: [create_ticket]

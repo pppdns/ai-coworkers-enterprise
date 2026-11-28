@@ -36,12 +36,12 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
 ## Coding-agent workflow
 
 - **Plan thoroughly.** Explore the code and docs before planning complex work, ask clarifying questions iteratively, and review the plan several times for issues and missed scope. Avoid over-engineering. Where a small trade-off or a changed decision would make a part much simpler, say so and ask.
-- **Commit and push without asking.** Commit after every small verified step, not at the end of a milestone, and push to the current branch right after (first push: `git push -u origin HEAD`). Never force-push. Imperative subject line; the body says why and records the decisions made. Never commit secrets or `.env` files.
-- **Merge to `main` when a feature is ready; this project uses no pull requests.**
-  1. Bring the branch up to date: `git fetch origin && git merge origin/main`, resolve conflicts, and re-run the checks. If git reports unrelated histories, see [LEARNINGS](.agents/LEARNINGS.md#main-can-be-rewritten-and-force-pushed).
+- **Commit and push without asking.** Commit after every small verified step, not at the end of a milestone, and push to the current branch right after (first push: `git push -u origin HEAD`). Never force-push. Imperative subject line; the body says why and records the decisions made. Never commit secrets or `.env` files. Ask before reading a `.env` file or editing `seed/`.
+- **Merge to `main` without asking when a feature is ready; this project uses no pull requests.**
+  1. Bring the branch up to date: `git fetch origin && git merge origin/main`, resolve conflicts, and re-run the checks.
   2. Get an independent review in a subagent. Give it the diff against `origin/main` and the task, not your conclusions. Fix what it finds and re-check. Claude Code: the `verifier` agent, plus the `/code-review` skill when code changed.
-  3. Ask the user for merge approval, with a short summary of the change and the review. Never merge without it, and an approval covers that one merge only.
-  4. Fast-forward `main` to the branch: `git push origin HEAD:main`. If it's rejected, `main` moved: repeat from step 1. Never force it.
+  3. Fast-forward `main` to the branch: `git push origin HEAD:main`. If it's rejected, `main` moved: repeat from step 1. Never force it.
+  4. Tell the user what was merged, with a short summary of the change and the review.
 - **Verify honestly.** A check that couldn't run is reported as outstanding, never as passed. Claim a live integration works only if it was exercised live. Check library, SDK and framework APIs against current docs (MCP `context7`, official docs) before writing code; APIs remembered from training are often outdated.
 - **Use subagents** for exploration, test runs and fixes, not for the main implementation, and give them all the context they need. Run automated checks on a cheaper model; keep the most capable one for planning and high-risk work. Claude Code: the `verifier` and `test-runner` agents in [.claude/agents/](.claude/agents/) run on Sonnet.
 - **Share the environment carefully.** Every worktree and session uses the same `takehome` stack and the same machine.
@@ -69,7 +69,7 @@ Read a doc when the task needs it, not up front.
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | *Draft.* Platform design with diagrams; each section marked Decided, Outline or Not designed. IDs: `AQ` (open design questions). |
 | [docs/MILESTONES.md](docs/MILESTONES.md) | Build order: goal, scope, done-when and decisions needed for each milestone. IDs: `MS`. |
 | [docs/USE_CASES.md](docs/USE_CASES.md) | Use cases found in the Mattermost seed, checked against the other systems, with priorities and eval checks. IDs: `UC`. |
-| [docs/decisions/](docs/decisions/) | One file per decision that needs more than a few lines. So far: [agent-loop.md](docs/decisions/agent-loop.md). |
+| [docs/decisions/](docs/decisions/) | One file per decision that needs more than a few lines, with the options compared and what was tested. |
 | [docs/research/](docs/research/README.md) | Reports, notes and test scripts behind decisions. Background only, and large: read a folder when you revisit the decision it backs. |
 | [.agents/LEARNINGS.md](.agents/LEARNINGS.md) | Hard-won lessons and recurring issues for coding agents. Read at the start of every task. |
 | [.agents/AGENTS.md](.agents/AGENTS.md) | Coding-agent tooling: what goes in `.agents/`, installed and planned skills and MCP servers, setup. |
@@ -106,10 +106,10 @@ For building the platform only; platform agents never use them. Versions, setup,
 
 ## Platform tech stack
 
-- **Decided:** Python in a uv workspace ([M40](docs/ASSUMPTIONS.md#delivery); layout in [ARCHITECTURE.md](docs/ARCHITECTURE.md#repo-layout)), Pydantic AI for the agent loop ([M32](docs/ASSUMPTIONS.md#delivery), [why](docs/decisions/agent-loop.md)), Docker Compose, Postgres 16 for run state, the queue and the audit log ([S2](docs/ASSUMPTIONS.md#simplifications), [S3](docs/ASSUMPTIONS.md#simplifications)), OpenTelemetry traces viewed in Arize Phoenix ([M25](docs/ASSUMPTIONS.md#observability-and-quality)), Vercel AI Gateway for upstream model calls ([D20](docs/ASSUMPTIONS.md#decided)).
+- **Decided:** Python in a uv workspace ([M40](docs/ASSUMPTIONS.md#delivery); layout in [ARCHITECTURE.md](docs/ARCHITECTURE.md#repo-layout)), Pydantic AI for the agent loop ([M32](docs/ASSUMPTIONS.md#delivery), [why](docs/decisions/agent-loop.md)), Docker Compose, Postgres 16 for run state, the queue and the audit log ([S2](docs/ASSUMPTIONS.md#simplifications), [S3](docs/ASSUMPTIONS.md#simplifications)), OpenTelemetry traces viewed in Arize Phoenix ([M25](docs/ASSUMPTIONS.md#observability-and-quality)), evals with pydantic-evals run through pytest ([M27](docs/ASSUMPTIONS.md#observability-and-quality)), Vercel AI Gateway for upstream model calls ([D20](docs/ASSUMPTIONS.md#decided)).
 - **Assumed, medium confidence:** MCP for all platform-agent tools ([M4](docs/ASSUMPTIONS.md#composition)).
-- **Not decided:** the eval tool ([AQ16](docs/ARCHITECTURE.md#open-design-questions)); LLM provider for platform agents ([Q2](docs/ASSUMPTIONS.md#q2-llm-provider-and-data-policy)).
-- **Using the framework** ([M32](docs/ASSUMPTIONS.md#delivery)): platform checks are capabilities around the loop, with policy outermost. Platform-agent specs never contain Pydantic AI config. Add Pydantic AI Harness modules one at a time, when a milestone needs one.
+- **Not decided:** LLM provider for platform agents ([Q2](docs/ASSUMPTIONS.md#q2-llm-provider-and-data-policy)).
+- **Using the framework:** follow [M32](docs/ASSUMPTIONS.md#delivery): checks as capabilities with policy outermost, no Pydantic AI config in platform-agent specs, Harness modules one at a time.
 - **Dependencies:** pin exact versions, prefer releases at least 7 days old, and bump on purpose. The package manager is uv ([M40](docs/ASSUMPTIONS.md#delivery)); enforce the minimum age in its config from MS0 (`exclude-newer = "7 days"`).
 
 ## Platform architecture
@@ -120,7 +120,7 @@ High level only; see [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) for each part. O
 - **Management:** platform-agent specs, policies and skills, stored in the Gitea config repo ([S7](docs/ASSUMPTIONS.md#simplifications)).
 - **Execution:** Pydantic AI's agent loop; runs save their state in Postgres and resume after a crash or a wait ([M14](docs/ASSUMPTIONS.md#execution), [M32](docs/ASSUMPTIONS.md#delivery)).
 - **Policy:** default-deny YAML rules in layers; effective permissions are the overlap of platform agent, requester and team ([M8](docs/ASSUMPTIONS.md#identity-and-policy), [M9](docs/ASSUMPTIONS.md#identity-and-policy)).
-- **Tool gateway:** every platform-agent tool call goes through it; it checks policy, adds credentials, and doesn't repeat a write that already finished ([M4](docs/ASSUMPTIONS.md#composition), [M15](docs/ASSUMPTIONS.md#execution)).
+- **Tool gateway:** every platform-agent tool call goes through it for policy, credentials and the repeat check ([M4](docs/ASSUMPTIONS.md#composition), [M15](docs/ASSUMPTIONS.md#execution)).
 - **Model gateway:** every platform model call goes through it ([M28](docs/ASSUMPTIONS.md#observability-and-quality)).
 
 ## Platform rules that must hold
@@ -147,6 +147,7 @@ Commands are *not defined yet*. The plan is three tiers ([M36](docs/ASSUMPTIONS.
 ## Working on this repo
 
 - **Keep docs current in the same change** as the code or decision they describe. That includes [README.md](README.md) (status, what the platform does, install and usage), the docs map in this file, and the section labels, open design questions and milestone status in [ARCHITECTURE.md](docs/ARCHITECTURE.md) and [MILESTONES.md](docs/MILESTONES.md).
+- **Run `scripts/check-docs` after changing Markdown.** It checks every relative link, `#anchor` and Mermaid diagram in the tracked `.md` files, offline, in about a second. It needs uv and Node; pass file paths to check only those.
 - **Build in milestone order** ([docs/MILESTONES.md](docs/MILESTONES.md)). Settle a milestone's design questions before starting it, not earlier. If a change would rework an earlier milestone, stop and ask.
 - **README.md is for humans.** Keep it a brief overview; put details in [docs/](docs/) or nested `AGENTS.md` files and link to them.
 - **Put details next to what they describe.** Each part of the platform gets its own `AGENTS.md`. Keep this file high level.
@@ -157,7 +158,7 @@ Commands are *not defined yet*. The plan is three tiers ([M36](docs/ASSUMPTIONS.
   - Put the logic in shared files: skills in `.agents/skills/`, MCP launch commands, versions and flags in [.agents/mcp/run.sh](.agents/mcp/run.sh). Tool-specific files such as `.mcp.json` only point at them, so adding another coding tool means adding one small config.
   - Only Claude Code is configured today. Claude-only settings, such as the write prompts in `.claude/settings.json`, also need a rule in a shared file, so other tools follow it too.
   - Which file each coding tool reads, and its limits: [.agents/AGENTS.md](.agents/AGENTS.md#coding-tool-setup).
-- **Place scripts by who runs them.** Project-wide scripts, run by people, CI or the platform and often by coding agents too, go in `scripts/` (*none yet*). Document each one here or in [README.md](README.md) if people run it. Scripts only coding agents use live in `.agents/`, and nothing project-wide depends on them. Details: [.agents/AGENTS.md](.agents/AGENTS.md#what-goes-here-and-what-doesnt).
+- **Place scripts by who runs them.** Project-wide scripts, run by people, CI or the platform and often by coding agents too, go in `scripts/`. Document each one here or in [README.md](README.md) if people run it. Scripts only coding agents use live in `.agents/`, and nothing project-wide depends on them. Details: [.agents/AGENTS.md](.agents/AGENTS.md#what-goes-here-and-what-doesnt).
 - **Add coding-agent skills and MCP servers when they're needed,** once the decision they depend on is made, usually an `AQ` question settled for its milestone (for example LLM provider skills after [AQ9](docs/ARCHITECTURE.md#open-design-questions)). Record each in [.agents/AGENTS.md](.agents/AGENTS.md), which also lists the planned ones.
 - **Record decisions with their reasons,** the alternatives considered, and a confidence level (Decided, High, Medium, Low). Future sessions need the why, not just the what.
 - **Mark what isn't designed or built yet,** and keep open questions listed until they're answered.
