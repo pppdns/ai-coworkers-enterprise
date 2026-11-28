@@ -4,7 +4,7 @@
 # Only ever fast-forwards: never merges, rebases or resets. Prints one line per change.
 source "$(dirname "$0")/common.sh"
 cd "$(checkout_root)" || exit 0
-git fetch --quiet origin 2>/dev/null || exit 0   # offline or no remote: nothing to do
+GIT_TERMINAL_PROMPT=0 git fetch --quiet origin 2>/dev/null || exit 0   # offline, no remote or no credentials: nothing to do
 remote=origin/main
 git rev-parse -q --verify "$remote" >/dev/null || exit 0
 
