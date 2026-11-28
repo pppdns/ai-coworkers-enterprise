@@ -8,8 +8,8 @@ How far the take-home build gets depends on [Q1](ASSUMPTIONS.md#q1-what-is-being
 
 - **Foundations first:** anything expensive to retrofit is in place from the start (below).
 - **Fakes before real systems:** each milestone is fully testable with the test doubles ([M37](ASSUMPTIONS.md#verification)) before it depends on a real system or model.
-- **Decide when needed:** each milestone lists the design questions to settle before starting it. Nothing is decided earlier than that.
-- **Done means verified and documented:** the milestone's checks pass ([D17](ASSUMPTIONS.md#decided)), and README.md, ARCHITECTURE.md and this file are updated.
+- **Decide when needed:** each milestone lists the design questions to settle before starting it. No need to decided earlier than that.
+- **Done means verified and documented:** the milestone's checks pass ([D17](ASSUMPTIONS.md#decided)), and README.md, ARCHITECTURE.md, other docs, and this file are updated, and if needed, new docs and nested AGENTS.md files.
 
 ## In place from the start
 
