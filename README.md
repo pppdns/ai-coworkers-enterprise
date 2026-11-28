@@ -24,20 +24,20 @@ flowchart LR
     P[People in Mattermost] --> PL[Platform]
     E[Gitea and Redmine events, schedules] --> PL
     PL -->|policy check, approval if needed| T[Tools: Gitea, Redmine, BookStack, Mattermost]
-    PL --> J[(Run journal: audit, cost, recovery)]
+    PL --> J[(Postgres: run state and audit log)]
 ```
 
 ## Install
 
 Needs Docker with Compose and about 2 GB of free memory. On Apple Silicon, Mattermost runs under amd64 emulation ([docker-compose.override.yml](docker-compose.override.yml)), so Docker's x86/amd64 emulation must be available.
 
+Unzip the submission (or clone the repo), then from its folder:
+
 ```sh
-git clone <repo-url>
-cd <repo-folder>
 docker compose -p takehome up -d --wait
 ```
 
-The first start restores everything from `seed/` (under a minute). Installing the platform itself will be added here once it's built.
+The first start restores everything from `seed/` (under a minute). Once the platform is built, the same start will also set up its default agents in Gitea, so nothing needs configuring by hand. Installing the platform itself will be added here then.
 
 To reset everything to the seed data:
 

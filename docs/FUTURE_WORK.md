@@ -23,23 +23,27 @@ Each entry covers:
 
 ### F1. Temporal for durable execution
 
-- **Replaces:** the Postgres run journal and jobs table ([S2](ASSUMPTIONS.md#simplifications)).
+- **Replaces:** saved run state and the jobs table ([S2](ASSUMPTIONS.md#simplifications), [M14](ASSUMPTIONS.md#execution)).
 - **Why not now:** it adds a cluster to run and operate. Postgres covers the expected load.
 - **Adopt when:**
   - run volume nears what Postgres can queue
   - runs need many long timers
   - changing agent logic while thousands of runs are mid-flight becomes painful
-- **How it fits:** behind the run engine interface. Journal steps map to Temporal activities, and approval waits map to signals.
+  - a model call repeated after a crash is no longer acceptable
+- **How it fits:** as a Pydantic AI durable-execution capability ([M32](ASSUMPTIONS.md#delivery)). The agent definition stays; the worker becomes a Temporal workflow, model and tool calls become activities, and approval waits can become signals.
+  - **A smaller first step:** the same kind of capability exists for engines that need only Postgres (DBOS, pgtask).
+  - **Costs to plan for:** agent and toolset names become fixed, deploys must handle runs in flight, and some engines don't allow toolsets chosen per run.
+  - **Writes still need [M15](ASSUMPTIONS.md#execution):** every engine runs the step in flight again after a crash.
 
 ### F2. Tamper-evident audit store
 
-- **Replaces:** the audit trail read from the run journal ([S3](ASSUMPTIONS.md#simplifications)).
-- **Why not now:** the journal is already append-only and never sampled, which is enough for a demo.
+- **Replaces:** the audit log in the platform's Postgres ([S3](ASSUMPTIONS.md#simplifications)).
+- **Why not now:** the audit log is already append-only and never sampled, which is enough for a demo.
 - **Adopt when:**
   - compliance needs proof the log wasn't altered (SOC 2, legal hold)
-  - audit retention must differ from journal retention
+  - audit records must be kept longer than the platform's own database
   - security wants the audit log in its SIEM
-- **How it fits:** a writer that copies journal entries into a separate store, either hash-chained (each entry includes a hash of the previous one) or write-once object storage. The audit store's permissions are independent of the platform's.
+- **How it fits:** a writer that copies audit entries into a separate store, either hash-chained (each entry includes a hash of the previous one) or write-once object storage. The audit store's permissions are independent of the platform's.
 
 ### F3. Splitting into services
 
@@ -154,7 +158,7 @@ Each entry covers:
 - **Replaces:** Mattermost as the only interface, with traces in Jaeger or Phoenix ([S10](ASSUMPTIONS.md#simplifications)).
 - **Why not now:** Mattermost covers progress, approvals, configuration and usage.
 - **Adopt when:** admins outgrow slash commands, or people without Mattermost need access.
-- **How it fits:** a read-mostly UI on top of the run journal and the config repo.
+- **How it fits:** a read-mostly UI on top of the audit log and the config repo.
   - It shows a run explorer, an approvals inbox, a cost dashboard, an agent catalog and a policy viewer.
   - Edits still go through PRs to the config repo ([S7](ASSUMPTIONS.md#simplifications)).
 
@@ -187,8 +191,8 @@ Each entry covers:
 - **Why not now:** running code safely needs a full sandbox, which is out of scope for this build.
 - **Adopt when:** agents need to run tests, reproduce bugs or fix CI.
 - **How it fits:** an external MCP tool or service. The platform treats it as a black box.
-  - **Recorded:** the run journal records each call's request, result, artifacts, duration and cost, but not the tool's internal state.
-  - **Idempotent:** the tool must be idempotent on the run and step key, or declare that it isn't, so a retry never runs a job twice.
+  - **Recorded:** the audit log records each call's request, result, artifacts, duration and cost, but not the tool's internal state.
+  - **Idempotent:** the tool must be idempotent on the call's key ([M15](ASSUMPTIONS.md#execution)), or declare that it isn't, so a retry never runs a job twice.
   - **Sandbox tiers:**
     - Docker with no network
     - gVisor
@@ -229,17 +233,18 @@ Each entry covers:
   - **Foo licenses Mattermost Enterprise and upgrades to v12 or later,** and wants the plugin's built-in chat features, such as thread and channel summaries.
   - **Engineers want platform tools in their own MCP clients,** such as Claude Code, Cursor or VS Code.
 - **How it fits:** the platform's Gitea, Redmine and BookStack MCP servers are exposed over Streamable HTTP with OAuth, so each user signs in separately.
-  - **Calls still go through the tool gateway,** so policy, approvals, the run journal, audit and redaction apply to every call, whichever client makes it.
+  - **Calls still go through the tool gateway,** so policy, approvals, the audit log and redaction apply to every call, whichever client makes it.
   - **Approval settings are aligned with the gateway's:** the plugin's own approval settings for these tools stay at least as strict, so neither layer quietly overrides the other.
-  - **Background work stays on the platform:** scheduled scans, webhook triggers and durable runs are still started and run there.
+  - **Background work stays on the platform:** scheduled scans, webhook triggers and runs that resume after a crash are still started and run there.
 
 ### F21. Coding-agent backends
 
 - **Replaces:** the stub backend of the `coding-agent` MCP server ([D16](ASSUMPTIONS.md#decided)).
 - **Why not now:** a real coding agent runs code ([D14](ASSUMPTIONS.md#decided)), so it needs a sandbox ([F15](#f15-code-execution)). Hosted coding agents also can't reach this environment's Gitea, which is local and offline.
 - **Adopt when:** teams want to hand small bug fixes and chores to an agent from a thread or a ticket.
-- **How it fits:** each backend is an adapter behind the `CodingAgentBackend` interface. The MCP tools, approvals, run journal and audit trail don't change.
+- **How it fits:** each backend is an adapter behind the `CodingAgentBackend` interface. The MCP tools, approvals and audit log don't change.
   - **Self-hosted first:** Claude Code in headless mode, or the Claude Agent SDK (Claude Code as a library), in a throwaway container from F15's sandbox tiers. It clones from Gitea with the task's short-lived repo token, and its outbound network is allowlisted.
+  - **Also possible:** Pydantic AI Harness's `Coder` in a container sandbox, on the framework the platform already uses ([M32](ASSUMPTIONS.md#delivery)). It returns edited files, not a PR, so the adapter would open the PR.
   - **Hosted options** once the code host is reachable and the data policy allows it ([Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy)): Anthropic's Managed Agents, which hosts the agent loop and a sandbox per session, or another vendor's cloud coding agent. These are adapters too.
   - **Context:** the brief from D16, plus the repo's own instructions file for agents (such as `CLAUDE.md` or `AGENTS.md`).
   - **Cost and budget:** the backend uses the team's model key through the model gateway where it can ([M28](ASSUMPTIONS.md#observability-and-quality)). It reports tokens and cost back, and they count against the run's budget ([M17](ASSUMPTIONS.md#execution)).

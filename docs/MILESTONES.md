@@ -18,7 +18,8 @@ Adding these later would mean rewriting earlier work, so they're part of `MS0` a
 - **A team on every row,** with row-level security ([M13](ASSUMPTIONS.md#identity-and-policy)).
 - **A principal on every run and step:** requester, agent and team ([H8](ASSUMPTIONS.md#high-confidence), [M8](ASSUMPTIONS.md#identity-and-policy)).
 - **Every model call through the model gateway, every tool call through the tool gateway,** even while both are fakes ([M4](ASSUMPTIONS.md#composition), [M28](ASSUMPTIONS.md#observability-and-quality)).
-- **The run journal as the single record,** with a versioned schema ([S3](ASSUMPTIONS.md#simplifications)).
+- **The audit log as the single record of what happened,** with a versioned schema ([S3](ASSUMPTIONS.md#simplifications)).
+- **The platform's checks as capabilities around the agent loop,** with policy outermost ([M32](ASSUMPTIONS.md#delivery)).
 - **An idempotency key on every side effect** ([M15](ASSUMPTIONS.md#execution)).
 - **One versioned event format** for every trigger ([M19](ASSUMPTIONS.md#triggers)).
 - **Redaction in the logging and tracing pipeline** ([D13](ASSUMPTIONS.md#decided)).
@@ -45,7 +46,7 @@ flowchart LR
 | ID | Milestone | Status |
 |---|---|---|
 | MS0 | Project skeleton and fast checks | Not started |
-| MS1 | Durable execution core | Not started |
+| MS1 | Execution core | Not started |
 | MS2 | Policy, identity and the tool gateway | Not started |
 | MS3 | Mattermost and the first real conversation | Not started |
 | MS4 | Knowledge and the seed-data use cases | Not started |
@@ -59,28 +60,28 @@ flowchart LR
 ## MS0. Project skeleton and fast checks
 
 - **Goal:** an empty app that runs in the stack and can be checked in seconds.
-- **Scope:** project layout; one app image with API and worker roles in Docker Compose ([S1](ASSUMPTIONS.md#simplifications)); Postgres migrations; config loading; JSON logs and OpenTelemetry with redaction; the module-check command ([M39](ASSUMPTIONS.md#verification)).
+- **Scope:** the uv workspace and packages ([M40](ASSUMPTIONS.md#delivery)), with Pydantic AI pinned ([M32](ASSUMPTIONS.md#delivery)); one app image with API and worker roles in Docker Compose ([S1](ASSUMPTIONS.md#simplifications)); Postgres migrations; config loading; JSON logs and OpenTelemetry with redaction; the module-check command ([M39](ASSUMPTIONS.md#verification)).
 - **Done when:** one command starts the app healthy beside the four systems; module checks run in seconds; a test shows a secret in a log or span is redacted.
-- **Decide first:** [AQ1](ARCHITECTURE.md#open-design-questions) language and framework, [AQ2](ARCHITECTURE.md#open-design-questions) layout.
+- **Decide first:** [AQ2](ARCHITECTURE.md#open-design-questions) module layout.
 
-## MS1. Durable execution core
+## MS1. Execution core
 
-- **Goal:** runs that survive crashes, built and tested entirely with fakes.
-- **Scope:** events table with a duplicate check; job queue; run journal with replay on resume ([M14](ASSUMPTIONS.md#execution)); the agent loop with the scripted fake model and fake tools behind the gateways; the "wait for an event" step; budgets and limits ([M17](ASSUMPTIONS.md#execution)); a minimal spec loaded from a local directory; row-level security.
-- **Done when:** crash-and-resume tests pass ([M38](ASSUMPTIONS.md#verification)); duplicate events are dropped; a run stops at its budget.
-- **Decide first:** [AQ3](ARCHITECTURE.md#open-design-questions) journal schema, [AQ4](ARCHITECTURE.md#open-design-questions) event format, [AQ5](ARCHITECTURE.md#open-design-questions) minimal spec schema.
+- **Goal:** runs that survive crashes and waits, built and tested entirely with fakes.
+- **Scope:** events table with a duplicate check; job queue; Pydantic AI's agent loop with the scripted fake model and fake tools behind the gateways ([M32](ASSUMPTIONS.md#delivery)); run state saved at each step, with resume after a crash ([M14](ASSUMPTIONS.md#execution)); pausing for an event and resuming; the audit log ([S3](ASSUMPTIONS.md#simplifications)); budgets and limits ([M17](ASSUMPTIONS.md#execution)); a minimal spec loaded from `config-repo/` and compiled for the loop ([M41](ASSUMPTIONS.md#delivery)); row-level security.
+- **Done when:** crash-and-resume tests pass ([M38](ASSUMPTIONS.md#verification)); a paused run resumes in a new process; duplicate events are dropped; a run stops at its budget.
+- **Decide first:** [AQ3](ARCHITECTURE.md#open-design-questions) run-state and audit tables, [AQ4](ARCHITECTURE.md#open-design-questions) event format, [AQ5](ARCHITECTURE.md#open-design-questions) minimal spec schema.
 
 ## MS2. Policy, identity and the tool gateway
 
 - **Goal:** every tool call is checked, runs as the requester, and can't be duplicated.
-- **Scope:** principals and team lookup ([H4](ASSUMPTIONS.md#high-confidence)); layered default-deny policy ([M9](ASSUMPTIONS.md#identity-and-policy)); risk classes and approval decisions, using the wait step from MS1 ([M10](ASSUMPTIONS.md#identity-and-policy)); secrets store ([M12](ASSUMPTIONS.md#identity-and-policy)); acting as the user ([S4](ASSUMPTIONS.md#simplifications)); idempotent external writes ([M15](ASSUMPTIONS.md#execution)); the audit view; the first real MCP server.
+- **Scope:** principals and team lookup ([H4](ASSUMPTIONS.md#high-confidence)); layered default-deny policy ([M9](ASSUMPTIONS.md#identity-and-policy)); risk classes and approval decisions, using the pause and resume from MS1 ([M10](ASSUMPTIONS.md#identity-and-policy)); secrets store ([M12](ASSUMPTIONS.md#identity-and-policy)); acting as the user ([S4](ASSUMPTIONS.md#simplifications)); idempotent external writes ([M15](ASSUMPTIONS.md#execution)); the audit view; the first real MCP server.
 - **Done when:** policy table tests pass; contract tests pass for the first MCP server; retrying a write never creates a second object.
 - **Decide first:** [AQ6](ARCHITECTURE.md#open-design-questions) policy format, [AQ7](ARCHITECTURE.md#open-design-questions) team lookup, [AQ8](ARCHITECTURE.md#open-design-questions) MCP transport, and which system gets the first MCP server.
 
 ## MS3. Mattermost and the first real conversation
 
 - **Goal:** a person asks in a thread and gets a correct, permission-safe answer from a real model.
-- **Scope:** bot accounts; WebSocket intake; mentions and DMs; the thread as memory ([M20](ASSUMPTIONS.md#memory-and-knowledge)); reactions and progress ([M35](ASSUMPTIONS.md#triggers)); approval buttons; the audience check and DM fallback ([H8](ASSUMPTIONS.md#high-confidence), [M23](ASSUMPTIONS.md#guardrails)); a real provider behind the model gateway; the Mattermost test driver ([M37](ASSUMPTIONS.md#verification)).
+- **Scope:** bot accounts, created by the bootstrap ([M41](ASSUMPTIONS.md#delivery)); WebSocket intake; mentions and DMs; the thread as memory ([M20](ASSUMPTIONS.md#memory-and-knowledge)); reactions and progress ([M35](ASSUMPTIONS.md#triggers)); approval buttons; the audience check and DM fallback ([H8](ASSUMPTIONS.md#high-confidence), [M23](ASSUMPTIONS.md#guardrails)); a real provider behind the model gateway; the Mattermost test driver ([M37](ASSUMPTIONS.md#verification)).
 - **Done when:** end-to-end tests cover a question, an approval and a DM fallback; the permission canaries pass ([M38](ASSUMPTIONS.md#verification)).
 - **Decide first:** [AQ9](ARCHITECTURE.md#open-design-questions) provider, [AQ10](ARCHITECTURE.md#open-design-questions) bot provisioning, [AQ11](ARCHITECTURE.md#open-design-questions) who posts to Mattermost.
 
@@ -94,8 +95,8 @@ flowchart LR
 ## MS5. Configuration as code
 
 - **Goal:** teams change their agents through reviewed PRs, without a restart.
-- **Scope:** the Gitea config repo replaces the local directory ([S7](ASSUMPTIONS.md#simplifications)); reload on merge; code owners for policies and grants ([M7](ASSUMPTIONS.md#composition)); skills ([M5](ASSUMPTIONS.md#composition)); spec versions recorded per run; evals on spec PRs; `/agent help` and `/agent runs` ([H1](ASSUMPTIONS.md#high-confidence)).
-- **Decide first:** [AQ12](ARCHITECTURE.md#open-design-questions) repo layout and defaults, [AQ13](ARCHITECTURE.md#open-design-questions) evals on PRs.
+- **Scope:** the bootstrap pushes `config-repo/` to Gitea, which replaces the local directory as the source ([S7](ASSUMPTIONS.md#simplifications), [M41](ASSUMPTIONS.md#delivery)); reload on merge; code owners for policies and grants ([M7](ASSUMPTIONS.md#composition)); skills ([M5](ASSUMPTIONS.md#composition)); spec versions recorded per run; evals on spec PRs; `/agent help` and `/agent runs` ([H1](ASSUMPTIONS.md#high-confidence)).
+- **Decide first:** [AQ12](ARCHITECTURE.md#open-design-questions) config repo layout, [AQ13](ARCHITECTURE.md#open-design-questions) evals on PRs.
 
 ## MS6. Event triggers and scheduled work
 
@@ -111,7 +112,7 @@ flowchart LR
 ## MS8. Coding-agent handoff
 
 - **Goal:** platform agents hand coding tasks to a coding-agent backend.
-- **Scope:** the `coding-agent` MCP server with the stub backend, repo-scoped tokens and budget-based approval ([D16](ASSUMPTIONS.md#decided)). It reuses the wait step from MS1.
+- **Scope:** the `coding-agent` MCP server with the stub backend, repo-scoped tokens and budget-based approval ([D16](ASSUMPTIONS.md#decided)). It reuses the pause and resume from MS1.
 
 ## MS9. Operations and hardening
 
@@ -121,4 +122,4 @@ flowchart LR
 ## MS10. Submission
 
 - **Goal:** a reviewer can run it, follow it and judge the trade-offs.
-- **Scope:** finished design docs, trade-offs and what would differ in production ([H10](ASSUMPTIONS.md#high-confidence)); a demo script; the one-command start checked from a clean clone ([H9](ASSUMPTIONS.md#high-confidence)).
+- **Scope:** finished design docs, trade-offs and what would differ in production ([H10](ASSUMPTIONS.md#high-confidence)); a demo script; the zip, built from tracked files only, with the one-command start checked from a fresh unzip ([D18](ASSUMPTIONS.md#decided), [H9](ASSUMPTIONS.md#high-confidence)).
