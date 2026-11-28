@@ -118,7 +118,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **The switch** is for local evals and for anyone with only an Anthropic key. A developer's local evals use it, paid from the Console API credits of their Claude plan. Without it, everything goes through Vercel, including CI and a reviewer's evals.
   - **Not verified yet:** whether Vercel passes thinking blocks and prompt caching through unchanged across turns. Until a live multi-turn test with tools passes ([MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation)), the switch is the fallback.
   - *Alternatives:* Pydantic AI Gateway, which fits Pydantic AI best but logs only to Logfire, and we chose Phoenix ([M25](#observability-and-quality)); calling the provider directly by default; LiteLLM, ruled out after its supply-chain compromises. Details: [research](research/model-gateway/README.md).
-- **D21. The platform may change the environment** (answered 2026-11-28; was [L4](#low-confidence-each-tied-to-an-open-question) for open question Q4). It may add services to `docker-compose.yml`, such as the app and Arize Phoenix ([M30](#delivery)), install Mattermost plugins, and create bot accounts and tokens with the admin logins ([M41](#delivery)).
+- **D21. The platform may change the environment** (answered 2026-11-28; was L4, for open question Q4). It may add services to `docker-compose.yml`, such as the app and Arize Phoenix ([M30](#delivery)), install Mattermost plugins, and create bot accounts and tokens with the admin logins ([M41](#delivery)).
   - **Still ruled out by design, not by permission:** Mattermost's Agents plugin ([D15](#decided)).
 
 ---
@@ -364,18 +364,22 @@ These are facts from the seed data. The assumptions below rely on them.
   - **The import name is `foo_platform`,** because `platform` would shadow Python's standard module. Code sits in `src/`, so tests import the installed package, not the working directory.
   - **A module's public API is what its `__init__.py` exports.** Other modules import only that.
   - **Imports go down the layers,** never up. Within a layer, imports are allowed if they make no cycle.
-    1. Entry points and adapters: `cli`, `api`, `chat`, `triggers`
+    1. Entry points: `cli`, `api`, `triggers`
     2. `runs`
     3. `agents`
-    4. `tool_gateway`, `model_gateway`, `rundata`
+    4. `tool_gateway`, `model_gateway`, `chat`, `rundata`
     5. `policy`, `identity`, `audit`, `secrets`, `events`, `jobs`, `management`
     6. `db`, `telemetry`, `settings`
+  - **Execution reaches people through `chat`, below it.** `runs` and `agents` post progress, approval cards and replies through the chat interface ([M3](#composition)), which `chat` defines and implements, with the fake beside it. `api` receives Mattermost's HTTP callbacks (slash commands, buttons, dialogs) and hands them to `chat`. If [AQ11](ARCHITECTURE.md#open-design-questions) sends posts through the Mattermost MCP server, `chat` keeps intake and the interface.
+  - **`secrets` registers its values with `telemetry`'s redactor at startup** ([D13](#decided)), so `telemetry` never imports `secrets`.
+  - **The tool gateway** ([Components](ARCHITECTURE.md#components)) is `tool_gateway` plus the policy and audit checks that `agents` attaches around each tool call.
+  - **Team lookup reads its sources directly** ([AQ7](ARCHITECTURE.md#open-design-questions)), not through `tool_gateway`, which is for platform-agent tool calls.
   - **The layers are checked, not assumed:** an import-linter layers contract runs in the module checks, like the package boundary check in [M40](#delivery).
   - **Each platform check lives in the module that owns it:** policy in `policy`, the audit entry in `audit`, the repeat check in `tool_gateway`, redaction in `telemetry`, run limits in `agents`. `agents` compiles a spec into a Pydantic AI agent and always attaches these checks itself, in one fixed order with policy outermost ([M32](#delivery)). A spec can only choose the capabilities the schema lists, so it can't leave a check out, and the order is set and tested in one place.
-  - **`rundata` is how people read run data** ([M13](#identity-and-policy)): the audit view, run inspection and `/agent runs` all go through it. It builds on `audit`'s query module and reads the other tables with its own queries, so it doesn't depend on the modules that write them. Workers read their own run state through `runs`.
+  - **`rundata` is how people read run data** ([M13](#identity-and-policy)): the audit view, run inspection and `/agent runs` all go through it. It builds on `audit`'s query module and reads the other tables with its own queries, so it doesn't depend on the modules that write them. *Trade-off accepted:* it depends on their table schemas, which the import check can't see, so a schema change needs a `rundata` test. Workers read their own run state through `runs`.
   - **Each table has one module that writes it.** Migrations are one sequence in `db`.
   - **Tests mirror the modules** (`packages/platform/tests/<module>/`), so a module check runs one folder. Fakes shared by several modules ([M37](#verification)) sit in `tests/fakes/`.
-  - **Modules are created when they're built,** like packages ([M40](#delivery)). MS0: `cli`, `api`, `db`, `telemetry`, `settings`. MS1: `runs`, `agents`, `tool_gateway`, `model_gateway`, `audit`, `events`, `jobs`, `management`, and `identity` with just the principal. MS2: `policy`, `secrets`, `rundata`, and team lookup in `identity`. MS3: `chat`. MS6: `triggers`.
+  - **Modules are created when they're built,** like packages ([M40](#delivery)). MS0: `cli`, `api`, `db`, `telemetry`, `settings`. MS1: `runs`, `agents`, `tool_gateway`, `model_gateway`, `audit`, `events`, `jobs`, `management`, `identity` with just the principal, and `chat` with just the interface and its fake. MS2: `policy`, `secrets`, `rundata`, and team lookup in `identity`. MS3: the Mattermost adapter in `chat`. MS6: `triggers`. Work not placed yet, such as the bootstrap's parts and the eval runner, gets its module, under these rules, in the milestone that builds it.
   - *Alternatives:* folders by technical layer (`models/`, `services/`, `repositories/`), where one feature spreads across many folders and a module check can't target it; grouping components under a few parents (`execution/`, `access/`), which adds a level without adding a boundary; import rules by convention only, which [M40](#delivery) already rejects for package boundaries.
 
 ---

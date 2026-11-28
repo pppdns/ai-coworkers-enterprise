@@ -34,7 +34,7 @@ docker compose -p takehome up -d --wait
 .agents/mcp/tokens.sh      # mints admin tokens into .agents/mcp/.env (gitignored); rerun after every reset
 ```
 
-- **`.agents/mcp/tokens.sh`**: creates a `dev-mcp` token per system for the admin accounts and writes `.agents/mcp/.env`. Reruns replace the tokens. Side effect: turns on personal access tokens in Mattermost, which the seed has off ([L4](../docs/ASSUMPTIONS.md#low-confidence-each-tied-to-an-open-question)).
+- **`.agents/mcp/tokens.sh`**: creates a `dev-mcp` token per system for the admin accounts and writes `.agents/mcp/.env`. Reruns replace the tokens. Side effect: turns on personal access tokens in Mattermost, which the seed has off ([D21](../docs/ASSUMPTIONS.md#decided)).
 - **`.agents/mcp/run.sh <name>`**: starts one server over stdio, with its pinned version and flags. Every coding tool's MCP config calls this script, so a config copy per tool stays one line per server.
 - **Configs:** [.mcp.json](../.mcp.json) for Claude Code, the only coding tool configured today. Its `mcpServers` format is the common one; other tools get a copy in their own format when needed ([AGENTS.md](../AGENTS.md#working-on-this-repo)).
 - **Needs:** Docker, `uv`, Node, `jq`, `openssl`.

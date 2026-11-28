@@ -204,14 +204,14 @@ seed/, *-init/       the provided environment
 ```
 packages/platform/
   src/foo_platform/
-    cli/            entry point: api, worker and bootstrap roles; run inspection (M39)
-    api/            HTTP: health now, the config-repo merge webhook from MS5
-    chat/           Mattermost adapter (MS3)
+    cli/            entry point: api, worker and bootstrap roles; run inspection from MS2 (M39)
+    api/            HTTP: health; Mattermost callbacks (MS3); config-repo merge webhook (MS5)
     triggers/       schedules (MS6)
     runs/           workers: saved state, resume, waits (M14)
     agents/         compiles a spec into a Pydantic AI agent with the platform checks (M32)
-    tool_gateway/   MCP client, credentials, repeat check (M4, M15)
+    tool_gateway/   MCP client, credentials, acting as the requester, repeat check (M4, S4, M15)
     model_gateway/  provider access, routing, token accounting (M28)
+    chat/           chat interface and Mattermost adapter: intake, posts, approvals (MS3)
     rundata/        run data as people read it, filtered by the reader (M13)
     policy/         policy engine, risk classes, approval decisions (M9, M10)
     identity/       principals and team lookup (M8, H4)
@@ -255,6 +255,6 @@ Decide each one by the milestone that needs it, record the answer in [ASSUMPTION
 | AQ11 | Chat adapter or Mattermost MCP server: which posts replies, reactions and approvals | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
 | AQ12 | Config repo layout. The defaults live in `config-repo/` ([M41](ASSUMPTIONS.md#delivery)) | [MS5](MILESTONES.md#ms5-configuration-as-code) |
 
-**Answered:** AQ2, the modules inside the core package: flat, one per component, in layers ([M43](ASSUMPTIONS.md#delivery)). AQ1, the agent-loop framework: Pydantic AI ([M32](ASSUMPTIONS.md#delivery), [decision](decisions/agent-loop.md)). AQ15, the tracing UI: Arize Phoenix ([M25](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/tracing-ui.md)). AQ16, the eval tool: pydantic-evals through pytest ([M27](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/eval-tool.md)).
+**Answered:** AQ1, the agent-loop framework: Pydantic AI ([M32](ASSUMPTIONS.md#delivery), [decision](decisions/agent-loop.md)). AQ2, the modules inside the core package: flat, one per component, in layers ([M43](ASSUMPTIONS.md#delivery)). AQ15, the tracing UI: Arize Phoenix ([M25](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/tracing-ui.md)). AQ16, the eval tool: pydantic-evals through pytest ([M27](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/eval-tool.md)).
 
 **Dropped with their features:** AQ13, how spec PRs run evals ([F32](FUTURE_WORK.md#f32-eval-checks-on-spec-prs)). AQ14, the front-door bot's name ([F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot)).
