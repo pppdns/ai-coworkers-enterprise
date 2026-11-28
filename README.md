@@ -62,6 +62,7 @@ Every employee has an account, e.g. `lee.kowalski` / `Foo-User-2026!` (BookStack
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the platform design (draft), with diagrams.
 - [docs/MILESTONES.md](docs/MILESTONES.md): the order the platform is built in.
+- [docs/USE_CASES.md](docs/USE_CASES.md): what Foo's people ask for in Mattermost, and which of it agents handle first.
 - [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md): decisions, assumptions with confidence levels, simplifications and open questions.
 - [docs/FUTURE_WORK.md](docs/FUTURE_WORK.md): features cut for now, and how each fits later.
 - [AGENTS.md](AGENTS.md): instructions for coding agents working on this repo.

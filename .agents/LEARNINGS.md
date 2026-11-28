@@ -9,13 +9,6 @@ Hard-won lessons for coding agents working on this repo, so nobody has to relear
 
 Group entries by area. Keep each one to a few lines.
 
-## Git
-
-### `main` can be rewritten and force-pushed
-
-- **When:** merging a branch into `main`. The history of `main` has been rewritten before (commit dates), so a branch made earlier no longer shares its history and `git merge --ff-only` fails with "refusing to merge unrelated histories".
-- **Do:** run `git fetch origin` before merging and check `git merge-base --is-ancestor main <branch>`. If that fails, compare trees (`git diff --stat <old-base> origin/main` is empty when only metadata changed), move the new commits onto `origin/main` with `git cherry-pick` or `git rebase --onto`, and push without force.
-- **Seen:** 2026-11-28, 1x
 
 ## Environment
 

@@ -36,7 +36,12 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
 ## Coding-agent workflow
 
 - **Plan thoroughly.** Explore the code and docs before planning complex work, ask clarifying questions iteratively, and review the plan several times for issues and missed scope. Avoid over-engineering. Where a small trade-off or a changed decision would make a part much simpler, say so and ask.
-- **Commit and push without asking.** Commit after every small verified step, not at the end of a milestone, and push to the current branch right after (first push: `git push -u origin HEAD`). Never push to `main`: the user merges. Never force-push. Imperative subject line; the body says why and records the decisions made. Never commit secrets or `.env` files. Ask before reading a `.env` file or editing `seed/`.
+- **Commit and push without asking.** Commit after every small verified step, not at the end of a milestone, and push to the current branch right after (first push: `git push -u origin HEAD`). Never force-push. Imperative subject line; the body says why and records the decisions made. Never commit secrets or `.env` files. Ask before reading a `.env` file or editing `seed/`.
+- **Merge to `main` when a feature is ready; this project uses no pull requests.**
+  1. Bring the branch up to date: `git fetch origin && git merge origin/main`, resolve conflicts, and re-run the checks.
+  2. Get an independent review in a subagent. Give it the diff against `origin/main` and the task, not your conclusions. Fix what it finds and re-check. Claude Code: the `verifier` agent, plus the `/code-review` skill when code changed.
+  3. Ask the user for merge approval, with a short summary of the change and the review. Never merge without it, and an approval covers that one merge only.
+  4. Fast-forward `main` to the branch: `git push origin HEAD:main`. If it's rejected, `main` moved: repeat from step 1. Never force it.
 - **Verify honestly.** A check that couldn't run is reported as outstanding, never as passed. Claim a live integration works only if it was exercised live. Check library, SDK and framework APIs against current docs (MCP `context7`, official docs) before writing code; APIs remembered from training are often outdated.
 - **Use subagents** for exploration, test runs and fixes, not for the main implementation, and give them all the context they need. Run automated checks on a cheaper model; keep the most capable one for planning and high-risk work. Claude Code: the `verifier` and `test-runner` agents in [.claude/agents/](.claude/agents/) run on Sonnet.
 - **Share the environment carefully.** Every worktree and session uses the same `takehome` stack and the same machine.
@@ -63,6 +68,7 @@ Read a doc when the task needs it, not up front.
 | [docs/FUTURE_WORK.md](docs/FUTURE_WORK.md) | Platform features cut for now, and how each fits later. IDs: `F`. |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | *Draft.* Platform design with diagrams; each section marked Decided, Outline or Not designed. IDs: `AQ` (open design questions). |
 | [docs/MILESTONES.md](docs/MILESTONES.md) | Build order: goal, scope, done-when and decisions needed for each milestone. IDs: `MS`. |
+| [docs/USE_CASES.md](docs/USE_CASES.md) | Use cases found in the Mattermost seed, checked against the other systems, with priorities and eval checks. IDs: `UC`. |
 | [docs/decisions/](docs/decisions/) | One file per decision that needs more than a few lines, with the options compared and what was tested. |
 | [docs/research/](docs/research/README.md) | Reports, notes and test scripts behind decisions. Background only, and large: read a folder when you revisit the decision it backs. |
 | [.agents/LEARNINGS.md](.agents/LEARNINGS.md) | Hard-won lessons and recurring issues for coding agents. Read at the start of every task. |
@@ -71,7 +77,7 @@ Read a doc when the task needs it, not up front.
 
 ## Environment
 
-Mattermost, Gitea, BookStack and Redmine, seeded with Foo Corp's people, teams and history. Details and logins are in [README.md](README.md).
+Mattermost, Gitea, BookStack and Redmine, seeded with Foo Corp's people, teams and history. Details and logins are in [README.md](README.md). The provided seed is presentational; evals use the scenario seed on top of it ([D19](docs/ASSUMPTIONS.md#decided)).
 
 ```sh
 docker compose -p takehome up -d --wait   # start (first run restores seed/)
@@ -133,7 +139,7 @@ Each has its reason in [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md). Ask before br
 Commands are *not defined yet*. The plan is three tiers ([M36](docs/ASSUMPTIONS.md#verification)):
 
 - **While iterating:** run only the checks for the module or layer you changed. They should take seconds.
-- **When the work is done, or in PR checks:** run the full gates (end-to-end, permission canaries, crash and resume).
+- **When the work is done, before merging:** run the full gates (end-to-end, permission canaries, crash and resume).
 - **Before merging platform-agent spec or prompt changes, and before a release:** run the platform-agent evals with a real model.
 
 **Keep only long-term useful tests.** Every test costs run time on every change for as long as it lives. A test stays only if it guards real branching logic, permissions (policy tables, permission canaries), repeated writes, crash and resume, redaction, a named past regression, or a schema drift. Temporary tests written while building are fine; delete the ones that fail this bar before finishing. Prefer one table-driven test over many near-identical ones. Never assert copy, constants, or that a fake received the test's own input.

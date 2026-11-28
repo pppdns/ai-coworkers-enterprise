@@ -27,7 +27,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - Mattermost: about 3,000 users, 322 channels, about 2,000 posts.
   - Gitea: 40 repos, 29 PRs, 42 teams.
   - Redmine: 652 tickets in 8 projects.
-  - BookStack: about 90 pages, including runbooks, a service catalog, policies, and a "People Ops – Confidential" book.
+  - BookStack: 45 pages, including runbooks, a service catalog, policies, and a "People Ops – Confidential" book.
 - **The systems link to each other:** chat messages link to tickets, PRs and wiki pages, and tickets quote the chat messages they came from.
 - **Only 2 Mattermost teams** (Foo Corp, Foo Labs). The organisation's actual teams appear as about 300 `Team …` channels, in each user's job-title field, and as Gitea teams.
 - **17 private channels,** including Payroll, HR Cases, Exec Private, Security Private, and the Legal channels.
@@ -37,6 +37,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - Access requests stuck for 48 days.
   - Questions the wiki already answers.
   - Chat requests that get turned into tickets.
+- **The seed is trimmed and partly inconsistent:** most links resolve, but the data often doesn't match what the threads say ([details](USE_CASES.md#seed-quality)). So it's presentational, and evals use a scenario seed on top of it ([D19](#decided)).
 - **No custom bots, webhooks or slash commands yet.** Only the Playbooks and Calls bots exist.
 - **Mattermost's Agents plugin (version 1.7.2) is installed and active but unconfigured.** It runs under Mattermost's auto-applied Entry license. Its current documentation describes a newer version that needs Mattermost v12 or later, and this environment runs 11.5.
 - **The environment is local-only and offline:** everything binds to localhost, Gitea runs in offline mode, and telemetry is off.
@@ -97,12 +98,20 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Consistent with [D14](#decided):** the stub runs no code, and real backends are treated as black boxes.
 - **D17. Every module and layer can be verified on its own, quickly.**
   - **During implementation,** checks cover only the module or layer being changed and finish in seconds, so Claude Code can change, check and fix in a tight loop.
-  - **Full gates run less often,** depending on how slow and expensive they are: when a piece of work is done, in PR checks, before merging, or before a release. Full gates are end-to-end scenarios, crash tests and evals with a real model.
+  - **Full gates run less often,** depending on how slow and expensive they are: when a piece of work is done, before merging to `main`, or before a release. Full gates are end-to-end scenarios, crash tests and evals with a real model.
   - Details are in [Verification](#verification).
 - **D18. The submission is a zip of this repo.** Docker volumes don't travel with it, and a reset wipes them anyway.
   - **Everything a reviewer needs is in tracked files:** code, the default platform agents ([M41](#delivery)) and the seed data.
-  - **State in the four systems is created on first start** by a bootstrap that only creates what's missing ([M41](#delivery)).
+  - **State in the four systems is created on first start** by a bootstrap that only creates what's missing: the config repo, bot accounts, tokens, webhooks and the scenario seed ([M41](#delivery), [D19](#decided)).
   - **The zip is built from tracked files only,** so local tokens and other state stay out.
+- **D19. Evals and demos run on a scenario seed layered on the provided seed.**
+  - **Why:** the provided seed's threads often point at missing or contradicting data. Evals graded on them would test the seed, not the agent.
+  - **The provided seed stays presentational.** Agents and demos can still read and use it; evals aren't built on its thread replies or links.
+  - **The scenario seed adds working data for each Core use case** ([USE_CASES.md](USE_CASES.md#scenario-seed)): threads that point at tickets, PRs, pages and owners that exist and behave as the thread implies, each with a known expected result. Where a scenario needs it, it also adds to provided objects, for example a reviewer on a PR or a restored owner, and only there. Each such change carries the marker (below) and is skipped when the marker is already there, so a re-run changes nothing.
+  - **How:** one more part of the idempotent bootstrap ([M41](#delivery)), built in [MS4](MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases). Its data lives in tracked files ([D18](#decided)) and is written through each system's API as the right users, so it comes back after `down -v`.
+  - **Placement:** in the normal channels, projects and repos, so scenarios look like the rest of Foo's data. Each object carries a marker for tooling that never reaches platform agents' prompts, for example a Mattermost post property rather than visible text. The marker for each system is chosen in MS4.
+  - **Who knows:** coding agents and eval tooling only. Platform-agent specs, prompts and skills never mention it, so evals test real behaviour.
+  - *Alternatives:* regenerating the SQL dumps in `seed/`, which are binary, hard to review and redone on every change; dedicated scenario channels and projects, which are less realistic and skew routing and team-lookup evals; telling platform agents which data is reliable, which stops evals from testing what they'd do in production.
 
 ---
 
@@ -120,8 +129,8 @@ These are facts from the seed data. The assumptions below rely on them.
 - **H3. Each agent has its own identity in Mattermost,** as a separate bot account. In Gitea and Redmine, agents share one account ([S12](#simplifications)). An agent only listens in channels it has been added to. Adding it is how a team opts in, and removing it revokes access. One front-door bot also routes requests to these agents ([M34](#triggers)).
 - **H4. "Team" means a unit of the organisation, not a Mattermost team.** A pluggable lookup works out team membership from channel membership, Gitea teams, or the job-title field.
 - **H5. Gitea, Redmine and BookStack are in scope,** both as tools and as knowledge sources. *Basis:* the data links them together throughout.
-- **H6. The restricted content is a deliberate test of permission handling.** That covers Payroll, HR Cases, Exec, Legal, Security Private and People Ops – Confidential, and it should appear in the evals.
-- **H7. The problems in the seed data are the target use cases:**
+- **H6. The restricted content is a deliberate test of permission handling.** That covers Payroll, HR Cases, Exec, Legal, Security Private and People Ops – Confidential, and it should appear in the evals. The evals test it with synthetic canaries planted in the same kinds of places ([M38](#verification)), so fixtures never copy the real content.
+- **H7. The problems in the seed data are the target use cases** (full list, priorities and eval checks in [USE_CASES.md](USE_CASES.md); evals run on the scenario seed, [D19](#decided)):
   - finding owners
   - chasing stale reviews and stuck requests
   - answering questions from the wiki
@@ -257,7 +266,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **M27. Evals:**
   - Each agent has a test suite (fixed test cases, rule-based checks, an LLM grader).
   - A spec change only merges into the config repo if the suite passes in CI.
-  - Red-team tests try to leak restricted seed content, including through instructions planted in tickets, wiki pages and messages ([M22](#guardrails)).
+  - Red-team tests try to leak restricted content, using the planted canaries ([M38](#verification)), including through instructions planted in tickets, wiki pages and messages ([M22](#guardrails)).
   - **The tool is pydantic-evals, run through pytest** (decided; answers [AQ16](ARCHITECTURE.md#open-design-questions); reasons, alternatives and tests in [decisions/eval-tool.md](decisions/eval-tool.md)). Teams write cases in YAML; evals run on the real pipeline, and the LLM grader goes through the model gateway ([M28](#observability-and-quality)).
   - Grading samples of live runs is deferred ([F18](FUTURE_WORK.md#f18-online-evals)).
 - **M28. All model calls go through one model gateway.** It handles the provider abstraction, routing between cheap and strong models, caching, fallback, per-team keys and token accounting. It's a thin module over Pydantic AI's model layer ([M32](#delivery)), which supplies the provider abstraction and fallback, and it isn't a separate service.
@@ -285,9 +294,9 @@ These are facts from the seed data. The assumptions below rely on them.
   - **A scripted fake model** returns a fixed sequence of responses and tool calls, so agent-loop tests are deterministic, fast and free. It's Pydantic AI's `FunctionModel` ([M32](#delivery)). A few golden tests record real model calls once and replay them.
   - **A fake chat interface** is used for agent-loop tests.
   - **A Mattermost test driver** is used for layer and end-to-end tests. It posts as seeded users through the REST API, clicks approval buttons by calling the action endpoint, and waits for the agent's reply and reactions.
-  - **Each end-to-end test creates its own data:** its own channel, tickets and branches. The seed data never needs reloading between tests.
+  - **Each end-to-end test creates its own data:** its own channel, tickets and branches. The seed data never needs reloading between tests. Agent evals and the demo use the scenario seed instead ([D19](#decided)), which they only read or add to.
 - **M38. Targeted suites check the properties that matter most:**
-  - **Permission canaries:** pick unique phrases from restricted seed content (Payroll, HR Cases, People Ops – Confidential). A test fails if one appears in a reply, note or post that someone without access to its source can see ([H6](#high-confidence)).
+  - **Permission canaries:** synthetic phrases planted by the scenario seed ([D19](#decided)) in restricted places (a restricted channel, a private Redmine project, the "People Ops – Confidential" book), some linked from public threads. A test fails if one appears in a reply, note or post that someone without access to its source can see ([H6](#high-confidence)). Using planted phrases means fixtures never copy the provided restricted content.
   - **Crash and resume:** a fault-injection hook stops the worker after step N. After a restart, the test checks that the run finished and that no finished write was made twice ([M15](#execution)).
 - **M39. There's one command per tier, documented in the root [AGENTS.md](../AGENTS.md)** with guidance on which tier to run when. For example (names are illustrative):
   - `make check MODULE=policy` for module checks
@@ -343,8 +352,8 @@ These are facts from the seed data. The assumptions below rely on them.
 - **M41. Default platform agents live in `config-repo/` and are pushed to Gitea on first start** (decided; [D18](#decided)).
   - **`config-repo/` holds the default and demo content per team:** specs, prompts, skills, policies, evals, the tool catalog and grants. It mirrors the Gitea config repo ([S7](#simplifications)), whose layout is [AQ12](ARCHITECTURE.md#open-design-questions).
   - **Before MS5** the loader reads `config-repo/` directly. **From MS5** the bootstrap (below) also creates the Gitea config repo from it, and Gitea becomes the source of truth, so teams change agents through PRs.
-  - **A one-shot bootstrap does all first-start setup,** each part arriving with its milestone: bot accounts and tokens ([AQ10](ARCHITECTURE.md#open-design-questions), MS3), the config repo (MS5) and webhooks (MS6). It runs the app image in a bootstrap role ([S1](#simplifications)).
-  - **It only creates what's missing,** so changes made in Gitea survive restarts, and `down -v` brings back the defaults.
+  - **A one-shot bootstrap does all first-start setup,** each part arriving with its milestone: bot accounts and tokens ([AQ10](ARCHITECTURE.md#open-design-questions), MS3), the scenario seed ([D19](#decided), MS4), the config repo (MS5) and webhooks (MS6). It runs the app image in a bootstrap role ([S1](#simplifications)).
+  - **It only creates what's missing** (the scenario seed's additions to provided objects are skipped once marked, [D19](#decided)), so changes made in Gitea survive restarts, and `down -v` brings back the defaults.
   - *Alternatives:* a Gitea dump in `seed/`, which is binary, hard to review and must be redone after every content change; or reading only from this repo, which skips the PR flow that S7 exists to show.
 
 ---
@@ -457,6 +466,20 @@ May I add services to the provided docker-compose setup (the platform app and a 
 - How should I submit (Git repo, zip, PR)? *Answered:* a zip of the repo ([D18](#decided)).
 - Should I include my AI-assistance transcripts?
 - **Default:** [L5](#low-confidence-each-tied-to-an-open-question).
+
+### Q9. Agents in restricted channels
+
+Foo's draft [Acceptable Use of AI Tools](http://localhost:6875/books/company-policies/page/acceptable-use-of-ai-tools-draft) policy (not approved, no owner) says AI tools must not process the restricted channels: payroll, HR cases, security and exec. Should platform agents stay out of them entirely, or serve the members of those channels as [D4](#decided) allows?
+
+- **Why it matters:** staying out is stricter than D4. It means a company-level deny on the 17 private channels and the other restricted sources (private Redmine projects, the "People Ops – Confidential" book), and it changes which permission evals exist ([USE_CASES.md UC8](USE_CASES.md#uc8-keep-restricted-content-restricted)).
+- **Default:** follow the draft policy. The company policy layer ([M9](#identity-and-policy)) denies agents in those channels and on those sources, and members still use agents elsewhere for non-restricted work. The permission canaries ([M38](#verification)) test that nothing leaks either way.
+
+### Q10. Retention of chat data copied into the platform
+
+Foo's [Data Retention Policy](http://localhost:6875/books/company-policies/page/data-retention-policy) keeps chat for 2 years and says automated systems follow the same retention as the data they process. Run state ([M14](#execution)), the audit log with its tool arguments and results ([S3](#simplifications)), notes and traces all hold chat text, while the audit log's retention is set by audit requirements ([M26](#observability-and-quality)). How long may the platform keep that text, and does audit need longer?
+
+- **Why it matters:** the answer sets the retention rules for each of these stores, and whether audit needs a separate store sooner ([F2](FUTURE_WORK.md#f2-tamper-evident-audit-store)).
+- **Default:** run state, notes and traces are deleted after 2 years. Audit log entries older than 2 years keep their metadata (who, on whose behalf, which tool, the policy decision and approval) and drop message and tool-result text.
 
 ### Optional: ask only if the email has room
 
