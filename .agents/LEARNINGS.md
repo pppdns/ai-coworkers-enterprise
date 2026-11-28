@@ -1,6 +1,6 @@
 # Learnings
 
-Hard-won lessons for coding agents working on this repo, so nobody has to relearn them. Every coding agent reads this file at the start of a task, so each entry has to be worth that. Rules for adding, updating and removing entries (what never goes here, search first, about 150 lines at most) are in [AGENTS.md](../AGENTS.md#learnings).
+Hard-won lessons for coding agents working on this repo, so nobody has to relearn them. Every coding agent reads this file at the start of a task, so each entry has to be worth that. Rules for adding, updating and removing entries are in [AGENTS.md](../AGENTS.md#learnings).
 
 **Entry format:** a short title, then
 - **When:** the situation where it bites.
@@ -44,15 +44,6 @@ Group entries by area. Keep each one to a few lines.
 - **When:** running `curl` with a query string, or `grep --include=*.md`. zsh fails with "no matches found".
 - **Do:** quote them: `curl "…?per_page=200"`, `grep --include='*.md'`.
 - **Seen:** 2026-11-28, 1x
-
-## Docs
-
-### Checking Mermaid diagrams and links
-
-- **When:** verifying docs. The desktop app's browser pane shows local HTML files as static snapshots and doesn't run their scripts, so it can't parse Mermaid.
-- **Do:** in a scratch folder, `npm i mermaid@11.4.1 jsdom@25.0.1`, set `window` and `document` from a jsdom instance, import `mermaid.core.mjs`, and call `mermaid.parse()` on each fenced block. For links, resolve every relative link and check its `#anchor` against the target's headings (lowercase, punctuation removed, spaces to hyphens).
-- **Improvement not made:** a `scripts/check-docs` command in the repo that does both. Once it exists, replace this entry with a pointer to it.
-- **Seen:** 2026-11-28, 4x
 
 ## Third-party docs and packages
 
