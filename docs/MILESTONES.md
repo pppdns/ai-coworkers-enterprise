@@ -15,7 +15,7 @@ How far the take-home build gets depends on [Q1](ASSUMPTIONS.md#q1-what-is-being
 
 Adding these later would mean rewriting earlier work, so they're part of `MS0` and `MS1` even in their simplest form:
 
-- **A team and a requester on every row,** with run data read through one module that filters by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)).
+- **A team and a requester on every row of run data,** read through one module that filters by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)).
 - **A principal on every run and step:** requester, agent and team ([H8](ASSUMPTIONS.md#high-confidence), [M8](ASSUMPTIONS.md#identity-and-policy)).
 - **Every model call through the model gateway, every tool call through the tool gateway,** even while both are fakes ([M4](ASSUMPTIONS.md#composition), [M28](ASSUMPTIONS.md#observability-and-quality)).
 - **The audit log as the single record of what happened,** with a versioned schema ([S3](ASSUMPTIONS.md#simplifications)).
@@ -67,8 +67,8 @@ flowchart LR
 ## MS1. Execution core
 
 - **Goal:** runs that survive crashes and waits, built and tested entirely with fakes.
-- **Scope:** events table with a duplicate check; job queue; Pydantic AI's agent loop with the scripted fake model and fake tools behind the gateways ([M32](ASSUMPTIONS.md#delivery)); run state saved at each step, with resume after a crash ([M14](ASSUMPTIONS.md#execution)); pausing for an event and resuming; the audit log ([S3](ASSUMPTIONS.md#simplifications)); run limits ([M17](ASSUMPTIONS.md#execution)); a minimal spec loaded from `config-repo/` and compiled for the loop ([M41](ASSUMPTIONS.md#delivery)).
-- **Done when:** crash-and-resume tests pass ([M38](ASSUMPTIONS.md#verification)); a paused run resumes in a new process; duplicate events are dropped; a run stops at its budget.
+- **Scope:** events table with a duplicate check; job queue with a cap on runs in parallel ([M18](ASSUMPTIONS.md#execution)); team and requester columns on run data ([M13](ASSUMPTIONS.md#identity-and-policy)); Pydantic AI's agent loop with the scripted fake model and fake tools behind the gateways ([M32](ASSUMPTIONS.md#delivery)); run state saved at each step, with resume after a crash ([M14](ASSUMPTIONS.md#execution)); pausing for an event and resuming; the audit log ([S3](ASSUMPTIONS.md#simplifications)); run limits ([M17](ASSUMPTIONS.md#execution)); a minimal spec loaded from `config-repo/` and compiled for the loop ([M41](ASSUMPTIONS.md#delivery)).
+- **Done when:** crash-and-resume tests pass ([M38](ASSUMPTIONS.md#verification)); a paused run resumes in a new process; duplicate events are dropped; a run stops at its limits.
 - **Decide first:** [AQ3](ARCHITECTURE.md#open-design-questions) run-state and audit tables, [AQ4](ARCHITECTURE.md#open-design-questions) event format, [AQ5](ARCHITECTURE.md#open-design-questions) minimal spec schema.
 
 ## MS2. Policy, identity and the tool gateway
@@ -116,8 +116,8 @@ flowchart LR
 
 ## MS9. Operations and hardening
 
-- **Goal:** the platform is safe and affordable to run for many teams.
-- **Scope:** cost and latency reports, `/agent usage` ([M25](ASSUMPTIONS.md#observability-and-quality)); the cap on runs in parallel ([M18](ASSUMPTIONS.md#execution)); circuit breakers and provider fallback ([M16](ASSUMPTIONS.md#execution)); trace access control; "approve similar actions"; the setup form ([M2](ASSUMPTIONS.md#composition)); one command for all gates.
+- **Goal:** the platform is safe to run for many teams.
+- **Scope:** cost and latency reports, `/agent usage` ([M25](ASSUMPTIONS.md#observability-and-quality)); circuit breakers and provider fallback ([M16](ASSUMPTIONS.md#execution)); trace access control; "approve similar actions"; the setup form ([M2](ASSUMPTIONS.md#composition)); one command for all gates.
 
 ## MS10. Submission
 

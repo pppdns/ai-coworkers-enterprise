@@ -51,7 +51,7 @@ Candidates, not decisions. Each is decided at the milestone that needs it, and r
 | Coding backend ([F21](../FUTURE_WORK.md#f21-coding-agent-backends)) | `coder` in a sandbox | Needs code execution ([D14](../ASSUMPTIONS.md#decided)). Returns edited files, not a PR |
 
 **Not used:**
-- **The Postgres conversation and step stores.** They have no team or requester column, and the docs say row-level security breaks the conversation store, which matters if [F26](../FUTURE_WORK.md#f26-postgres-row-level-security) is adopted.
+- **The Postgres conversation and step stores.** They have no team or requester column, and the docs say row-level security breaks the conversation store.
 - **`SubAgents`.** It can't be declared in a YAML spec. Delegation ([M6](../ASSUMPTIONS.md#composition)) is a hand-written tool, which the Pydantic AI docs describe.
 - **`Permissions`.** It covers file and shell rules for coding agents, not requesters and teams.
 - **The model-based judges.** Their own docs call each "a filter, not a security boundary".

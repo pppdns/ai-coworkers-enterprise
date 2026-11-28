@@ -65,16 +65,6 @@ Each entry covers:
   - Leader election for the scheduler, so scheduled scans run once.
   - Region choice tied to the data residency answer ([Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy)).
 
-### F27. Per-team fairness and budgets
-
-- **Replaces:** one queue, oldest job first, with a cap on runs in parallel, and limits per run only ([M17](ASSUMPTIONS.md#execution), [M18](ASSUMPTIONS.md#execution), [S17](ASSUMPTIONS.md#simplifications)).
-- **Why not now:** with a few demo teams nothing competes, so fairness wouldn't show. The limits per run already stop runaway loops.
-- **Adopt when:** one team's load delays others, or teams need a cap on their monthly spend.
-- **How it fits:** in the queue's claim query and the budget check that already runs around every model call ([M32](ASSUMPTIONS.md#delivery)).
-  - Jobs are claimed in turn by team, with a cap on parallel runs and a rate limit per team.
-  - Each team gets a monthly budget, summed from the cost in the audit log ([S3](ASSUMPTIONS.md#simplifications)), with alerts before the cap and a hard stop at it.
-  - Company-wide agents charge the requester's team ([F14](#f14-company-wide-agents)).
-
 ### F24. Exactly-once writes
 
 - **Replaces:** skipping writes that already finished in a run, with a small accepted gap ([M15](ASSUMPTIONS.md#execution)).
@@ -85,6 +75,16 @@ Each entry covers:
 - **How it fits:** inside the tool gateway, with no change to agents or MCP tool definitions.
   - **A marker on each created object:** a post property in Mattermost, a short marker in the text of tickets, comments and PRs. Before repeating a write whose result wasn't logged, the gateway looks for an object with the marker.
   - **A durable engine** ([F1](#f1-temporal-for-durable-execution)) narrows the gap but still needs the marker to close it.
+
+### F27. Per-team fairness and budgets
+
+- **Replaces:** one queue, oldest job first, with a cap on runs in parallel, and limits per run only ([M17](ASSUMPTIONS.md#execution), [M18](ASSUMPTIONS.md#execution), [S17](ASSUMPTIONS.md#simplifications)).
+- **Why not now:** with a few demo teams nothing competes, so fairness wouldn't show. The limits per run already stop runaway loops.
+- **Adopt when:** one team's load delays others, or teams need a cap on their monthly spend.
+- **How it fits:** in the queue's claim query and the budget check that already runs around every model call ([M32](ASSUMPTIONS.md#delivery)).
+  - Jobs are claimed in turn by team, with a cap on parallel runs and a rate limit per team.
+  - Each team gets a monthly budget, summed from the cost in the audit log ([S3](ASSUMPTIONS.md#simplifications)), with alerts before the cap and a hard stop at it.
+  - Company-wide agents need chargeback too ([F14](#f14-company-wide-agents)).
 
 ---
 
@@ -130,18 +130,6 @@ Each entry covers:
   - Automatic rotation.
   - Access to the token that can act as any user is limited to the tool gateway.
 
-### F26. Postgres row-level security
-
-- **Replaces:** one module that filters run data by the reader, with a team and a requester on every row ([M13](ASSUMPTIONS.md#identity-and-policy), [S16](ASSUMPTIONS.md#simplifications)).
-- **Why not now:**
-  - **The platform is the database's only client,** so row-level security would only catch the platform's own missed filters. The permission canaries already test what people see ([M38](ASSUMPTIONS.md#verification)).
-  - **A filter by team guards the wrong boundary.** The rule is per person ([D4](ASSUMPTIONS.md#decided)): a teammate outside a private channel mustn't see a run from it.
-  - **Much of the platform reads across teams:** the queue, the scheduler and admin views would need a role that skips it. Pydantic AI's Postgres conversation store also breaks under it ([decisions/agent-loop.md](decisions/agent-loop.md)).
-- **Adopt when:**
-  - a second client reads the database directly, such as the web console ([F13](#f13-web-console)) or an analytics tool
-  - security wants isolation enforced by the database itself
-- **How it fits:** the team and requester columns already exist. The app sets the reader on each transaction, policies check it, and the workers that read across teams use a separate role that skips row-level security.
-
 ### F25. Prompt-injection detector
 
 - **Replaces:** nothing. Today's protection is structural ([M22](ASSUMPTIONS.md#guardrails)): the requester's permissions, approval after untrusted reads, the audience check, and no tool that sends data outside Foo.
@@ -152,6 +140,18 @@ Each entry covers:
 - **How it fits:** one more capability around tool results ([M32](ASSUMPTIONS.md#delivery)), such as Pydantic AI Harness's `PromptInjectionDefender`: local pattern matching with an optional local classifier, and no model call.
   - **Report-only first:** flagged results go to the audit log and an alert. Blocking is turned on per tool once the false-positive rate is known.
   - **Not a replacement** for the structural controls.
+
+### F26. Postgres row-level security
+
+- **Replaces:** one module that filters run data by the reader, with a team and a requester on its rows ([M13](ASSUMPTIONS.md#identity-and-policy), [S16](ASSUMPTIONS.md#simplifications)).
+- **Why not now:**
+  - **The platform is the only client of its own tables,** so row-level security would only catch the platform's own missed filters. The permission canaries already test what people see ([M38](ASSUMPTIONS.md#verification)).
+  - **A filter by team guards the wrong boundary.** The rule is per person ([D4](ASSUMPTIONS.md#decided)): a teammate mustn't see what a run read from a private source.
+  - **Much of the platform reads across teams:** the queue, the scheduler and admin views would need a role that skips it.
+- **Adopt when:**
+  - a second client reads the database directly, such as the web console ([F13](#f13-web-console)) or an analytics tool
+  - security wants isolation enforced by the database itself
+- **How it fits:** the team and requester columns already exist. The app sets the reader on each transaction, policies check it, and the workers that read across teams use a separate role that skips row-level security.
 
 ---
 
@@ -169,7 +169,7 @@ Each entry covers:
 ### F10. Semantic long-term memory
 
 - **Replaces:** the Mattermost thread as the only memory ([S11](ASSUMPTIONS.md#simplifications)).
-- **Why not now:** no Core use case needs memory beyond the thread, and the evals grade against the source systems, not against what an agent remembers ([USE_CASES.md](USE_CASES.md)). A fact learned in a private channel could also leak if reused somewhere wider ([M23](ASSUMPTIONS.md#guardrails)). Memory searched by meaning needs the same permission handling as the index, as well as decisions on what to keep and what to forget.
+- **Why not now:** no Core use case needs memory beyond the thread ([M20](ASSUMPTIONS.md#memory-and-knowledge)). A fact learned in a private channel could also leak if reused somewhere wider ([M23](ASSUMPTIONS.md#guardrails)). Memory searched by meaning needs the same permission handling as the index, as well as decisions on what to keep and what to forget.
 - **Adopt when:** agents miss things they should remember that aren't in the current thread or the source systems.
 - **How it fits:** behind the memory interface, in two stages.
   1. **Notes:** a table of short facts an agent saves, such as "team-atlas was renamed to platform". Each note records its scope (agent, team or person), where it came from and who may see it. It's used only where the audience is no wider than its source's, and people can list and delete notes.
@@ -189,7 +189,7 @@ Each entry covers:
 ### F12. Passive channel listening
 
 - **Replaces:** mentions, DMs, slash commands, schedules and webhooks, with proactive behaviour from scheduled scans ([S8](ASSUMPTIONS.md#simplifications)).
-- **Why not now:** reading every message needs a filter before the LLM, per-team budgets, and agreement from teams that agents may read everything in their channels.
+- **Why not now:** reading every message needs a filter before the LLM, per-team budgets ([F27](#f27-per-team-fairness-and-budgets)), and agreement from teams that agents may read everything in their channels.
 - **Adopt when:** teams want agents to step in without being asked, beyond what scheduled scans catch.
 - **How it fits:** a trigger adapter that subscribes to Mattermost's WebSocket events in channels where the agent has been added.
   - Messages first pass rules, then a small classifier model, before the full agent runs.
@@ -211,8 +211,8 @@ Each entry covers:
 - **Adopt when:** a service team, such as IT Helpdesk or People Ops, wants one agent that serves everyone.
 - **How it fits:** the permission model already holds, because every run is limited to what the requester can reach ([M8](ASSUMPTIONS.md#identity-and-policy), [D4](ASSUMPTIONS.md#decided)). What changes:
   - **Config:** a company folder in the config repo next to the team folders ([S7](ASSUMPTIONS.md#simplifications), [AQ12](ARCHITECTURE.md#open-design-questions)). The owner team writes the spec, and the platform team reviews it, as for company policy ([M7](ASSUMPTIONS.md#composition)).
-  - **Access:** set by company policy ([M9](ASSUMPTIONS.md#identity-and-policy)), not by adding the bot to channels ([H3](ASSUMPTIONS.md#high-confidence)). People reach it by DM, by mention or through the front-door bot ([M34](ASSUMPTIONS.md#triggers)).
-  - **Each run records two teams:** the requester's and the owner's. Usage counts against the requester's team, and the owner team sees its agent's runs as metadata, for support. Who sees the content stays as in [M13](ASSUMPTIONS.md#identity-and-policy).
+  - **Access:** checked by company policy ([M9](ASSUMPTIONS.md#identity-and-policy)), not granted by adding the bot to a channel ([H3](ASSUMPTIONS.md#high-confidence)). Channel membership is then only how it hears mentions. People also reach it by DM or through the front-door bot ([M34](ASSUMPTIONS.md#triggers)).
+  - **Each run records two teams:** the requester's and the owner's. The owner team sees its agent's runs as metadata, for support. Who sees the content stays as in [M13](ASSUMPTIONS.md#identity-and-policy).
   - **Credentials and model keys** belong to the owner team ([D12](ASSUMPTIONS.md#decided)), and cost is charged back to the requester's team. Team budgets come with [F27](#f27-per-team-fairness-and-budgets), plus a cap the owner team sets on its agent overall.
   - **Event-triggered runs need their own actor.** With no person behind a webhook or schedule, [M8](ASSUMPTIONS.md#identity-and-policy) uses the owning team, which for a company-wide agent would be far too broad. Such runs either act within the owner team's own systems only, or start only from a person's action.
 

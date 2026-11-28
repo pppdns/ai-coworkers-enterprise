@@ -54,7 +54,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **D6. Platform capabilities:**
   - guardrails, evals and tracing
   - cost and latency tracking
-  - durable memory
+  - durable memory: the thread plus saved run state ([M14](#execution), [M20](#memory-and-knowledge))
   - MCP support, skills, RAG and tools
 - **D7. Resilience:** retries, runs that survive crashes by resuming from their last saved step, finished writes that aren't repeated, and explicit error handling ([M14](#execution), [M15](#execution)).
 - **D8. Policy-as-code permissions based on teams,** extensible and flexible.
@@ -93,7 +93,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **The brief:** the repo and base branch, the task, acceptance criteria, and the context the calling agent collected (the thread, linked tickets, PRs and wiki pages). That context was read as the requester, so it already respects their permissions ([M8](#identity-and-policy)).
   - **The result:** a branch and a draft PR in Gitea, a summary, cost and duration. A person reviews and merges; agents never merge.
   - **A long-running job:** starting a task returns a job ID and the run waits, the same way it waits for an approval ([M14](#execution)). It resumes when the backend calls back or a status check finds the job finished. A repeated call in the same run returns the logged job instead of starting a second one ([M15](#execution)), with the same accepted gap.
-  - **Permissions:** the requester must be able to push to the repo, checked as that user ([S4](#simplifications)). A task only opens a draft PR, which is easy to undo, so it starts without approval ([M10](#identity-and-policy)). It asks first when the intent is unclear, when the task's budget cap is above the team's limit, or when the backend is hosted outside Foo, which makes it *external*. The backend gets a short-lived token for that one repo that can push a branch and open a PR. It never gets the user's credentials or the gateway's admin token.
+  - **Permissions:** the requester must be able to push to the repo, checked as that user ([S4](#simplifications)). A task only opens a draft PR, which is easy to undo, so it starts without approval ([M10](#identity-and-policy)). It asks first when the intent is unclear, when the task's budget cap is above the limit set by policy ([M17](#execution), [M9](#identity-and-policy)), or when the backend is hosted outside Foo, which makes it *external*. The backend gets a short-lived token for that one repo that can push a branch and open a PR. It never gets the user's credentials or the gateway's admin token.
   - **Backends sit behind a `CodingAgentBackend` interface** ([M3](#composition)). The stub accepts the brief, waits briefly and returns a canned result, so approval, waiting, resuming and the reply in the thread can all be tested end to end. The briefs it receives are kept as eval cases ([M27](#observability-and-quality)).
   - **Consistent with [D14](#decided):** the stub runs no code, and real backends are treated as black boxes.
 - **D17. Every module and layer can be verified on its own, quickly.**
@@ -199,9 +199,10 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Sharing results:** after an approved call in a channel, the requester chooses whether to share the result there or keep it private.
 - **M11. Source systems enforce their own permissions where they can** ([S4](#simplifications)). Gitea and Redmine are called as the requesting user. Mattermost and BookStack get explicit checks: channel membership and content permissions. The platform never keeps its own copy of each system's permissions as the source of truth.
 - **M12. Credentials live in a secrets store.** The tool gateway adds them on the server side, so they never appear in prompts or logs. For this build the store is an encrypted Postgres table; a dedicated vault comes later ([F8](FUTURE_WORK.md#f8-secrets-vault-and-rotation)).
-- **M13. Every row records its team and its requester, and run data is read through one filtered module.** It builds on the audit log's single query module ([S3](#simplifications)).
-  - **People see a run's content only if they could see its source,** by the audience rule in [M23](#guardrails): the requester, and the members of the channel it ran in. Usage reports per team show only metadata, such as agent, cost and status. Platform admins see everything, and those views are audit-logged.
-  - **The boundary is the person, not the team** ([D4](#decided)). A teammate outside a private channel mustn't see a run from it, which a filter by team wouldn't stop.
+- **M13. Run data is read through one module that filters by the reader.** It builds on the audit log's single query module ([S3](#simplifications)).
+  - **Every row of run data records its team and its requester, if there is one:** events, jobs, run state and the audit log.
+  - **A run's content is visible to its requester and to platform admins.** Others see only what the run posted to them ([M23](#guardrails)). Runs with no requester, such as scheduled scans, are visible to platform admins only. Usage reports per team show only metadata, such as agent, cost and status. Admin views are audit-logged.
+  - **The boundary is the person, not the team** ([D4](#decided)). A run can read a private source its requester can reach, so a teammate or channel member mustn't see its tool results. A filter by team wouldn't stop that.
   - **A permission canary reads run data as the wrong person** ([M38](#verification)).
   - **Postgres row-level security is deferred** ([S16](#simplifications), [F26](FUTURE_WORK.md#f26-postgres-row-level-security)).
   - LLM keys and policies are set per team ([D12](#decided), [M9](#identity-and-policy)).
@@ -240,7 +241,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Routing grants nothing.** The front door only offers agents the requester may use, and the chosen agent's permissions are still the overlap in [M8](#identity-and-policy).
   - **Per-agent bots stay** ([H3](#high-confidence)). Teams can still mention their agents directly, and adding an agent's bot to a channel is still how a team opts in.
   - **It also answers "which agents can help here?"** from the registry.
-  - **The platform team owns it.** It serves everyone, but with only a handoff tool it needs none of the company-wide agent features in [F14](FUTURE_WORK.md#f14-company-wide-agents).
+  - **The platform team owns it.** It serves everyone, but its only tool is a handoff, so it needs no chargeback, two-team records or event actor from [F14](FUTURE_WORK.md#f14-company-wide-agents).
 - **M35. Reactions show the state of a request at a glance,** the way many comment-triggered bots do:
   - `:eyes:` as soon as the agent picks up the request, before any work starts
   - `:hourglass:` while it waits for an approval
@@ -269,7 +270,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **OpenTelemetry is the format** because Pydantic AI emits these spans itself ([M32](#delivery)) and any backend can receive them, so the UI can be swapped by configuration.
   - **Why Phoenix:** it shows each run as a tree of agent, model and tool steps, with messages, tool calls and token counts, and it has logins and API keys. Alternatives, test results, settings and the licence are in [decisions/tracing-ui.md](decisions/tracing-ui.md).
   - **Cost and latency** come from the audit log ([S3](#simplifications)) and are broken down by team, agent and user. Runs stop at their limits ([M17](#execution)), and a `/agent usage` command reports cost. Team budgets and their alerts are deferred ([F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets)).
-  - **Access to traces is restricted.** Traces keep prompts and outputs ([D13](#decided)), so a trace can contain restricted content, such as a Payroll answer. A trace is visible only to the run's team and to platform admins, and every trace view is audit-logged.
+  - **Access to traces is restricted.** Traces keep prompts and outputs ([D13](#decided)), so a trace can contain restricted content, such as a Payroll answer. A trace is visible by the same rule as the run's content ([M13](#identity-and-policy)), and every trace view is audit-logged.
 - **M26. The audit trail is the append-only audit log** ([S3](#simplifications)). It is never sampled, and its retention rules are set by audit requirements. A separate tamper-evident audit store is deferred ([F2](FUTURE_WORK.md#f2-tamper-evident-audit-store)).
 - **M27. Evals:**
   - Each agent has a test suite (fixed test cases, rule-based checks, an LLM grader).
@@ -421,7 +422,7 @@ Each simplification is decided. It lists what changes, the trade-off accepted, a
 - **S15. No catch-up for events missed while the platform is down.** A mention or webhook that arrives during an outage is dropped, and the person asks again in a new comment. Many comment-triggered bots elsewhere behave the same way. Runs that were already picked up resume ([M14](#execution)), and scheduled scans run at their next time.
   - *Trade-off:* a request made during an outage gets no answer. The reactions in [M35](#triggers) make this visible: no reaction means the agent never received the request.
   - *Later:* [F23](FUTURE_WORK.md#f23-catch-up-for-missed-events).
-- **S16. No Postgres row-level security.** Rows carry their team and requester, and run data is read through one module that filters by the reader ([M13](#identity-and-policy)).
+- **S16. No Postgres row-level security.** Run data is read through one module that filters by the reader ([M13](#identity-and-policy)).
   - *Trade-off:* a query that skips the module isn't stopped by the database. The permission canaries ([M38](#verification)) catch leaks in what people see.
   - *Later:* [F26](FUTURE_WORK.md#f26-postgres-row-level-security).
 - **S17. One queue with no per-team fairness or team budgets** ([M18](#execution)). Each run still has hard limits ([M17](#execution)).

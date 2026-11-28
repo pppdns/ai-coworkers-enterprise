@@ -147,7 +147,7 @@ stateDiagram-v2
 
 ## Data and storage
 
-**Not designed.** Postgres holds events, jobs, run state, the audit log, the config cache and secrets ([M30](ASSUMPTIONS.md#delivery)). Every row carries a team and a requester from the first table, and run data is read through one module that filters by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)). No row-level security ([S16](ASSUMPTIONS.md#simplifications)).
+**Not designed.** Postgres holds events, jobs, run state, the audit log, the config cache and secrets ([M30](ASSUMPTIONS.md#delivery)). Every row of run data carries its team and its requester, if there is one, from the first table, and is read through one module that filters by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)). No row-level security ([S16](ASSUMPTIONS.md#simplifications)).
 
 ## Platform-agent configuration
 
@@ -184,7 +184,7 @@ flowchart LR
 
 **Outline.** Audit, cost and latency are read from the audit log ([S3](ASSUMPTIONS.md#simplifications)); traces are for debugging and are access-controlled ([M25](ASSUMPTIONS.md#observability-and-quality), [M26](ASSUMPTIONS.md#observability-and-quality)).
 - **Decided:** traces go to Arize Phoenix as OpenTelemetry spans, redacted before export ([M25](ASSUMPTIONS.md#observability-and-quality); options, tests and settings in [decisions/tracing-ui.md](decisions/tracing-ui.md)).
-- **Not designed:** where Phoenix keeps its data, how per-team trace access maps onto Phoenix ([decision](decisions/tracing-ui.md#not-designed)), reports and alert thresholds.
+- **Not designed:** where Phoenix keeps its data, how trace access by reader ([M13](ASSUMPTIONS.md#identity-and-policy)) maps onto Phoenix ([decision](decisions/tracing-ui.md#not-designed)), reports and alert thresholds.
 
 ## Repo layout
 
