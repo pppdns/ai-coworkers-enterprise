@@ -14,7 +14,7 @@ Each entry covers:
 | Policy and identity | [F5](#f5-cedar-or-opa-policy-engine) · [F6](#f6-richer-approval-routing) · [F7](#f7-per-agent-accounts-in-gitea-and-redmine) · [F8](#f8-secrets-vault-and-rotation) · [F25](#f25-prompt-injection-detector) · [F26](#f26-postgres-row-level-security) · [F31](#f31-trace-access-by-reader) · [F34](#f34-per-team-keys) · [F38](#f38-team-membership-from-the-company-directory) · [F39](#f39-company-wide-deny-on-restricted-sources) |
 | Knowledge and memory | [F9](#f9-permission-aware-search-index) · [F10](#f10-semantic-long-term-memory) · [F11](#f11-personal-data-redaction-for-the-model) |
 | Triggers and interface | [F12](#f12-passive-channel-listening) · [F13](#f13-web-console) · [F14](#f14-company-wide-agents) · [F23](#f23-catch-up-for-missed-events) · [F28](#f28-more-entry-points) · [F29](#f29-delegation-and-a-front-door-bot) · [F33](#f33-usage-reports) |
-| Extensibility and models | [F15](#f15-code-execution) · [F16](#f16-team-supplied-mcp-servers) · [F17](#f17-self-hosted-models) · [F20](#f20-mattermost-agents-as-a-chat-front-end) · [F21](#f21-coding-agent-backends) · [F22](#f22-self-service-tool-grants) · [F30](#f30-model-routing-fallback-and-circuit-breakers) |
+| Extensibility and models | [F15](#f15-code-execution) · [F16](#f16-team-supplied-mcp-servers) · [F17](#f17-self-hosted-models) · [F20](#f20-mattermost-agents-as-a-chat-front-end) · [F21](#f21-coding-agent-backends) · [F22](#f22-self-service-tool-grants) · [F30](#f30-model-routing-fallback-and-circuit-breakers) · [F40](#f40-other-providers-and-model-benchmarks) |
 | Quality and rollout | [F18](#f18-online-evals) · [F19](#f19-staged-rollouts) · [F32](#f32-eval-checks-on-spec-prs) · [F37](#f37-recorded-model-tests) |
 
 ---
@@ -369,13 +369,13 @@ Each entry covers:
 ### F21. Coding-agent backends
 
 - **Replaces:** nothing; coding work is left to people ([D23](ASSUMPTIONS.md#decided)). The `coding-agent` MCP server and its stub backend are designed in [D16](ASSUMPTIONS.md#decided) but not built.
-- **Why not now:** no Core use case needs it, and the job, callback and resume add a second long wait next to approvals. A real coding agent runs code ([D14](ASSUMPTIONS.md#decided)), so it needs a sandbox ([F15](#f15-code-execution)). Hosted coding agents also can't reach this environment's Gitea, which is local and offline.
+- **Why not now:** no Core use case needs it, and the job and its callback need an event kind, a backend and their own tests. Hosted coding agents, the expected direction ([D23](ASSUMPTIONS.md#decided)), can't reach this environment's Gitea, which is local and offline. A self-hosted one runs code on our side ([D14](ASSUMPTIONS.md#decided)), so it needs a sandbox ([F15](#f15-code-execution)).
 - **Adopt when:** teams want to hand small bug fixes and chores to an agent from a thread, or from a ticket once [F28](#f28-more-entry-points) exists.
 - **How it fits:** first the D16 interface with its stub backend, so the brief, the wait and the reply can be tested end to end. Then each backend is an adapter behind the `CodingAgentBackend` interface, and the MCP tools, approvals and audit log don't change.
-  - **Self-hosted first:** Claude Code in headless mode, or the Claude Agent SDK (Claude Code as a library), in a throwaway container from F15's sandbox tiers. It clones from Gitea with the task's short-lived repo token, and its outbound network is allowlisted.
+  - **Hosted first, the expected direction** ([D23](ASSUMPTIONS.md#decided)), once the code host is reachable from outside: Claude Code's cloud agents, Anthropic's Managed Agents, which hosts the agent loop and a sandbox per session, or another vendor's cloud coding agent. The data policy allows them ([D22](ASSUMPTIONS.md#decided)).
+  - **Self-hosted, where the code host can't be reached from outside:** Claude Code in headless mode, or the Claude Agent SDK (Claude Code as a library), in a throwaway container from F15's sandbox tiers. It clones from Gitea with the task's short-lived repo token, and its outbound network is allowlisted.
   - **Also possible:** Pydantic AI Harness's `Coder` in a container sandbox, on the framework the platform already uses ([M32](ASSUMPTIONS.md#delivery)). It returns edited files, not a PR, so the adapter would open the PR.
-  - **Hosted options, the expected direction** ([D23](ASSUMPTIONS.md#decided)), once the code host is reachable from outside: Claude Code's cloud agents, Anthropic's Managed Agents, which hosts the agent loop and a sandbox per session, or another vendor's cloud coding agent. The data policy allows them ([D22](ASSUMPTIONS.md#decided)). These are adapters too.
-  - **Already in place for it:** the wait for a tool's late result, built and tested in MS1 ([M14](ASSUMPTIONS.md#execution)). The backend's answer arrives as one more event `kind` ([M19](ASSUMPTIONS.md#triggers)).
+  - **Already in place for it:** a run can wait for a tool's late result and resume with it, tested in MS1 ([M14](ASSUMPTIONS.md#execution)). **Still to design:** the event `kind` that delivers the backend's answer ([M19](ASSUMPTIONS.md#triggers)).
   - **Context:** the brief from D16, plus the repo's own instructions file for agents (such as `CLAUDE.md` or `AGENTS.md`).
   - **Cost and budget:** the backend uses the platform's model key (the team's, once [F34](#f34-per-team-keys) exists) through the model gateway where it can ([M28](ASSUMPTIONS.md#observability-and-quality)). It reports tokens and cost back, and they count against the run's budget ([M17](ASSUMPTIONS.md#execution)).
   - **Review loop:** the PR runs CI as usual. Review comments on the PR start a follow-up task through a Gitea trigger ([F28](#f28-more-entry-points)).
@@ -399,6 +399,13 @@ Each entry covers:
   - Routing between cheap and strong models, by step or by agent.
   - Fallback to another provider through Pydantic AI's model layer.
   - A circuit breaker per integration, so a failing system is paused rather than retried endlessly.
+
+### F40. Other providers and model benchmarks
+
+- **Replaces:** Anthropic models only, chosen by judgment ([M28](ASSUMPTIONS.md#observability-and-quality), [D22](ASSUMPTIONS.md#decided)).
+- **Why not now:** the first version should just work, with sensible defaults. A fair comparison also needs the eval suites that MS4 builds.
+- **Adopt when:** the system works end to end and is being tuned for quality, cost or speed.
+- **How it fits:** the model list gains entries for other providers, starting with OpenAI. Pydantic AI already supports them, and the same Vercel gateway reaches them ([D20](ASSUMPTIONS.md#decided)). The same eval suites ([M27](ASSUMPTIONS.md#observability-and-quality)) run once per model, with cost and latency from the audit log ([S3](ASSUMPTIONS.md#simplifications)), which gives one table of quality, cost and speed per model. Routing between models builds on that table ([F30](#f30-model-routing-fallback-and-circuit-breakers)).
 
 ---
 

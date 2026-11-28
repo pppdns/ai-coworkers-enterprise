@@ -79,7 +79,7 @@ flowchart LR
 - **Goal:** a person asks in a thread and gets a correct, permission-safe answer from a real model.
 - **Scope:** bot accounts, created by the bootstrap ([M41](ASSUMPTIONS.md#delivery)); WebSocket intake; mentions and DMs; the thread as memory ([M20](ASSUMPTIONS.md#memory-and-knowledge)); reactions and progress ([M35](ASSUMPTIONS.md#triggers)); approval buttons; the audience check and DM fallback ([H8](ASSUMPTIONS.md#high-confidence), [M23](ASSUMPTIONS.md#guardrails)); a real provider behind the model gateway, through Vercel AI Gateway with the per-machine switch to Anthropic ([D20](ASSUMPTIONS.md#decided)); the Mattermost test driver ([M37](ASSUMPTIONS.md#verification)).
 - **Done when:** end-to-end tests cover a question, an approval and a DM fallback; the permission canaries pass ([M38](ASSUMPTIONS.md#verification)); a live multi-turn run with tools through Vercel keeps thinking blocks and prompt caching ([D20](ASSUMPTIONS.md#decided)).
-- **Decide first:** [AQ9](ARCHITECTURE.md#open-design-questions) provider, [AQ10](ARCHITECTURE.md#open-design-questions) bot provisioning, [AQ11](ARCHITECTURE.md#open-design-questions) who posts to Mattermost.
+- **Decide first:** [AQ10](ARCHITECTURE.md#open-design-questions) bot provisioning, [AQ11](ARCHITECTURE.md#open-design-questions) who posts to Mattermost. The provider and models are answered, with a list of things to check live ([M28](ASSUMPTIONS.md#observability-and-quality)).
 
 ## MS4. Knowledge and the seed-data use cases
 

@@ -268,6 +268,6 @@ The first three are answered. The last two are decided at MS4.
 
 - **Agents in restricted channels.** *Answered:* they serve the channels' members; the company-wide deny is deferred ([D25](ASSUMPTIONS.md#decided)).
 - **Retention of chat copied into the platform.** *Answered:* nothing is deleted in this build ([D26](ASSUMPTIONS.md#decided)).
-- **Customer data and the model provider.** The draft policy bans customer data in *public* AI tools. Support threads ([UC9](#uc9-is-this-already-known), [UC10](#uc10-draft-a-customer-reply)) carry customer names. *Answered:* hosted LLM APIs are allowed ([D22](ASSUMPTIONS.md#decided)); a hosted API under a business data agreement counts as not public.
+- **Customer data and the model provider.** The draft policy bans customer data in *public* AI tools. Support threads ([UC9](#uc9-is-this-already-known), [UC10](#uc10-draft-a-customer-reply)) carry customer names. *Answered:* hosted LLM APIs are allowed ([D22](ASSUMPTIONS.md#decided)), so customer names in support threads can reach the model. Our reading, not part of the answer: a hosted API under a business data agreement isn't a *public* AI tool.
 - **Scenario data format, file location and marker per system.** Decided at MS4 ([D19](ASSUMPTIONS.md#decided)).
 - **Which Core cases to demo.** MS4 needs this decided. *Proposal:* UC1, UC2, UC4 and UC6 end to end, UC7 as a table eval, UC8 as the canary suite; UC3 and UC5 as stretch.

@@ -123,7 +123,7 @@ stateDiagram-v2
     [*] --> Queued: event accepted
     Queued --> Running: worker claims the job
     Running --> Running: step finished, state saved
-    Running --> Waiting: needs an approval
+    Running --> Waiting: needs an approval or a late tool result
     Waiting --> Queued: answer arrives
     Running --> Queued: worker crashed, job claimed again
     Running --> Done: reply posted
@@ -188,7 +188,7 @@ rules:
 |---|---|---|
 | `events` | `events` | One row per accepted event: the [envelope](#events) |
 | `jobs` | `jobs` | One row per piece of work, which is to start a run or to continue it after an answer: the run, the event, status, lease and attempts |
-| `runs` | `runs` | One row per run: agent, spec version, status (the states in [Execution model](#execution-model)), the saved messages, pending approvals, usage so far, and the error if it failed |
+| `runs` | `runs` | One row per run: agent, spec version, status (the states in [Execution model](#execution-model)), the saved messages, pending approvals and tool calls, usage so far, and the error if it failed |
 | `audit_log` | `audit` | One row per thing that happened: kind, step, tool, tool call ID, write key, trace ID, and a JSON body in a versioned schema |
 
 - **`audit_log` is append-only:** a trigger rejects updates and deletes ([S3](ASSUMPTIONS.md#simplifications)). Kinds in v1: run started, model call, policy decision, tool call with its result, approval asked, approval answered, run finished, run failed.
@@ -243,7 +243,8 @@ limits:                   # optional; can only lower the platform's defaults (M1
 
 **Outline.** All model calls go through the model gateway ([M28](ASSUMPTIONS.md#observability-and-quality)), a thin module over Pydantic AI's model layer.
 - **Decided:** upstream calls go through Vercel AI Gateway's Anthropic Messages endpoint; a per-machine switch calls Anthropic directly, for local evals and for anyone with only an Anthropic key ([D20](ASSUMPTIONS.md#decided)). Until a live multi-turn test shows Vercel passes thinking blocks and caching through, the switch is the fallback.
-- **Not designed:** provider and models ([AQ9](#open-design-questions)), the switch's variable names.
+- **Decided:** Anthropic models first, with Claude Opus 5.5 as the default and two cheaper entries in the model list ([M28](ASSUMPTIONS.md#observability-and-quality)). Other providers and benchmarks come later ([F40](FUTURE_WORK.md#f40-other-providers-and-model-benchmarks)).
+- **Not designed:** the switch's variable names.
 
 ## Interfaces
 
@@ -317,11 +318,10 @@ Decide each one by the milestone that needs it, record the answer in [ASSUMPTION
 
 | ID | Question | Needed by |
 |---|---|---|
-| AQ9 | Which models platform agents use. Hosted LLM APIs are allowed ([D22](ASSUMPTIONS.md#decided)), and the hosted gateway is answered: Vercel AI Gateway, with a per-machine switch to Anthropic ([D20](ASSUMPTIONS.md#decided)) | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
 | AQ10 | Which bot accounts and tokens the bootstrap creates for Mattermost intake. The one credential MS2 needs is decided ([M12](ASSUMPTIONS.md#identity-and-policy)), and tokens reach the secrets store through the bootstrap ([M41](ASSUMPTIONS.md#delivery)) | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
 | AQ11 | Chat adapter or Mattermost MCP server: which posts replies, reactions and approvals | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
 | AQ12 | Config repo layout. The defaults live in `config-repo/` ([M41](ASSUMPTIONS.md#delivery)) | [MS5](MILESTONES.md#ms5-configuration-as-code) |
 
-**Answered:** AQ1, the agent-loop framework: Pydantic AI ([M32](ASSUMPTIONS.md#delivery), [decision](decisions/agent-loop.md)). AQ2, the modules inside the core package: flat, one per component, in layers ([M43](ASSUMPTIONS.md#delivery)). AQ3, the tables and how state is saved: [Data and storage](#data-and-storage) and our own capability after every step ([M14](ASSUMPTIONS.md#execution)). AQ4, the event format: [Events](#events) ([M19](ASSUMPTIONS.md#triggers)). AQ5, the spec schema: [M2](ASSUMPTIONS.md#composition). AQ6, the policy rule format: [M9](ASSUMPTIONS.md#identity-and-policy). AQ7, the team lookup source: a frozen team file, generated from the Mattermost job titles ([H4](ASSUMPTIONS.md#high-confidence)). AQ8, the MCP transport: in-process ([M4](ASSUMPTIONS.md#composition)). AQ15, the tracing UI: Arize Phoenix ([M25](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/tracing-ui.md)). AQ16, the eval tool: pydantic-evals through pytest ([M27](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/eval-tool.md)).
+**Answered:** AQ1, the agent-loop framework: Pydantic AI ([M32](ASSUMPTIONS.md#delivery), [decision](decisions/agent-loop.md)). AQ2, the modules inside the core package: flat, one per component, in layers ([M43](ASSUMPTIONS.md#delivery)). AQ3, the tables and how state is saved: [Data and storage](#data-and-storage) and our own capability after every step ([M14](ASSUMPTIONS.md#execution)). AQ4, the event format: [Events](#events) ([M19](ASSUMPTIONS.md#triggers)). AQ5, the spec schema: [M2](ASSUMPTIONS.md#composition). AQ6, the policy rule format: [M9](ASSUMPTIONS.md#identity-and-policy). AQ7, the team lookup source: a frozen team file, generated from the Mattermost job titles ([H4](ASSUMPTIONS.md#high-confidence)). AQ8, the MCP transport: in-process ([M4](ASSUMPTIONS.md#composition)). AQ9, the provider and models: Anthropic, with a three-entry model list ([M28](ASSUMPTIONS.md#observability-and-quality)). AQ15, the tracing UI: Arize Phoenix ([M25](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/tracing-ui.md)). AQ16, the eval tool: pydantic-evals through pytest ([M27](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/eval-tool.md)).
 
 **Dropped with their features:** AQ13, how spec PRs run evals ([F32](FUTURE_WORK.md#f32-eval-checks-on-spec-prs)). AQ14, the front-door bot's name ([F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot)).

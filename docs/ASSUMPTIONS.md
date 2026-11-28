@@ -123,9 +123,9 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Still ruled out by design, not by permission:** Mattermost's Agents plugin ([D15](#decided)).
 - **D22. Foo's internal data may be sent to hosted LLM APIs** (answered 2026-11-28; was L2, for open question Q2). Model calls go to a hosted provider through [D20](#decided).
   - **Still assumed:** the reviewer supplies their own key, a Vercel key or an Anthropic key through the per-machine switch.
-  - **Still open:** which models platform agents use ([AQ9](ARCHITECTURE.md#open-design-questions), MS3).
+  - **Anthropic models first** (answered 2026-11-28). The first version should work well with sensible defaults ([M28](#observability-and-quality)). Trying OpenAI models and benchmarking models against each other comes later, when the system is tuned ([F40](FUTURE_WORK.md#f40-other-providers-and-model-benchmarks)).
   - Self-hosted models stay deferred ([F17](FUTURE_WORK.md#f17-self-hosted-models)).
-- **D23. Platform agents don't write or run code in this build** (answered 2026-11-28; was L3, for open question Q3). That includes small edits through PRs. Coding work is left to people.
+- **D23. Platform agents don't write or run code in this build** (answered 2026-11-28; was L3, for open question Q3). That includes docs and config edits through PRs. Coding work is left to people.
   - **Later, the platform still won't run code itself** ([D14](#decided)). Coding work goes to an external coding agent through MCP ([D16](#decided)), such as Claude Code's cloud agents, which gets the prompt and the context as text ([F21](FUTURE_WORK.md#f21-coding-agent-backends)).
   - **The build keeps that way open:**
     - Tools are only MCP servers ([M4](#composition)), so the handoff is one more server.
@@ -134,7 +134,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **D24. No time limit and no deadline** (answered 2026-11-28; was L5, for open question Q5). "A full working day" isn't a limit. The AI-assistance transcripts aren't part of the submission, which is a zip of the repo ([D18](#decided)). What gets built is still set by [M33](#delivery).
 - **D25. Platform agents serve the members of restricted channels, within [D4](#decided); there's no company-wide deny** (answered 2026-11-28; open question Q9). Foo's draft [Acceptable Use of AI Tools](http://localhost:6875/books/company-policies/page/acceptable-use-of-ai-tools-draft) policy would keep AI tools out of payroll, HR cases, security and exec. The answer was to build that deny only if it's easy, and it isn't ([F39](FUTURE_WORK.md#f39-company-wide-deny-on-restricted-sources)).
   - **What still protects restricted content:** every tool call runs with the requester's own permissions ([D4](#decided), [S4](#simplifications)), an answer never goes where the audience is wider than its source ([M23](#guardrails)), an agent only listens in channels it was added to ([H3](#high-confidence)), and the permission canaries test for leaks ([M38](#verification)).
-  - *Trade-off:* this departs from the draft policy, which isn't approved. Restricted content that a requester can read can reach the hosted model ([D22](#decided)).
+  - *Trade-off:* this departs from the draft policy, which isn't approved. Restricted content that a requester can read can reach the hosted model ([D22](#decided)). It also stays in that run's saved state, audit entries and trace ([D26](#decided)), which only the requester and platform admins can read ([M13](#identity-and-policy), [M25](#observability-and-quality)).
 - **D26. This build deletes no run data** (answered 2026-11-28; open question Q10). Foo's [Data Retention Policy](http://localhost:6875/books/company-policies/page/data-retention-policy) keeps chat for 2 years and applies to automated systems too. Run state, the audit log and traces all hold chat text and keep it. The answer was to build retention only if it's really simple; it's a demo, and it isn't ([F36](FUTURE_WORK.md#f36-retention-of-run-data)).
 
 ---
@@ -252,7 +252,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **M14. Runs survive crashes and long waits by saving their state in Postgres** ([S2](#simplifications), [S3](#simplifications)). The agent loop is Pydantic AI's ([M32](#delivery)).
   - **Saved state:** the run's conversation, meaning its messages, model responses, tool results and any pending approvals. It's saved after every settled step and at every pause.
   - **After a crash,** the job is claimed again and the run continues from its last saved state. Saved model responses and tool results are reused. The step that was in flight runs again, and a write that already finished isn't made a second time ([M15](#execution)).
-  - **One wait for approvals and for late tool results.** A tool can also end its call without a result and deliver it later, the way the coding handoff will ([D23](#decided)). The run waits and resumes the same way, and MS1 tests both.
+  - **One wait for approvals and for late tool results.** A tool can also end its call without a result and deliver it later, the way the coding handoff will ([D23](#decided)). The run waits and resumes the same way. MS1 tests both at the run level: a fake tool holds its result back, and the run resumes with it in a new process. The event that delivers a real backend's result isn't designed; it comes with [F21](FUTURE_WORK.md#f21-coding-agent-backends) as one more `kind` ([M19](#triggers)).
   - **A wait ends the run in memory.** For an approval, the run saves its state and stops. The answer starts it again from that state, days later or after a deploy, so no worker is held while it waits.
   - **Not exact replay.** A run isn't rebuilt step by step from a journal, so a repeated step can make the model decide differently. *Why accepted:* most runs are short, and long work is left to people. *Alternative:* a durable engine, added as a Pydantic AI capability on Postgres or Temporal ([F1](FUTURE_WORK.md#f1-temporal-for-durable-execution)).
   - **How state is saved** (decided 2026-11-28; answers [AQ3](ARCHITECTURE.md#open-design-questions); tables in [ARCHITECTURE.md](ARCHITECTURE.md#data-and-storage)). One of the platform's own capabilities ([M32](#delivery)) writes the run's messages to its `runs` row after every step of the loop, as the JSON Pydantic AI produces. It's our own code so that the row carries the team and the requester ([M13](#identity-and-policy)).
@@ -322,6 +322,18 @@ These are facts from the seed data. The assumptions below rely on them.
   - On a developer's machine, eval runs call Anthropic directly, paid from the Console API credits of the developer's Claude plan. CI and a reviewer's evals go through Vercel ([D20](#decided)).
   - Grading samples of live runs is deferred ([F18](FUTURE_WORK.md#f18-online-evals)).
 - **M28. All model calls go through one model gateway.** It handles the provider abstraction, the platform's LLM key ([S20](#simplifications)) and token accounting. It's a thin module over Pydantic AI's model layer ([M32](#delivery)), which supplies the provider abstraction, and it isn't a separate service. Routing between models and fallback are deferred ([F30](FUTURE_WORK.md#f30-model-routing-fallback-and-circuit-breakers)). Upstream, it reaches providers through Vercel AI Gateway, or Anthropic directly through a per-machine switch ([D20](#decided)).
+  - **The model list** (decided 2026-11-28; answers [AQ9](ARCHITECTURE.md#open-design-questions); [D22](#decided)). A spec picks an entry by name ([M2](#composition)):
+    - `default`: Claude Opus 5.5 (`claude-opus-5-5`)
+    - `balanced`: Claude Sonnet 5.5 (`claude-sonnet-5-5`), at about half the price
+    - `fast`: Claude Haiku 5.5 (`claude-haiku-5-5`), the cheapest
+  - *Why Opus as the default:* it's Anthropic's recommended default for agent work, and the first version should work well before it's made cheap. Choosing a cheaper default is a cost decision for the platform's owner.
+  - **To check at MS3,** in the live test with Pydantic AI's `AnthropicModel`. These models are stricter than earlier ones (Anthropic's `claude-api` skill, model table dated 2026-11-03):
+    - Thinking can't be turned off on Opus 5.5, and its effort defaults to `medium`.
+    - Sampling settings such as `temperature` are rejected on Opus 5.5, and must stay at their defaults on the other two.
+    - Forcing a tool with `tool_choice` is rejected on Opus 5.5 and Sonnet 5.5.
+    - Thinking blocks must go back unchanged on the next request, which is also the open Vercel check in [D20](#decided).
+    - A refusal arrives as a normal response with `stop_reason: "refusal"`, so the run has to report it.
+    - The model ID string each route expects, Vercel's and Anthropic's.
 
 ### Verification
 
@@ -530,7 +542,7 @@ These would change the scope or direction. Everything not listed here is covered
 
 What weighs most: architecture and trade-offs, a working end-to-end slice, or code quality and tests? Will you run it locally, watch a recorded demo, or go through it with me live?
 
-- **Why it matters:** the platform described above is far bigger than one day. The answer decides how the time splits between building and documenting.
+- **Why it matters:** the platform described above is far bigger than a thin slice. The answer decides how the effort splits between building and documenting.
 - **Default:** [L1](#low-confidence-each-tied-to-an-open-question), [M33](#delivery).
 
 ### Optional: ask only if the email has room
