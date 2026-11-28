@@ -10,7 +10,7 @@ Each entry covers:
 
 | Area | Items |
 |---|---|
-| Execution and infrastructure | [F1](#f1-temporal-for-durable-execution) · [F2](#f2-tamper-evident-audit-store) · [F3](#f3-splitting-into-services) · [F4](#f4-high-availability-and-multi-region) · [F24](#f24-exactly-once-writes) · [F27](#f27-per-team-fairness-and-budgets) · [F35](#f35-stopping-all-runs-of-an-agent) · [F36](#f36-retention-of-run-data) |
+| Execution and infrastructure | [F1](#f1-temporal-for-durable-execution) · [F2](#f2-tamper-evident-audit-store) · [F3](#f3-splitting-into-services) · [F4](#f4-high-availability-and-multi-region) · [F24](#f24-exactly-once-writes) · [F27](#f27-per-team-fairness-and-budgets) · [F35](#f35-stopping-runs-by-hand) · [F36](#f36-retention-of-run-data) |
 | Policy and identity | [F5](#f5-cedar-or-opa-policy-engine) · [F6](#f6-richer-approval-routing) · [F7](#f7-per-agent-accounts-in-gitea-and-redmine) · [F8](#f8-secrets-vault-and-rotation) · [F25](#f25-prompt-injection-detector) · [F26](#f26-postgres-row-level-security) · [F31](#f31-trace-access-by-reader) · [F34](#f34-per-team-keys) |
 | Knowledge and memory | [F9](#f9-permission-aware-search-index) · [F10](#f10-semantic-long-term-memory) · [F11](#f11-personal-data-redaction-for-the-model) |
 | Triggers and interface | [F12](#f12-passive-channel-listening) · [F13](#f13-web-console) · [F14](#f14-company-wide-agents) · [F23](#f23-catch-up-for-missed-events) · [F28](#f28-more-entry-points) · [F29](#f29-delegation-and-a-front-door-bot) · [F33](#f33-usage-reports) |
@@ -86,20 +86,20 @@ Each entry covers:
   - Each team gets a monthly budget, summed from the cost in the audit log ([S3](ASSUMPTIONS.md#simplifications)), with alerts before the cap and a hard stop at it.
   - Company-wide agents need chargeback too ([F14](#f14-company-wide-agents)).
 
-### F35. Stopping all runs of an agent
+### F35. Stopping runs by hand
 
-- **Replaces:** limits on every run, and stopping one run ([M17](ASSUMPTIONS.md#execution)). Removing an agent's spec stops it from starting new runs.
-- **Why not now:** stopping runs in bulk needs admin commands and a way to cancel runs on every worker, and the limits per run already stop runaway loops.
+- **Replaces:** hard limits on every run ([M17](ASSUMPTIONS.md#execution)). Removing an agent's spec stops it from starting new runs.
+- **Why not now:** it needs commands, a rule for who may stop whose runs, and a signal that reaches runs on any worker, while the limits per run already stop runaway loops.
 - **Adopt when:** an agent misbehaves across many runs at once, for example after a bad prompt change.
-- **How it fits:** a stop flag per agent and one for the platform, checked by the budget check before every model and tool call ([M32](ASSUMPTIONS.md#delivery)). Workers are told through `LISTEN/NOTIFY` ([S2](ASSUMPTIONS.md#simplifications)), and stopped runs end as failed, with a reply in the thread.
+- **How it fits:** a stop flag per run, per agent and for the platform, checked by the budget check before every model and tool call ([M32](ASSUMPTIONS.md#delivery)). Workers are told through `LISTEN/NOTIFY` ([S2](ASSUMPTIONS.md#simplifications)), and stopped runs end as failed, with a reply in the thread. The requester can stop their own run, and platform admins can stop any.
 
 ### F36. Retention of run data
 
 - **Replaces:** keeping run state, the audit log and traces indefinitely.
 - **Why not now:** nothing in a demo lives long enough to expire, and the rules depend on [Q10](ASSUMPTIONS.md#q10-retention-of-chat-data-copied-into-the-platform).
 - **Adopt when:** going to production.
-- **How it fits:** a scheduled job, through the same scheduler as the scans ([M19](ASSUMPTIONS.md#triggers)), applies Q10's default.
-  - Run state and traces are deleted after 2 years.
+- **How it fits:** a scheduled maintenance job, on the scheduler built in [MS6](MILESTONES.md#ms6-scheduled-work), applies Q10's default.
+  - Run state is deleted after 2 years. Traces use Phoenix's own retention policy.
   - Older audit entries keep their metadata and drop message and tool-result text.
 
 ---
@@ -152,12 +152,12 @@ Each entry covers:
 
 ### F34. Per-team keys
 
-- **Replaces:** one LLM key for the platform ([S20](ASSUMPTIONS.md#simplifications)), and tool credentials held by the tool gateway ([S4](ASSUMPTIONS.md#simplifications), [S12](ASSUMPTIONS.md#simplifications)).
+- **Replaces:** one LLM key for the platform ([S20](ASSUMPTIONS.md#simplifications)), and Gitea and Redmine credentials shared by all agents ([S12](ASSUMPTIONS.md#simplifications)) in the secrets store ([M12](ASSUMPTIONS.md#identity-and-policy)).
 - **Why not now:** the demo has one Vercel or Anthropic key ([D20](ASSUMPTIONS.md#decided)), so separate keys would add lookups and secrets with nothing to show.
 - **Adopt when:** teams pay for their own usage, need their own provider terms, or one team's key leaking mustn't affect others.
-- **How it fits:** the model gateway picks the key by the run's team, then by its agent ([M28](ASSUMPTIONS.md#observability-and-quality)), from the secrets store ([M12](ASSUMPTIONS.md#identity-and-policy)). Agents don't change.
+- **How it fits:** the model gateway uses the agent's key if it has one, otherwise its team's ([M28](ASSUMPTIONS.md#observability-and-quality)), from the secrets store ([M12](ASSUMPTIONS.md#identity-and-policy)). Agents don't change.
   - Keys per team, with an optional key per agent.
-  - Cost is charged to the key's team, which company-wide agents need ([F14](#f14-company-wide-agents)).
+  - The provider bills the key's team. For company-wide agents, cost is charged back to the requester's team from the audit log ([F14](#f14-company-wide-agents)).
   - Tool credentials per agent come with per-agent accounts ([F7](#f7-per-agent-accounts-in-gitea-and-redmine)).
 
 ### F25. Prompt-injection detector
@@ -288,7 +288,7 @@ Each entry covers:
 ### F33. Usage reports
 
 - **Replaces:** cost and latency recorded for every step in the audit log, with limits per run ([M25](ASSUMPTIONS.md#observability-and-quality), [M17](ASSUMPTIONS.md#execution)). Phoenix shows token counts per trace, for platform admins.
-- **Why not now:** reports need their own aggregation and a rule for who may see which team's usage, and nothing in the demo depends on them.
+- **Why not now:** reports need their own aggregation and access checks per team, and nothing in the demo depends on them.
 - **Adopt when:** teams or finance ask what their agents cost, or team budgets arrive ([F27](#f27-per-team-fairness-and-budgets)).
 - **How it fits:** read from the audit log through the module that filters run data by the reader ([S3](ASSUMPTIONS.md#simplifications), [M13](ASSUMPTIONS.md#identity-and-policy)).
   - Cost and latency broken down by team, agent and user.
@@ -362,7 +362,7 @@ Each entry covers:
   - **Also possible:** Pydantic AI Harness's `Coder` in a container sandbox, on the framework the platform already uses ([M32](ASSUMPTIONS.md#delivery)). It returns edited files, not a PR, so the adapter would open the PR.
   - **Hosted options** once the code host is reachable and the data policy allows it ([Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy)): Anthropic's Managed Agents, which hosts the agent loop and a sandbox per session, or another vendor's cloud coding agent. These are adapters too.
   - **Context:** the brief from D16, plus the repo's own instructions file for agents (such as `CLAUDE.md` or `AGENTS.md`).
-  - **Cost and budget:** the backend uses the team's model key through the model gateway where it can ([M28](ASSUMPTIONS.md#observability-and-quality)). It reports tokens and cost back, and they count against the run's budget ([M17](ASSUMPTIONS.md#execution)).
+  - **Cost and budget:** the backend uses the platform's model key (the team's, once [F34](#f34-per-team-keys) exists) through the model gateway where it can ([M28](ASSUMPTIONS.md#observability-and-quality)). It reports tokens and cost back, and they count against the run's budget ([M17](ASSUMPTIONS.md#execution)).
   - **Review loop:** the PR runs CI as usual. Review comments on the PR start a follow-up task through a Gitea trigger ([F28](#f28-more-entry-points)).
 
 ### F22. Self-service tool grants

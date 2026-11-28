@@ -61,7 +61,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **D9. Progress is visible to the user** while a run is in progress.
 - **D10. Agents can be started by events and by people.** In this build the events are schedules ([S18](#simplifications)).
 - **D11. Risky tools run in isolation.** This build runs no code ([D14](#decided)), so no sandbox is built yet.
-- **D12. API keys and credentials are kept separate** per team and per agent. **Deferred:** this build has one LLM key for the platform ([S20](#simplifications)), and the tool gateway holds the tool credentials ([S4](#simplifications), [S12](#simplifications)). [F34](FUTURE_WORK.md#f34-per-team-keys) adds keys per team and per agent.
+- **D12. API keys and credentials are kept separate** per team and per agent. **Deferred:** this build has one LLM key for the platform ([S20](#simplifications)), and all agents share the Gitea and Redmine credentials ([S12](#simplifications)), held in the secrets store ([M12](#identity-and-policy)). Each agent still has its own Mattermost bot ([H3](#high-confidence)). [F34](FUTURE_WORK.md#f34-per-team-keys) adds keys per team and per agent.
 - **D13. Highly sensitive values are masked in traces, logs and the audit log.**
   - **Masked:** credentials and secrets (API keys, tokens, passwords, private keys, connection strings, session cookies, auth headers), plus payment card numbers, bank account numbers and government IDs.
   - **Not masked:** emails, usernames, user IDs, prompts and model outputs. Debugging and evals need them.
@@ -223,7 +223,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **M16. Errors are sorted into retryable and non-retryable.**
   - Retryable errors retry with increasing, randomised delays.
   - Circuit breakers and provider fallback are deferred ([F30](FUTURE_WORK.md#f30-model-routing-fallback-and-circuit-breakers)).
-- **M17. Each run has hard limits** on steps, tokens, cost and time. A run can be stopped on its own. Stopping all runs of an agent, or every run, is deferred ([F35](FUTURE_WORK.md#f35-stopping-all-runs-of-an-agent)); removing an agent's spec stops it from starting new runs.
+- **M17. Each run has hard limits** on steps, tokens, cost and time. Stopping runs by hand, one at a time, per agent or all at once, is deferred ([F35](FUTURE_WORK.md#f35-stopping-runs-by-hand)). Removing an agent's spec stops it from starting new runs; what happens to its queued and waiting runs isn't designed.
 - **M18. Work goes through one queue, oldest job first, with a cap on runs in parallel.** The queue is a Postgres jobs table ([S2](#simplifications)). Per-team fairness, rate limits and team budgets are deferred ([S17](#simplifications), [F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets)).
 
 ### Triggers
@@ -512,7 +512,7 @@ Foo's draft [Acceptable Use of AI Tools](http://localhost:6875/books/company-pol
 Foo's [Data Retention Policy](http://localhost:6875/books/company-policies/page/data-retention-policy) keeps chat for 2 years and says automated systems follow the same retention as the data they process. Run state ([M14](#execution)), the audit log with its tool arguments and results ([S3](#simplifications)) and traces all hold chat text, while the audit log's retention is set by audit requirements ([M26](#observability-and-quality)). How long may the platform keep that text, and does audit need longer?
 
 - **Why it matters:** the answer sets the retention rules for each of these stores, and whether audit needs a separate store sooner ([F2](FUTURE_WORK.md#f2-tamper-evident-audit-store)).
-- **Default:** run state and traces are deleted after 2 years. Audit log entries older than 2 years keep their metadata (who, on whose behalf, which tool, the policy decision and approval) and drop message and tool-result text. It isn't built yet: this build deletes nothing ([F36](FUTURE_WORK.md#f36-retention-of-run-data)).
+- **Default:** run state and traces are deleted after 2 years. Audit log entries older than 2 years keep their metadata (who, on whose behalf, which tool, the policy decision and approval) and drop message and tool-result text. This default isn't built: this build deletes nothing ([F36](FUTURE_WORK.md#f36-retention-of-run-data)).
 
 ### Optional: ask only if the email has room
 

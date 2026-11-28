@@ -24,7 +24,7 @@
 
 | Area | From Pydantic AI | Ours |
 |---|---|---|
-| Loop, retries, timeouts, limits, cancelling | Core | Stopping one run |
+| Loop, retries, timeouts, limits, cancelling | Core | Stopping runs by hand, deferred ([F35](../FUTURE_WORK.md#f35-stopping-runs-by-hand)) |
 | Model access ([M28](../ASSUMPTIONS.md#observability-and-quality)) | Core: providers, fallback, thinking | The platform's key, accounting |
 | Tools ([M4](../ASSUMPTIONS.md#composition)) | Core: MCP client with per-run headers | The MCP servers; the check that a finished write isn't repeated ([M15](../ASSUMPTIONS.md#execution)) |
 | Approvals ([M10](../ASSUMPTIONS.md#identity-and-policy)) | Core: the run ends with the pending calls and resumes from the stored conversation | The Mattermost card; who may approve |

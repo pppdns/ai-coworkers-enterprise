@@ -70,7 +70,7 @@ flowchart TB
 | Management | Loads versioned specs, policies and skills from the config repo | Outline | [M2](ASSUMPTIONS.md#composition), [S7](ASSUMPTIONS.md#simplifications) |
 | Policy | Default-deny layered rules, risk classes, approval decisions | Outline | [M9](ASSUMPTIONS.md#identity-and-policy), [M10](ASSUMPTIONS.md#identity-and-policy) |
 | Tool gateway | Policy check, credentials, acting as the user, no repeated writes | Outline | [M4](ASSUMPTIONS.md#composition), [M15](ASSUMPTIONS.md#execution), [S4](ASSUMPTIONS.md#simplifications) |
-| Model gateway | Provider access through Pydantic AI, keys, token accounting | Outline | [M28](ASSUMPTIONS.md#observability-and-quality) |
+| Model gateway | Provider access through Pydantic AI, the platform's key ([S20](ASSUMPTIONS.md#simplifications)), token accounting | Outline | [M28](ASSUMPTIONS.md#observability-and-quality) |
 | Telemetry | OpenTelemetry spans and JSON logs, redacted before export | Decided | [D13](ASSUMPTIONS.md#decided), [M25](ASSUMPTIONS.md#observability-and-quality) |
 
 ## Request lifecycle
@@ -180,7 +180,7 @@ flowchart LR
 
 **Outline.** Audit, cost and latency are read from the audit log ([S3](ASSUMPTIONS.md#simplifications)); traces are for debugging, and only platform admins can open them ([M25](ASSUMPTIONS.md#observability-and-quality), [M26](ASSUMPTIONS.md#observability-and-quality)).
 - **Decided:** traces go to Arize Phoenix as OpenTelemetry spans, redacted before export ([M25](ASSUMPTIONS.md#observability-and-quality); options, tests and settings in [decisions/tracing-ui.md](decisions/tracing-ui.md)).
-- **Not designed:** where Phoenix keeps its data ([decision](decisions/tracing-ui.md#not-designed)), reports and alert thresholds.
+- **Not designed:** where Phoenix keeps its data ([decision](decisions/tracing-ui.md#not-designed)). Usage reports and budget alerts are cut ([F33](FUTURE_WORK.md#f33-usage-reports), [F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets)).
 
 ## Repo layout
 
@@ -210,7 +210,7 @@ packages/platform/
     runs/           workers: saved state, resume, waits (M14)
     agents/         compiles a spec into a Pydantic AI agent with the platform checks (M32)
     tool_gateway/   MCP client, credentials, acting as the requester, repeat check (M4, S4, M15)
-    model_gateway/  provider access, routing, token accounting (M28)
+    model_gateway/  provider access, token accounting (M28)
     chat/           chat interface and Mattermost adapter: intake, posts, approvals (MS3)
     rundata/        run data as people read it, filtered by the reader (M13)
     policy/         policy engine, risk classes, approval decisions (M9, M10)
