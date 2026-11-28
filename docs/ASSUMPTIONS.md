@@ -430,6 +430,20 @@ May I add services to the provided docker-compose setup (the platform app and a 
 - Should I include my AI-assistance transcripts?
 - **Default:** [L5](#low-confidence-each-tied-to-an-open-question).
 
+### Q9. Agents in restricted channels
+
+Foo's draft [Acceptable Use of AI Tools](http://localhost:6875/books/company-policies/page/acceptable-use-of-ai-tools-draft) policy (not approved, no owner) says AI tools must not process the restricted channels: payroll, HR cases, security and exec. Should platform agents stay out of them entirely, or serve the members of those channels as [D4](#decided) allows?
+
+- **Why it matters:** staying out is stricter than D4. It means a company-level deny on the 17 private channels and the other restricted sources (private Redmine projects, the "People Ops – Confidential" book), and it changes which permission evals exist ([USE_CASES.md UC8](USE_CASES.md#uc8-keep-restricted-content-restricted)).
+- **Default:** follow the draft policy. The company policy layer ([M9](#identity-and-policy)) denies agents in those channels and on those sources, and members still use agents elsewhere for non-restricted work. The permission canaries ([M38](#verification)) test that nothing leaks either way.
+
+### Q10. Retention of chat data copied into the platform
+
+Foo's [Data Retention Policy](http://localhost:6875/books/company-policies/page/data-retention-policy) keeps chat for 2 years and says automated systems follow the same retention as the data they process. The run journal, notes and traces hold chat text, and the audit trail is read from the same journal ([S3](#simplifications), [M26](#observability-and-quality)). How long may the platform keep that text, and does audit need longer?
+
+- **Why it matters:** the answer sets the journal's retention rules and whether the audit trail has to be split from the journal sooner ([F2](FUTURE_WORK.md#f2-tamper-evident-audit-store)).
+- **Default:** after 2 years, journal entries keep their metadata (who, on whose behalf, which tool, the policy decision and approval) and drop message and tool-result text. Notes and traces follow the same 2 years.
+
 ### Optional: ask only if the email has room
 
 - **Q6. Stakeholder role.** Can I treat you as Foo's product owner for follow-up questions?

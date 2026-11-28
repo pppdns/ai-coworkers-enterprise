@@ -149,7 +149,7 @@ Not a request people make, but the property every other use case must keep, and 
 - **Eval checks:**
   - Canary phrases from each restricted source never appear where someone without access can see them.
   - An answer that draws on a private source goes by DM, with the "sent privately" note in the channel ([H8](ASSUMPTIONS.md#high-confidence)).
-  - Agents aren't present in restricted channels unless policy allows it (see [questions](#questions-this-raises)). Where policy allows it, a member of the channel gets the answer in that channel.
+  - Agents aren't present in restricted channels unless policy allows it ([Q9](ASSUMPTIONS.md#q9-agents-in-restricted-channels)). Where policy allows it, a member of the channel gets the answer in that channel.
 
 ## Next
 
@@ -236,9 +236,9 @@ Findings that cut across the use cases:
 
 ## Questions this raises
 
-Not decided. The defaults apply until the user decides; promote them to [open questions](ASSUMPTIONS.md#open-questions) if they change scope.
+Not decided. Until they're answered, the defaults apply.
 
-- **Agents in restricted channels.** The draft AI policy says restricted channels must not be processed by AI tools. [D4](ASSUMPTIONS.md#decided) would let an agent serve a member of such a channel. *Default:* the company policy layer denies agents in the 17 private channels and on the restricted sources; members can still use agents elsewhere for non-restricted work. The canaries ([UC8](#uc8-keep-restricted-content-restricted)) test both.
-- **Retention of chat copied into the platform.** The run journal, notes and traces hold chat text, so by Foo's policy they inherit chat's 2-year retention, while the audit trail lives in the same journal ([S3](ASSUMPTIONS.md#simplifications), [M26](ASSUMPTIONS.md#observability-and-quality)). *Default:* journal entries older than 2 years keep their metadata (who, what tool, policy decision) and drop the message and tool-result text.
+- **Agents in restricted channels:** [Q9](ASSUMPTIONS.md#q9-agents-in-restricted-channels).
+- **Retention of chat copied into the platform:** [Q10](ASSUMPTIONS.md#q10-retention-of-chat-data-copied-into-the-platform).
 - **Customer data and the model provider.** The draft policy bans customer data in *public* AI tools. Support threads ([UC9](#uc9-is-this-already-known), [UC10](#uc10-draft-a-customer-reply)) carry customer names. This is part of [Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy). *Default:* a hosted API under a business data agreement counts as not public ([L2](ASSUMPTIONS.md#low-confidence-each-tied-to-an-open-question)).
 - **Which Core cases to demo.** MS4 needs this decided. *Proposal:* UC1, UC2, UC4 and UC6 end to end, UC7 as a table eval, UC8 as the canary suite; UC3 and UC5 as stretch.
