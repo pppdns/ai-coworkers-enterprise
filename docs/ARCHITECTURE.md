@@ -54,7 +54,7 @@ flowchart TB
     EX --> MG
     EX --> TG
     TG -->|"allow, deny or needs approval"| PO
-    TG --> MCP["MCP servers: Gitea, Redmine, BookStack, Mattermost"]
+    TG --> MCP["MCP servers, inside the worker: Gitea, Redmine, BookStack, Mattermost"]
     MG --> LLM["LLM provider or scripted fake"]
     EX --> DB[("Postgres: events, jobs, run state, audit log, secrets")]
     EV --> DB
@@ -139,7 +139,7 @@ stateDiagram-v2
 ## Identity, permissions and policy
 
 **Outline.** [D4](ASSUMPTIONS.md#decided), [M8](ASSUMPTIONS.md#identity-and-policy)–[M13](ASSUMPTIONS.md#identity-and-policy), [S4](ASSUMPTIONS.md#simplifications).
-- Every run carries a principal: requester, agent and team. Scheduled runs use the agent's owning team.
+- Every run carries a principal: requester, agent and team. The team is the agent's owning team. A scheduled run has no requester, so that team stands in for the person.
 - Effective permissions are the overlap of agent grants, the requester's access and team policy.
 - **Decided:** a person's team comes from the job-title field of their Mattermost profile ([H4](ASSUMPTIONS.md#high-confidence)). A run's team is the agent's owning team; the requester's team only decides whether rules treat them as a member.
 - **Decided:** the rule format ([M9](ASSUMPTIONS.md#identity-and-policy)). Inside a layer the first matching rule decides, and no match means deny. Across the company, team and agent layers the strictest answer wins. The agent's layer is the `tools` list of its spec.
@@ -160,12 +160,12 @@ rules:
   - {tools: ["redmine.search_issues", "redmine.get_issue"], effect: allow}   # anyone else: reads only
 ```
 
-- With these two files, a team member's `redmine.close_issue` call (`hard_write`) gets *ask*: the team says allow, the company says ask, and the strictest wins. The same call from someone outside the team gets *deny*, because no team rule matches.
+- With these two files and an agent whose `tools` list names `redmine.close_issue` (`hard_write`): a team member's call gets *ask*, because the agent and the team say allow, the company says ask, and the strictest wins. The same call from someone outside the team gets *deny*, because no team rule matches. A tool that isn't in the agent's `tools` list is denied whatever the other layers say.
 - **Not designed:** matching on a tool's arguments, for the company-wide deny on restricted sources ([Q9](ASSUMPTIONS.md#q9-agents-in-restricted-channels), MS4).
 
 ## Events
 
-**Decided for v1** ([M19](ASSUMPTIONS.md#triggers)). Every trigger writes the same envelope:
+**Decided.** Version 1 of the event format ([M19](ASSUMPTIONS.md#triggers)). Every trigger writes the same envelope:
 
 | Field | Holds |
 |---|---|
@@ -173,16 +173,16 @@ rules:
 | `id` | Given at intake |
 | `source` | `mattermost` or `schedule` |
 | `kind` | `message` starts a run. `approval` continues a waiting one. MS6 adds `schedule` |
-| `dedup_key` | Unique per source event, such as `mattermost:post:<post id>`. A second event with the same key is dropped |
+| `dedup_key` | Unique per source event: `mattermost:post:<post id>` for a message, `approval:<run>:<tool call>` for an answer. A second event with the same key is dropped |
 | `occurred_at` | When it happened at the source |
-| `agent`, `team` | The agent addressed, and its owning team |
+| `agent`, `team` | The agent addressed (its spec's file name) and its owning team |
 | `requester` | The person's login, the same in all four systems; empty for schedules |
 | `reply_to` | Where the answer goes: channel, thread and post. Only the chat adapter reads it |
 | `payload` | By kind. `message`: the text. `approval`: the run, the tool call and the answer |
 
 ## Data and storage
 
-**Decided for v1.** The platform has its own database and role in the existing Postgres container ([M30](ASSUMPTIONS.md#delivery)). Every row of run data carries its team and its requester, if there is one, and is read through one module that filters by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)). No row-level security ([S16](ASSUMPTIONS.md#simplifications)).
+**Outline.** The tables below are decided for MS1. The platform has its own database and role in the existing Postgres container ([M30](ASSUMPTIONS.md#delivery)). Every row of run data carries its team and its requester, if there is one, and is read through one module that filters by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)). No row-level security ([S16](ASSUMPTIONS.md#simplifications)).
 
 | Table | Written by | Holds |
 |---|---|---|
@@ -192,10 +192,11 @@ rules:
 | `audit_log` | `audit` | One row per thing that happened: kind, step, tool, tool call ID, write key, and a JSON body in a versioned schema |
 
 - **`audit_log` is append-only:** a trigger rejects updates and deletes ([S3](ASSUMPTIONS.md#simplifications)). Kinds in v1: run started, model call, policy decision, tool call with its result, approval asked, approval answered, run finished, run failed.
-- **The repeat check is a unique index** on the run and the write key in `audit_log` ([M15](ASSUMPTIONS.md#execution)).
+- **The repeat check is a unique index** on the run and the write key in `audit_log` ([M15](ASSUMPTIONS.md#execution)). Only the tool-call entry of a write that succeeded carries a key, so a failed write can be tried again.
 - **Workers claim jobs** with `FOR UPDATE SKIP LOCKED` ([S2](ASSUMPTIONS.md#simplifications)).
 - **Migrations are numbered SQL files** ([M43](ASSUMPTIONS.md#delivery)). Column types and indexes are settled in the MS1 migration.
-- **Not designed:** the secrets table (MS2, [M12](ASSUMPTIONS.md#identity-and-policy)) and the config cache (MS5).
+- **Decided:** the secrets store's key is made by the stack and kept in a named volume ([M12](ASSUMPTIONS.md#identity-and-policy)).
+- **Not designed:** the secrets table's columns (MS2) and the config cache (MS5).
 
 ## Platform-agent configuration
 
@@ -210,12 +211,11 @@ flowchart LR
     G -->|"merge webhook, reload"| L
 ```
 
-- **Decided:** spec schema v1 ([M2](ASSUMPTIONS.md#composition)). The folder gives the team; unknown fields are rejected.
+- **Decided:** spec schema v1 ([M2](ASSUMPTIONS.md#composition)). The folder gives the team and the file name gives the agent's name; unknown fields are rejected.
 
 ```yaml
 # config-repo/teams/eng-api-gateway/agents/triage.yaml
 version: 1
-name: triage
 description: Files and follows up tickets for the API Gateway team.
 model: default            # an entry in the platform's model list, not a provider
 instructions: |
@@ -317,7 +317,7 @@ Decide each one by the milestone that needs it, record the answer in [ASSUMPTION
 | ID | Question | Needed by |
 |---|---|---|
 | AQ9 | LLM provider and models ([Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy)). The hosted gateway is answered: Vercel AI Gateway, with a per-machine switch to Anthropic ([D20](ASSUMPTIONS.md#decided)) | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
-| AQ10 | Which bot accounts and tokens the bootstrap creates, and how tokens reach the secrets store ([M41](ASSUMPTIONS.md#delivery)) | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
+| AQ10 | Which bot accounts and tokens the bootstrap creates for Mattermost intake. The two credentials MS2 needs are decided ([M12](ASSUMPTIONS.md#identity-and-policy)), and tokens reach the secrets store through the bootstrap ([M41](ASSUMPTIONS.md#delivery)) | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
 | AQ11 | Chat adapter or Mattermost MCP server: which posts replies, reactions and approvals | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
 | AQ12 | Config repo layout. The defaults live in `config-repo/` ([M41](ASSUMPTIONS.md#delivery)) | [MS5](MILESTONES.md#ms5-configuration-as-code) |
 

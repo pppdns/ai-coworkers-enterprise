@@ -70,9 +70,9 @@ flowchart LR
 ## MS2. Policy, identity and the tool gateway
 
 - **Goal:** every tool call is checked, runs as the requester, and can't be duplicated.
-- **Scope:** principals and team lookup ([H4](ASSUMPTIONS.md#high-confidence)); layered default-deny policy ([M9](ASSUMPTIONS.md#identity-and-policy)); risk classes and approval decisions, using the pause and resume from MS1 ([M10](ASSUMPTIONS.md#identity-and-policy)); secrets store ([M12](ASSUMPTIONS.md#identity-and-policy)); acting as the user ([S4](ASSUMPTIONS.md#simplifications)); no repeated writes within a run ([M15](ASSUMPTIONS.md#execution)); the audit view, through the module that filters run data by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)); the first real MCP server, for Redmine, running in-process ([M4](ASSUMPTIONS.md#composition)).
+- **Scope:** principals and team lookup ([H4](ASSUMPTIONS.md#high-confidence)); layered default-deny policy ([M9](ASSUMPTIONS.md#identity-and-policy)); risk classes and approval decisions, using the pause and resume from MS1 ([M10](ASSUMPTIONS.md#identity-and-policy)); secrets store ([M12](ASSUMPTIONS.md#identity-and-policy)); acting as the user ([S4](ASSUMPTIONS.md#simplifications)); no repeated writes within a run ([M15](ASSUMPTIONS.md#execution)); the audit view, through the module that filters run data by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)); the first real MCP server, for Redmine, running in-process ([M4](ASSUMPTIONS.md#composition)); the bootstrap's first part, which creates the two credentials MS2 needs ([M12](ASSUMPTIONS.md#identity-and-policy)).
 - **Done when:** policy table tests pass; contract tests pass for the first MCP server; a write repeated in the same run never creates a second object.
-- **Decide first:** nothing open. Answered on 2026-11-28: the policy rule format ([M9](ASSUMPTIONS.md#identity-and-policy)), the team lookup source ([H4](ASSUMPTIONS.md#high-confidence)), the MCP transport and the first MCP server ([M4](ASSUMPTIONS.md#composition)).
+- **Decide first:** nothing open. Answered on 2026-11-28: the policy rule format ([M9](ASSUMPTIONS.md#identity-and-policy)), the team lookup source ([H4](ASSUMPTIONS.md#high-confidence)), the MCP transport and the first MCP server ([M4](ASSUMPTIONS.md#composition)), and where the secrets store's key and MS2's credentials come from ([M12](ASSUMPTIONS.md#identity-and-policy)).
 
 ## MS3. Mattermost and the first real conversation
 
@@ -84,7 +84,7 @@ flowchart LR
 ## MS4. Knowledge and the seed-data use cases
 
 - **Goal:** agents do useful work across all four systems.
-- **Scope:** MCP servers for the remaining systems; retrieval through search APIs with citations ([M21](ASSUMPTIONS.md#memory-and-knowledge)); easy-to-undo write tools; the untrusted-content rule ([M22](ASSUMPTIONS.md#guardrails)); the Core seed-data use cases ([H7](ASSUMPTIONS.md#high-confidence), [USE_CASES.md](USE_CASES.md#core)); the scenario seed, as a bootstrap part ([D19](ASSUMPTIONS.md#decided), [what it needs](USE_CASES.md#scenario-seed)); agent evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality)).
+- **Scope:** MCP servers for the remaining systems; retrieval through search APIs with citations ([M21](ASSUMPTIONS.md#memory-and-knowledge)); easy-to-undo write tools for the remaining systems; the untrusted-content rule ([M22](ASSUMPTIONS.md#guardrails)); the Core seed-data use cases ([H7](ASSUMPTIONS.md#high-confidence), [USE_CASES.md](USE_CASES.md#core)); the scenario seed, as a bootstrap part ([D19](ASSUMPTIONS.md#decided), [what it needs](USE_CASES.md#scenario-seed)); agent evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality)).
 - **Done when:** each Core use case has at least one seeded scenario with its expected result, and its eval passes its threshold.
 - **Decide first:** the scenario data format, location and marker per system; eval thresholds; which use cases to demo (proposal in [USE_CASES.md](USE_CASES.md#questions-this-raises)). The eval tool is decided ([M27](ASSUMPTIONS.md#observability-and-quality)).
 
