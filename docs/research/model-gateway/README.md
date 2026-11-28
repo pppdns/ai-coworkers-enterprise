@@ -62,8 +62,8 @@ A plan, to build when the model gateway is built ([MS3](../../MILESTONES.md#ms3-
 - **Never set `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_BASE_URL` machine-wide:**
   - Claude Code, the Agent SDK and the Anthropic SDK all read them.
   - With `ANTHROPIC_API_KEY` set, Claude Code uses it instead of the subscription login: once you approve it in interactive mode, and always with `claude -p`. Coding sessions would then use up the eval credits.
-- **Set them in the shell profile, not a `.env` file:**
-  - A `.env` would be needed in every worktree, because each worktree is its own checkout.
+- **Set them in the shell profile or the root `.env`:**
+  - The root `.env` is gitignored and copied into each new worktree ([.worktreeinclude](../../../.worktreeinclude)), but the key sits there in plain text.
   - The profile can read the key from the macOS Keychain, so it never sits in a plain file: `security find-generic-password -s <name> -w`.
 - **Checked live on 2026-11-28:** a Console personal key (`sk-ant-usr-…`), loaded from the Keychain this way, was accepted by `GET /v1/models` with only the `x-api-key` header. Some users report these keys needing an `anthropic-workspace-id` header as well; this one didn't. So the gateway shouldn't require the `sk-ant-api` prefix. Whether its calls draw on the credits is [not verified](#not-verified).
 - **Docker Compose passes only the variables it lists to containers.** The platform's Compose file has to forward the switch and the key, with Vercel as the default when they're unset.
