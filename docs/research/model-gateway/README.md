@@ -3,7 +3,7 @@
 - **Questions:**
   1. Which hosted gateway, if any, should sit between the model gateway ([M28](../../ASSUMPTIONS.md#observability-and-quality)) and the LLM providers?
   2. Can a developer's Claude subscription pay for local evals during early iteration?
-- **Date:** 2026-11-28. Desk research from vendor docs only; nothing was run live. Policies and prices are as the docs stated on that date.
+- **Date:** 2026-11-28. Desk research from vendor docs, plus one live check of a Console key ([below](#switching-per-machine)). Policies and prices are as the docs stated on that date.
 - **Backs:** [D20](../../ASSUMPTIONS.md#decided), which is the decision; this note is background. Also how local eval runs are paid ([M27](../../ASSUMPTIONS.md#observability-and-quality)).
 
 ## Outcome
@@ -65,6 +65,7 @@ A plan, to build when the model gateway is built ([MS3](../../MILESTONES.md#ms3-
 - **Set them in the shell profile, not a `.env` file:**
   - A `.env` would be needed in every worktree, because each worktree is its own checkout.
   - The profile can read the key from the macOS Keychain, so it never sits in a plain file: `security find-generic-password -s <name> -w`.
+- **Checked live on 2026-11-28:** a Console personal key (`sk-ant-usr-…`), loaded from the Keychain this way, was accepted by `GET /v1/models` without a workspace ID. So don't check keys for the `sk-ant-api` prefix only. Whether its calls draw on the plan's API credits wasn't checked, because listing models costs nothing.
 - **Docker Compose passes only the variables it lists to containers.** The platform's Compose file has to forward the switch and the key, with Vercel as the default when they're unset.
 
 ## Not verified
