@@ -172,7 +172,7 @@ flowchart LR
 ## Model access
 
 **Outline.** All model calls go through the model gateway ([M28](ASSUMPTIONS.md#observability-and-quality)), a thin module over Pydantic AI's model layer.
-- **Decided:** upstream calls go through Vercel AI Gateway's Anthropic Messages endpoint; a per-machine switch calls Anthropic directly, for local evals paid from Console API credits ([research](research/model-gateway/README.md)).
+- **Decided:** upstream calls go through Vercel AI Gateway's Anthropic Messages endpoint; a per-machine switch calls Anthropic directly, for local evals and for anyone with only an Anthropic key ([D20](ASSUMPTIONS.md#decided)). Until a live multi-turn test shows Vercel passes thinking blocks and caching through, the switch is the fallback.
 - **Not designed:** provider and models ([AQ9](#open-design-questions)), routing rules, the switch's variable names.
 
 ## Interfaces
@@ -241,7 +241,7 @@ Decide each one by the milestone that needs it, then record the answer here and 
 | AQ6 | Policy rule format and layering details | [MS2](MILESTONES.md#ms2-policy-identity-and-the-tool-gateway) |
 | AQ7 | Team lookup: which sources, in which order ([H4](ASSUMPTIONS.md#high-confidence)) | [MS2](MILESTONES.md#ms2-policy-identity-and-the-tool-gateway) |
 | AQ8 | MCP transport: in-process, subprocess or HTTP. Sending the requester's identity per run was only checked over HTTP headers; a subprocess has no headers, so identity would travel in call metadata | [MS2](MILESTONES.md#ms2-policy-identity-and-the-tool-gateway) |
-| AQ9 | LLM provider and models ([Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy)). The hosted gateway is answered: Vercel AI Gateway, with a per-machine switch to Anthropic ([M28](ASSUMPTIONS.md#observability-and-quality), [research](research/model-gateway/README.md)) | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
+| AQ9 | LLM provider and models ([Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy)). The hosted gateway is answered: Vercel AI Gateway, with a per-machine switch to Anthropic ([D20](ASSUMPTIONS.md#decided)) | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
 | AQ10 | Which bot accounts and tokens the bootstrap creates, and how tokens reach the secrets store ([M41](ASSUMPTIONS.md#delivery)) | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
 | AQ11 | Chat adapter or Mattermost MCP server: which posts replies, reactions and approvals | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
 | AQ12 | Config repo layout. The defaults live in `config-repo/` ([M41](ASSUMPTIONS.md#delivery)) | [MS5](MILESTONES.md#ms5-configuration-as-code) |

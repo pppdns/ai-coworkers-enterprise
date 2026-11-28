@@ -4,11 +4,11 @@
   1. Which hosted gateway, if any, should sit between the model gateway ([M28](../../ASSUMPTIONS.md#observability-and-quality)) and the LLM providers?
   2. Can a developer's Claude subscription pay for local evals during early iteration?
 - **Date:** 2026-11-28. Desk research from vendor docs only; nothing was run live. Policies and prices are as the docs stated on that date.
-- **Backs:** [M28](../../ASSUMPTIONS.md#observability-and-quality), [AQ9](../../ARCHITECTURE.md#open-design-questions), and how local eval runs are paid ([M27](../../ASSUMPTIONS.md#observability-and-quality)).
+- **Backs:** [D20](../../ASSUMPTIONS.md#decided), which is the decision; this note is background. Also how local eval runs are paid ([M27](../../ASSUMPTIONS.md#observability-and-quality)).
 
 ## Outcome
 
-- **The submitted build uses Vercel AI Gateway** (the user's decision, 2026-11-28).
+- **The submitted build uses Vercel AI Gateway** (decided by the user on 2026-11-28 as [D20](../../ASSUMPTIONS.md#decided)).
   - Call it through its Anthropic Messages endpoint, not Pydantic AI's `vercel:` provider ([why](#gateways)).
   - It was already set up, and it adds no markup to token prices.
   - It's config, not a dependency: our own module still does routing, fallback and per-team accounting ([M28](../../ASSUMPTIONS.md#observability-and-quality)).
@@ -16,7 +16,7 @@
 - **On the developer's machine, evals call Anthropic directly**, paid from the Console API credits the developer's plan includes, through a Console API key.
   - Direct, not through Vercel, because it's unverified whether the credits apply to a key used inside Vercel ([not verified](#not-verified)).
   - When the credits run out, requests stop rather than getting charged, unless the Console organization has bought credits of its own.
-- **The switch is opt-in, per machine** ([how](#switching-per-machine)). Without it, the platform uses Vercel.
+- **The switch is opt-in, per machine,** for local evals and for anyone with only an Anthropic key ([how](#switching-per-machine)). Without it, the platform uses Vercel, including in CI and for a reviewer's evals.
 - **The subscription login (OAuth) can't be used from the platform**, according to Anthropic's terms on that date ([details](#paying-for-evals-with-a-claude-plan)).
 
 ## Findings

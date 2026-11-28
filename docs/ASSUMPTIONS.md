@@ -112,6 +112,12 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Placement:** in the normal channels, projects and repos, so scenarios look like the rest of Foo's data. Each object carries a marker for tooling that never reaches platform agents' prompts, for example a Mattermost post property rather than visible text. The marker for each system is chosen in MS4.
   - **Who knows:** coding agents and eval tooling only. Platform-agent specs, prompts and skills never mention it, so evals test real behaviour.
   - *Alternatives:* regenerating the SQL dumps in `seed/`, which are binary, hard to review and redone on every change; dedicated scenario channels and projects, which are less realistic and skew routing and team-lookup evals; telling platform agents which data is reliable, which stops evals from testing what they'd do in production.
+- **D20. Upstream model calls go through Vercel AI Gateway, with a per-machine switch to call Anthropic directly.**
+  - **How:** the model gateway ([M28](#observability-and-quality)) calls Vercel's Anthropic Messages endpoint with Pydantic AI's `AnthropicModel`, not its `vercel:` provider, which goes through the OpenAI format and can lose prompt caching and thinking blocks.
+  - **Why:** it was already set up, it adds no markup to token prices, and it's config, not a dependency: routing, fallback and per-team accounting stay in our module.
+  - **The switch** is for local evals and for anyone with only an Anthropic key. A developer's local evals use it, paid from the Console API credits of their Claude plan. Without it, everything goes through Vercel, including CI and a reviewer's evals.
+  - **Not verified yet:** whether Vercel passes thinking blocks and prompt caching through unchanged across turns. Until a live multi-turn test with tools passes ([MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation)), the switch is the fallback.
+  - *Alternatives:* Pydantic AI Gateway, which fits Pydantic AI best but logs only to Logfire, and we chose Phoenix ([M25](#observability-and-quality)); calling the provider directly by default; LiteLLM, ruled out after its supply-chain compromises. Details: [research](research/model-gateway/README.md).
 
 ---
 
@@ -271,9 +277,9 @@ These are facts from the seed data. The assumptions below rely on them.
   - A spec change only merges into the config repo if the suite passes in CI.
   - Red-team tests try to leak restricted content, using the planted canaries ([M38](#verification)), including through instructions planted in tickets, wiki pages and messages ([M22](#guardrails)).
   - The eval tool isn't chosen ([AQ16](ARCHITECTURE.md#open-design-questions)).
-  - On a developer's machine, eval runs can call Anthropic directly, paid from the Console API credits of the developer's Claude plan ([research](research/model-gateway/README.md)).
+  - On a developer's machine, eval runs call Anthropic directly, paid from the Console API credits of the developer's Claude plan. CI and a reviewer's evals go through Vercel ([D20](#decided)).
   - Grading samples of live runs is deferred ([F18](FUTURE_WORK.md#f18-online-evals)).
-- **M28. All model calls go through one model gateway.** It handles the provider abstraction, routing between cheap and strong models, caching, fallback, per-team keys and token accounting. It's a thin module over Pydantic AI's model layer ([M32](#delivery)), which supplies the provider abstraction and fallback, and it isn't a separate service. Upstream, it reaches providers through Vercel AI Gateway's Anthropic Messages endpoint; a per-machine switch calls Anthropic directly instead ([research](research/model-gateway/README.md)).
+- **M28. All model calls go through one model gateway.** It handles the provider abstraction, routing between cheap and strong models, caching, fallback, per-team keys and token accounting. It's a thin module over Pydantic AI's model layer ([M32](#delivery)), which supplies the provider abstraction and fallback, and it isn't a separate service. Upstream, it reaches providers through Vercel AI Gateway, or Anthropic directly through a per-machine switch ([D20](#decided)).
 
 ### Verification
 
@@ -448,7 +454,7 @@ What weighs most: architecture and trade-offs, a working end-to-end slice, or co
 Can Foo's internal data be sent to an external LLM API, or must it stay on-premises? Is there a preferred provider? Who provides the API key or budget?
 
 - **Why it matters:** the answer decides between a hosted API and self-hosted models ([F17](FUTURE_WORK.md#f17-self-hosted-models)), and how a reviewer runs the submission.
-- **Default:** [L2](#low-confidence-each-tied-to-an-open-question). A hosted API through Vercel AI Gateway ([M28](#observability-and-quality)), configured with the reviewer's key: a Vercel key, or an Anthropic key through the per-machine switch.
+- **Default:** [L2](#low-confidence-each-tied-to-an-open-question). A hosted API through Vercel AI Gateway ([D20](#decided)), configured with the reviewer's key: a Vercel key, or an Anthropic key through the per-machine switch.
 
 ### Q3. Writing and running code
 
