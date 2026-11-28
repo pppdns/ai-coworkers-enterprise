@@ -58,7 +58,7 @@ flowchart TB
     TG -->|"allow, deny or needs approval"| PO
     TG --> MCP["MCP servers: Gitea, Redmine, BookStack, Mattermost, coding-agent"]
     MG --> LLM["LLM provider or scripted fake"]
-    EX --> DB[("Postgres: events, jobs, run state, audit log, notes, secrets")]
+    EX --> DB[("Postgres: events, jobs, run state, audit log, secrets")]
     EV --> DB
     EX -.-> OT
 ```
@@ -67,7 +67,7 @@ flowchart TB
 |---|---|---|---|
 | Chat adapter | Mattermost intake, reactions, progress, approval cards, replies, audience check | Outline | [H1](ASSUMPTIONS.md#high-confidence), [M23](ASSUMPTIONS.md#guardrails), [M35](ASSUMPTIONS.md#triggers) |
 | Trigger adapters | Gitea and Redmine webhooks, schedules | Outline | [M19](ASSUMPTIONS.md#triggers) |
-| Events and jobs | One event format, duplicate check, per-team queue | Outline | [S2](ASSUMPTIONS.md#simplifications), [M18](ASSUMPTIONS.md#execution) |
+| Events and jobs | One event format, duplicate check, one queue | Outline | [S2](ASSUMPTIONS.md#simplifications), [M18](ASSUMPTIONS.md#execution) |
 | Execution | Pydantic AI's agent loop, runs that resume, waits, budgets | Outline | [M14](ASSUMPTIONS.md#execution), [M17](ASSUMPTIONS.md#execution), [M32](ASSUMPTIONS.md#delivery) |
 | Management | Loads versioned specs, policies and skills from the config repo | Outline | [M2](ASSUMPTIONS.md#composition), [S7](ASSUMPTIONS.md#simplifications) |
 | Policy | Default-deny layered rules, risk classes, approval decisions | Outline | [M9](ASSUMPTIONS.md#identity-and-policy), [M10](ASSUMPTIONS.md#identity-and-policy) |
@@ -147,7 +147,7 @@ stateDiagram-v2
 
 ## Data and storage
 
-**Not designed.** Postgres holds events, jobs, run state, the audit log, notes, the config cache and secrets ([M30](ASSUMPTIONS.md#delivery)). Every row carries a team, with row-level security from the first table ([M13](ASSUMPTIONS.md#identity-and-policy)).
+**Not designed.** Postgres holds events, jobs, run state, the audit log, the config cache and secrets ([M30](ASSUMPTIONS.md#delivery)). Every row carries a team and a requester from the first table, and run data is read through one module that filters by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)). No row-level security ([S16](ASSUMPTIONS.md#simplifications)).
 
 ## Platform-agent configuration
 

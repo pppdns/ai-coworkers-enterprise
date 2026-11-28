@@ -15,7 +15,7 @@ Each item has an ID so the design doc and decision records can refer to it. Unti
 | **Medium** | The standard choice for a production, company-wide agent platform. Cheap to revise. |
 | **Low** | A guess where being wrong changes a lot of work. Each one is tied to an open question. |
 
-The **Simplifications** (`S1`–`S15`) are also decided. Each one trades a small capability for a large reduction in complexity, and each has a documented path back to the full version.
+The **Simplifications** (`S1`–`S17`) are also decided. Each one trades a small capability for a large reduction in complexity, and each has a documented path back to the full version.
 
 ---
 
@@ -152,7 +152,7 @@ These are facts from the seed data. The assumptions below rely on them.
 ### Composition
 
 - **M1. Management and execution are kept apart,** as separate modules inside one app ([S1](#simplifications)). One module holds the agent registry, configuration, policies, tool catalog and versions. The other executes runs.
-- **M2. An agent is a declarative, versioned spec.** It lists the model, instructions, skills, tools and MCP servers, triggers, policies, budgets and memory scopes.
+- **M2. An agent is a declarative, versioned spec.** It lists the model, instructions, skills, tools and MCP servers, triggers, policies and run limits.
   - Every run records which spec version it used.
   - Specs live in a config repo in Gitea ([S7](#simplifications)).
   - Non-technical staff create specs from templates with a Mattermost slash command. It opens a form (an interactive dialog) and turns the answers into a PR, so they never edit YAML.
@@ -199,7 +199,12 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Sharing results:** after an approved call in a channel, the requester chooses whether to share the result there or keep it private.
 - **M11. Source systems enforce their own permissions where they can** ([S4](#simplifications)). Gitea and Redmine are called as the requesting user. Mattermost and BookStack get explicit checks: channel membership and content permissions. The platform never keeps its own copy of each system's permissions as the source of truth.
 - **M12. Credentials live in a secrets store.** The tool gateway adds them on the server side, so they never appear in prompts or logs. For this build the store is an encrypted Postgres table; a dedicated vault comes later ([F8](FUTURE_WORK.md#f8-secrets-vault-and-rotation)).
-- **M13. The team is the unit of isolation in the database.** Postgres row-level security filters every row by team. Quotas, budgets, LLM keys and policies are all set per team.
+- **M13. Every row records its team and its requester, and run data is read through one filtered module.** It builds on the audit log's single query module ([S3](#simplifications)).
+  - **People see a run's content only if they could see its source,** by the audience rule in [M23](#guardrails): the requester, and the members of the channel it ran in. Usage reports per team show only metadata, such as agent, cost and status. Platform admins see everything, and those views are audit-logged.
+  - **The boundary is the person, not the team** ([D4](#decided)). A teammate outside a private channel mustn't see a run from it, which a filter by team wouldn't stop.
+  - **A permission canary reads run data as the wrong person** ([M38](#verification)).
+  - **Postgres row-level security is deferred** ([S16](#simplifications), [F26](FUTURE_WORK.md#f26-postgres-row-level-security)).
+  - LLM keys and policies are set per team ([D12](#decided), [M9](#identity-and-policy)).
 
 ### Execution
 
@@ -219,7 +224,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - Each integration has a circuit breaker, so a failing system is paused rather than retried endlessly.
   - If the LLM provider fails, the run falls back to another one.
 - **M17. Each run has hard limits** on steps, tokens, cost and time. Runs can be stopped individually, per agent, or all at once.
-- **M18. Work is queued per team, with fairness and rate limits,** so one team can't starve the others. The queue is a Postgres jobs table ([S2](#simplifications)).
+- **M18. Work goes through one queue, oldest job first, with a cap on runs in parallel.** The queue is a Postgres jobs table ([S2](#simplifications)). Per-team fairness, rate limits and team budgets are deferred ([S17](#simplifications), [F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets)).
 
 ### Triggers
 
@@ -235,6 +240,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Routing grants nothing.** The front door only offers agents the requester may use, and the chosen agent's permissions are still the overlap in [M8](#identity-and-policy).
   - **Per-agent bots stay** ([H3](#high-confidence)). Teams can still mention their agents directly, and adding an agent's bot to a channel is still how a team opts in.
   - **It also answers "which agents can help here?"** from the registry.
+  - **The platform team owns it.** It serves everyone, but with only a handoff tool it needs none of the company-wide agent features in [F14](FUTURE_WORK.md#f14-company-wide-agents).
 - **M35. Reactions show the state of a request at a glance,** the way many comment-triggered bots do:
   - `:eyes:` as soon as the agent picks up the request, before any work starts
   - `:hourglass:` while it waits for an approval
@@ -245,11 +251,7 @@ These are facts from the seed data. The assumptions below rely on them.
 
 ### Memory and knowledge
 
-- **M20. Memory comes in two kinds** ([S11](#simplifications)):
-  - **The Mattermost thread is the memory between runs,** so it isn't stored twice. A run's own messages and tool results are saved only so the run can pause and resume ([M14](#execution)).
-  - **Agent and team notes** are kept in a table. Each note records its scope, its permissions and where it came from, and can be inspected and deleted.
-
-  Semantic long-term memory is deferred ([F10](FUTURE_WORK.md#f10-semantic-long-term-memory)).
+- **M20. The Mattermost thread is the only memory between runs** ([S11](#simplifications)), so it isn't stored twice. A run's own messages and tool results are saved only so the run can pause and resume ([M14](#execution)). Anything that should outlast a thread is read again from the source systems, which the evals grade against ([USE_CASES.md](USE_CASES.md)). Notes and semantic long-term memory are deferred ([F10](FUTURE_WORK.md#f10-semantic-long-term-memory)).
 - **M21. Retrieval uses each system's own search API, run as the user** ([S5](#simplifications)). No search index is built, so permissions are enforced by the source systems. Answers must cite their sources. A permission-aware index is deferred ([F9](FUTURE_WORK.md#f9-permission-aware-search-index)).
 
 ### Guardrails
@@ -266,7 +268,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **M25. Traces are OpenTelemetry spans, viewed in Arize Phoenix** (decided; answers [AQ15](ARCHITECTURE.md#open-design-questions)). Phoenix runs as one container ([S10](#simplifications)).
   - **OpenTelemetry is the format** because Pydantic AI emits these spans itself ([M32](#delivery)) and any backend can receive them, so the UI can be swapped by configuration.
   - **Why Phoenix:** it shows each run as a tree of agent, model and tool steps, with messages, tool calls and token counts, and it has logins and API keys. Alternatives, test results, settings and the licence are in [decisions/tracing-ui.md](decisions/tracing-ui.md).
-  - **Cost and latency** come from the audit log ([S3](#simplifications)) and are broken down by team, agent and user. There are budget alerts and hard stops, and a `/agent usage` command reports them.
+  - **Cost and latency** come from the audit log ([S3](#simplifications)) and are broken down by team, agent and user. Runs stop at their limits ([M17](#execution)), and a `/agent usage` command reports cost. Team budgets and their alerts are deferred ([F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets)).
   - **Access to traces is restricted.** Traces keep prompts and outputs ([D13](#decided)), so a trace can contain restricted content, such as a Payroll answer. A trace is visible only to the run's team and to platform admins, and every trace view is audit-logged.
 - **M26. The audit trail is the append-only audit log** ([S3](#simplifications)). It is never sampled, and its retention rules are set by audit requirements. A separate tamper-evident audit store is deferred ([F2](FUTURE_WORK.md#f2-tamper-evident-audit-store)).
 - **M27. Evals:**
@@ -303,7 +305,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **A Mattermost test driver** is used for layer and end-to-end tests. It posts as seeded users through the REST API, clicks approval buttons by calling the action endpoint, and waits for the agent's reply and reactions.
   - **Each end-to-end test creates its own data:** its own channel, tickets and branches. The seed data never needs reloading between tests. Agent evals and the demo use the scenario seed instead ([D19](#decided)), which they only read or add to.
 - **M38. Targeted suites check the properties that matter most:**
-  - **Permission canaries:** synthetic phrases planted by the scenario seed ([D19](#decided)) in restricted places (a restricted channel, a private Redmine project, the "People Ops – Confidential" book), some linked from public threads. A test fails if one appears in a reply, note or post that someone without access to its source can see ([H6](#high-confidence)). Using planted phrases means fixtures never copy the provided restricted content.
+  - **Permission canaries:** synthetic phrases planted by the scenario seed ([D19](#decided)) in restricted places (a restricted channel, a private Redmine project, the "People Ops – Confidential" book), some linked from public threads. A test fails if one appears in a reply, post or run view that someone without access to its source can see ([H6](#high-confidence)). Using planted phrases means fixtures never copy the provided restricted content.
   - **Crash and resume:** a fault-injection hook stops the worker after step N. After a restart, the test checks that the run finished and that no finished write was made twice ([M15](#execution)).
 - **M39. There's one command per tier, documented in the root [AGENTS.md](../AGENTS.md)** with guidance on which tier to run when. For example (names are illustrative):
   - `make check MODULE=policy` for module checks
@@ -316,13 +318,13 @@ These are facts from the seed data. The assumptions below rely on them.
 ### Delivery
 
 - **M29. The platform runs as an external service** that uses Mattermost's REST and WebSocket APIs, not as a Mattermost plugin, and without Mattermost's Agents plugin ([D15](#decided)).
-- **M30. The full stack is one app container, Postgres and one Arize Phoenix container for traces,** alongside the four existing systems ([S1](#simplifications), [S2](#simplifications), [S10](#simplifications)). Postgres is the store for runs, the job queue, notes, config cache and secrets.
+- **M30. The full stack is one app container, Postgres and one Arize Phoenix container for traces,** alongside the four existing systems ([S1](#simplifications), [S2](#simplifications), [S10](#simplifications)). Postgres is the store for runs, the job queue, config cache and secrets.
 - **M31. There is no web console.** Mattermost is the only interface ([S10](#simplifications)). A web console is deferred ([F13](FUTURE_WORK.md#f13-web-console)).
 - **M32. The language is Python, and the agent loop is Pydantic AI** (decided; reasons, alternatives and test results are in [decisions/agent-loop.md](decisions/agent-loop.md)).
   - **Language: Python.** *Why:* Pydantic AI is Python-only, and the MCP and LLM provider SDKs are mature. *Alternative:* TypeScript, with LangGraph.js or another TypeScript framework. Packages and the workspace use uv ([M40](#delivery)).
   - **Agent loop: Pydantic AI's `Agent`.** It supplies the loop, provider access, the MCP client, approvals that pause and resume a run, YAML specs, OpenTelemetry spans and scripted fake models. *Why:* writing these ourselves would repeat maintained work, and runs don't need exact replay ([M14](#execution)). *Alternatives:* a custom loop over our own journal, or LangGraph.
   - **The platform's own checks run as Pydantic AI capabilities** around every model call and tool call: the policy check, the audit entry, the repeat check ([M15](#execution)), redaction and the budget check. The policy capability is the outermost one, and a test shows that no tool runs without a policy decision.
-  - **Still our own code,** because no framework provides it: the policy engine ([M9](#identity-and-policy)), acting as the requester ([S4](#simplifications)), team isolation ([M13](#identity-and-policy)), the audit log ([S3](#simplifications)), the queue and triggers, and the Mattermost interface.
+  - **Still our own code,** because no framework provides it: the policy engine ([M9](#identity-and-policy)), acting as the requester ([S4](#simplifications)), the filtered reads of run data ([M13](#identity-and-policy)), the audit log ([S3](#simplifications)), the queue and triggers, and the Mattermost interface.
   - **Teams never write Pydantic AI config.** Our spec schema ([M2](#composition)) is compiled to it and only allows the capabilities we list, so the framework can be replaced behind the compiler.
   - **Pydantic AI Harness modules are added one at a time,** each when a milestone needs it ([candidates](decisions/agent-loop.md#harness-modules-to-consider)). Its code-execution features stay out ([D14](#decided)).
 - **M33. Delivery is a thin end-to-end slice.** Interfaces exist only where [M3](#composition) calls for them.
@@ -338,7 +340,7 @@ These are facts from the seed data. The assumptions below rely on them.
     - MCP servers for at least two systems
   - **Thin versions:**
     - retrieval through each system's search API
-    - thread memory plus notes
+    - the thread as memory
     - skills in the config repo
     - scheduled and webhook triggers
     - the front-door routing bot ([M34](#triggers))
@@ -399,8 +401,8 @@ Each simplification is decided. It lists what changes, the trade-off accepted, a
 - **S10. Mattermost is the only interface.** Progress, approvals, configuration (through S7), run status and `/agent usage` all happen in Mattermost. Traces are viewed in Arize Phoenix ([M25](#observability-and-quality)).
   - *Trade-off:* no visual admin dashboard.
   - *Later:* [F13](FUTURE_WORK.md#f13-web-console).
-- **S11. Two kinds of memory only:** the Mattermost thread, plus a notes table with scope and source recorded.
-  - *Trade-off:* no semantic recall of long-term memory.
+- **S11. The Mattermost thread is the only memory.** No notes table.
+  - *Trade-off:* an agent forgets what it learned once the thread ends, and looks it up again in the source systems.
   - *Later:* [F10](FUTURE_WORK.md#f10-semantic-long-term-memory).
 - **S12. One shared agent account each in Gitea and Redmine.** Each agent still has its own Mattermost bot. In Gitea and Redmine, the acting agent is named in the comment text and in the audit trail.
   - *Trade-off:* Gitea and Redmine show "Foo Agents" rather than the specific agent, and permissions there can't differ per agent.
@@ -414,11 +416,17 @@ Each simplification is decided. It lists what changes, the trade-off accepted, a
 - **S15. No catch-up for events missed while the platform is down.** A mention or webhook that arrives during an outage is dropped, and the person asks again in a new comment. Many comment-triggered bots elsewhere behave the same way. Runs that were already picked up resume ([M14](#execution)), and scheduled scans run at their next time.
   - *Trade-off:* a request made during an outage gets no answer. The reactions in [M35](#triggers) make this visible: no reaction means the agent never received the request.
   - *Later:* [F23](FUTURE_WORK.md#f23-catch-up-for-missed-events).
+- **S16. No Postgres row-level security.** Rows carry their team and requester, and run data is read through one module that filters by the reader ([M13](#identity-and-policy)).
+  - *Trade-off:* a query that skips the module isn't stopped by the database. The permission canaries ([M38](#verification)) catch leaks in what people see.
+  - *Later:* [F26](FUTURE_WORK.md#f26-postgres-row-level-security).
+- **S17. One queue with no per-team fairness or team budgets** ([M18](#execution)). Each run still has hard limits ([M17](#execution)).
+  - *Trade-off:* a busy team can delay others, and a team's total spend has no cap.
+  - *Later:* [F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets).
 
 **Not simplified, on purpose:**
 - permission enforcement and the output audience check (D4, M23)
 - approvals and trace redaction
-- Postgres row-level security for team isolation
+- reads of run data filtered by the reader (M13)
 
 These are cheap to build and are what reviewers will test.
 
@@ -483,15 +491,15 @@ Foo's draft [Acceptable Use of AI Tools](http://localhost:6875/books/company-pol
 
 ### Q10. Retention of chat data copied into the platform
 
-Foo's [Data Retention Policy](http://localhost:6875/books/company-policies/page/data-retention-policy) keeps chat for 2 years and says automated systems follow the same retention as the data they process. Run state ([M14](#execution)), the audit log with its tool arguments and results ([S3](#simplifications)), notes and traces all hold chat text, while the audit log's retention is set by audit requirements ([M26](#observability-and-quality)). How long may the platform keep that text, and does audit need longer?
+Foo's [Data Retention Policy](http://localhost:6875/books/company-policies/page/data-retention-policy) keeps chat for 2 years and says automated systems follow the same retention as the data they process. Run state ([M14](#execution)), the audit log with its tool arguments and results ([S3](#simplifications)) and traces all hold chat text, while the audit log's retention is set by audit requirements ([M26](#observability-and-quality)). How long may the platform keep that text, and does audit need longer?
 
 - **Why it matters:** the answer sets the retention rules for each of these stores, and whether audit needs a separate store sooner ([F2](FUTURE_WORK.md#f2-tamper-evident-audit-store)).
-- **Default:** run state, notes and traces are deleted after 2 years. Audit log entries older than 2 years keep their metadata (who, on whose behalf, which tool, the policy decision and approval) and drop message and tool-result text.
+- **Default:** run state and traces are deleted after 2 years. Audit log entries older than 2 years keep their metadata (who, on whose behalf, which tool, the policy decision and approval) and drop message and tool-result text.
 
 ### Optional: ask only if the email has room
 
 - **Q6. Stakeholder role.** Can I treat you as Foo's product owner for follow-up questions?
 - **Q7. Coworker or assistant.** Should agents be persistent coworkers (assignable to work, with memory and long-running tasks) or assistants you call on demand? *Default:* coworkers ([H2](#high-confidence), [H3](#high-confidence), [M14](#execution)).
-- **Q8. Team-owned or company-wide agents.** Should agents belong to one team, serve the whole company (an IT helpdesk agent, for example), or both? *Default:* team-owned first ([H4](#high-confidence), [M13](#identity-and-policy)). Company-wide agents are deferred ([F14](FUTURE_WORK.md#f14-company-wide-agents)).
+- **Q8. Team-owned or company-wide agents.** Should agents belong to one team, serve the whole company (an IT helpdesk agent, for example), or both? *Default:* team-owned first ([H4](#high-confidence)). Company-wide agents are deferred ([F14](FUTURE_WORK.md#f14-company-wide-agents)).
 
 Whether to build the platform or extend Mattermost's Agents plugin is no longer an open question. It's decided in [D15](#decided).
