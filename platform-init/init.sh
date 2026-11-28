@@ -29,6 +29,15 @@ chown -R "$APP_UID:$APP_UID" /platform-secrets
 chmod 0700 /platform-secrets
 chmod 0400 /platform-secrets/redaction_key
 
+# On an empty volume, postgres restores the seed with a temporary server on its Unix socket only,
+# and its socket-based healthcheck passes meanwhile. Wait until it accepts TCP: the restore is done.
+tries=0
+until pg_isready -q -h "$PGHOST" -t 2; do
+  tries=$((tries + 1))
+  [ "$tries" -lt 150 ] || { echo "postgres never accepted TCP connections" >&2; exit 1; }
+  sleep 2
+done
+
 psql -v ON_ERROR_STOP=1 -q \
   -v platform_pw="$PLATFORM_DB_PASSWORD" -v phoenix_pw="$PHOENIX_DB_PASSWORD" <<'SQL'
 SELECT 'CREATE ROLE foo_platform LOGIN'
