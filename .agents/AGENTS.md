@@ -60,7 +60,7 @@ Hook scripts read the hook's JSON input and work in the session's checkout (its 
 
 | Script | When | What |
 |---|---|---|
-| [hooks/sync-main.sh](hooks/sync-main.sh) | Session start | Fetches `origin`. Fast-forwards local `main` if it has no commits of its own and its checkout is clean, then fast-forwards a fresh worktree (on a branch, not pushed, clean, no commits of its own) to `origin/main`. Never merges, rebases or resets. |
+| [hooks/sync-main.sh](hooks/sync-main.sh) | Session start; also run by hand after a merge and before creating a worktree ([AGENTS.md](../AGENTS.md#coding-agent-workflow)) | Fetches `origin`. Fast-forwards local `main` if it has no commits of its own and its checkout is clean, then fast-forwards a fresh worktree (on a branch, not pushed, clean, no commits of its own) to `origin/main`. Never merges, rebases or resets. |
 | [hooks/env-status.sh](hooks/env-status.sh) | Session start | Says when Docker or a `takehome` service isn't running, or when this checkout has no MCP tokens, with the command to fix it. |
 
 ## Installed
