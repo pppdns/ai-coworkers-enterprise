@@ -8,7 +8,7 @@ A platform for "agentic coworkers" that any team at Foo Corp can set up and use.
 |---|---|
 | Foo Corp's internal systems, with seed data | Works: see [Install](#install) |
 | Design: decisions, assumptions, open questions | In progress: [docs/](docs/) |
-| The platform | Not built yet: next is [MS0](docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks) |
+| The platform | Skeleton running: the app, its database and Arize Phoenix start with the stack, with fast checks and redacted logs and traces ([MS0](docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks)). No agents yet: next is [MS1](docs/MILESTONES.md#ms1-execution-core) |
 
 ## What the platform will do
 
@@ -36,7 +36,7 @@ Unzip the submission (or clone the repo), then from its folder:
 docker compose -p takehome up -d --wait
 ```
 
-The first start restores everything from `seed/` (under a minute). Once the platform is built, the same start will also set up its default agents in Gitea, so nothing needs configuring by hand. Installing the platform itself will be added here then.
+The first start restores everything from `seed/` (under a minute), builds the platform's image and starts it beside the four systems: its database, generated secrets, Arize Phoenix for traces, and the app. Nothing needs configuring by hand. Later milestones add the default agents to the same start.
 
 To reset everything to the seed data:
 
@@ -54,8 +54,21 @@ All systems run locally, seeded with Foo Corp's people, teams and history.
 | Gitea (code) | http://localhost:3000 | `foo-admin` / `Foo-Admin-2026!` |
 | BookStack (wiki) | http://localhost:6875 | `admin@foo.example` / `Foo-Admin-2026!` |
 | Redmine (tickets) | http://localhost:3080 | `admin` / `Foo-Admin-2026!` |
+| Arize Phoenix (the platform's traces) | http://localhost:6006 | `admin@localhost` / `Foo-Admin-2026!` |
+| Platform API | http://localhost:8090/healthz | none; health only until MS3 |
 
 Every employee has an account, e.g. `lee.kowalski` / `Foo-User-2026!` (BookStack uses the email, `lee.kowalski@foo.example`).
+
+## Develop
+
+Needs [uv](https://docs.astral.sh/uv/) and Node. The platform is Python 3.14 in a uv workspace ([packages/platform/](packages/platform/AGENTS.md)).
+
+```sh
+scripts/setup-git-hooks        # once per clone: fast checks on staged files before each commit
+scripts/check                  # all module checks: lint, format, types, import layers, tests, docs (seconds)
+scripts/check telemetry        # one module
+scripts/test-layer db          # a layer against the running stack
+```
 
 ## Docs
 

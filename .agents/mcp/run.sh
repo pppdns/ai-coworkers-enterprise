@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Launch one coding-agent MCP server over stdio: .agents/mcp/run.sh <gitea|redmine|bookstack|mattermost|playwright>
+# Launch one coding-agent MCP server over stdio: .agents/mcp/run.sh <gitea|redmine|bookstack|mattermost|playwright|postgres>
+# Or print the HTTP headers for one served over HTTP: .agents/mcp/run.sh headers phoenix
 # Every coding tool's MCP config calls this script, so versions and flags live in one place.
 # Tokens come from .agents/mcp/.env (run .agents/mcp/tokens.sh first). See .agents/AGENTS.md.
 set -euo pipefail
@@ -16,6 +17,7 @@ REDMINE_MCP=redmine-mcp-server==2.22.0
 BOOKSTACK_MCP=bookstack-mcp@5.7.1
 MATTERMOST_MCP=mcp-server-mattermost==0.6.1
 PLAYWRIGHT_MCP=@playwright/mcp@0.0.85
+TOOLBOX=us-central1-docker.pkg.dev/database-toolbox/toolbox/toolbox:1.18.0
 
 case "${1:-}" in
   gitea)
@@ -35,6 +37,18 @@ case "${1:-}" in
     exec uvx --from "$MATTERMOST_MCP" mcp-server-mattermost ;;
   playwright)
     exec npx -y "$PLAYWRIGHT_MCP" --isolated ;;
+  postgres)
+    # The platform's database as a read-only role, on the stack's network (Postgres has no host port).
+    export POSTGRES_HOST=postgres POSTGRES_PORT=5432 POSTGRES_DATABASE=foo_platform \
+      POSTGRES_USER=foo_platform_ro POSTGRES_PASSWORD="$POSTGRES_RO_PASSWORD"
+    exec docker run -i --rm --network takehome_default \
+      -e POSTGRES_HOST -e POSTGRES_PORT -e POSTGRES_DATABASE -e POSTGRES_USER -e POSTGRES_PASSWORD \
+      "$TOOLBOX" --prebuilt postgres --stdio ;;
+  headers)
+    # For clients that take an HTTP server's headers from a command (Claude Code: headersHelper).
+    [[ "${2:-}" == phoenix ]] || { echo "usage: .agents/mcp/run.sh headers phoenix" >&2; exit 2; }
+    printf '{"Authorization": "Bearer %s"}\n' "$PHOENIX_MCP_API_KEY" ;;
   *)
-    echo "usage: .agents/mcp/run.sh <gitea|redmine|bookstack|mattermost|playwright>" >&2; exit 2 ;;
+    echo "usage: .agents/mcp/run.sh <gitea|redmine|bookstack|mattermost|playwright|postgres> | headers phoenix" >&2
+    exit 2 ;;
 esac

@@ -102,6 +102,9 @@ For building the platform only; platform agents never use them. Versions, setup,
 | MCP `bookstack` | Search and read BookStack pages, books and shelves. Read-only |
 | MCP `mattermost` | Read channels, threads and users. It can also post, as admin: ask the user first |
 | MCP `playwright` | Check behaviour in a real browser, such as Mattermost buttons and dialogs |
+| MCP `postgres` | Read the platform's database (`foo_platform`, schema `public`) as a read-only role. Not Phoenix's traces |
+| MCP `phoenix` | Read traces and spans in the stack's Phoenix, as a viewer: find a run's spans, check what was redacted |
+| Skill `verify` | Pick the checks for a change and read their results |
 | MCP `context7` | Look up current docs for a library, SDK or framework |
 | MCP `phoenix-docs` | Look up Arize Phoenix docs (hosted). Never call its `submit_feedback` tool |
 | Skills `uv`, `ruff`, `ty` | Manage the workspace and dependencies, lint and format, check types ([M42](docs/ASSUMPTIONS.md#verification)) |

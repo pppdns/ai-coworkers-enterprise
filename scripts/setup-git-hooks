@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Use the repo's tracked git hooks (.githooks/) in this clone and all its worktrees. Safe to rerun.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+git config core.hooksPath .githooks
+echo "git hooks on: $(git config core.hooksPath) (pre-commit runs scripts/check --staged)"

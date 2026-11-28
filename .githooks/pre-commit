@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Fast checks on the staged files before each commit: lint, format, types, import layers, docs.
+# Turned on per clone by scripts/setup-git-hooks. Skip once with `git commit --no-verify`.
+# It checks the files as they are in the working tree, not only their staged parts.
+exec "$(git rev-parse --show-toplevel)/scripts/check" --staged

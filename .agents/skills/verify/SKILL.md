@@ -1,0 +1,37 @@
+---
+name: verify
+description: Which of this repo's checks to run for a change, how to run them, and how to read the result. Use before calling a task done, after changing platform code, docs, Compose or migrations, and when a check fails and you need the right command.
+---
+
+# Verify a change
+
+The tiers and their rules are in [AGENTS.md](../../../AGENTS.md#verification-loops); each part's commands and live checks are in its own `AGENTS.md` (core package: [packages/platform/AGENTS.md](../../../packages/platform/AGENTS.md#verify)). This skill picks the commands.
+
+## 1. Module checks, after every change (seconds)
+
+```sh
+scripts/check <module> [...]   # core modules you touched: cli api bootstrap db telemetry settings ...
+scripts/check                  # everything; also for docs-only, config or cross-module changes
+```
+
+- Each step prints `ok` or `FAIL`; a failure shows its output, then `failed: <steps>`. Exit 1 means at least one failed.
+- `ruff format` failed: run `uv run ruff format <files>`. `ruff check`: `uv run ruff check --fix <files>`, then fix the rest by hand.
+- `import layers` failed: an import goes up a layer, or a new module isn't listed in `[tool.importlinter]` in `pyproject.toml`. Fix the import; don't move the module to make it pass.
+- `docs` failed: a broken link, `#anchor` or Mermaid block in the named file.
+
+## 2. Layer and live checks, when the change reaches the stack
+
+Check the load first (`uptime`) and run these one at a time.
+
+| Changed | Run |
+|---|---|
+| A migration or the runner (`db`) | `scripts/test-layer db` |
+| Compose, the Dockerfile, `platform-init/`, the bootstrap, settings | `docker compose -p takehome up -d --wait --build platform-init phoenix platform-bootstrap platform-api platform-worker`, twice: the second run recreates nothing but the one-shots. Then the live checks in [packages/platform/AGENTS.md](../../../packages/platform/AGENTS.md#verify) |
+| Logging, tracing or redaction (`telemetry`) | `scripts/check telemetry`, then the "Redaction reaches Phoenix" live check |
+
+- Name the services in `up`: an unnamed `up` from a worktree can restart shared services ([LEARNINGS](../../LEARNINGS.md#up-from-another-checkout-recreates-postgres-and-wiki-db)).
+- Never `down`, reset or restart the shared stack without asking the user.
+
+## 3. Report
+
+One line per check you ran, with its result. A check you couldn't run is outstanding, never passed. Name the live effect you saw (a healthy service, a masked span, a denied query).
