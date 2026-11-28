@@ -37,12 +37,13 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
 
 - **Plan thoroughly.** Explore the code and docs before planning complex work, ask clarifying questions iteratively, and review the plan several times for issues and missed scope. Avoid over-engineering. Where a small trade-off or a changed decision would make a part much simpler, say so and ask.
 - **Commit and push without asking.** Commit after every small verified step, not at the end of a milestone, and push to the current branch right after (first push: `git push -u origin HEAD`). Never force-push. Imperative subject line; the body says why and records the decisions made. Never commit secrets or `.env` files. Ask before reading a `.env` file or editing `seed/`.
-- **Merge to `main` without asking when a feature is ready; this project uses no pull requests.**
+- **Merge to `main` when a feature is ready and the user says yes; this project uses no pull requests.**
   1. Bring the branch up to date: `git fetch origin && git merge origin/main`, resolve conflicts, and re-run the checks.
   2. Get an independent review in a subagent. Give it the diff against `origin/main` and the task, not your conclusions. Fix what it finds and re-check. Claude Code: the `verifier` agent, plus the `/code-review` skill when code changed.
-  3. Fast-forward `main` to the branch: `git push origin HEAD:main`. If it's rejected, `main` moved: repeat from step 1. Never force it.
-  4. Update the local `main`: run `.agents/hooks/sync-main.sh </dev/null`. It fetches and fast-forwards `main` only if its checkout is clean and has no commits of its own.
-  5. Tell the user what was merged, with a short summary of the change and the review.
+  3. Ask the user whether to merge, with a short summary of the change and the review. Wait for a clear yes.
+  4. Fast-forward `main` to the branch: `git push origin HEAD:main`. If it's rejected, `main` moved: repeat from step 1, and ask again only if the merge brought in conflicts or changed what was reviewed. Never force it.
+  5. Update the local `main`: run `.agents/hooks/sync-main.sh </dev/null`. It fetches and fast-forwards `main` only if its checkout is clean and has no commits of its own.
+  6. Tell the user it's merged.
 - **Keep the local `main` current.** Other worktrees merge and push to `main` all the time. Run `.agents/hooks/sync-main.sh </dev/null` before creating a worktree or branching from `main`. Claude Code also runs it at session start.
 - **Verify honestly.** A check that couldn't run is reported as outstanding, never as passed. Claim a live integration works only if it was exercised live. Check library, SDK and framework APIs against current docs (MCP `context7`, official docs) before writing code; APIs remembered from training are often outdated.
 - **Use subagents** for exploration, test runs and fixes, not for the main implementation, and give them all the context they need. Run automated checks on a cheaper model; keep the most capable one for planning and high-risk work. Claude Code: the `verifier` and `test-runner` agents in [.claude/agents/](.claude/agents/) run on Sonnet.
