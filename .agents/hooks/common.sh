@@ -1,7 +1,9 @@
 # Sourced by the hook scripts in this folder. Reads the hook's JSON input once.
 # Desktop-app worktree sessions run hooks from the main checkout ($CLAUDE_PROJECT_DIR), so the
 # checkout the session works in comes from the input's `cwd`. Works with macOS's bash 3.2.
-HOOK_INPUT="$(cat 2>/dev/null || true)"
+# Run by hand from a terminal, there is no input: skip reading, or `cat` would wait for it.
+HOOK_INPUT=""
+[ -t 0 ] || HOOK_INPUT="$(cat 2>/dev/null || true)"
 
 # Prints the session's working directory from the hook input; empty if absent.
 hook_cwd() {
