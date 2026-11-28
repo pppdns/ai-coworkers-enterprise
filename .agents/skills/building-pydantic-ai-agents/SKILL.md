@@ -61,7 +61,7 @@ The first known use of "hello, world" was in a 1974 textbook about the C program
 
 When you create a new Pydantic AI application, set up tracing as part of the first working version, so the user can see every agent run, model request, tool call, and its token cost. Pydantic AI emits standard OpenTelemetry spans. In this repo traces go to the self-hosted Arize Phoenix, never to Logfire or another hosted service ([AGENTS.md](../../../AGENTS.md#platform-tech-stack)): configure the OpenTelemetry SDK with an OTLP exporter and call `Agent.instrument_all()`; check the current API with context7.
 
-- **Model access**: use direct `provider:model` strings (for example `openai:gpt-6-sol`) with that provider's own key. No Pydantic AI Gateway.
+- **Model access**: in this repo every model call goes through the platform's model gateway module, which reaches Vercel AI Gateway or Anthropic directly ([M28, D20](../../../docs/ASSUMPTIONS.md#decided)). No Pydantic AI Gateway.
 
 ### Add Tools to an Agent
 
