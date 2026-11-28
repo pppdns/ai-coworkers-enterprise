@@ -22,7 +22,7 @@ from opentelemetry.sdk.trace.export import (
     SpanExporter,
     SpanExportResult,
 )
-from opentelemetry.trace import Status
+from opentelemetry.trace import Link, Status
 from pydantic_ai.capabilities import Instrumentation
 from pydantic_ai.models.instrumented import InstrumentationSettings
 
@@ -66,7 +66,7 @@ class RedactingSpanExporter(SpanExporter):
             events=[
                 Event(e.name, self._attrs(e.attributes), timestamp=e.timestamp) for e in span.events
             ],
-            links=span.links,
+            links=[Link(link.context, self._attrs(link.attributes)) for link in span.links],
             kind=span.kind,
             status=status,
             start_time=span.start_time,

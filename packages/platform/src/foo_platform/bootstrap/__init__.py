@@ -67,6 +67,9 @@ def ensure_phoenix_key(settings: Settings) -> None:
             if check.status_code == 200:
                 log.info("Phoenix API key on file works")
                 return
+            if check.status_code not in (401, 403):
+                # Not a verdict on the key: don't mint another one on a hiccup.
+                raise BootstrapError(f"Phoenix couldn't check the API key: {check.status_code}")
             log.warning("Phoenix rejected the key on file; creating a new one")
         if settings.phoenix_admin_secret is None:
             raise BootstrapError("the Phoenix admin secret is needed to create the API key")

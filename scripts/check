@@ -63,14 +63,15 @@ if [ $staged -eq 1 ]; then
   while IFS= read -r f; do
     [ -f "$f" ] || continue
     case $f in
-      docs/research/*) ;;  # throwaway spike scripts, not checked
+      docs/research/* | .agents/skills/*.py) ;;  # spike scripts and copied skills: not ours to lint
       *.py) py+=("$f") ;;
       *.md) md+=("$f") ;;
     esac
   done < <(git diff --cached --name-only --diff-filter=ACMR)
   if [ ${#py[@]} -gt 0 ]; then
-    step "ruff check" uv run --no-sync ruff check "${py[@]}"
-    step "ruff format" uv run --no-sync ruff format --check "${py[@]}"
+    # --force-exclude: ruff otherwise ignores its exclude list for files named on the command line.
+    step "ruff check" uv run --no-sync ruff check --force-exclude "${py[@]}"
+    step "ruff format" uv run --no-sync ruff format --check --force-exclude "${py[@]}"
     step "ty" uv run --no-sync ty check "${py[@]}"
     step "import layers" uv run --no-sync lint-imports
   fi

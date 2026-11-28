@@ -27,7 +27,8 @@ layer_db() {
   }
   trap cleanup EXIT
 
-  printf 'CREATE TABLE layer_check (id integer PRIMARY KEY);\n' > "$tmp/0001_create.sql"
+  # Two statements in one file, as real migrations have, applied in one transaction.
+  printf 'CREATE TABLE layer_check (id integer PRIMARY KEY, name text);\nCREATE INDEX layer_check_name ON layer_check (name);\n' > "$tmp/0001_create.sql"
   printf 'INSERT INTO layer_check VALUES (1);\n' > "$tmp/0002_insert.sql"
   psql_admin mattermost "CREATE DATABASE $db OWNER foo_platform" >/dev/null
 
@@ -41,7 +42,9 @@ layer_db() {
   out=$(migrate) || fail "first run failed: $out"
   grep -q '"applied": \["0001_create.sql", "0002_insert.sql"\]' <<<"$out" ||
     fail "first run didn't apply both files: $out"
-  ok "first run applies both files in order"
+  [ "$(psql_admin "$db" "SELECT count(*) FROM pg_indexes WHERE indexname = 'layer_check_name'")" = 1 ] ||
+    fail "the second statement of a file didn't run"
+  ok "first run applies both files in order, every statement of each"
 
   out=$(migrate) || fail "second run failed: $out"
   grep -q '"applied": \[\]' <<<"$out" || fail "second run applied something: $out"

@@ -40,7 +40,8 @@ class Settings(BaseSettings):
     worker_heartbeat_file: Path = Path("/tmp/foo-platform-worker.heartbeat")  # noqa: S108
     worker_heartbeat_seconds: float = 10.0
 
-    # Filled from the secret files, unless set in the environment (tests, local runs).
+    # Filled from the secret files; the environment is only a fallback (tests, local runs),
+    # so a key the bootstrap replaces in the volume always wins.
     phoenix_api_key: SecretStr | None = None
     phoenix_admin_secret: SecretStr | None = None
     redaction_key: SecretStr | None = None
@@ -49,10 +50,10 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _load_secret_files(self) -> Self:
-        self.phoenix_api_key = self.phoenix_api_key or _read(self.secrets_dir, "phoenix_api_key")
-        self.redaction_key = self.redaction_key or _read(self.secrets_dir, "redaction_key")
-        self.phoenix_admin_secret = self.phoenix_admin_secret or _read(
-            self.phoenix_secrets_dir, "admin_secret"
+        self.phoenix_api_key = _read(self.secrets_dir, "phoenix_api_key") or self.phoenix_api_key
+        self.redaction_key = _read(self.secrets_dir, "redaction_key") or self.redaction_key
+        self.phoenix_admin_secret = (
+            _read(self.phoenix_secrets_dir, "admin_secret") or self.phoenix_admin_secret
         )
         return self
 

@@ -35,7 +35,8 @@ class JsonFormatter(logging.Formatter):
             entry["trace_id"] = format(ctx.trace_id, "032x")
             entry["span_id"] = format(ctx.span_id, "016x")
         for key, value in vars(record).items():
-            if key not in _STANDARD and not key.startswith("_"):
+            # An extra named like a core field (msg, level, ...) never replaces it.
+            if key not in _STANDARD and not key.startswith("_") and key not in entry:
                 entry[key] = value
         if record.exc_info:
             entry["exc"] = "".join(traceback.format_exception(*record.exc_info))

@@ -95,8 +95,24 @@ _FORMATS: list[tuple[str, re.Pattern[str], int, _Check]] = [
         0,
         None,
     ),
-    # The credential after an auth scheme, as in an Authorization header.
-    ("auth", re.compile(r"(?i)\b(?:bearer|basic|token)\s+([A-Za-z0-9._~+/=:\-]{8,})"), 1, None),
+    # The credential in an Authorization header written out as text. Header dicts are caught
+    # by field name; prose like "a basic overview" or "the token expired" must stay readable.
+    (
+        "auth",
+        re.compile(
+            r"(?i)\bauthorization[\"']?\s*[:=]\s*[\"']?(?:bearer|basic|token)\s+"
+            r"([A-Za-z0-9._~+/=:\-]{8,})"
+        ),
+        1,
+        None,
+    ),
+    # A bare "Bearer <credential>", when the credential looks like one: 16+ characters, a digit.
+    (
+        "auth",
+        re.compile(r"\b[Bb]earer\s+(?=[A-Za-z0-9._~+/=\-]*\d)([A-Za-z0-9._~+/=\-]{16,})"),
+        1,
+        None,
+    ),
     # 13 to 19 digits, optionally grouped, starting like a card brand (3-6), passing Luhn.
     (
         "card_number",

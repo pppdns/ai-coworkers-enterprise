@@ -29,6 +29,8 @@ IBAN = "GB82 WEST 1234 5698 7654 32"  # the standard example IBAN, passes mod 97
         (f"Authorization: Bearer {JWT}", JWT, "jwt"),
         ("Authorization: Bearer opaque-token-value-123", "opaque-token-value-123", "auth"),
         ("Authorization: Token abc123:def456ghi", "abc123:def456ghi", "auth"),
+        ('{"authorization": "Basic dXNlcjpwYXNzd29yZA=="}', "dXNlcjpwYXNzd29yZA==", "auth"),
+        ("curl -H 'Bearer 7f3a9c2e1b4d8f60a5e2'", "7f3a9c2e1b4d8f60a5e2", "auth"),
         (f"key:\n{PEM}\n", PEM, "private_key"),
         ("postgresql://foo_platform:s3cr3t-pass@postgres:5432/db", "s3cr3t-pass", "password"),
         (f"card {CARD} on file", CARD, "card_number"),
@@ -50,6 +52,9 @@ def test_formats_are_masked(text: str, secret: str, kind: str) -> None:
         "4111 1111 1111 1112",  # card-shaped, fails Luhn
         "GB82 WEST 1234 5698 7654 33",  # IBAN-shaped, fails mod 97
         "the token is missing",  # the word, not a credential
+        "A basic understanding of Redmine helps.",  # prose after an auth scheme's name
+        "The token received from Gitea was empty.",
+        "Bearer authentication failed",
         "used 1200 input tokens",
         "https://gitea.local/foo/api/pulls/12",
         "lee.kowalski@foo.example asked in ~team-eng-api-gateway",  # emails stay (D13)
