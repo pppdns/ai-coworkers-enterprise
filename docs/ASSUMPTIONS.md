@@ -118,6 +118,8 @@ These are facts from the seed data. The assumptions below rely on them.
   - **The switch** is for local evals and for anyone with only an Anthropic key. A developer's local evals use it, paid from the Console API credits of their Claude plan. Without it, everything goes through Vercel, including CI and a reviewer's evals.
   - **Not verified yet:** whether Vercel passes thinking blocks and prompt caching through unchanged across turns. Until a live multi-turn test with tools passes ([MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation)), the switch is the fallback.
   - *Alternatives:* Pydantic AI Gateway, which fits Pydantic AI best but logs only to Logfire, and we chose Phoenix ([M25](#observability-and-quality)); calling the provider directly by default; LiteLLM, ruled out after its supply-chain compromises. Details: [research](research/model-gateway/README.md).
+- **D21. The platform may change the environment** (answered 2026-11-28; was [L4](#low-confidence-each-tied-to-an-open-question) for open question Q4). It may add services to `docker-compose.yml`, such as the app and Arize Phoenix ([M30](#delivery)), install Mattermost plugins, and create bot accounts and tokens with the admin logins ([M41](#delivery)).
+  - **Still ruled out by design, not by permission:** Mattermost's Agents plugin ([D15](#decided)).
 
 ---
 
@@ -443,7 +445,6 @@ These are cheap to build and are what reviewers will test.
 - **L1. The evaluation values design and judgment as much as working code,** so a thin slice with documented extensions is acceptable. See [Q1](#q1-what-is-being-evaluated).
 - **L2. Sending Foo's internal data to a hosted LLM API is acceptable,** and the reviewer supplies their own key. See [Q2](#q2-llm-provider-and-data-policy).
 - **L3. In this build, agents change code only by opening PRs through the Gitea API,** for small edits such as docs or config. Larger work goes to the coding-agent handoff ([D16](#decided)), whose backend is a stub. See [Q3](#q3-writing-and-running-code).
-- **L4. I may change the environment:** add services to `docker-compose.yml`, install Mattermost plugins, and create bot accounts and tokens with the admin logins. See [Q4](#q4-changing-the-environment).
 - **L5. "A full working day" is a guideline,** and running slightly over is fine if documented. See [Q5](#q5-logistics).
 
 ---
@@ -473,13 +474,6 @@ Should agents be able to change code by opening PRs? Is running code (tests, a s
 - **Why it matters:** code changes through PRs need almost no new infrastructure. Running code needs a full sandbox. It's out of this build ([D14](#decided)), so a "yes" would be a significant change of scope. The coding-agent handoff ([D16](#decided)) limits that change: a "yes" means building a real backend behind the existing interface, not changing the platform.
 - **Default:** [L3](#low-confidence-each-tied-to-an-open-question), [D14](#decided), [D16](#decided).
 
-### Q4. Changing the environment
-
-May I add services to the provided docker-compose setup (the platform app and a tracing UI), install Mattermost plugins, and create bot accounts and tokens with the admin logins?
-
-- **Why it matters:** the answer decides which infrastructure I can use, and whether a Mattermost plugin is an option at all.
-- **Default:** [L4](#low-confidence-each-tied-to-an-open-question).
-
 ### Q5. Logistics
 
 - Is "a full working day" a guideline or a hard limit?
@@ -508,4 +502,4 @@ Foo's [Data Retention Policy](http://localhost:6875/books/company-policies/page/
 - **Q7. Coworker or assistant.** Should agents be persistent coworkers (assignable to work, with memory and long-running tasks) or assistants you call on demand? *Default:* coworkers ([H2](#high-confidence), [H3](#high-confidence), [M14](#execution)).
 - **Q8. Team-owned or company-wide agents.** Should agents belong to one team, serve the whole company (an IT helpdesk agent, for example), or both? *Default:* team-owned first ([H4](#high-confidence)). Company-wide agents are deferred ([F14](FUTURE_WORK.md#f14-company-wide-agents)).
 
-Whether to build the platform or extend Mattermost's Agents plugin is no longer an open question. It's decided in [D15](#decided).
+Whether to build the platform or extend Mattermost's Agents plugin is no longer an open question. It's decided in [D15](#decided). Q4, whether I may change the environment, is answered in [D21](#decided).
