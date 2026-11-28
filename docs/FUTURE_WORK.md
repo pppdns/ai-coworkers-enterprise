@@ -11,7 +11,7 @@ Each entry covers:
 | Area | Items |
 |---|---|
 | Execution and infrastructure | [F1](#f1-temporal-for-durable-execution) · [F2](#f2-tamper-evident-audit-store) · [F3](#f3-splitting-into-services) · [F4](#f4-high-availability-and-multi-region) · [F24](#f24-exactly-once-writes) · [F27](#f27-per-team-fairness-and-budgets) · [F35](#f35-stopping-runs-by-hand) · [F36](#f36-retention-of-run-data) |
-| Policy and identity | [F5](#f5-cedar-or-opa-policy-engine) · [F6](#f6-richer-approval-routing) · [F7](#f7-per-agent-accounts-in-gitea-and-redmine) · [F8](#f8-secrets-vault-and-rotation) · [F25](#f25-prompt-injection-detector) · [F26](#f26-postgres-row-level-security) · [F31](#f31-trace-access-by-reader) · [F34](#f34-per-team-keys) |
+| Policy and identity | [F5](#f5-cedar-or-opa-policy-engine) · [F6](#f6-richer-approval-routing) · [F7](#f7-per-agent-accounts-in-gitea-and-redmine) · [F8](#f8-secrets-vault-and-rotation) · [F25](#f25-prompt-injection-detector) · [F26](#f26-postgres-row-level-security) · [F31](#f31-trace-access-by-reader) · [F34](#f34-per-team-keys) · [F38](#f38-team-membership-from-the-company-directory) |
 | Knowledge and memory | [F9](#f9-permission-aware-search-index) · [F10](#f10-semantic-long-term-memory) · [F11](#f11-personal-data-redaction-for-the-model) |
 | Triggers and interface | [F12](#f12-passive-channel-listening) · [F13](#f13-web-console) · [F14](#f14-company-wide-agents) · [F23](#f23-catch-up-for-missed-events) · [F28](#f28-more-entry-points) · [F29](#f29-delegation-and-a-front-door-bot) · [F33](#f33-usage-reports) |
 | Extensibility and models | [F15](#f15-code-execution) · [F16](#f16-team-supplied-mcp-servers) · [F17](#f17-self-hosted-models) · [F20](#f20-mattermost-agents-as-a-chat-front-end) · [F21](#f21-coding-agent-backends) · [F22](#f22-self-service-tool-grants) · [F30](#f30-model-routing-fallback-and-circuit-breakers) |
@@ -189,6 +189,13 @@ Each entry covers:
 - **Why not now:** traces hold the same content as runs, so they need the per-person rule in [M13](ASSUMPTIONS.md#identity-and-policy), and Phoenix's users and projects probably can't express it ([decisions/tracing-ui.md](decisions/tracing-ui.md)).
 - **Adopt when:** people outside the platform team need to debug their own runs.
 - **How it fits:** the platform sits in front of Phoenix and shows a trace only to people who can see its run, logging each view in the audit log. Another trace backend is the alternative.
+
+### F38. Team membership from the company directory
+
+- **Replaces:** the frozen team file ([H4](ASSUMPTIONS.md#high-confidence), [S19](ASSUMPTIONS.md#simplifications)).
+- **Why not now:** the environment has no single sign-on or directory, and this build doesn't add or remove people.
+- **Adopt when:** people join, leave or change teams, which is any real deployment.
+- **How it fits:** the team lookup keeps its one entry point. Behind it, groups synced from the identity provider (SCIM, or LDAP or SAML groups) replace the file. The same groups can feed each system's own teams, so the platform still keeps no list per system.
 
 ---
 

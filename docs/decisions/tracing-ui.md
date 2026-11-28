@@ -31,7 +31,12 @@ On Phoenix 22.0.1, with a scripted model and the spike scripts in [research/pyda
 Set up at [MS0](../MILESTONES.md#ms0-project-skeleton-and-fast-checks):
 - **Login stays on,** which is Phoenix's default in Docker (`PHOENIX_ENABLE_AUTH`). Both secrets are set too; how they're made is [not designed](#not-designed) yet. Sending spans then needs an API key, which the bootstrap gives the app ([M41](../ASSUMPTIONS.md#delivery)).
 - **Phoenix's own usage telemetry and its built-in assistant are off** (`PHOENIX_TELEMETRY_ENABLED=false`, `PHOENIX_DISABLE_AGENT_ASSISTANT=true`). Both are on by default.
-- **Phoenix keeps its data in its own SQLite volume** (decided 2026-11-28), which is its default. *Why:* nothing to set up, the traces reset together with Phoenix's secrets on `down -v`, and Phoenix stays independent of the platform's database. *Alternative:* the Postgres container, for when traces must outlive a volume or Phoenix runs as more than one instance.
+- **Phoenix keeps its data in Postgres, in a schema of its own (`phoenix`) inside the platform's database** (decided 2026-11-28; `PHOENIX_SQL_DATABASE_URL` and `PHOENIX_SQL_DATABASE_SCHEMA`).
+  - **Why Postgres:** Phoenix's docs put SQLite at local, single-user use and recommend Postgres for concurrent access. Here several sessions and eval runs write traces while people and coding agents query them.
+  - **Why a schema:** it keeps Phoenix's tables and migrations apart from the platform's, and a query can still read traces and run data together.
+  - **Its own role:** the one-shot service that creates the platform's database ([M30](../ASSUMPTIONS.md#delivery)) also creates the schema and a role that owns only it. The platform's role gets no access, because traces can hold restricted content ([M25](../ASSUMPTIONS.md#observability-and-quality)).
+  - *Alternatives:* its own SQLite volume, which is the default; a separate database, which rules out queries across traces and run data.
+  - *Not run yet:* Phoenix on Postgres 16 with a schema set. Its docs give 14 as the minimum; MS0 exercises it.
 
 ## Not designed
 
@@ -40,7 +45,7 @@ Set up at [MS0](../MILESTONES.md#ms0-project-skeleton-and-fast-checks):
   - **The stack generates them, not a person.** A one-shot service writes random values (`openssl rand -hex 32`) to a named volume if they're missing, and never prints them ([D13](../ASSUMPTIONS.md#decided)). Phoenix starts after it (`service_completed_successfully`). The bootstrap reads the admin secret there to create the app's API key, and keeps that key in the same volume so a restart reuses it ([M41](../ASSUMPTIONS.md#delivery)).
   - **Why set both:** since Phoenix 21 `PHOENIX_SECRET` is optional, but the admin secret needs it, and without it a copy of Phoenix's database can decrypt the credentials saved there.
   - **Why not a `.env`:** the stack is shared, but each worktree has its own copy of `.env`. The copies drift, and starting the stack from one with another value changes the secret, which invalidates Phoenix's API keys. In a volume, `down -v` resets the secrets together with Phoenix's data.
-  - **Departs from Phoenix's advice, on purpose for a local build:** the admin secret stays set after the app's key exists, and `PHOENIX_SECRET` sits in a plain volume next to the data.
+  - **Departs from Phoenix's advice, on purpose for a local build:** the admin secret stays set after the app's key exists, and `PHOENIX_SECRET` sits in a plain volume.
   - **To check:** Phoenix reads them only from environment variables (its docs show no file option), so a wrapper has to load them from the volume. The default image may have no shell (a separate `-debug` variant exists), so the wrapper may have to be Python.
 
 ## When to revisit
