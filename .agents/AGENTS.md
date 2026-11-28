@@ -102,6 +102,20 @@ Copied with their license files. Where a skill's text would make a coding agent 
 
 **Updating one:** copy the new pinned version over it, re-apply the patches above, read the diff, and update the version in *Installed*. Re-copy `building-pydantic-ai-agents` from the wheel whenever `uv.lock` changes the Pydantic AI version, so the skill matches the code.
 
+### Our own skills
+
+Written here, for this repo. None is missing today; more will come up as the platform code lands (see [Add later](#add-later)).
+
+- **Write one when a task keeps coming back:** a multi-step procedure, or know-how specific to this repo, that a coding agent had to work out and would have to work out again. Signs: you did the same steps a second time, or a [LEARNINGS](LEARNINGS.md) entry grew into a procedure. Move such an entry into the skill and delete it.
+- **Don't write one for** a rule (it goes in an `AGENTS.md`), a single command (a script, or a LEARNINGS entry), or general knowledge a third-party skill or the docs already cover.
+- **Keep it short.** The description says when to use it. The body gives the steps, calls project-wide commands and links to docs rather than repeating them.
+- **Coding-agent content only,** never platform-agent content ([terms](../AGENTS.md#terms)).
+- **Add it like any skill:** `.agents/skills/<name>/SKILL.md`, a symlink in `.claude/skills/`, and the rows in *Installed* and in [AGENTS.md](../AGENTS.md#coding-agent-skills-and-mcp-servers) ([Adding a server or skill](#adding-a-server-or-skill)). A user-invoked one also sets `disable-model-invocation: true` and carries `agents/openai.yaml` ([Coding-tool setup](#coding-tool-setup)).
+- **Keep them current:**
+  - Update a skill in the same change that alters what it describes: a command, path, step, format or decision.
+  - Fix it on the spot when it turns out wrong, stale or incomplete while you use it.
+  - Delete one that's no longer needed, with its symlink and its rows.
+
 ## Add later
 
 Each waits for the decision or milestone that makes it useful ([MILESTONES.md](../docs/MILESTONES.md)).
