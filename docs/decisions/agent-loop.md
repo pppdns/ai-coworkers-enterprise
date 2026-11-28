@@ -26,7 +26,7 @@
 |---|---|---|
 | Loop, retries, timeouts, limits, cancelling | Core | Stopping all runs of one agent |
 | Model access ([M28](../ASSUMPTIONS.md#observability-and-quality)) | Core: providers, fallback, thinking | Per-team keys, routing rules, accounting |
-| Tools ([M4](../ASSUMPTIONS.md#composition)) | Core: MCP client with per-run headers | The MCP servers; writes that are safe to repeat ([M15](../ASSUMPTIONS.md#execution)) |
+| Tools ([M4](../ASSUMPTIONS.md#composition)) | Core: MCP client with per-run headers | The MCP servers; the check that a finished write isn't repeated ([M15](../ASSUMPTIONS.md#execution)) |
 | Approvals ([M10](../ASSUMPTIONS.md#identity-and-policy)) | Core: the run ends with the pending calls and resumes from the stored conversation | The Mattermost card; who may approve |
 | Permissions ([D4](../ASSUMPTIONS.md#decided), [M9](../ASSUMPTIONS.md#identity-and-policy)) | The hook around each tool call | The policy engine; acting as the requester |
 | Untrusted content ([M22](../ASSUMPTIONS.md#guardrails)) | Core labels tool results as data, not instructions | The approval rule after untrusted reads; the audience check |
@@ -47,6 +47,7 @@ Candidates, not decisions. Each is decided at the milestone that needs it, and r
 | Notes ([M20](../ASSUMPTIONS.md#memory-and-knowledge)) | `memory` | Records the source per file, not per note |
 | Budgets ([M17](../ASSUMPTIONS.md#execution)) | `spend_limits` | The limit is checked before the next request, so parallel runs can overshoot |
 | Long threads | `compaction`, `tool_output_limits` | Not checked yet |
+| Injection alerts ([F25](../FUTURE_WORK.md#f25-prompt-injection-detector)) | `prompt_injection_defender` | Report-only by default. Pattern matching misses rephrased attacks, so it can't be the control |
 | Coding backend ([F21](../FUTURE_WORK.md#f21-coding-agent-backends)) | `coder` in a sandbox | Needs code execution ([D14](../ASSUMPTIONS.md#decided)). Returns edited files, not a PR |
 
 **Not used:**
@@ -59,11 +60,12 @@ Candidates, not decisions. Each is decided at the milestone that needs it, and r
 
 - **A custom loop over our own journal.** It gives exact replay and one record of everything. Rejected: it repeats work a maintained library already does, and exact replay isn't needed.
 - **LangGraph.** Its strengths are checkpointing and hand-built graphs. Rejected: every agent here is a YAML spec on one generic loop ([S6](../ASSUMPTIONS.md#simplifications)), so no per-agent graphs are written. It becomes the first choice if the platform moves to TypeScript.
+- **LiteLLM as the model layer.** Not needed, because Pydantic AI covers the providers. The research notes also record two compromised PyPI releases of it in 2026 ([notes](../research/language-and-framework/notes/language_ecosystem.md)).
 - **A durable engine from the start** (Temporal, DBOS, pgtask). Rejected for now: approvals don't need one, and engines fix agent and toolset names and complicate deploys.
 
 ## What was tested
 
-Four throwaway scripts on Pydantic AI 2.77.0 and Harness 0.77.0, with a scripted model and a fake Redmine MCP server over HTTP. No real model, and no Mattermost.
+Four throwaway scripts on Pydantic AI 2.77.0 and Harness 0.77.0, with a scripted model and a fake Redmine MCP server over HTTP. No real model, and no Mattermost. Scripts and full results: [research/pydantic-ai-loop/](../research/pydantic-ai-loop/README.md).
 
 | Question | Result |
 |---|---|
@@ -73,7 +75,7 @@ Four throwaway scripts on Pydantic AI 2.77.0 and Harness 0.77.0, with a scripted
 | Do secrets stay out of the model and the traces? | Yes, on a plain OpenTelemetry exporter, with our own guard for structured results |
 | What happens if the worker dies right after a write? | With only a saved conversation, the write ran twice. On pgtask no model call repeated, but the write still ran twice |
 
-- **Consequence of the last row:** writes need duplicate protection in the tool gateway on every option ([M15](../ASSUMPTIONS.md#execution)).
+- **Consequence of the last row:** no option prevents a repeated write by itself. The tool gateway skips writes that already finished ([M15](../ASSUMPTIONS.md#execution)), and exactly-once writes are deferred ([F24](../FUTURE_WORK.md#f24-exactly-once-writes)).
 - **Not tested:** a real provider, streaming progress, the Harness stores for memory and budgets, delegation, Temporal and DBOS.
 - **These checks become real tests** in MS1 (resume) and MS2 (policy, approvals, repeated writes).
 
@@ -86,6 +88,8 @@ Four throwaway scripts on Pydantic AI 2.77.0 and Harness 0.77.0, with a scripted
 | Harness is 0.x and pins the exact core version | Few modules, each behind our spec compiler |
 | A stored conversation fails to load after an upgrade | The docs promise older conversations still load; a test loads a stored fixture on every bump |
 | A spec names a capability or MCP URL it shouldn't | Teams write our schema; the compiler only emits allowlisted capabilities |
+
+The first round of research recommended the custom loop. It's kept, with a note on what no longer holds, in [research/language-and-framework/](../research/language-and-framework/report.md).
 
 ## When to revisit
 

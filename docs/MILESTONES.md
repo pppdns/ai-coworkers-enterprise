@@ -20,7 +20,7 @@ Adding these later would mean rewriting earlier work, so they're part of `MS0` a
 - **Every model call through the model gateway, every tool call through the tool gateway,** even while both are fakes ([M4](ASSUMPTIONS.md#composition), [M28](ASSUMPTIONS.md#observability-and-quality)).
 - **The audit log as the single record of what happened,** with a versioned schema ([S3](ASSUMPTIONS.md#simplifications)).
 - **The platform's checks as capabilities around the agent loop,** with policy outermost ([M32](ASSUMPTIONS.md#delivery)).
-- **An idempotency key on every side effect** ([M15](ASSUMPTIONS.md#execution)).
+- **A key on every write,** so a finished write isn't made again ([M15](ASSUMPTIONS.md#execution)).
 - **One versioned event format** for every trigger ([M19](ASSUMPTIONS.md#triggers)).
 - **Redaction in the logging and tracing pipeline** ([D13](ASSUMPTIONS.md#decided)).
 - **Fast module checks** ([M36](ASSUMPTIONS.md#verification)).
@@ -60,9 +60,9 @@ flowchart LR
 ## MS0. Project skeleton and fast checks
 
 - **Goal:** an empty app that runs in the stack and can be checked in seconds.
-- **Scope:** the uv workspace and packages ([M40](ASSUMPTIONS.md#delivery)), with Pydantic AI pinned ([M32](ASSUMPTIONS.md#delivery)); one app image with API and worker roles in Docker Compose ([S1](ASSUMPTIONS.md#simplifications)); Postgres migrations; config loading; JSON logs and OpenTelemetry with redaction; the module-check command ([M39](ASSUMPTIONS.md#verification)).
+- **Scope:** the uv workspace with the core package ([M40](ASSUMPTIONS.md#delivery)), with Pydantic AI pinned ([M32](ASSUMPTIONS.md#delivery)); one app image with API and worker roles in Docker Compose ([S1](ASSUMPTIONS.md#simplifications)); Postgres migrations; config loading; JSON logs and OpenTelemetry with redaction; the module-check command ([M39](ASSUMPTIONS.md#verification)).
 - **Done when:** one command starts the app healthy beside the four systems; module checks run in seconds; a test shows a secret in a log or span is redacted.
-- **Decide first:** [AQ2](ARCHITECTURE.md#open-design-questions) module layout.
+- **Decide first:** [AQ2](ARCHITECTURE.md#open-design-questions) module layout, [AQ15](ARCHITECTURE.md#open-design-questions) tracing UI.
 
 ## MS1. Execution core
 
@@ -74,8 +74,8 @@ flowchart LR
 ## MS2. Policy, identity and the tool gateway
 
 - **Goal:** every tool call is checked, runs as the requester, and can't be duplicated.
-- **Scope:** principals and team lookup ([H4](ASSUMPTIONS.md#high-confidence)); layered default-deny policy ([M9](ASSUMPTIONS.md#identity-and-policy)); risk classes and approval decisions, using the pause and resume from MS1 ([M10](ASSUMPTIONS.md#identity-and-policy)); secrets store ([M12](ASSUMPTIONS.md#identity-and-policy)); acting as the user ([S4](ASSUMPTIONS.md#simplifications)); idempotent external writes ([M15](ASSUMPTIONS.md#execution)); the audit view; the first real MCP server.
-- **Done when:** policy table tests pass; contract tests pass for the first MCP server; retrying a write never creates a second object.
+- **Scope:** principals and team lookup ([H4](ASSUMPTIONS.md#high-confidence)); layered default-deny policy ([M9](ASSUMPTIONS.md#identity-and-policy)); risk classes and approval decisions, using the pause and resume from MS1 ([M10](ASSUMPTIONS.md#identity-and-policy)); secrets store ([M12](ASSUMPTIONS.md#identity-and-policy)); acting as the user ([S4](ASSUMPTIONS.md#simplifications)); no repeated writes within a run ([M15](ASSUMPTIONS.md#execution)); the audit view; the first real MCP server.
+- **Done when:** policy table tests pass; contract tests pass for the first MCP server; a write repeated in the same run never creates a second object.
 - **Decide first:** [AQ6](ARCHITECTURE.md#open-design-questions) policy format, [AQ7](ARCHITECTURE.md#open-design-questions) team lookup, [AQ8](ARCHITECTURE.md#open-design-questions) MCP transport, and which system gets the first MCP server.
 
 ## MS3. Mattermost and the first real conversation
@@ -90,7 +90,7 @@ flowchart LR
 - **Goal:** agents do useful work across all four systems.
 - **Scope:** MCP servers for the remaining systems; retrieval through search APIs with citations ([M21](ASSUMPTIONS.md#memory-and-knowledge)); easy-to-undo write tools; the untrusted-content rule ([M22](ASSUMPTIONS.md#guardrails)); the seed-data use cases ([H7](ASSUMPTIONS.md#high-confidence)); agent evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality)).
 - **Done when:** each use case has an eval that passes its threshold.
-- **Decide first:** eval thresholds; which use cases to demo.
+- **Decide first:** [AQ16](ARCHITECTURE.md#open-design-questions) eval tool; eval thresholds; which use cases to demo.
 
 ## MS5. Configuration as code
 

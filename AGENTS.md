@@ -64,6 +64,7 @@ Read a doc when the task needs it, not up front.
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | *Draft.* Platform design with diagrams; each section marked Decided, Outline or Not designed. IDs: `AQ` (open design questions). |
 | [docs/MILESTONES.md](docs/MILESTONES.md) | Build order: goal, scope, done-when and decisions needed for each milestone. IDs: `MS`. |
 | [docs/decisions/](docs/decisions/) | One file per decision that needs more than a few lines. So far: [agent-loop.md](docs/decisions/agent-loop.md). |
+| [docs/research/](docs/research/README.md) | Reports, notes and test scripts behind decisions. Background only, and large: read a folder when you revisit the decision it backs. |
 | [.agents/LEARNINGS.md](.agents/LEARNINGS.md) | Hard-won lessons and recurring issues for coding agents. Read at the start of every task. |
 | [.agents/AGENTS.md](.agents/AGENTS.md) | Coding-agent tooling: what goes in `.agents/`, installed and planned skills and MCP servers, setup. |
 | Nested `AGENTS.md` | *None yet for the platform.* Coding-agent instructions for one part of the platform, next to its code. |
@@ -99,10 +100,11 @@ For building the platform only; platform agents never use them. Versions, setup,
 
 ## Platform tech stack
 
-- **Decided:** Python in a uv workspace ([M40](docs/ASSUMPTIONS.md#delivery); layout in [ARCHITECTURE.md](docs/ARCHITECTURE.md#repo-layout)), Pydantic AI for the agent loop ([M32](docs/ASSUMPTIONS.md#delivery), [why](docs/decisions/agent-loop.md)), Docker Compose, Postgres 16 for run state, the queue and the audit log ([S2](docs/ASSUMPTIONS.md#simplifications), [S3](docs/ASSUMPTIONS.md#simplifications)), MCP for all platform-agent tools ([M4](docs/ASSUMPTIONS.md#composition)), OpenTelemetry traces in Jaeger or Phoenix ([M25](docs/ASSUMPTIONS.md#observability-and-quality)).
-- **Not decided:** LLM provider for platform agents ([Q2](docs/ASSUMPTIONS.md#q2-llm-provider-and-data-policy)).
+- **Decided:** Python in a uv workspace ([M40](docs/ASSUMPTIONS.md#delivery); layout in [ARCHITECTURE.md](docs/ARCHITECTURE.md#repo-layout)), Pydantic AI for the agent loop ([M32](docs/ASSUMPTIONS.md#delivery), [why](docs/decisions/agent-loop.md)), Docker Compose, Postgres 16 for run state, the queue and the audit log ([S2](docs/ASSUMPTIONS.md#simplifications), [S3](docs/ASSUMPTIONS.md#simplifications)).
+- **Assumed, medium confidence:** MCP for all platform-agent tools ([M4](docs/ASSUMPTIONS.md#composition)); OpenTelemetry for traces ([M25](docs/ASSUMPTIONS.md#observability-and-quality)).
+- **Not decided:** the tracing UI ([AQ15](docs/ARCHITECTURE.md#open-design-questions)); the eval tool ([AQ16](docs/ARCHITECTURE.md#open-design-questions)); LLM provider for platform agents ([Q2](docs/ASSUMPTIONS.md#q2-llm-provider-and-data-policy)).
 - **Using the framework** ([M32](docs/ASSUMPTIONS.md#delivery)): platform checks are capabilities around the loop, with policy outermost. Platform-agent specs never contain Pydantic AI config. Add Pydantic AI Harness modules one at a time, when a milestone needs one.
-- **Dependencies:** pin exact versions, prefer releases at least 7 days old, and bump on purpose. The package manager is uv ([M40](docs/ASSUMPTIONS.md#delivery)); enforce the minimum age in its config from MS0.
+- **Dependencies:** pin exact versions, prefer releases at least 7 days old, and bump on purpose. The package manager is uv ([M40](docs/ASSUMPTIONS.md#delivery)); enforce the minimum age in its config from MS0 (`exclude-newer = "7 days"`).
 
 ## Platform architecture
 
@@ -112,7 +114,7 @@ High level only; see [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) for each part. O
 - **Management:** platform-agent specs, policies and skills, stored in the Gitea config repo ([S7](docs/ASSUMPTIONS.md#simplifications)).
 - **Execution:** Pydantic AI's agent loop; runs save their state in Postgres and resume after a crash or a wait ([M14](docs/ASSUMPTIONS.md#execution), [M32](docs/ASSUMPTIONS.md#delivery)).
 - **Policy:** default-deny YAML rules in layers; effective permissions are the overlap of platform agent, requester and team ([M8](docs/ASSUMPTIONS.md#identity-and-policy), [M9](docs/ASSUMPTIONS.md#identity-and-policy)).
-- **Tool gateway:** every platform-agent tool call goes through it; it checks policy, adds credentials, and writes idempotently ([M4](docs/ASSUMPTIONS.md#composition), [M15](docs/ASSUMPTIONS.md#execution)).
+- **Tool gateway:** every platform-agent tool call goes through it; it checks policy, adds credentials, and doesn't repeat a write that already finished ([M4](docs/ASSUMPTIONS.md#composition), [M15](docs/ASSUMPTIONS.md#execution)).
 - **Model gateway:** every platform model call goes through it ([M28](docs/ASSUMPTIONS.md#observability-and-quality)).
 
 ## Platform rules that must hold
@@ -121,7 +123,7 @@ Each has its reason in [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md). Ask before br
 
 - A platform agent never gives a user access to anything they couldn't reach directly ([D4](docs/ASSUMPTIONS.md#decided)).
 - Every platform-agent tool call goes through the tool gateway and the policy check; every step is written to the audit log ([S3](docs/ASSUMPTIONS.md#simplifications)).
-- Writes with side effects are idempotent ([M15](docs/ASSUMPTIONS.md#execution)). Platform agents never merge PRs.
+- A write that already finished in a run isn't made again ([M15](docs/ASSUMPTIONS.md#execution)). Platform agents never merge PRs.
 - Secrets never reach prompts, logs or traces ([D13](docs/ASSUMPTIONS.md#decided), [M12](docs/ASSUMPTIONS.md#identity-and-policy)).
 - No code execution in this build ([D14](docs/ASSUMPTIONS.md#decided)). No Mattermost Agents plugin ([D15](docs/ASSUMPTIONS.md#decided)).
 - An interface only where a second implementation exists now ([M3](docs/ASSUMPTIONS.md#composition)).
@@ -134,7 +136,7 @@ Commands are *not defined yet*. The plan is three tiers ([M36](docs/ASSUMPTIONS.
 - **When the work is done, or in PR checks:** run the full gates (end-to-end, permission canaries, crash and resume).
 - **Before merging platform-agent spec or prompt changes, and before a release:** run the platform-agent evals with a real model.
 
-**Keep only long-term useful tests.** Every test costs run time on every change for as long as it lives. A test stays only if it guards real branching logic, permissions (policy tables, permission canaries), idempotency, crash and resume, redaction, a named past regression, or a schema drift. Temporary tests written while building are fine; delete the ones that fail this bar before finishing. Prefer one table-driven test over many near-identical ones. Never assert copy, constants, or that a fake received the test's own input.
+**Keep only long-term useful tests.** Every test costs run time on every change for as long as it lives. A test stays only if it guards real branching logic, permissions (policy tables, permission canaries), repeated writes, crash and resume, redaction, a named past regression, or a schema drift. Temporary tests written while building are fine; delete the ones that fail this bar before finishing. Prefer one table-driven test over many near-identical ones. Never assert copy, constants, or that a fake received the test's own input.
 
 ## Working on this repo
 

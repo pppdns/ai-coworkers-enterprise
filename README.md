@@ -16,7 +16,7 @@ A platform for "agentic coworkers" that any team at Foo Corp can set up and use.
 - **Respect permissions:** an agent only sees and does what the person who asked could do themselves.
 - **Ask only when it matters:** reads and easy-to-undo actions just happen; risky or hard-to-undo ones ask for approval in the conversation.
 - **Show progress and leave a trail:** reactions and a progress message show what's happening, and every action is audited, traced and costed.
-- **Survive failures:** runs resume after a crash without repeating their side effects.
+- **Survive failures:** runs resume after a crash from their last saved step, without repeating writes that already finished.
 - **Hand off coding work:** an agent can pass a coding task to an external coding agent that opens a draft PR (a stub in this build).
 
 ```mermaid

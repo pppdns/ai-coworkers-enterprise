@@ -10,8 +10,8 @@ Each entry covers:
 
 | Area | Items |
 |---|---|
-| Execution and infrastructure | [F1](#f1-temporal-for-durable-execution) · [F2](#f2-tamper-evident-audit-store) · [F3](#f3-splitting-into-services) · [F4](#f4-high-availability-and-multi-region) |
-| Policy and identity | [F5](#f5-cedar-or-opa-policy-engine) · [F6](#f6-richer-approval-routing) · [F7](#f7-per-agent-accounts-in-gitea-and-redmine) · [F8](#f8-secrets-vault-and-rotation) |
+| Execution and infrastructure | [F1](#f1-temporal-for-durable-execution) · [F2](#f2-tamper-evident-audit-store) · [F3](#f3-splitting-into-services) · [F4](#f4-high-availability-and-multi-region) · [F24](#f24-exactly-once-writes) |
+| Policy and identity | [F5](#f5-cedar-or-opa-policy-engine) · [F6](#f6-richer-approval-routing) · [F7](#f7-per-agent-accounts-in-gitea-and-redmine) · [F8](#f8-secrets-vault-and-rotation) · [F25](#f25-prompt-injection-detector) |
 | Knowledge and memory | [F9](#f9-permission-aware-search-index) · [F10](#f10-semantic-long-term-memory) · [F11](#f11-personal-data-redaction-for-the-model) |
 | Triggers and interface | [F12](#f12-passive-channel-listening) · [F13](#f13-web-console) · [F14](#f14-company-wide-agents) · [F23](#f23-catch-up-for-missed-events) |
 | Extensibility and models | [F15](#f15-code-execution) · [F16](#f16-team-supplied-mcp-servers) · [F17](#f17-self-hosted-models) · [F20](#f20-mattermost-agents-as-a-chat-front-end) · [F21](#f21-coding-agent-backends) · [F22](#f22-self-service-tool-grants) |
@@ -65,6 +65,17 @@ Each entry covers:
   - Leader election for the scheduler, so scheduled scans run once.
   - Region choice tied to the data residency answer ([Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy)).
 
+### F24. Exactly-once writes
+
+- **Replaces:** skipping writes that already finished in a run, with a small accepted gap ([M15](ASSUMPTIONS.md#execution)).
+- **Why not now:** the gap needs a crash in the moment between a system accepting a write and the platform logging it, and a duplicate ticket or comment is cheap to clean up.
+- **Adopt when:**
+  - duplicates show up in practice
+  - agents get writes that are costly to repeat, such as payments or messages to people outside Foo
+- **How it fits:** inside the tool gateway, with no change to agents or MCP tool definitions.
+  - **A marker on each created object:** a post property in Mattermost, a short marker in the text of tickets, comments and PRs. Before repeating a write whose result wasn't logged, the gateway looks for an object with the marker.
+  - **A durable engine** ([F1](#f1-temporal-for-durable-execution)) narrows the gap but still needs the marker to close it.
+
 ---
 
 ## Policy and identity
@@ -108,6 +119,17 @@ Each entry covers:
   - Short-lived tokens where the source system supports them.
   - Automatic rotation.
   - Access to the token that can act as any user is limited to the tool gateway.
+
+### F25. Prompt-injection detector
+
+- **Replaces:** nothing. Today's protection is structural ([M22](ASSUMPTIONS.md#guardrails)): the requester's permissions, approval after untrusted reads, the audience check, and no tool that sends data outside Foo.
+- **Why not now:** a detector can't be the control, because it misses rephrased or translated attacks, and every external read already raises the approval bar. It would add a dependency for little gain.
+- **Adopt when:**
+  - agents get tools that send data outside Foo, such as web requests or email
+  - security wants alerts on suspected attacks
+- **How it fits:** one more capability around tool results ([M32](ASSUMPTIONS.md#delivery)), such as Pydantic AI Harness's `PromptInjectionDefender`: local pattern matching with an optional local classifier, and no model call.
+  - **Report-only first:** flagged results go to the audit log and an alert. Blocking is turned on per tool once the false-positive rate is known.
+  - **Not a replacement** for the structural controls.
 
 ---
 
@@ -193,6 +215,7 @@ Each entry covers:
 - **How it fits:** an external MCP tool or service. The platform treats it as a black box.
   - **Recorded:** the audit log records each call's request, result, artifacts, duration and cost, but not the tool's internal state.
   - **Idempotent:** the tool must be idempotent on the call's key ([M15](ASSUMPTIONS.md#execution)), or declare that it isn't, so a retry never runs a job twice.
+  - **Sandboxes:** Pydantic AI Harness has workspace capabilities for Docker and other sandboxes, and a restricted Python interpreter for tool scripts (Code Mode), on the framework the platform already uses ([M32](ASSUMPTIONS.md#delivery)).
   - **Sandbox tiers:**
     - Docker with no network
     - gVisor

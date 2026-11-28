@@ -52,7 +52,7 @@ Group entries by area. Keep each one to a few lines.
 - **When:** verifying docs. The desktop app's browser pane shows local HTML files as static snapshots and doesn't run their scripts, so it can't parse Mermaid.
 - **Do:** in a scratch folder, `npm i mermaid@11.4.1 jsdom@25.0.1`, set `window` and `document` from a jsdom instance, import `mermaid.core.mjs`, and call `mermaid.parse()` on each fenced block. For links, resolve every relative link and check its `#anchor` against the target's headings (lowercase, punctuation removed, spaces to hyphens).
 - **Improvement not made:** a `scripts/check-docs` command in the repo that does both. Once it exists, replace this entry with a pointer to it.
-- **Seen:** 2026-11-28, 1x
+- **Seen:** 2026-11-28, 4x
 
 ## Third-party docs and packages
 
