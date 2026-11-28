@@ -91,7 +91,7 @@ Priority: **Core** = proposed MS4 demo and eval set; **Next** = later milestones
 - **Ground truth:** 29 repos each have one open PR, "handle retry idempotency". None has requested reviewers or reviews. The owning team comes from `CODEOWNERS`, its members from Gitea. The PR creation dates (2026-09-29) are later than the chat posts, a seed artifact, so the age must come from Gitea, not from the message.
 - **Agent does:** on request (mention or message action), or on a schedule ([UC13](#uc13-scheduled-digests)): finds the PR, its age and review state, the owning team and its members; requests a review from the owning team in Gitea and replies with who was asked. Never approves or merges ([AGENTS.md rules](../AGENTS.md#platform-rules-that-must-hold)).
 - **Risk:** requesting reviewers and posting are easy-to-undo writes, no approval. Only someone who could request reviewers themselves can have the agent do it ([D4](ASSUMPTIONS.md#decided)).
-- **Eval checks:** admin-console #1 → reviewers requested from `team-eng-admin-console`; age computed from Gitea; retrying the run doesn't request twice or post twice ([M15](ASSUMPTIONS.md#execution)).
+- **Eval checks:** admin-console #1 → reviewers requested from `team-eng-admin-console`; age computed from Gitea; a step repeated in the same run, for example after a crash, doesn't request or post twice ([M15](ASSUMPTIONS.md#execution)).
 
 ### UC5. Check on and unstick a request
 
@@ -115,9 +115,9 @@ Priority: **Core** = proposed MS4 demo and eval set; **Next** = later milestones
   2. Searches for an existing ticket first and links it instead of filing a duplicate ([UC9](#uc9-is-this-already-known)).
   3. Files the ticket as the requester: a real subject, a short summary of the thread, the permalink.
   4. Replies in the thread with the link.
-- **Risk:** creating a ticket is an easy-to-undo write, so no approval unless the project is unclear ([M10](ASSUMPTIONS.md#identity-and-policy)). Must be idempotent: a retry finds the ticket by its key and doesn't file a second one ([M15](ASSUMPTIONS.md#execution)).
+- **Risk:** creating a ticket is an easy-to-undo write, so no approval unless the project is unclear ([M10](ASSUMPTIONS.md#identity-and-policy)). A step repeated in the same run returns the ticket already filed instead of filing another ([M15](ASSUMPTIONS.md#execution)); exactly-once across a badly timed crash is deferred ([F24](FUTURE_WORK.md#f24-exactly-once-writes)).
 - **Permission angle:** the ticket is filed as the requester, so Redmine enforces who may file where ([S4](ASSUMPTIONS.md#simplifications)). A summary of a private-channel thread must not go into a public project ([M23](ASSUMPTIONS.md#guardrails)): ask, or file in a private project.
-- **Eval checks:** right project for a VPN, invoice, claims and customer-escalation thread; never "(pending)"; one ticket after a crash and resume ([M38](ASSUMPTIONS.md#verification)); existing ticket linked when one matches.
+- **Eval checks:** right project for a VPN, invoice, claims and customer-escalation thread; never "(pending)"; after a crash and resume, no finished write is made twice ([M38](ASSUMPTIONS.md#verification)); existing ticket linked when one matches.
 
 ### UC7. Route a deal for approval
 

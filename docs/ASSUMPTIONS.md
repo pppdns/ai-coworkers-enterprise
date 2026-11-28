@@ -471,10 +471,10 @@ Foo's draft [Acceptable Use of AI Tools](http://localhost:6875/books/company-pol
 
 ### Q10. Retention of chat data copied into the platform
 
-Foo's [Data Retention Policy](http://localhost:6875/books/company-policies/page/data-retention-policy) keeps chat for 2 years and says automated systems follow the same retention as the data they process. The run journal, notes and traces hold chat text, and the audit trail is read from the same journal ([S3](#simplifications), [M26](#observability-and-quality)). How long may the platform keep that text, and does audit need longer?
+Foo's [Data Retention Policy](http://localhost:6875/books/company-policies/page/data-retention-policy) keeps chat for 2 years and says automated systems follow the same retention as the data they process. Run state ([M14](#execution)), the audit log with its tool arguments and results ([S3](#simplifications)), notes and traces all hold chat text, while the audit log's retention is set by audit requirements ([M26](#observability-and-quality)). How long may the platform keep that text, and does audit need longer?
 
-- **Why it matters:** the answer sets the journal's retention rules and whether the audit trail has to be split from the journal sooner ([F2](FUTURE_WORK.md#f2-tamper-evident-audit-store)).
-- **Default:** after 2 years, journal entries keep their metadata (who, on whose behalf, which tool, the policy decision and approval) and drop message and tool-result text. Notes and traces follow the same 2 years.
+- **Why it matters:** the answer sets the retention rules for each of these stores, and whether audit needs a separate store sooner ([F2](FUTURE_WORK.md#f2-tamper-evident-audit-store)).
+- **Default:** run state, notes and traces are deleted after 2 years. Audit log entries older than 2 years keep their metadata (who, on whose behalf, which tool, the policy decision and approval) and drop message and tool-result text.
 
 ### Optional: ask only if the email has room
 
