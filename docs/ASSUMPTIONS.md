@@ -308,6 +308,11 @@ These are facts from the seed data. The assumptions below rely on them.
 
   Each command prints a short summary of what failed.
   - **Runs can be inspected from the command line:** a CLI such as `agentctl runs show <id>` prints a run's steps, policy decisions, approvals and errors from the audit log. Logs are JSON. Claude Code can then see why a check failed, not just that it did.
+- **M42. Ruff lints and formats, ty checks types** (decided 2026-11-28, for the module checks in [M36](#verification)).
+  - *Why:* both are from Astral, like uv ([M40](#delivery)); they're fast enough for checks that take seconds; one tool replaces Black, isort and Flake8; both have official coding-agent skills ([.agents/AGENTS.md](../.agents/AGENTS.md#installed)).
+  - *Trade-off:* ty is still beta (0.0.x on 2026-11-28), so a rule may change between versions. Pin it exactly like every dependency. If it blocks real work, switch to Pyright.
+  - *Alternatives:* Black + isort + Flake8; mypy or Pyright for types.
+  - Versions are pinned in MS0.
 
 ### Delivery
 

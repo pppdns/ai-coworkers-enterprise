@@ -73,7 +73,13 @@ Hook scripts read the hook's JSON input and work in the session's checkout (its 
 | `mattermost` | [mcp-server-mattermost](https://github.com/cloud-ru-tech/mcp-server-mattermost), `uvx` | 0.6.1 | **Read and write.** No read-only mode; the client asks before writes | Needs only a token, no plugin | Official server, which needs the Agents plugin configured ([D15](../docs/ASSUMPTIONS.md#decided)) |
 | `playwright` | [Playwright MCP](https://github.com/microsoft/playwright-mcp), `npx` | 0.0.85 | Isolated browser profile | Lets any coding tool check Mattermost UI flows, such as approval buttons | A coding tool's built-in browser, where it has one |
 | `context7` | [Context7](https://github.com/upstash/context7), hosted | hosted | Read-only docs lookup | Current docs for Pydantic AI, the MCP SDK and the rest of the stack ([M32](../docs/ASSUMPTIONS.md#delivery)) | Web search |
+| `phoenix-docs` | [Phoenix Docs MCP](https://arize.com/docs/phoenix/integrations/mcp#phoenix-docs-mcp), hosted by Mintlify | hosted | Read-only search; its `submit_feedback` tool is denied in [.claude/settings.json](../.claude/settings.json) | Official, current docs for the tracing UI ([M25](../docs/ASSUMPTIONS.md#observability-and-quality)) | context7; Phoenix's `llms.txt` |
 | skill `mcp-builder` | [anthropics/skills](https://github.com/anthropics/skills/tree/main/skills/mcp-builder) at `e4bb5d9` | copied | — | Guide for the four MCP servers we build ([M4](../docs/ASSUMPTIONS.md#composition)) | — |
+| skills `uv`, `ruff`, `ty` | [astral-sh/agent-plugins](https://github.com/astral-sh/agent-plugins) at `855418f` (no releases) | copied | — | Official, for the decided Python tooling ([M40](../docs/ASSUMPTIONS.md#delivery), [M42](../docs/ASSUMPTIONS.md#verification)) | The `astral` plugin, which also starts an unpinned `uvx ty@latest` language server |
+| skill `building-pydantic-ai-agents` | Official, from the `pydantic-ai-slim` 2.71.0 wheel (`pydantic_ai/.agents/skills/`) | copied | — | The agent loop ([M32](../docs/ASSUMPTIONS.md#delivery)). The wheel's copy is newer than the [pydantic/skills](https://github.com/pydantic/skills) repo's | The `ai` plugin from pydantic/skills, which tracks `main`; `library-skills` (third party) |
+| skill `phoenix-tracing` | [Arize-ai/phoenix](https://github.com/Arize-ai/phoenix/tree/main/skills) at tag `arize-phoenix-v22.0.1` | copied | — | Official; span kinds, sessions, metadata and masking for the tracing UI ([M25](../docs/ASSUMPTIONS.md#observability-and-quality)). It doesn't cover Pydantic AI's span processor | Phoenix's built-in MCP serves the same skill, once Phoenix runs (*Add later*) |
+| skills `docker-compose-patterns`, `docker-build-strategies` | [docker/skills](https://github.com/docker/skills) v0.3.1 | copied | — | Official; MS0's app image and Compose services | The Docker plugin, which also registers Docker's hosted docs MCP |
+| skills `design-postgres-tables`, `postgres-database-migration` | [timescale/pg-aiguide](https://github.com/timescale/pg-aiguide) v0.6.1 | copied | — | No official PostgreSQL skill exists; plain Postgres guidance for the run-state and audit tables ([AQ3](../docs/ARCHITECTURE.md#open-design-questions)) and migrations | pg-aiguide's hosted docs MCP, which sends queries to Tiger Data |
 | skill `foo-env` | [our own](skills/foo-env/SKILL.md) | — | — | Start, reset, tokens, API auth, acting as a user, seed overview | — |
 | skills `brainstorm-plan`, `plan-review`, `simplify-plan`, `ask-clarifying-questions` | our own, adapted from the maintainer's other projects | — | User-invoked only | Repeatable planning prompts that follow the repo's milestones and IDs | Typing the prompt each time |
 | skills `caffeinate`, `caffeinate-kill` | our own | — | User-invoked only; macOS | Keeps the Mac awake and unlocked during long runs, so SSH commit signing keeps working ([LEARNINGS](LEARNINGS.md#commits-fail-with-agent-refused-operation-while-the-mac-is-locked)) | `caffeinate` by hand |
@@ -81,31 +87,46 @@ Hook scripts read the hook's JSON input and work in the session's checkout (its 
 
 Skills live in `.agents/skills/`, a path several coding tools read. Claude Code reads `.claude/skills/`, so each skill gets a symlink there: `ln -s ../../.agents/skills/<name> .claude/skills/<name>`.
 
+### Copied third-party skills
+
+Copied with their license files. Where a skill's text would make a coding agent break a repo rule, it's patched, and each patched file carries a `Modified for this repo` comment. Everything else in them is general guidance that the repo's rules override ([AGENTS.md](../AGENTS.md#coding-agent-skills-and-mcp-servers)).
+
+| Skill | Patched |
+|---|---|
+| `ty` | Dropped the claim that the plugin configures a language server |
+| `building-pydantic-ai-agents` | Logfire, its setup wizard and the Gateway are no longer the default: tracing goes to Phoenix over OpenTelemetry ([M25](../docs/ASSUMPTIONS.md#observability-and-quality)). A hook example that told the model to follow a discovered `AGENTS.md` now only logs it |
+| `phoenix-tracing` | Dropped `instrumentation-atif-python.md`, which uploads coding-agent transcripts to Phoenix |
+| `docker-compose-patterns` | Keeps this repo's `docker-compose.yml` name; asks before restarting the shared stack; drops links to Docker skills not copied here |
+| `docker-build-strategies` | Drops links to Docker skills not copied here; asks before destructive commands |
+| `postgres-database-migration` | Asks before cancelling another session's query, because the server is shared |
+
+**Updating one:** copy the new pinned version over it, re-apply the patches above, read the diff, and update the version in *Installed*. Re-copy `building-pydantic-ai-agents` from the wheel whenever `uv.lock` changes the Pydantic AI version, so the skill matches the code.
+
 ## Add later
 
 Each waits for the decision or milestone that makes it useful ([MILESTONES.md](../docs/MILESTONES.md)).
 
 | Add | When | Candidates |
 |---|---|---|
-| Postgres MCP for the platform database | The first migration exists ([MS0](../docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks)); most useful once the run-state and audit tables are settled ([AQ3](../docs/ARCHITECTURE.md#open-design-questions), [MS1](../docs/MILESTONES.md#ms1-execution-core)) | [crystaldba/postgres-mcp](https://github.com/crystaldba/postgres-mcp) in `restricted` mode, pinned |
-| Tracing MCP | Phoenix runs in the stack ([MS0](../docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks)); it's the decided tracing UI ([M25](../docs/ASSUMPTIONS.md#observability-and-quality)) | Phoenix MCP (`@arizeai/phoenix-mcp`), pinned, with a read-only API key |
-| Python tooling skills (uv, ruff, pytest) | The workspace exists ([MS0](../docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks)); Python is decided ([M32](../docs/ASSUMPTIONS.md#delivery)) | Official skills or docs for each tool; Context7 covers library docs until then |
-| Pydantic AI skills for coding agents | The first platform code uses the framework ([MS0](../docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks)); it's decided ([M32](../docs/ASSUMPTIONS.md#delivery)) | Pydantic AI's own [coding-agent skills](https://pydantic.dev/docs/ai/overview/coding-agent-skills/), read before copying like any third-party skill; Context7 covers its docs until then |
+| Postgres MCP for the platform database | The platform database exists ([MS0](../docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks)); there's nothing to connect to before | [crystaldba/postgres-mcp](https://github.com/crystaldba/postgres-mcp) in `restricted` mode as a read-only database role: release 0.3.0 (2025-05) has a restricted-mode bypass fixed only on `main`, and under `uvx` it breaks with `mcp` 2.x. Otherwise [Google MCP Toolbox](https://github.com/googleapis/mcp-toolbox) `--prebuilt postgres`, read-only only through the role |
+| Tracing MCP | Phoenix runs in the stack ([MS0](../docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks)) | Phoenix's built-in MCP at `<phoenix>/mcp` (Phoenix 19+). It can write, so use a low-privilege user's API key, or `PHOENIX_ENABLE_MCP_CODE_MODE=false` so client rules can deny write tools. It also serves Phoenix's skills for the running version. `@arizeai/phoenix-mcp` is discontinued |
+| Pydantic AI Harness skill | The first Harness module is added ([M32](../docs/ASSUMPTIONS.md#delivery)); [AQ3](../docs/ARCHITECTURE.md#open-design-questions) may pick `StepPersistence` | `pydantic-ai-harness` from the wheel of the pinned version. Trim it first: about half covers code execution ([D14](../docs/ASSUMPTIONS.md#decided)), browsing and hosted integrations |
+| Eval tool skill | [AQ16](../docs/ARCHITECTURE.md#open-design-questions) picks the eval tool ([MS4](../docs/MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases)) | pydantic-evals has no skill of its own (`logfire-evals` assumes Logfire); Phoenix's `phoenix-evals` skill |
 | LLM provider skill or docs server | [AQ9](../docs/ARCHITECTURE.md#open-design-questions) picks the provider for platform agents ([MS3](../docs/MILESTONES.md#ms3-mattermost-and-the-first-real-conversation)) | That provider's official skill or docs MCP |
 | The platform's own MCP servers, as coding-agent tools | Each one passes its contract tests against its seeded system: the first in [MS2](../docs/MILESTONES.md#ms2-policy-identity-and-the-tool-gateway), the rest in [MS4](../docs/MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases) | Replace the community server for that system, so we dogfood our own |
 | Coding-agent skills for writing platform-agent specs, policies and skills | Their formats are settled: spec [AQ5](../docs/ARCHITECTURE.md#open-design-questions) ([MS1](../docs/MILESTONES.md#ms1-execution-core)), policy [AQ6](../docs/ARCHITECTURE.md#open-design-questions) ([MS2](../docs/MILESTONES.md#ms2-policy-identity-and-the-tool-gateway)), config repo [AQ12](../docs/ARCHITECTURE.md#open-design-questions) ([MS5](../docs/MILESTONES.md#ms5-configuration-as-code)) | Write our own; [anthropics `skill-creator`](https://github.com/anthropics/skills/tree/main/skills/skill-creator) for the `SKILL.md` format. The specs and skills themselves are product content and stay out of `.agents/` ([terms](../AGENTS.md#terms)) |
 | Verification and eval skill | The module-check command exists ([MS0](../docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks), [M39](../docs/ASSUMPTIONS.md#verification)) | Our own, wrapping the tier commands; preload it in `verifier` and `test-runner` (`skills:` in their front matter) and replace their generic steps |
-| Formatter hook and git pre-commit hook | [MS0](../docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks) adds a formatter and the module-check command | A `PostToolUse` hook that formats each edited file; a pre-commit hook in a tracked hooks folder that runs the fast checks |
+| Formatter hook and git pre-commit hook | [MS0](../docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks) adds ruff ([M42](../docs/ASSUMPTIONS.md#verification)) and the module-check command | A `PostToolUse` hook that runs `uv run ruff format` on each edited file; a pre-commit hook in a tracked hooks folder that runs the fast checks |
 | MCP configs for other coding tools | Someone uses Codex, Cursor or another tool here | A copy of `.mcp.json` in that tool's format, calling `.agents/mcp/run.sh` |
 
 ## Adding a server or skill
 
-- **Add it when the work needs it** and the decision it depends on is made. Don't install ahead of a decision.
+- **Add it once the decision it depends on is made,** so it's there when that milestone is planned. Don't install ahead of a decision. A server that needs a running service waits until the service exists.
 - **Prefer official servers and skills;** otherwise pick a maintained one with a read-only mode.
 - **Pin the version** in `.agents/mcp/run.sh`, preferably a release at least a week old. Bump on purpose.
 - **Read-only by default.** If a server can't be read-only, make the client ask before its write tools.
 - **Tokens come from `.agents/mcp/tokens.sh`,** never from a committed file.
-- **Read a third-party skill before copying it in,** and record its source commit.
+- **Read a third-party skill before copying it in,** every file, and record its source commit. Copy its license files too. Patch it only where it would make a coding agent break a repo rule, and list the patch under [Copied third-party skills](#copied-third-party-skills).
 - **Link every new skill** into `.claude/skills/`, so Claude Code finds it.
 - **Keep it tool-neutral:** shared files first, tool-specific config only points at them ([AGENTS.md](../AGENTS.md#working-on-this-repo)).
 - **Record it here** with what it is, why it was chosen, and the alternatives, and move it from *Add later* to *Installed*. Add a row to the table in [AGENTS.md](../AGENTS.md#coding-agent-skills-and-mcp-servers) saying when to use it.

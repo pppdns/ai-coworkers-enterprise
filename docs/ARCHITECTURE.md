@@ -224,7 +224,8 @@ seed/, *-init/       the provided environment
 ## Verification
 
 **Outline.** Module checks, layer checks and full gates, with fakes at the interfaces ([D17](ASSUMPTIONS.md#decided), [M36](ASSUMPTIONS.md#verification)–[M39](ASSUMPTIONS.md#verification)).
-- **Not designed:** tooling and commands, how spec PRs run evals ([AQ13](#open-design-questions)).
+- **Decided:** ruff lints and formats, ty checks types ([M42](ASSUMPTIONS.md#verification)).
+- **Not designed:** the test tooling and commands, how spec PRs run evals ([AQ13](#open-design-questions)).
 
 ## Open design questions
 

@@ -99,14 +99,21 @@ For building the platform only; platform agents never use them. Versions, setup,
 | MCP `mattermost` | Read channels, threads and users. It can also post, as admin: ask the user first |
 | MCP `playwright` | Check behaviour in a real browser, such as Mattermost buttons and dialogs |
 | MCP `context7` | Look up current docs for a library, SDK or framework |
+| MCP `phoenix-docs` | Look up Arize Phoenix docs (hosted, read-only) |
+| Skills `uv`, `ruff`, `ty` | Manage the workspace and dependencies, lint and format, check types ([M42](docs/ASSUMPTIONS.md#verification)) |
+| Skill `building-pydantic-ai-agents` | Write agent-loop code: agents, tools, capabilities, hooks, tests with `FunctionModel` ([M32](docs/ASSUMPTIONS.md#delivery)) |
+| Skill `phoenix-tracing` | Shape spans for Phoenix: span kinds, attributes, sessions, masking ([M25](docs/ASSUMPTIONS.md#observability-and-quality)) |
+| Skills `docker-compose-patterns`, `docker-build-strategies` | Write the app's Dockerfile and Compose services |
+| Skills `design-postgres-tables`, `postgres-database-migration` | Design the platform's tables and write safe migrations |
 | User-invoked skills | Never on your own; the user runs them as commands: `brainstorm-plan`, `plan-review`, `simplify-plan`, `ask-clarifying-questions`, `caffeinate`, `caffeinate-kill` |
 
 - **Use the MCP servers to explore** the seed data. Use direct API calls (see `foo-env`) when a test needs exact requests and responses.
 - **The dev tokens are admin tokens,** so they see restricted content. To check what one person can see, act as that person ([D4](docs/ASSUMPTIONS.md#decided)).
+- **Third-party skills are general advice; this repo's rules win.** Pin exact versions with `uv add` (no bare `pip`, `uvx` or `npx` installs), trace to the self-hosted Phoenix (never Logfire, Phoenix Cloud or the Pydantic AI Gateway), use plain Postgres 16 without TimescaleDB or hosted forks, and never run code-execution features ([D14](docs/ASSUMPTIONS.md#decided)). The Postgres server and the Compose stack are shared: ask before anything that restarts, recreates or cancels others' work.
 
 ## Platform tech stack
 
-- **Decided:** Python in a uv workspace ([M40](docs/ASSUMPTIONS.md#delivery); layout in [ARCHITECTURE.md](docs/ARCHITECTURE.md#repo-layout)), Pydantic AI for the agent loop ([M32](docs/ASSUMPTIONS.md#delivery), [why](docs/decisions/agent-loop.md)), Docker Compose, Postgres 16 for run state, the queue and the audit log ([S2](docs/ASSUMPTIONS.md#simplifications), [S3](docs/ASSUMPTIONS.md#simplifications)), OpenTelemetry traces viewed in Arize Phoenix ([M25](docs/ASSUMPTIONS.md#observability-and-quality)).
+- **Decided:** Python in a uv workspace ([M40](docs/ASSUMPTIONS.md#delivery); layout in [ARCHITECTURE.md](docs/ARCHITECTURE.md#repo-layout)), Pydantic AI for the agent loop ([M32](docs/ASSUMPTIONS.md#delivery), [why](docs/decisions/agent-loop.md)), Docker Compose, Postgres 16 for run state, the queue and the audit log ([S2](docs/ASSUMPTIONS.md#simplifications), [S3](docs/ASSUMPTIONS.md#simplifications)), OpenTelemetry traces viewed in Arize Phoenix ([M25](docs/ASSUMPTIONS.md#observability-and-quality)), ruff for linting and formatting and ty for type checks ([M42](docs/ASSUMPTIONS.md#verification)).
 - **Assumed, medium confidence:** MCP for all platform-agent tools ([M4](docs/ASSUMPTIONS.md#composition)).
 - **Not decided:** the eval tool ([AQ16](docs/ARCHITECTURE.md#open-design-questions)); LLM provider for platform agents ([Q2](docs/ASSUMPTIONS.md#q2-llm-provider-and-data-policy)).
 - **Using the framework** ([M32](docs/ASSUMPTIONS.md#delivery)): platform checks are capabilities around the loop, with policy outermost. Platform-agent specs never contain Pydantic AI config. Add Pydantic AI Harness modules one at a time, when a milestone needs one.

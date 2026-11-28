@@ -5,6 +5,7 @@
     "bookstack": { "command": ".agents/mcp/run.sh", "args": ["bookstack"] },
     "mattermost": { "command": ".agents/mcp/run.sh", "args": ["mattermost"] },
     "playwright": { "command": ".agents/mcp/run.sh", "args": ["playwright"] },
-    "context7": { "type": "http", "url": "https://mcp.context7.com/mcp" }
+    "context7": { "type": "http", "url": "https://mcp.context7.com/mcp" },
+    "phoenix-docs": { "type": "http", "url": "https://arizeai-433a7140.mintlify.app/mcp" }
   }
 }
