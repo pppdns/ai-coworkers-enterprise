@@ -134,7 +134,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **D24. No time limit and no deadline** (answered 2026-11-28; was L5, for open question Q5). "A full working day" isn't a limit. The AI-assistance transcripts aren't part of the submission, which is a zip of the repo ([D18](#decided)). What gets built is still set by [M33](#delivery).
 - **D25. Platform agents serve the members of restricted channels, within [D4](#decided); there's no company-wide deny** (answered 2026-11-28; open question Q9). Foo's draft [Acceptable Use of AI Tools](http://localhost:6875/books/company-policies/page/acceptable-use-of-ai-tools-draft) policy would keep AI tools out of payroll, HR cases, security and exec. The answer was to build that deny only if it's easy, and it isn't ([F39](FUTURE_WORK.md#f39-company-wide-deny-on-restricted-sources)).
   - **What still protects restricted content:** every tool call runs with the requester's own permissions ([D4](#decided), [S4](#simplifications)), an answer never goes where the audience is wider than its source ([M23](#guardrails)), an agent only listens in channels it was added to ([H3](#high-confidence)), and the permission canaries test for leaks ([M38](#verification)).
-  - *Trade-off:* this departs from the draft policy, which isn't approved. Restricted content that a requester can read can reach the hosted model ([D22](#decided)). It also stays in that run's saved state, audit entries and trace ([D26](#decided)), which only the requester and platform admins can read ([M13](#identity-and-policy), [M25](#observability-and-quality)).
+  - *Trade-off:* this departs from the draft policy, which isn't approved. Restricted content that a requester can read can reach the hosted model ([D22](#decided)). It also stays in that run's saved state, audit entries and trace ([D26](#decided)). The requester and platform admins can read the first two ([M13](#identity-and-policy)); only platform admins can read traces ([M25](#observability-and-quality)).
 - **D26. This build deletes no run data** (answered 2026-11-28; open question Q10). Foo's [Data Retention Policy](http://localhost:6875/books/company-policies/page/data-retention-policy) keeps chat for 2 years and applies to automated systems too. Run state, the audit log and traces all hold chat text and keep it. The answer was to build retention only if it's really simple; it's a demo, and it isn't ([F36](FUTURE_WORK.md#f36-retention-of-run-data)).
 
 ---
@@ -326,7 +326,7 @@ These are facts from the seed data. The assumptions below rely on them.
     - `default`: Claude Opus 5.5 (`claude-opus-5-5`)
     - `balanced`: Claude Sonnet 5.5 (`claude-sonnet-5-5`), at about half the price
     - `fast`: Claude Haiku 5.5 (`claude-haiku-5-5`), the cheapest
-  - *Why Opus as the default:* it's Anthropic's recommended default for agent work, and the first version should work well before it's made cheap. Choosing a cheaper default is a cost decision for the platform's owner.
+  - *Why Opus as the default:* the answer asked for models that make sense, and this pick is ours. Opus 5.5 is Anthropic's stated default model, and the first version should work well before it's made cheap. Choosing a cheaper default is a cost decision for the platform's owner.
   - **To check at MS3,** in the live test with Pydantic AI's `AnthropicModel`. These models are stricter than earlier ones (Anthropic's `claude-api` skill, model table dated 2026-11-03):
     - Thinking can't be turned off on Opus 5.5, and its effort defaults to `medium`.
     - Sampling settings such as `temperature` are rejected on Opus 5.5, and must stay at their defaults on the other two.
@@ -554,7 +554,7 @@ What weighs most: architecture and trade-offs, a working end-to-end slice, or co
 ### Answered
 
 - Whether to build the platform or extend Mattermost's Agents plugin: [D15](#decided).
-- **Q2,** LLM provider and data policy: hosted LLM APIs are allowed ([D22](#decided)).
+- **Q2,** LLM provider and data policy: hosted LLM APIs are allowed, starting with Anthropic models ([D22](#decided)).
 - **Q3,** writing and running code: not in this build; later through an external coding agent ([D23](#decided)).
 - **Q4,** whether I may change the environment: yes ([D21](#decided)).
 - **Q5,** logistics: no time limit, no deadline, no transcripts ([D24](#decided)).

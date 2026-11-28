@@ -243,7 +243,7 @@ limits:                   # optional; can only lower the platform's defaults (M1
 
 **Outline.** All model calls go through the model gateway ([M28](ASSUMPTIONS.md#observability-and-quality)), a thin module over Pydantic AI's model layer.
 - **Decided:** upstream calls go through Vercel AI Gateway's Anthropic Messages endpoint; a per-machine switch calls Anthropic directly, for local evals and for anyone with only an Anthropic key ([D20](ASSUMPTIONS.md#decided)). Until a live multi-turn test shows Vercel passes thinking blocks and caching through, the switch is the fallback.
-- **Decided:** Anthropic models first, with Claude Opus 5.5 as the default and two cheaper entries in the model list ([M28](ASSUMPTIONS.md#observability-and-quality)). Other providers and benchmarks come later ([F40](FUTURE_WORK.md#f40-other-providers-and-model-benchmarks)).
+- **Decided:** Anthropic models first. Our pick for the model list is Claude Opus 5.5 as the default, with two cheaper entries ([M28](ASSUMPTIONS.md#observability-and-quality)). Other providers and benchmarks come later ([F40](FUTURE_WORK.md#f40-other-providers-and-model-benchmarks)).
 - **Not designed:** the switch's variable names.
 
 ## Interfaces
