@@ -9,13 +9,6 @@ Hard-won lessons for coding agents working on this repo, so nobody has to relear
 
 Group entries by area. Keep each one to a few lines.
 
-## Git
-
-### `main` can be rewritten and force-pushed
-
-- **When:** step 1 of the [merge steps](../AGENTS.md#coding-agent-workflow). The history of `main` has been rewritten before (commit dates), so a branch made earlier no longer shares its history: `git merge origin/main` fails with "refusing to merge unrelated histories", and `git push origin HEAD:main` is rejected.
-- **Do:** after `git fetch origin`, check `git merge-base --is-ancestor origin/main HEAD`. If the histories are unrelated, compare trees (`git diff --stat <old-base> origin/main` is empty when only metadata changed), then cherry-pick the branch's own commits onto a new branch made from `origin/main` and continue the merge steps from that branch. Never force-push.
-- **Seen:** 2026-11-28, 1x
 
 ## Environment
 
