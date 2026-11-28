@@ -65,13 +65,14 @@ A plan, to build when the model gateway is built ([MS3](../../MILESTONES.md#ms3-
 - **Set them in the shell profile, not a `.env` file:**
   - A `.env` would be needed in every worktree, because each worktree is its own checkout.
   - The profile can read the key from the macOS Keychain, so it never sits in a plain file: `security find-generic-password -s <name> -w`.
-- **Checked live on 2026-11-28:** a Console personal key (`sk-ant-usr-…`), loaded from the Keychain this way, was accepted by `GET /v1/models` without a workspace ID. So don't check keys for the `sk-ant-api` prefix only. Whether its calls draw on the plan's API credits wasn't checked, because listing models costs nothing.
+- **Checked live on 2026-11-28:** a Console personal key (`sk-ant-usr-…`), loaded from the Keychain this way, was accepted by `GET /v1/models` with only the `x-api-key` header. Some users report these keys needing an `anthropic-workspace-id` header as well; this one didn't. So the gateway shouldn't require the `sk-ant-api` prefix. Whether its calls draw on the credits is [not verified](#not-verified).
 - **Docker Compose passes only the variables it lists to containers.** The platform's Compose file has to forward the switch and the key, with Vercel as the default when they're unset.
 
 ## Not verified
 
 - Whether Vercel's `/v1/messages` passes thinking blocks and prompt caching through unchanged across turns. One live multi-turn test call with tools would settle it before the submission relies on it.
 - Whether the monthly API credits still apply when the Console key is used inside Vercel as your own key. They do when calling Anthropic directly.
+- Whether calls with a Console personal key (`sk-ant-usr-…`) draw on the plan's monthly API credits. The docs say any key in the linked organization does. One small `POST /v1/messages` call, then the Console's Billing page, would settle it.
 
 ## Sources
 
