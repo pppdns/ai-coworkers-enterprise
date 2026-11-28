@@ -1,0 +1,237 @@
+# Future work
+
+These features are deliberately left out of this build. They're documented here so the design has a clear way to grow, but none of them will be implemented now. The reasons for each cut are in [ASSUMPTIONS.md](ASSUMPTIONS.md), mostly under the simplifications (`S1`–`S14`).
+
+Each entry covers:
+- **Replaces:** what's built today in its place.
+- **Why not now:** why it was cut.
+- **Adopt when:** the signal that it's needed.
+- **How it fits:** the interface or component it plugs into, so adding it later doesn't mean a rewrite.
+
+| Area | Items |
+|---|---|
+| Execution and infrastructure | [F1](#f1-temporal-for-durable-execution) · [F2](#f2-tamper-evident-audit-store) · [F3](#f3-splitting-into-services) · [F4](#f4-high-availability-and-multi-region) |
+| Policy and identity | [F5](#f5-cedar-or-opa-policy-engine) · [F6](#f6-richer-approval-routing) · [F7](#f7-per-agent-accounts-in-gitea-and-redmine) · [F8](#f8-secrets-vault-and-rotation) |
+| Knowledge and memory | [F9](#f9-permission-aware-search-index) · [F10](#f10-semantic-long-term-memory) · [F11](#f11-personal-data-redaction-for-the-model) |
+| Triggers and interface | [F12](#f12-passive-channel-listening) · [F13](#f13-web-console) · [F14](#f14-company-wide-agents) |
+| Extensibility and models | [F15](#f15-code-execution) · [F16](#f16-team-supplied-mcp-servers) · [F17](#f17-self-hosted-models) |
+| Quality and rollout | [F18](#f18-online-evals) · [F19](#f19-staged-rollouts) |
+
+---
+
+## Execution and infrastructure
+
+### F1. Temporal for durable execution
+
+- **Replaces:** the Postgres run journal and jobs table ([S2](ASSUMPTIONS.md#simplifications)).
+- **Why not now:** it adds a cluster to run and operate. Postgres covers the expected load.
+- **Adopt when:**
+  - run volume nears what Postgres can queue
+  - runs need many long timers
+  - changing agent logic while thousands of runs are mid-flight becomes painful
+- **How it fits:** behind the run engine interface. Journal steps map to Temporal activities, and approval waits map to signals.
+
+### F2. Tamper-evident audit store
+
+- **Replaces:** the audit trail read from the run journal ([S3](ASSUMPTIONS.md#simplifications)).
+- **Why not now:** the journal is already append-only and never sampled, which is enough for a demo.
+- **Adopt when:**
+  - compliance needs proof the log wasn't altered (SOC 2, legal hold)
+  - audit retention must differ from journal retention
+  - security wants the audit log in its SIEM
+- **How it fits:** a writer that copies journal entries into a separate store, either hash-chained (each entry includes a hash of the previous one) or write-once object storage. The audit store's permissions are independent of the platform's.
+
+### F3. Splitting into services
+
+- **Replaces:** one app with separate modules ([S1](ASSUMPTIONS.md#simplifications)).
+- **Why not now:** more services to deploy and network, with no load to justify them.
+- **Adopt when:**
+  - **The tool gateway needs its own security boundary.** It holds the admin token that can act as any user ([S4](ASSUMPTIONS.md#simplifications)), so it's the first part to split out.
+  - **Workers and the API need to scale separately.**
+- **How it fits:** the modules already talk only through defined interfaces, so each one can move behind a network call.
+
+### F4. High availability and multi-region
+
+- **Replaces:** a single instance of each component.
+- **Why not now:** it's operations work, with nothing to show in a take-home.
+- **Adopt when:** agents become critical to daily work.
+- **How it fits:**
+  - Postgres with replicas and failover.
+  - Several app instances behind a load balancer.
+  - Leader election for the scheduler, so scheduled scans run once.
+  - Region choice tied to the data residency answer ([Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy)).
+
+---
+
+## Policy and identity
+
+### F5. Cedar or OPA policy engine
+
+- **Replaces:** YAML rules checked by a small in-house engine ([S9](ASSUMPTIONS.md#simplifications)).
+- **Why not now:** the YAML rules cover team, agent, tool and risk class, which is all this build needs.
+- **Adopt when:**
+  - Policies need attributes or relationships, such as "the resource owner may approve", time windows, or data classification labels.
+  - Security wants formal analysis, such as proving that no policy lets team A read team B's data.
+- **How it fits:** behind the `PolicyEngine` interface. The YAML rules translate directly into Cedar policies.
+
+### F6. Richer approval routing
+
+- **Replaces:** the requester approves, and the team lead approves high-risk tools ([S13](ASSUMPTIONS.md#simplifications)).
+- **Why not now:** each extra routing rule adds UI, timeout handling and edge cases.
+- **Adopt when:** actions affect resources owned by someone other than the requester, or need sign-off from more than one person.
+- **How it fits:** approval routing becomes a policy output: who approves, how many, and by when.
+  - Supports approval by the resource owner, by several people, and delegated while someone is away.
+  - Approvals expire and escalate.
+  - Approvers can come from outside the original thread.
+
+### F7. Per-agent accounts in Gitea and Redmine
+
+- **Replaces:** one shared agent account in each tool ([S12](ASSUMPTIONS.md#simplifications)).
+- **Why not now:** it means creating and managing an account for every agent in every tool.
+- **Adopt when:**
+  - people in Gitea and Redmine need to see which agent acted
+  - an agent should be assignable directly, without naming it in a comment
+  - permissions there should differ per agent
+- **How it fits:** the identity resolver maps each agent to an account in each system. The tool gateway picks the account per call.
+
+### F8. Secrets vault and rotation
+
+- **Replaces:** an encrypted secrets table in Postgres ([M12](ASSUMPTIONS.md#identity-and-policy)).
+- **Why not now:** a vault adds a service and an unsealing process with nothing visible to show for it.
+- **Adopt when:** going to production, and before handing out any admin token that can act as other users.
+- **How it fits:** behind the secrets store interface.
+  - HashiCorp Vault or a cloud secret manager.
+  - Short-lived tokens where the source system supports them.
+  - Automatic rotation.
+  - Access to the token that can act as any user is limited to the tool gateway.
+
+---
+
+## Knowledge and memory
+
+### F9. Permission-aware search index
+
+- **Replaces:** each system's own keyword search, run as the user ([S5](ASSUMPTIONS.md#simplifications)).
+- **Why not now:** keeping permissions in sync is the hardest part of RAG, and getting it wrong leaks restricted content.
+- **Adopt when:** keyword search quality isn't good enough, or searching across several systems is too slow.
+- **How it fits:** behind the retriever interface, in two stages.
+  1. **Index only content that isn't restricted** (public channels, wiki books without special permissions, public projects). Restricted content is still reached only through live search.
+  2. **Index everything, with a permission list on every document.** Lists are updated through webhooks, plus a periodic full check. Results are filtered when searched and checked again against the source when returned. Search combines keywords and vectors in pgvector.
+
+### F10. Semantic long-term memory
+
+- **Replaces:** the Mattermost thread plus the notes table ([S11](ASSUMPTIONS.md#simplifications)).
+- **Why not now:** memory searched by meaning needs the same permission handling as the index, as well as decisions on what to keep and what to forget.
+- **Adopt when:** agents miss things they should remember that aren't in the current thread or notes.
+- **How it fits:** behind the memory interface.
+  - Memories are stored with vectors.
+  - Each memory keeps its scope, its permissions and where it came from.
+  - Old memories are merged or expire over time.
+  - Users can view and delete what agents remember.
+
+### F11. Personal-data redaction for the model
+
+- **Replaces:** redacting secrets only on the way to the model ([M24](ASSUMPTIONS.md#guardrails)).
+- **Why not now:** detecting names, emails and phone numbers reliably is its own project, and the data policy isn't known yet ([Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy)).
+- **Adopt when:** the data policy limits what can reach an external LLM.
+- **How it fits:** a filter in the model gateway. It swaps personal data for placeholders before the call and swaps the real values back in the response.
+
+---
+
+## Triggers and interface
+
+### F12. Passive channel listening
+
+- **Replaces:** mentions, DMs, slash commands, schedules and webhooks, with proactive behaviour from scheduled scans ([S8](ASSUMPTIONS.md#simplifications)).
+- **Why not now:** reading every message needs a filter before the LLM, per-team budgets, and agreement from teams that agents may read everything in their channels.
+- **Adopt when:** teams want agents to step in without being asked, beyond what scheduled scans catch.
+- **How it fits:** a trigger adapter that subscribes to Mattermost's WebSocket events in channels where the agent has been added.
+  - Messages first pass rules, then a small classifier model, before the full agent runs.
+  - Listening uses the same event format and its own budget.
+
+### F13. Web console
+
+- **Replaces:** Mattermost as the only interface, with traces in Jaeger or Phoenix ([S10](ASSUMPTIONS.md#simplifications)).
+- **Why not now:** Mattermost covers progress, approvals, configuration and usage.
+- **Adopt when:** admins outgrow slash commands, or people without Mattermost need access.
+- **How it fits:** a read-mostly UI on top of the run journal and the config repo.
+  - It shows a run explorer, an approvals inbox, a cost dashboard, an agent catalog and a policy viewer.
+  - Edits still go through PRs to the config repo ([S7](ASSUMPTIONS.md#simplifications)).
+
+### F14. Company-wide agents
+
+- **Replaces:** agents owned by one team ([Q8](ASSUMPTIONS.md#optional-ask-only-if-the-email-has-room)).
+- **Why not now:** one team owning each agent keeps policy, budgets and isolation simple.
+- **Adopt when:** a service team, such as IT Helpdesk or People Ops, wants one agent that serves everyone.
+- **How it fits:**
+  - A company layer in the policy hierarchy.
+  - Cost is charged to the requesting team.
+  - Owner-team permissions are combined carefully with each requester's.
+
+---
+
+## Extensibility and models
+
+### F15. Code execution
+
+- **Replaces:** no code execution ([D14](ASSUMPTIONS.md#decided), [S14](ASSUMPTIONS.md#simplifications)).
+- **Why not now:** running code safely needs a full sandbox, which is out of scope for this build.
+- **Adopt when:** agents need to run tests, reproduce bugs or fix CI.
+- **How it fits:** an external MCP tool or service. The platform treats it as a black box.
+  - **Recorded:** the run journal records each call's request, result, artifacts, duration and cost, but not the tool's internal state.
+  - **Idempotent:** the tool must be idempotent on the run and step key, or declare that it isn't, so a retry never runs a job twice.
+  - **Sandbox tiers:**
+    - Docker with no network
+    - gVisor
+    - Firecracker microVMs
+
+    Each tool declares the tier it needs.
+  - **Rules for every tier:**
+    - a throwaway environment per task
+    - no secrets inside
+    - outbound network blocked or allowlisted
+    - CPU, memory and time limits
+    - results returned as a diff or artifacts; the platform does any pushing itself
+
+### F16. Team-supplied MCP servers
+
+- **Replaces:** an approved tool catalog only ([M7](ASSUMPTIONS.md#composition)).
+- **Why not now:** a team's MCP server is unreviewed code or an unknown endpoint. It can leak data or hide instructions in its tool descriptions.
+- **Adopt when:** teams need integrations the catalog doesn't have.
+- **How it fits:**
+  - A review process for adding tools to the catalog.
+  - Scanning tool descriptions for injected instructions.
+  - Scopes and risk classes per tool.
+  - Team-supplied servers run in the sandbox tiers from [F15](#f15-code-execution), with outbound network locked down.
+
+### F17. Self-hosted models
+
+- **Replaces:** a hosted LLM API ([L2](ASSUMPTIONS.md#low-confidence-each-tied-to-an-open-question)).
+- **Why not now:** it needs GPUs and capacity planning, and gives lower answer quality.
+- **Adopt when:** the data policy keeps some or all content on-premises ([Q2](ASSUMPTIONS.md#q2-llm-provider-and-data-policy)).
+- **How it fits:** another provider in the model gateway, such as vLLM or Ollama. The gateway routes by how sensitive the data is, so restricted content only goes to self-hosted models.
+
+---
+
+## Quality and rollout
+
+### F18. Online evals
+
+- **Replaces:** test suites run in CI only ([M27](ASSUMPTIONS.md#observability-and-quality)).
+- **Why not now:** it needs real traffic to sample.
+- **Adopt when:** agents are in real use.
+- **How it fits:**
+  - A sample of live runs is graded by an LLM.
+  - User reactions in Mattermost (👍/👎) are collected as feedback.
+  - Scores are shown per agent, with alerts when quality drops.
+  - Failed runs become new test cases.
+
+### F19. Staged rollouts
+
+- **Replaces:** a spec change goes live for all runs once it's merged and its suite passes.
+- **Why not now:** with few agents and little traffic, CI checks are enough.
+- **Adopt when:** many teams depend on shared agents, skills or tools.
+- **How it fits:**
+  - A new agent version first runs for a percentage of runs or in one channel.
+  - It's rolled back automatically if eval scores or error rates get worse.
+  - The pinned spec version on each run ([M2](ASSUMPTIONS.md#composition)) makes this a routing decision.
