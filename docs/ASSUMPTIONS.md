@@ -135,7 +135,11 @@ These are facts from the seed data. The assumptions below rely on them.
   *Basis:* "Company foo is running its business on Mattermost."
 - **H2. In this build, people start agents only in Mattermost.** Scheduled scans watch Gitea and Redmine ([M19](#triggers)). Assigning a ticket or a PR review to an agent from Gitea or Redmine is deferred ([S18](#simplifications), [F28](FUTURE_WORK.md#f28-more-entry-points)). *Basis:* the Mattermost flow is what the task is about.
 - **H3. Each agent has its own identity in Mattermost,** as a separate bot account. In Gitea and Redmine, agents share one account ([S12](#simplifications)). An agent only listens in channels it has been added to. Adding it is how a team opts in, and removing it revokes access.
-- **H4. "Team" means a unit of the organisation, not a Mattermost team.** One lookup, with one entry point, works out team membership from one source, chosen at MS2 ([AQ7](ARCHITECTURE.md#open-design-questions)). The seed has three: channel membership, Gitea teams and the job-title field ([S19](#simplifications)).
+- **H4. "Team" means a unit of the organisation, not a Mattermost team.** One lookup, with one entry point, works out a person's team from one source: the job-title field of their Mattermost profile (decided 2026-11-28; answers [AQ7](ARCHITECTURE.md#open-design-questions); [S19](#simplifications)).
+  - **What the seed shows:** the field reads `Department, Team` for 3,020 of the 3,024 users and names 300 teams, one per person. The 300 `Team …` channels have the same members, but 287 of them are public, so anyone can join one. Gitea's teams cover 40 of the 100 engineering teams, with 6 of each team's people.
+  - **A team's ID is the team part of the title as a slug:** `Engineering, Eng Api Gateway` gives `eng-api-gateway`. It names the team's folder in the config repo ([S7](#simplifications)) and matches its channel (`team-eng-api-gateway`).
+  - **A run's team is the agent's owning team** ([M8](#identity-and-policy)). The requester's own team only decides whether policy treats them as a member of it ([M9](#identity-and-policy)).
+  - **Someone whose title names no team** (4 seed accounts) is a member of none.
 - **H5. Gitea, Redmine and BookStack are in scope,** both as tools and as knowledge sources. *Basis:* the data links them together throughout.
 - **H6. The restricted content is a deliberate test of permission handling.** That covers Payroll, HR Cases, Exec, Legal, Security Private and People Ops – Confidential, and it should appear in the evals. The evals test it with synthetic canaries planted in the same kinds of places ([M38](#verification)), so fixtures never copy the real content.
 - **H7. The problems in the seed data are the target use cases** (full list, priorities and eval checks in [USE_CASES.md](USE_CASES.md); evals run on the scenario seed, [D19](#decided)):
@@ -155,7 +159,9 @@ These are facts from the seed data. The assumptions below rely on them.
 
 - **M1. Management and execution are kept apart,** as separate modules inside one app ([S1](#simplifications)). One module holds the agent registry, configuration, policies, tool catalog and versions. The other executes runs.
 - **M2. An agent is a declarative, versioned spec.** It lists the model, instructions, skills, tools and MCP servers, triggers, policies and run limits.
-  - Every run records which spec version it used.
+  - Every run records which spec version it used. The version is a hash of the spec file until the config repo exists; from MS5 it's the commit.
+  - **Schema v1 is minimal** (decided 2026-11-28; answers [AQ5](ARCHITECTURE.md#open-design-questions); [example](ARCHITECTURE.md#platform-agent-configuration)): `version`, `description`, `model`, `instructions`, `tools` and optional `limits`. The file name is the agent's name and the folder is its team, so neither is repeated inside. Unknown fields are rejected, so a typo fails loudly. Triggers, skills and an agent's own policy rules join the schema in the milestone that needs them.
+  - **`model` names an entry in the platform's model list,** not a provider, so the provider can change without touching specs ([M28](#observability-and-quality)). The list is part of the app's settings and always has a `default` entry. **`limits` can only lower the platform's defaults** ([M17](#execution)).
   - Specs live in a config repo in Gitea ([S7](#simplifications)).
   - Non-technical staff create specs from templates with a Mattermost slash command. It opens a form (an interactive dialog) and turns the answers into a PR, so they never edit YAML.
 - **M3. A capability gets an interface only when a second implementation exists now:** a fake for tests, a stub, or a real alternative.
@@ -167,6 +173,12 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Plain modules until a second implementation is needed:** memory, retrieval and the policy engine. Each still has one clear entry point, so it can become an interface later without changing its callers. The sandbox isn't built ([D14](#decided)).
   - **Adding a provider or backend** means writing an adapter and configuring it, not changing the core.
 - **M4. MCP is the only tool protocol.** The Gitea, Redmine, BookStack and Mattermost integrations are built as MCP servers, and every tool call goes through one tool gateway. Engineers extend the platform by writing MCP servers, not agent code ([S6](#simplifications)). The servers use the standard protocol, so other MCP clients could use them later ([F20](FUTURE_WORK.md#f20-mattermost-agents-as-a-chat-front-end)).
+  - **In this build the MCP servers run inside the worker process** (decided 2026-11-28; answers [AQ8](ARCHITECTURE.md#open-design-questions); [S21](#simplifications)). The tool gateway hands each server object to Pydantic AI's MCP client, so every call still goes through the MCP protocol, with no network hop and no extra service. The core therefore depends on the server packages, which `tool_gateway` imports from one list in code. The servers still never import the core ([M40](#delivery)).
+  - **The requester's identity travels in each call's MCP metadata (`_meta`),** set by the tool gateway. The model controls only a tool's arguments, so it can't act as someone else. The gateway gives a server its credential when it builds it ([M12](#identity-and-policy)), so no credential travels in a call.
+  - **Each tool declares its risk class in its MCP metadata** ([M10](#identity-and-policy)). A tool that declares none is denied.
+  - **Tested** ([spike 6](research/pydantic-ai-loop/README.md)): an in-process server received the requester and the run ID on every call.
+  - **The first MCP server is Redmine's** (MS2), with `search_issues`, `get_issue`, `create_issue`, `add_comment` and `close_issue`. *Why:* filing tickets is the most common Core use case ([UC6](USE_CASES.md#uc6-file-a-ticket-from-a-thread)), these five cover a read, an easy-to-undo write and a hard-to-undo write, Redmine can act as the requester ([S4](#simplifications)), and its private projects test permissions.
+  - *Alternatives:* HTTP, each server as its own service with identity in per-run headers (tested in spike 1). It's the closest to production, but adds a service and a port per server, and authentication between the gateway and each server. Or a subprocess over stdio, which needs the same call metadata plus a process to supervise.
 - **M5. Skills are versioned `SKILL.md` packages in the config repo** ([S7](#simplifications)): instructions, optional tool bindings and supporting files. They load only when needed.
 - **M6. Delegation between agents is deferred** ([F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot)). Each agent works alone, and `/agent help` tells people which agent can help ([H1](#high-confidence)).
 - **M7. The platform team owns the tool catalog and decides which tools each team can use.**
@@ -180,14 +192,21 @@ These are facts from the seed data. The assumptions below rely on them.
 - **M8. Effective permissions are the overlap of three sets:**
   - what the agent is granted
   - what the person who started the run can do
-  - what team policy allows
+  - what the policy of the agent's owning team allows
 
-  For scheduled runs, the agent's owning team stands in for the person.
+  A run's team is always the agent's owning team ([H4](#high-confidence)). For scheduled runs, that team also stands in for the person.
 - **M9. Policy is stored as code,** as YAML rules checked by a small engine module with one entry point ([S9](#simplifications), [M3](#composition)).
   - Nothing is allowed unless a policy allows it.
   - Policies stack in layers: company, then team, then agent.
   - Every tool call gets one of three answers: *allow*, *deny*, or *needs approval*.
   - Cedar or OPA can replace the engine later ([F5](FUTURE_WORK.md#f5-cedar-or-opa-policy-engine)).
+  - **Rule format v1** (decided 2026-11-28; answers [AQ6](ARCHITECTURE.md#open-design-questions); [example](ARCHITECTURE.md#identity-permissions-and-policy)). A rule matches on `tools`, a list of name patterns such as `redmine.*`. It can also match on `risk`, a list of risk classes (`read`, `write`, `hard_write`, `external`; [M10](#identity-and-policy)), and on `requester`: `member` of the agent's owning team ([H4](#high-confidence)), or `anyone`. A rule that leaves out `risk` or `requester` matches any. A scheduled run counts as a member ([M8](#identity-and-policy)). The rule's `effect` is `allow`, `ask` or `deny`.
+  - **Inside a layer, the first matching rule decides,** and no match means deny. Specific rules go above general ones, so a layer can loosen or tighten a default for one tool on purpose.
+  - **Across layers, every layer must answer and the strictest answer wins:** deny, then ask, then allow. A team or an agent can narrow what the company allows, never widen it.
+  - **Each layer is one file:** `company/policy.yaml`, `teams/<team>/policy.yaml`, and the agent's spec, whose `tools` list is its layer: allow for a listed tool, deny for any other ([M2](#composition)). The company file ends with the risk-class defaults of [M10](#identity-and-policy). A team with no policy file has no tools, which is how grants work ([M7](#composition)).
+  - **Every decision is audit-logged with the layer and the rule that made it** ([S3](#simplifications)).
+  - **Not in v1:** matching on a tool's arguments, such as a project, a book or a channel. The company-wide deny on restricted sources ([Q9](#q9-agents-in-restricted-channels)) needs it, so MS4 adds it. Also no condition for "this run has read untrusted content" ([M22](#guardrails)): the two risky classes ask by default anyway, and MS4 decides whether the rule needs more.
+  - *Alternatives:* one merged rule list for all layers, where a team rule could widen a company rule; strictest-wins inside a layer too, which leaves no way to loosen a default for one tool.
 - **M10. Approval is for actions that are risky, hard to undo, or unclear.** Each tool has a risk class: read, easy-to-undo write, hard-to-undo write, or external. The class decides whether the tool asks first, and policy can override it.
   - **Run without asking:** reads, and writes that are easy to undo, such as creating a ticket, adding a comment or label, or opening a draft PR (agents never merge). The agent reports what it did, with a link.
   - **Ask first:**
@@ -200,6 +219,8 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Deferred** ([F6](FUTURE_WORK.md#f6-richer-approval-routing)): approval modes per tool, approving similar actions for the rest of a run, choosing whether to share an approved result in the channel, and team-lead approval.
 - **M11. Source systems enforce their own permissions where they can** ([S4](#simplifications)). Gitea and Redmine are called as the requesting user. Mattermost and BookStack get explicit checks: channel membership and content permissions. The platform never keeps its own copy of each system's permissions as the source of truth.
 - **M12. Credentials live in a secrets store.** The tool gateway adds them on the server side, so they never appear in prompts or logs. For this build the store is an encrypted Postgres table; a dedicated vault comes later ([F8](FUTURE_WORK.md#f8-secrets-vault-and-rotation)).
+  - **The stack makes the store's key, not a person** (decided 2026-11-28): a one-shot service writes a random key to a named volume if it's missing, and the app reads it from there. It's the same pattern as Phoenix's secrets ([plan](decisions/tracing-ui.md#not-designed)), so `down -v` resets the key together with the data it protects ([D18](#decided)).
+  - **MS2 needs two credentials, and the bootstrap creates them** ([M41](#delivery)): the Redmine API key of the shared agent account ([S12](#simplifications)), and a Mattermost token for the team lookup ([H4](#high-confidence)).
 - **M13. Run data is read through one module that filters by the reader.** It builds on the audit log's single query module ([S3](#simplifications)).
   - **Every row of run data records its team and its requester, if there is one:** events, jobs, run state and the audit log.
   - **A run's content is visible to its requester and to platform admins.** Others see only what the run posted to them ([M23](#guardrails)). Runs with no requester, such as scheduled scans, are visible to platform admins only. Admin views are audit-logged.
@@ -215,7 +236,12 @@ These are facts from the seed data. The assumptions below rely on them.
   - **After a crash,** the job is claimed again and the run continues from its last saved state. Saved model responses and tool results are reused. The step that was in flight runs again, and a write that already finished isn't made a second time ([M15](#execution)).
   - **A wait ends the run in memory.** For an approval, the run saves its state and stops. The answer starts it again from that state, days later or after a deploy, so no worker is held while it waits.
   - **Not exact replay.** A run isn't rebuilt step by step from a journal, so a repeated step can make the model decide differently. *Why accepted:* most runs are short, and long work is left to people. *Alternative:* a durable engine, added as a Pydantic AI capability on Postgres or Temporal ([F1](FUTURE_WORK.md#f1-temporal-for-durable-execution)).
-  - **Not designed:** the tables, and how state is saved at each step ([AQ3](ARCHITECTURE.md#open-design-questions)).
+  - **How state is saved** (decided 2026-11-28; answers [AQ3](ARCHITECTURE.md#open-design-questions); tables in [ARCHITECTURE.md](ARCHITECTURE.md#data-and-storage)). One of the platform's own capabilities ([M32](#delivery)) writes the run's messages to its `runs` row after every step of the loop, as the JSON Pydantic AI produces. It's our own code so that the row carries the team and the requester ([M13](#identity-and-policy)).
+  - **A step's tool results are saved with that step.** Pydantic AI adds them to the message list only when the next model request starts, so the capability adds them itself. Without that, a restart repeated the tool calls of a step that had finished ([spike 6](research/pydantic-ai-loop/README.md)).
+  - **Tested with a scripted model** ([spike 6](research/pydantic-ai-loop/README.md)). Killed between steps, the restarted run made no model call and no tool call a second time. Killed after a tool call returned and before its result was saved, it made that tool call again and no model call again; [M15](#execution) covers the repeated call.
+  - **One row per run, overwritten at each save.** A run's history is the audit log ([S3](#simplifications)), not older copies of its state.
+  - **A crashed run is found through its job's lease.** The worker renews the lease while it works. When the lease runs out, another worker can claim the job ([M18](#execution)), and after a set number of attempts the run fails.
+  - *Alternatives:* Harness `StepPersistence`, whose Postgres store has no team or requester column, and which asked the model again after the same crash (spike 3); a durable engine ([F1](FUTURE_WORK.md#f1-temporal-for-durable-execution)).
 - **M15. Finished work isn't repeated; exactly-once writes are deferred** ([F24](FUTURE_WORK.md#f24-exactly-once-writes)). Avoiding duplicates is a nice-to-have here, because these tasks aren't critical.
   - **Duplicate incoming events are dropped.**
   - **A write that finished in this run isn't made again.** Each write gets a key made from the run ID, the tool and its arguments. The tool gateway logs the write and its result in the audit log ([S3](#simplifications)). When the same key comes up again, for example when a step repeats after a crash ([M14](#execution)), it returns the logged result.
@@ -225,13 +251,17 @@ These are facts from the seed data. The assumptions below rely on them.
   - Retryable errors retry with increasing, randomised delays.
   - Circuit breakers and provider fallback are deferred ([F30](FUTURE_WORK.md#f30-model-routing-fallback-and-circuit-breakers)).
 - **M17. Each run has hard limits** on steps, tokens, cost and time. Stopping runs by hand, one at a time, per agent or all at once, is deferred ([F35](FUTURE_WORK.md#f35-stopping-runs-by-hand)). Removing an agent's spec stops it from starting new runs; what happens to its queued and waiting runs isn't designed.
+  - **The limits are Pydantic AI's `UsageLimits`** for steps, tokens and cost, plus a timeout (decided 2026-11-28). They cover the whole platform run: usage so far is saved with the run state and carried into each continuation, which an MS1 test checks. The Harness `spend_limits` module isn't used; it's for budgets across runs ([F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets)).
 - **M18. Work goes through one queue, oldest job first, with a cap on runs in parallel.** The queue is a Postgres jobs table ([S2](#simplifications)). Per-team fairness, rate limits and team budgets are deferred ([S17](#simplifications), [F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets)).
+  - **The cap is per worker process** (decided 2026-11-28): a worker runs a set number of jobs at once, and this build runs one worker. A cap shared by several workers is deferred with the rest of [F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets).
 
 ### Triggers
 
 - **M19. Every trigger produces the same event format.** Agent specs declare their triggers and filters. The supported triggers ([S8](#simplifications)) are:
   - mentions, DMs and slash commands
   - schedules, including scheduled scans of Gitea and Redmine
+
+  **Event format v1** (decided 2026-11-28; answers [AQ4](ARCHITECTURE.md#open-design-questions); [fields](ARCHITECTURE.md#events)): one envelope with `version`, `id`, `source`, `kind`, `dedup_key`, `occurred_at`, `agent`, `team`, `requester`, `reply_to` and `payload`. `kind` is `message`, which starts a run, or `approval`, which continues a waiting one; MS6 adds `schedule`. A unique index on `dedup_key` drops duplicates ([M15](#execution)).
 
   Proactive behaviour comes from scheduled scans. Message actions, Gitea and Redmine triggers ([S18](#simplifications), [F28](FUTURE_WORK.md#f28-more-entry-points)) and passive channel listening ([F12](FUTURE_WORK.md#f12-passive-channel-listening)) are deferred.
 - **M34. A front-door bot that routes requests is deferred** ([F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot)). `/agent help` answers "which agents can help here?" ([H1](#high-confidence)).
@@ -300,10 +330,12 @@ These are facts from the seed data. The assumptions below rely on them.
 - **M38. Targeted suites check the properties that matter most:**
   - **Permission canaries:** synthetic phrases planted by the scenario seed ([D19](#decided)) in restricted places (a restricted channel, a private Redmine project, the "People Ops – Confidential" book), some linked from public threads. A test fails if one appears in a reply, post or run view that someone without access to its source can see ([H6](#high-confidence)). Using planted phrases means fixtures never copy the provided restricted content.
   - **Crash and resume:** a fault-injection hook stops the worker after step N. After a restart, the test checks that the run finished and that no finished write was made twice ([M15](#execution)).
-- **M39. There's one command per tier, documented in the root [AGENTS.md](../AGENTS.md)** with guidance on which tier to run when. For example (names are illustrative):
-  - `make check MODULE=policy` for module checks
-  - `make test-layer LAYER=mcp-gitea` for layer checks
-  - `make verify` for all gates
+- **M39. There's one command per tier, documented in the root [AGENTS.md](../AGENTS.md)** with guidance on which tier to run when:
+  - `scripts/check policy` for module checks
+  - `scripts/test-layer mcp-redmine` for layer checks
+  - `scripts/verify` for all gates
+
+  They're scripts in `scripts/`, next to `check-docs`, not a Makefile (decided 2026-11-28). `scripts/check` arrives in MS0; the other two arrive with the first tests of their tier.
 
   Each command prints a short summary of what failed.
   - **Runs can be inspected from the command line:** a CLI such as `agentctl runs show <id>` prints a run's steps, policy decisions, approvals and errors from the audit log. Logs are JSON. Claude Code can then see why a check failed, not just that it did.
@@ -317,6 +349,8 @@ These are facts from the seed data. The assumptions below rely on them.
 
 - **M29. The platform runs as an external service** that uses Mattermost's REST and WebSocket APIs, not as a Mattermost plugin, and without Mattermost's Agents plugin ([D15](#decided)).
 - **M30. The full stack is one app container, Postgres and one Arize Phoenix container for traces,** alongside the four existing systems ([S1](#simplifications), [S2](#simplifications), [S10](#simplifications)). Postgres is the store for runs, the job queue, config cache and secrets.
+  - **The platform's database lives in the existing Postgres container,** as its own database with its own role (decided 2026-11-28). A one-shot Compose service creates both when they're missing, because `postgres-init/` only runs on an empty volume and the running stack is shared ([D18](#decided)). *Alternative:* a second Postgres container, which isolates the platform's data from Mattermost's and Gitea's but adds a seventh service for no gain in this build.
+  - **Phoenix keeps its data in its own SQLite volume** ([settings](decisions/tracing-ui.md#settings-for-this-environment)).
 - **M31. There is no web console.** Mattermost is the only interface ([S10](#simplifications)). A web console is deferred ([F13](FUTURE_WORK.md#f13-web-console)).
 - **M32. The language is Python, and the agent loop is Pydantic AI** (decided; reasons, alternatives and test results are in [decisions/agent-loop.md](decisions/agent-loop.md)).
   - **Language: Python.** *Why:* Pydantic AI is Python-only, and the MCP and LLM provider SDKs are mature. *Alternative:* TypeScript, with LangGraph.js or another TypeScript framework. Packages and the workspace use uv ([M40](#delivery)).
@@ -347,17 +381,18 @@ These are facts from the seed data. The assumptions below rely on them.
   Depends on [Q1](#q1-what-is-being-evaluated).
 - **M40. One repo, split into a uv workspace** (decided; layout in [ARCHITECTURE.md](ARCHITECTURE.md#repo-layout)).
   - **The core is one package,** with modules inside ([S1](#simplifications)).
-  - **Each MCP server is its own package and never imports the core.** It talks to the platform only through MCP ([M4](#composition)), so any transport works ([AQ8](ARCHITECTURE.md#open-design-questions)) and other MCP clients can use it later ([F20](FUTURE_WORK.md#f20-mattermost-agents-as-a-chat-front-end)).
+  - **Each MCP server is its own package and never imports the core.** It talks to the platform only through MCP, so any transport works ([M4](#composition)) and other MCP clients can use it later ([F20](FUTURE_WORK.md#f20-mattermost-agents-as-a-chat-front-end)).
   - **No shared package** until two packages need the same code ([M3](#composition)).
   - **The boundary is checked, not assumed.** One environment holds every package, so an undeclared import of the core would work. Each MCP server's checks therefore run with only that package installed (`uv sync --package`), which makes such an import fail.
   - **Packages are created when they're built:** the core at MS0, each MCP server with its milestone.
+  - **Python 3.13,** pinned in `.python-version` and installed by uv (decided 2026-11-28). Spikes 1 to 5 ran on 3.12; spike 6 also ran on 3.13.
   - **One lockfile** keeps the MCP client in the core and the MCP servers on the same protocol version ([M32](#delivery)).
   - **One image still installs every package** ([M30](#delivery)).
   - *Alternatives:* one flat package, where boundaries rest on convention because Python can't enforce private modules; or a repo per MCP server, which adds versioning, loses atomic changes and complicates the one-command start ([H9](#high-confidence)).
 - **M41. Default platform agents live in `config-repo/` and are pushed to Gitea on first start** (decided; [D18](#decided)).
   - **`config-repo/` holds the default and demo content per team:** specs, prompts, skills, policies, evals, the tool catalog and grants. It mirrors the Gitea config repo ([S7](#simplifications)), whose layout is [AQ12](ARCHITECTURE.md#open-design-questions).
   - **Before MS5** the loader reads `config-repo/` directly. **From MS5** the bootstrap (below) also creates the Gitea config repo from it, and Gitea becomes the source of truth, so teams change agents through PRs.
-  - **A one-shot bootstrap does all first-start setup,** each part arriving with its milestone: bot accounts and tokens ([AQ10](ARCHITECTURE.md#open-design-questions), MS3), the scenario seed ([D19](#decided), MS4), the config repo and its reload webhook (MS5). It runs the app image in a bootstrap role ([S1](#simplifications)).
+  - **A one-shot bootstrap does all first-start setup,** each part arriving with its milestone: the Redmine and Mattermost credentials for the tool gateway and the team lookup ([M12](#identity-and-policy), MS2), bot accounts and their tokens ([AQ10](ARCHITECTURE.md#open-design-questions), MS3), the scenario seed ([D19](#decided), MS4), the config repo and its reload webhook (MS5). It runs the app image in a bootstrap role ([S1](#simplifications)).
   - **It only creates what's missing** (the scenario seed's additions to provided objects are skipped once marked, [D19](#decided)), so changes made in Gitea survive restarts, and `down -v` brings back the defaults.
   - *Alternatives:* a Gitea dump in `seed/`, which is binary, hard to review and must be redone after every content change; or reading only from this repo, which skips the PR flow that S7 exists to show.
 - **M43. The core package is split into flat modules, one per component, in layers** (decided 2026-11-28; answers [AQ2](ARCHITECTURE.md#open-design-questions); the tree is in [ARCHITECTURE.md](ARCHITECTURE.md#repo-layout)).
@@ -374,11 +409,11 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Execution reaches people through `chat`, below it.** `runs` and `agents` post progress, approval cards and replies through the chat interface ([M3](#composition)), which `chat` defines and implements, with the fake beside it. `api` receives Mattermost's HTTP callbacks (slash commands, buttons, dialogs) and hands them to `chat`. If [AQ11](ARCHITECTURE.md#open-design-questions) sends posts through the Mattermost MCP server, `chat` keeps intake and the interface.
   - **`secrets` registers its values with `telemetry`'s redactor at startup** ([D13](#decided)), so `telemetry` never imports `secrets`.
   - **The tool gateway** ([Components](ARCHITECTURE.md#components)) is `tool_gateway` plus the policy and audit checks that `agents` attaches around each tool call.
-  - **Team lookup reads its sources directly** ([AQ7](ARCHITECTURE.md#open-design-questions)), not through `tool_gateway`, which is for platform-agent tool calls.
+  - **Team lookup reads its source directly** ([H4](#high-confidence)), not through `tool_gateway`, which is for platform-agent tool calls.
   - **The layers are checked, not assumed:** an import-linter layers contract runs in the module checks, like the package boundary check in [M40](#delivery).
   - **Each platform check lives in the module that owns it:** policy in `policy`, the audit entry in `audit`, the repeat check in `tool_gateway`, redaction in `telemetry`, run limits in `agents`. `agents` compiles a spec into a Pydantic AI agent and always attaches these checks itself, in one fixed order with policy outermost ([M32](#delivery)). A spec can only choose the capabilities the schema lists, so it can't leave a check out, and the order is set and tested in one place.
   - **`rundata` is how people read run data** ([M13](#identity-and-policy)): the audit view, run inspection and `/agent runs` all go through it. It builds on `audit`'s query module and reads the other tables with its own queries, so it doesn't depend on the modules that write them. *Trade-off accepted:* it depends on their table schemas, which the import check can't see, so a schema change needs a `rundata` test. Workers read their own run state through `runs`.
-  - **Each table has one module that writes it.** Migrations are one sequence in `db`.
+  - **Each table has one module that writes it.** Migrations are one sequence in `db`: numbered SQL files, applied in order by a small runner that records each one. Forward only, no ORM (decided 2026-11-28). *Alternative:* Alembic, which brings SQLAlchemy in for a handful of tables.
   - **Tests mirror the modules** (`packages/platform/tests/<module>/`), so a module check runs one folder. Fakes shared by several modules ([M37](#verification)) sit in `tests/fakes/`.
   - **Modules are created when they're built,** like packages ([M40](#delivery)). MS0: `cli`, `api`, `db`, `telemetry`, `settings`. MS1: `runs`, `agents`, `tool_gateway`, `model_gateway`, `audit`, `events`, `jobs`, `management`, `identity` with just the principal, and `chat` with just the interface and its fake. MS2: `policy`, `secrets`, `rundata`, and team lookup in `identity`. MS3: the Mattermost adapter in `chat`. MS6: `triggers`. Work not placed yet, such as the bootstrap's parts and the eval runner, gets its module, under these rules, in the milestone that builds it.
   - *Alternatives:* folders by technical layer (`models/`, `services/`, `repositories/`), where one feature spreads across many folders and a module check can't target it; grouping components under a few parents (`execution/`, `access/`), which adds a level without adding a boundary; import rules by convention only, which [M40](#delivery) already rejects for package boundaries.
@@ -398,8 +433,8 @@ Each simplification is decided. It lists what changes, the trade-off accepted, a
 - **S3. An append-only audit log, kept apart from run state.** Every LLM call, tool call, policy decision and approval is written to the audit log once, by the platform's own checks ([M32](#delivery)). The audit trail, the progress message, cost and latency figures and run inspection all read from it. Crash recovery reads the saved run state instead ([M14](#execution)), so the audit format can change without touching recovery. OpenTelemetry traces stay separate, for debugging. Audit entries follow a versioned schema, and every feature reads them through one query module, so a change to the format stays in one place.
   - *Trade-off:* each step is written twice, to the audit log and to run state. A crash between the two leaves an audit entry for a step that then runs again, and the repeat is logged as a repeat.
   - *Later:* [F2](FUTURE_WORK.md#f2-tamper-evident-audit-store).
-- **S4. Source systems enforce their own permissions.** The tool gateway calls Gitea (`Sudo` header) and Redmine (`X-Redmine-Switch-User`) as the requesting user, so those systems apply their own rules. Mattermost (channel membership) and BookStack (content permissions) get explicit checks, because they can't act as another user.
-  - *Trade-off:* the admin token that can act as anyone is very valuable. Only the tool gateway holds it, it's never logged, and it's the first thing to isolate later.
+- **S4. Source systems enforce their own permissions.** Gitea (`Sudo` header) and Redmine (`X-Redmine-Switch-User`) are called as the requesting user, so those systems apply their own rules. The tool gateway names that user on every call, and the MCP server makes the request ([M4](#composition)). Mattermost (channel membership) and BookStack (content permissions) get explicit checks, because they can't act as another user.
+  - *Trade-off:* the admin token that can act as anyone is very valuable. Only the tool gateway and the server it builds hold it, it's never logged, and it's the first thing to isolate later.
   - *Later:* [F3](FUTURE_WORK.md#f3-splitting-into-services), [F8](FUTURE_WORK.md#f8-secrets-vault-and-rotation).
 - **S5. Retrieval without an index.** Agents use each system's search API, run as the user, so permissions come for free.
   - *Trade-off:* keyword search only, so worse results and higher latency.
@@ -443,12 +478,15 @@ Each simplification is decided. It lists what changes, the trade-off accepted, a
 - **S18. Agents start only from Mattermost and schedules** ([M19](#triggers)). No Gitea or Redmine triggers and no message actions. Redmine 6.0.12 here has no webhooks, and message actions need a Mattermost plugin ([M29](#delivery)).
   - *Trade-off:* people can't assign a ticket or a PR review to an agent. They mention it in Mattermost instead.
   - *Later:* [F28](FUTURE_WORK.md#f28-more-entry-points).
-- **S19. One source for team membership** ([H4](#high-confidence)).
-  - *Trade-off:* a team defined only in another source isn't seen.
-  - *Later:* more sources behind the same entry point, in an order set by policy.
+- **S19. One source for team membership: the job-title field in Mattermost** ([H4](#high-confidence)).
+  - *Trade-off:* a team defined only in another source isn't seen. People can edit their own job title unless Mattermost syncs it from a directory (Mattermost's documented behaviour, not tested here), so someone could claim another team. That would let them use that team's agents, never reach more data: every tool call still runs with their own permissions ([D4](#decided)).
+  - *Later:* sync the field from the HR directory through LDAP or SAML, which locks it; more sources behind the same entry point, in an order set by policy.
 - **S20. One LLM key for the platform** ([D12](#decided), [M28](#observability-and-quality)). Every run's model calls use it; cost is still recorded per team, agent and user.
   - *Trade-off:* teams can't bring their own key or provider terms, and a leaked key affects every team.
   - *Later:* [F34](FUTURE_WORK.md#f34-per-team-keys).
+- **S21. MCP servers run inside the worker process, not as services** ([M4](#composition)).
+  - *Trade-off:* a server that hangs or crashes takes its worker with it. Every server's code and credential share one process, so a faulty server could read another's credential; that's acceptable while only the platform team writes servers ([F16](FUTURE_WORK.md#f16-team-supplied-mcp-servers)). Other MCP clients can't reach the servers yet ([F20](FUTURE_WORK.md#f20-mattermost-agents-as-a-chat-front-end)).
+  - *Later:* serve the same server objects over HTTP, one service each. The tools don't change, because identity already travels in call metadata, which the MCP protocol carries on every transport (not tested over HTTP here). The gateway then has to authenticate to each server.
 
 **Not simplified, on purpose:**
 - permission enforcement and the output audience check (D4, M23)

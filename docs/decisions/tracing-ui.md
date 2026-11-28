@@ -31,10 +31,10 @@ On Phoenix 22.0.1, with a scripted model and the spike scripts in [research/pyda
 Set up at [MS0](../MILESTONES.md#ms0-project-skeleton-and-fast-checks):
 - **Login stays on,** which is Phoenix's default in Docker (`PHOENIX_ENABLE_AUTH`). Both secrets are set too; how they're made is [not designed](#not-designed) yet. Sending spans then needs an API key, which the bootstrap gives the app ([M41](../ASSUMPTIONS.md#delivery)).
 - **Phoenix's own usage telemetry and its built-in assistant are off** (`PHOENIX_TELEMETRY_ENABLED=false`, `PHOENIX_DISABLE_AGENT_ASSISTANT=true`). Both are on by default.
+- **Phoenix keeps its data in its own SQLite volume** (decided 2026-11-28), which is its default. *Why:* nothing to set up, the traces reset together with Phoenix's secrets on `down -v`, and Phoenix stays independent of the platform's database. *Alternative:* the Postgres container, for when traces must outlive a volume or Phoenix runs as more than one instance.
 
 ## Not designed
 
-- Where Phoenix keeps its data: its own SQLite volume or the platform's Postgres.
 - Deferred to [F31](../FUTURE_WORK.md#f31-trace-access-by-reader): how trace access by reader maps onto Phoenix's users and projects. Only platform admins open Phoenix in this build.
 - How `PHOENIX_SECRET` and `PHOENIX_ADMIN_SECRET` are made. The plan, to settle at [MS0](../MILESTONES.md#ms0-project-skeleton-and-fast-checks):
   - **The stack generates them, not a person.** A one-shot service writes random values (`openssl rand -hex 32`) to a named volume if they're missing, and never prints them ([D13](../ASSUMPTIONS.md#decided)). Phoenix starts after it (`service_completed_successfully`). The bootstrap reads the admin secret there to create the app's API key, and keeps that key in the same volume so a restart reuses it ([M41](../ASSUMPTIONS.md#delivery)).
