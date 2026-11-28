@@ -1,7 +1,8 @@
 """First-start setup, run as a one-shot service before the api and worker (M41).
 
 It only creates what's missing, so it runs on every start. Parts arrive with their
-milestones; MS0 has two: apply migrations, and give the app a Phoenix API key.
+milestones. MS0's: apply migrations, give the app a Phoenix API key, and let people sign in
+to Phoenix with the documented password without a forced change.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ async def run(settings: Settings) -> None:
     applied = await migrate(settings.database_url.get_secret_value())
     log.info("migrations applied", extra={"applied": applied})
     ensure_phoenix_key(settings)
+    ensure_phoenix_admin_login(settings)
 
 
 def _wait_ready(client: httpx.Client, timeout: float = 120.0) -> None:
@@ -80,6 +82,39 @@ def ensure_phoenix_key(settings: Settings) -> None:
         log.info("created the Phoenix API key")
 
 
+_PATCH_VIEWER = (
+    "mutation($p: String!) {"
+    " patchViewer(input: {currentPassword: $p, newPassword: $p}) { __typename } }"
+)
+
+
+def ensure_phoenix_admin_login(settings: Settings) -> None:
+    """Clear the forced password change on Phoenix's built-in admin.
+
+    Phoenix makes every new local user change their password at first sign-in, a preset one
+    included (``PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD``). Its browser form refuses the same
+    password, but the server doesn't, so re-setting it keeps the documented dev login working
+    after every reset (D18). Best effort: on failure people get Phoenix's own change form.
+    """
+    if not (settings.phoenix_url and settings.phoenix_admin_password):
+        return
+    password = settings.phoenix_admin_password.get_secret_value()
+    with httpx.Client(base_url=settings.phoenix_url, timeout=10) as client:
+        login = client.post("/auth/login", json={"email": "admin@localhost", "password": password})
+        if login.status_code != 204:
+            log.warning("can't sign in to Phoenix as admin; its password was changed by hand?")
+            return
+        me = client.get("/v1/user")
+        if me.status_code == 200 and not me.json()["data"].get("password_needs_reset", True):
+            log.info("Phoenix admin sign-in needs no password change")
+            return
+        resp = client.post("/graphql", json={"query": _PATCH_VIEWER, "variables": {"p": password}})
+        if resp.status_code != 200 or "errors" in resp.json():
+            log.warning("couldn't clear Phoenix's forced password change")
+            return
+        log.info("cleared Phoenix's forced password change for the admin")
+
+
 def _write_secret(path: Path, value: str) -> None:
     tmp = path.with_suffix(".tmp")
     tmp.unlink(missing_ok=True)  # a leftover is read-only, so it can't be reopened
@@ -89,4 +124,4 @@ def _write_secret(path: Path, value: str) -> None:
     tmp.replace(path)
 
 
-__all__ = ["BootstrapError", "ensure_phoenix_key", "run"]
+__all__ = ["BootstrapError", "ensure_phoenix_admin_login", "ensure_phoenix_key", "run"]

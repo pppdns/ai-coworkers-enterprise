@@ -24,6 +24,12 @@ Group entries by area. Keep each one to a few lines.
 - **Do:** don't conclude the service is down and don't rewrite code around it. Note which host failed, carry on with what doesn't need it, and ask the user to approve the connection, then retry.
 - **Seen:** 2026-11-16, 1x (in another project)
 
+### `up` from another checkout recreates postgres and wiki-db
+
+- **When:** running `docker compose -p takehome up` in a worktree (or the main checkout) other than the one that created the running containers. `postgres`, `wiki-db` and `restore-files` bind-mount relative paths (`./postgres-init`, `./wiki-init`, `./seed`), which resolve per checkout, so Compose sees a changed config and recreates them: a one-second restart with the data kept, but every session's connections drop. `docker compose config --hash` in your own checkout won't show it.
+- **Do:** compare with the running containers' label, `docker inspect takehome-postgres-1 --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}'`. If it isn't your checkout, name only the services you need: `up -d --wait platform-init phoenix platform-bootstrap platform-api platform-worker`. Ask before an unnamed `up` from a worktree.
+- **Seen:** 2026-11-29, 1x
+
 ## Shell
 
 ### zsh expands `*` in unquoted arguments

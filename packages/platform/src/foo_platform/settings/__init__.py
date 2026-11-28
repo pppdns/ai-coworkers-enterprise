@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     phoenix_api_key: SecretStr | None = None
     phoenix_admin_secret: SecretStr | None = None
     redaction_key: SecretStr | None = None
+    # The UI password of Phoenix's built-in admin; only the bootstrap gets it.
+    phoenix_admin_password: SecretStr | None = None
 
     @model_validator(mode="after")
     def _load_secret_files(self) -> Self:
@@ -65,6 +67,7 @@ class Settings(BaseSettings):
             (self.phoenix_api_key, "api_key"),
             (self.phoenix_admin_secret, "secret"),
             (self.redaction_key, "secret"),
+            (self.phoenix_admin_password, "password"),
         ):
             if value is not None:
                 out.append((value.get_secret_value(), kind))

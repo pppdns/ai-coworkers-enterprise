@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Layer checks (M36, M39): one layer against its real neighbour in the running takehome stack.
+#
+# Usage:
+#   scripts/test-layer db     the migration runner against a throwaway database on the shared
+#                             Postgres: apply, rerun (nothing applies), refuse an edited file
+#
+# Needs the stack up with the platform image built (docker compose -p takehome up -d --wait).
+# Cleans up after itself, also on failure. Prints one line per step; exits 1 on a failure.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+cd "$ROOT"
+DC=(docker compose -p takehome)
+
+fail() { echo "FAIL  $*"; exit 1; }
+ok() { echo "ok    $*"; }
+
+layer_db() {
+  # Globals, not locals: the EXIT trap runs after this function returns.
+  db="foo_platform_layer_$$"
+  tmp=$(mktemp -d)
+  psql_admin() { "${DC[@]}" exec -T postgres psql -U mmuser -d "${1}" -Atqc "$2"; }
+  cleanup() {
+    psql_admin mattermost "DROP DATABASE IF EXISTS $db" >/dev/null 2>&1 || true
+    rm -rf "$tmp"
+  }
+  trap cleanup EXIT
+
+  printf 'CREATE TABLE layer_check (id integer PRIMARY KEY);\n' > "$tmp/0001_create.sql"
+  printf 'INSERT INTO layer_check VALUES (1);\n' > "$tmp/0002_insert.sql"
+  psql_admin mattermost "CREATE DATABASE $db OWNER foo_platform" >/dev/null
+
+  # The app image's migrate role, as the platform's own database user (password: docker-compose.yml).
+  migrate() {
+    "${DC[@]}" run --rm --no-deps -T -v "$tmp:/migrations:ro" \
+      -e "FOO_DATABASE_URL=postgresql://foo_platform:platformpass@postgres:5432/$db" \
+      platform-api migrate --dir /migrations 2>&1
+  }
+
+  out=$(migrate) || fail "first run failed: $out"
+  grep -q '"applied": \["0001_create.sql", "0002_insert.sql"\]' <<<"$out" ||
+    fail "first run didn't apply both files: $out"
+  ok "first run applies both files in order"
+
+  out=$(migrate) || fail "second run failed: $out"
+  grep -q '"applied": \[\]' <<<"$out" || fail "second run applied something: $out"
+  [ "$(psql_admin "$db" "SELECT count(*) FROM layer_check")" = 1 ] || fail "rows doubled"
+  ok "second run applies nothing"
+
+  printf -- '-- edited\n' >> "$tmp/0001_create.sql"
+  if out=$(migrate); then fail "an edited applied file was accepted: $out"; fi
+  grep -q "changed after it was applied" <<<"$out" || fail "wrong error for an edited file: $out"
+  ok "an edited applied file stops the run"
+}
+
+case "${1:-}" in
+  db) layer_db ;;
+  *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac
+echo "layer check passed: $1"

@@ -37,8 +37,36 @@ uv run pytest packages/platform/tests/telemetry -k pipeline   # one test while i
 
 A pass prints `all checks passed`. A failure prints the failing step's output and `failed: <steps>`.
 
-**Live checks** (the running `takehome` stack; the details land with the Compose services, below).
+**Layer checks** (the running stack, under a minute):
+
+```sh
+scripts/test-layer db          # migrations on a throwaway database: apply, rerun (nothing), edited file refused
+```
+
+**Live checks** (the running `takehome` stack). Start or update it with `docker compose -p takehome up -d --wait`; add `--build` after a code change. Then:
+
+| Check | Command | Pass |
+|---|---|---|
+| App healthy | `curl -s localhost:8090/healthz`; `docker compose -p takehome ps` | `{"status":"ok","db":"ok"}`; `platform-api` and `platform-worker` healthy, `platform-init` and `platform-bootstrap` exited 0 |
+| Start is idempotent | run `up -d --wait` again; read `docker compose -p takehome logs platform-bootstrap platform-init` | No container recreated except the one-shots; bootstrap says the key on file works; init creates no secret |
+| Redaction reaches Phoenix | `docker compose -p takehome run --rm --no-deps platform-api trace-check "key sk-ant-api03-<40 fake chars>"`, then read the span back by its `trace_id_sent` (below) | The attribute shows `[REDACTED:api_key:…]`; the fake value appears nowhere in the span |
+| Schemas apart | as `foo_platform`: `select count(*) from phoenix.spans`; as `phoenix`: `select count(*) from public.schema_migrations` | Both `permission denied for schema` |
+| Phoenix sign-in | open http://localhost:6006, `admin@localhost` / `Foo-Admin-2026!` | The Projects page, with no forced password change |
+
+Read a span back with the app's own key, inside the network:
+
+```sh
+docker compose -p takehome exec -T -e TID=<trace_id_sent> platform-api python -c "
+import json, os, urllib.request
+key = open('/run/platform-secrets/phoenix_api_key').read().strip()
+req = urllib.request.Request('http://phoenix:6006/v1/projects/foo-platform/spans?trace_id=' + os.environ['TID'], headers={'authorization': 'Bearer ' + key})
+print(json.dumps(json.load(urllib.request.urlopen(req))['data'][0]['attributes']))"
+```
+
+Query the platform's database: `docker compose -p takehome exec -T postgres psql -U mmuser -d foo_platform`. Never print the files in the secrets volumes.
 
 **Pitfalls**
+- `up` from a worktree recreates `postgres` and `wiki-db` when another checkout created them: their bind mounts are relative paths. It's a one-second restart with the data kept, but it interrupts every session; see [LEARNINGS](../../.agents/LEARNINGS.md#up-from-another-checkout-recreates-postgres-and-wiki-db). To touch only the platform, name its services: `up -d --wait platform-init phoenix platform-bootstrap platform-api platform-worker`.
+- Phoenix refuses non-TLD emails such as `x@localhost` for new users (HTTP 500), except its built-in admin.
 - `scripts/check` runs `uv sync --frozen`; after `uv add`, commit `uv.lock` with the change.
 - pytest exits 5 when a folder has no tests; `scripts/check` treats that as a pass and says so.
