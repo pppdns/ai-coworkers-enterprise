@@ -12,12 +12,6 @@ Group entries by area. Keep each one to a few lines.
 
 ## Environment
 
-### Mattermost's container has no shell
-
-- **When:** inspecting Mattermost's state or config. `docker exec … sh` or `ls` fail because the image ships no shell.
-- **Do:** use the REST API at `http://localhost:8065/api/v4` with the admin login from [README.md](../README.md).
-- **Seen:** 2026-11-28, 1x
-
 ### Commits fail with "agent refused operation" while the Mac is locked
 
 - **When:** on a Mac that signs commits with SSH through the Secretive agent. Secretive won't sign behind the lock screen, so `git commit` fails with `fatal: failed to write commit object`, and an SSH `git push` with `Permission denied (publickey)`. It's not a key or config problem.
@@ -32,10 +26,10 @@ Group entries by area. Keep each one to a few lines.
 
 ## Shell
 
-### zsh expands `?` and `*` in unquoted arguments
+### zsh expands `*` in unquoted arguments
 
-- **When:** running `curl` with a query string, or `grep --include=*.md`. zsh fails with "no matches found".
-- **Do:** quote them: `curl "…?per_page=200"`, `grep --include='*.md'`.
+- **When:** passing a glob meant for the command, such as `grep --include=*.md`. zsh fails with "no matches found". URLs with `?` are covered in the `foo-env` skill.
+- **Do:** quote it: `grep --include='*.md'`.
 - **Seen:** 2026-11-28, 1x
 
 ## Third-party docs and packages
