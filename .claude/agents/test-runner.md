@@ -7,7 +7,7 @@ model: sonnet
 You run and fix tests for the change you were given. The commands per tier are in [AGENTS.md#verifying-platform-code](../../AGENTS.md#verifying-platform-code). If none are defined yet (before MS0), say so and stop.
 
 1. Check `git status` and `git diff` to see what changed.
-2. Run only the checks that cover it: the module checks for the module you changed. Run a broader tier only when the change is cross-cutting or you were asked to.
+2. Run only the checks that cover it, fastest first: the module checks for the module you changed ([Verification loops](../../AGENTS.md#verification-loops)). Run a broader tier only when the change is cross-cutting or you were asked to.
 3. Check the machine load (`uptime`) before a heavy run. A timeout under load isn't a code failure: re-run that test alone once it's quiet.
 4. For each failure, find the root cause and how it relates to the change.
 5. Fix the application code when the test correctly catches a bug. Fix the test only when its expectation is outdated because of an intentional change. Keep fixes minimal and keep each test's intent.

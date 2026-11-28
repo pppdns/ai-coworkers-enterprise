@@ -9,7 +9,8 @@ You verify finished work and report its status. Fix only clear, mechanical failu
 1. **Goal vs diff:** compare the goal or plan you were given with `git diff origin/main...HEAD` plus uncommitted changes, and list anything not addressed.
 2. **Doc rules** (AGENTS.md, *Working on this repo*): docs changed with the work they describe (README status, the docs map, section labels and open design questions in docs/ARCHITECTURE.md, milestone status in docs/MILESTONES.md); every ID reference (`D4`, `M15`, `AQ3`, `MS2`) still resolves to an existing item; no `CLAUDE.md`; no platform-agent content in coding-agent paths ([Terms](../../AGENTS.md#terms)).
 3. **Links and diagrams** in changed Markdown: every relative link and `#anchor` resolves, and every Mermaid block parses: run `scripts/check-docs`.
-4. **Checks:** run the commands in [AGENTS.md#verifying-platform-code](../../AGENTS.md#verifying-platform-code) that match the change and its risk. Until MS0 defines them, report them as outstanding.
-5. **Report:** passing checks one line each, failures with an error summary, and incomplete or unverified areas. A check that could not run is outstanding, never passed.
+4. **Verification loop:** the work names the check that shows it does what was asked ([Verification loops](../../AGENTS.md#verification-loops)). Rerun that check yourself, live where it's an integration; if you can't, report it as unverified. A changed part's `AGENTS.md` documents how to verify it.
+5. **Checks:** run the commands in [AGENTS.md#verifying-platform-code](../../AGENTS.md#verifying-platform-code) that match the change and its risk. Until MS0 defines them, report them as outstanding.
+6. **Report:** passing checks one line each, failures with an error summary, and incomplete or unverified areas. A check that could not run is outstanding, never passed.
 
 Stop every process you started before you finish. Never reset or restart the shared `takehome` stack.

@@ -45,6 +45,7 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
   5. Update the local `main`: run `.agents/hooks/sync-main.sh </dev/null`. It fetches and fast-forwards `main` only if its checkout is clean and has no commits of its own.
   6. Tell the user it's merged.
 - **Keep the local `main` current.** Other worktrees merge and push to `main` all the time. Run `.agents/hooks/sync-main.sh </dev/null` before creating a worktree or branching from `main`. Claude Code also runs it at session start.
+- **Close a verification loop for every task** and iterate until it passes ([Verification loops](#verification-loops)).
 - **Verify honestly.** A check that couldn't run is reported as outstanding, never as passed. Claim a live integration works only if it was exercised live. Check library, SDK and framework APIs against current docs (MCP `context7`, official docs) before writing code; APIs remembered from training are often outdated.
 - **Use subagents** for exploration, test runs and fixes, not for the main implementation, and give them all the context they need. Claude Code: the `verifier` and `test-runner` agents in [.claude/agents/](.claude/agents/).
 - **Share the environment carefully.** Every worktree and session uses the same `takehome` stack and the same machine.
@@ -144,6 +145,41 @@ Each has its reason in [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md). Ask before br
 - No code execution in this build ([D14](docs/ASSUMPTIONS.md#decided)). No Mattermost Agents plugin ([D15](docs/ASSUMPTIONS.md#decided)).
 - An interface only where a second implementation exists now ([M3](docs/ASSUMPTIONS.md#composition)).
 
+## Verification loops
+
+A coding agent's task is done only when a check it ran shows the work does what was asked. Reading the code and judging it correct isn't verification. A **verification loop** is a check you can rerun after every change and read yourself: a test, a command, an API call, a browser step. Close one for every task, so you can iterate on your own until the work passes, instead of stopping at code that should work.
+
+**For each task:**
+1. **Plan the check with the work.** Before changing anything, write down what done looks like as something you can observe (a reply in a thread, a row in the audit log, a denied call) and which check shows it. Put it in the plan. If no check exists, building one is the first step.
+2. **See it fail first.** Run a new check before the change, or break the code on purpose once. A check that has never failed may not test anything.
+3. **Iterate on a fast loop.** Make a small change, rerun, read the output, not just the exit code, and repeat.
+4. **Widen, then go live.** Once the fast loop passes, run the wider tiers the change touches ([Verifying platform code](#verifying-platform-code)). For an integration, exercise it against the real system as a test user ([`foo-env`](.agents/skills/foo-env/SKILL.md)) and look for the effect there (the ticket exists, the post appears).
+5. **Don't weaken a check to pass it.** When it keeps failing the same way, find the root cause; after a few rounds without progress, stop and ask. Change a check's expectation only when the intended behaviour changed, and say so.
+6. **Report each check with its result** ([Verify honestly](#coding-agent-workflow)).
+7. **Keep the loop:** a check worth rerunning becomes a test (if it meets the [test bar](#verifying-platform-code)), a script or a skill step, and gets documented (below).
+
+**Keep the inner loop fast:** seconds per round. Slow checks get skipped or batched, and then the loop is open.
+- Run the narrowest check that covers the change: one test, one module. No network or containers ([M36](docs/ASSUMPTIONS.md#verification)): use the fakes, such as `FunctionModel` for a real model and the fake chat interface for Mattermost ([M37](docs/ASSUMPTIONS.md#verification)).
+- When the only check is slow (an eval, an end-to-end run, a stack restart), first build a faster one that catches most mistakes, such as a unit test, one API call or a small script. Run the slow one once the fast one passes.
+- Split a check that has grown slow, or move it to a wider tier; don't wait it out.
+
+**Document the loops,** so the next coding agent doesn't work them out again. Each part's nested `AGENTS.md` has a **Verify** section: its commands per tier, how to exercise it live, what a pass looks like, and known pitfalls, or that it has no working loop yet. Update it in the same change as the code. A non-obvious failure or command that spans parts goes in [LEARNINGS](.agents/LEARNINGS.md); a multi-step check that keeps coming back becomes a skill ([our own skills](.agents/AGENTS.md#our-own-skills)).
+
+**How to check each part.** None of the platform checks exist yet: build the one you need, and use the tier commands once they land ([Verifying platform code](#verifying-platform-code)). The real checks are layer checks or full gates.
+
+| Part | Fast loop | Real check |
+|---|---|---|
+| Docs and Markdown | `scripts/check-docs <files>` | Each ID you cite says what your text claims; each link lands on the right section |
+| Agent loop and execution | Unit tests with `FunctionModel` | The crash-and-resume tests ([M38](docs/ASSUMPTIONS.md#verification)), never by stopping the shared stack's worker |
+| Policy and permissions | Policy table tests | Act as a seeded user who should be denied; check the denial and its audit entry ([D4](docs/ASSUMPTIONS.md#decided)) |
+| Platform MCP servers and tool gateway | Unit tests with the system's HTTP client stubbed | Contract tests against the seeded system; a call through the gateway as a test user, checked in the target system and the audit log |
+| Mattermost adapter and UI | Unit tests with the fake chat interface | The Mattermost test driver ([M37](docs/ASSUMPTIONS.md#verification)) in a throwaway channel; buttons and dialogs in a real browser (MCP `playwright`) |
+| Database migrations | Apply to a throwaway database on the shared server, rerun the runner (nothing applies), drop it | Inspect the schema; check existing rows survive |
+| Logs, traces and redaction | Redaction unit tests | Find the run's spans in Phoenix: the expected attributes are there, no secret is |
+| Compose and start automation | Run the start step you changed twice: the second run changes nothing | The stack comes up healthy. Ask first if that recreates shared services, and before the reset a from-scratch start needs |
+| Platform-agent specs and prompts | `FunctionModel` tests show the spec loads and its tools are wired; they ignore the prompt. Then one eval case with a real model | The full evals ([M27](docs/ASSUMPTIONS.md#observability-and-quality)); read failing traces, not just the score |
+| Coding-agent tooling | Run the script or hook with sample input | Use the skill or subagent on a real task, in a fresh session or subagent |
+
 ## Verifying platform code
 
 Commands are *not defined yet*. The plan is three tiers ([M36](docs/ASSUMPTIONS.md#verification)):
@@ -164,7 +200,7 @@ Commands are *not defined yet*. The plan is three tiers ([M36](docs/ASSUMPTIONS.
   - **Data people create while using the systems may be lost on a reset.** Nothing may depend on it.
 - **Build in milestone order** ([docs/MILESTONES.md](docs/MILESTONES.md)). Settle a milestone's design questions before starting it, not earlier. If a change would rework an earlier milestone, stop and ask.
 - **README.md is for humans.** Keep it a brief overview; put details in [docs/](docs/) or nested `AGENTS.md` files and link to them.
-- **Put details next to what they describe.** Each part of the platform gets its own `AGENTS.md`. Keep this file high level.
+- **Put details next to what they describe.** Each part of the platform gets its own `AGENTS.md`, with a Verify section ([Verification loops](#verification-loops)). Keep this file high level.
 - **Keep the coding-agent setup tool-neutral:**
   - Use `AGENTS.md`, never `CLAUDE.md`. When both exist, Claude Code reads only `CLAUDE.md`, so a `CLAUDE.md` would hide these instructions from it.
   - Where a coding tool only reads its own path (for example Claude Code's `.claude/skills/`), keep one shared copy and symlink the tool's path to it. Edit the real files, not the symlink.
