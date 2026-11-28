@@ -33,11 +33,13 @@ known-first-party = ["foo_platform"]
 
 [tool.ty.environment]
 python-version = "3.14"
+extra-paths = ["packages/platform/tests"]  # shared fakes: `import fakes`
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-q --strict-markers"
+pythonpath = ["packages/platform/tests"]  # shared fakes: `import fakes`
 markers = [
     "db: needs a throwaway database on the shared Postgres (scripts/test-layer runs)",
 ]
@@ -58,6 +60,6 @@ layers = [
     "(runs)",
     "(agents)",
     "(tool_gateway) : (model_gateway) : (chat) : (rundata)",
-    "(policy) : (identity) : (audit) : (secrets) : (events) : (jobs) : (management)",
+    "(policy) : identity : (audit) : (secrets) : events : jobs : (management)",
     "db : telemetry : settings",
 ]
