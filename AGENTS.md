@@ -38,7 +38,7 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
 - **Plan thoroughly.** Explore the code and docs before planning complex work, ask clarifying questions iteratively, and review the plan several times for issues and missed scope. Avoid over-engineering. Where a small trade-off or a changed decision would make a part much simpler, say so and ask.
 - **Commit and push without asking.** Commit after every small verified step, not at the end of a milestone, and push to the current branch right after (first push: `git push -u origin HEAD`). Never force-push. Imperative subject line; the body says why and records the decisions made. Never commit secrets or `.env` files.
 - **Merge to `main` when a feature is ready; this project uses no pull requests.**
-  1. Bring the branch up to date: `git fetch origin && git merge origin/main`, resolve conflicts, and re-run the checks.
+  1. Bring the branch up to date: `git fetch origin && git merge origin/main`, resolve conflicts, and re-run the checks. If git reports unrelated histories, see [LEARNINGS](.agents/LEARNINGS.md#main-can-be-rewritten-and-force-pushed).
   2. Get an independent review in a subagent. Give it the diff against `origin/main` and the task, not your conclusions. Fix what it finds and re-check. Claude Code: the `verifier` agent, plus the `/code-review` skill when code changed.
   3. Ask the user for merge approval, with a short summary of the change and the review. Never merge without it, and an approval covers that one merge only.
   4. Fast-forward `main` to the branch: `git push origin HEAD:main`. If it's rejected, `main` moved: repeat from step 1. Never force it.

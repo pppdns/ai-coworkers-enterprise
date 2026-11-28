@@ -13,8 +13,8 @@ Group entries by area. Keep each one to a few lines.
 
 ### `main` can be rewritten and force-pushed
 
-- **When:** merging a branch into `main`. The history of `main` has been rewritten before (commit dates), so a branch made earlier no longer shares its history and `git merge --ff-only` fails with "refusing to merge unrelated histories".
-- **Do:** run `git fetch origin` before merging and check `git merge-base --is-ancestor main <branch>`. If that fails, compare trees (`git diff --stat <old-base> origin/main` is empty when only metadata changed), move the new commits onto `origin/main` with `git cherry-pick` or `git rebase --onto`, and push without force.
+- **When:** step 1 of the [merge steps](../AGENTS.md#coding-agent-workflow). The history of `main` has been rewritten before (commit dates), so a branch made earlier no longer shares its history: `git merge origin/main` fails with "refusing to merge unrelated histories", and `git push origin HEAD:main` is rejected.
+- **Do:** after `git fetch origin`, check `git merge-base --is-ancestor origin/main HEAD`. If the histories are unrelated, compare trees (`git diff --stat <old-base> origin/main` is empty when only metadata changed), then cherry-pick the branch's own commits onto a new branch made from `origin/main` and continue the merge steps from that branch. Never force-push.
 - **Seen:** 2026-11-28, 1x
 
 ## Environment

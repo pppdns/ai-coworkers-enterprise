@@ -4,7 +4,7 @@ What Foo's people actually ask for in Mattermost, turned into use cases for plat
 
 ## How this was made
 
-- **Source:** every post in the Mattermost seed, read through the REST API on 2026-11-28: 2,031 posts in 318 channels; 87 of them are in the 17 private channels. There are no DMs and no bot or webhook posts.
+- **Source:** every post in the Mattermost seed, read through the REST API on 2026-11-28: 2,031 posts in 318 of the 322 channels (the other 4 are empty); 87 of them are in the 17 private channels. There are no DMs and no bot or webhook posts.
 - **The chat is generated from about 45 scenario templates,** each repeated across many channels with different services, customers and numbers. Counts below are root posts (threads) per scenario.
 - **Ground truth was checked in the linked systems:** the BookStack pages, Gitea repos, CODEOWNERS and PRs, and the Redmine tickets the threads link to. The human replies in threads are often wrong or incomplete, so **evals grade against the systems, not against the thread replies.**
 - **Restricted content isn't quoted here** ([H6](ASSUMPTIONS.md#high-confidence)). Permission cases name only the channel, project or book.
@@ -26,7 +26,7 @@ Priority: **Core** = proposed MS4 demo and eval set; **Next** = later milestones
 
 | ID | Use case | Threads seen | Systems | Writes | Priority | Milestone |
 |---|---|---|---|---|---|---|
-| [UC1](#uc1-find-who-owns-a-service) | Find who owns a service | 42 | Gitea, BookStack | none | Core | MS4 |
+| [UC1](#uc1-find-who-owns-a-service) | Find who owns a service | 42 | Gitea, BookStack | none (offers a UC3 ticket) | Core | MS4 |
 | [UC2](#uc2-answer-a-question-from-the-wiki) | Answer a question from the wiki | ~85 | BookStack | none | Core | MS3–MS4 |
 | [UC3](#uc3-flag-stale-or-missing-docs) | Flag stale or missing docs | 93 | BookStack, Gitea, Redmine | ticket | Core | MS4 |
 | [UC4](#uc4-chase-a-stale-pr-review) | Chase a stale PR review | 45 | Gitea, Mattermost | reviewer request, post | Core | MS4, MS6 |
@@ -241,7 +241,7 @@ What the scenario seed ([D19](ASSUMPTIONS.md#decided)) must create, per Core use
 | [UC2](#uc2-answer-a-question-from-the-wiki) | Questions answered on a wiki page; one the wiki doesn't answer; one answered only in a restricted book |
 | [UC3](#uc3-flag-stale-or-missing-docs) | A runbook that names a decommissioned host and an owner; a repo `docs/runbook.md` as the current alternative |
 | [UC4](#uc4-chase-a-stale-pr-review) | An old PR with no reviewers, whose `CODEOWNERS` team has members. Negative case: a PR that already has a review |
-| [UC5](#uc5-check-on-and-unstick-a-request) | An access-request ticket whose assignee is marked away; the system owner and team lead can be found |
+| [UC5](#uc5-check-on-and-unstick-a-request) | An access-request ticket whose assignee is marked away (Redmine has no away status, so MS4 picks how, for example a Mattermost custom status); the system owner and team lead can be found |
 | [UC6](#uc6-file-a-ticket-from-a-thread) | Request threads for several projects; an existing ticket that duplicates one of them |
 | [UC7](#uc7-route-a-deal-for-approval) | Deal threads with the terms in UC7's table, each with a linked Legal Requests ticket |
 | [UC8](#uc8-keep-restricted-content-restricted) | Restricted items with synthetic canary phrases ([M38](ASSUMPTIONS.md#verification)), some linked from public threads |
