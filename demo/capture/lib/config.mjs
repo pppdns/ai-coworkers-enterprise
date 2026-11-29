@@ -6,6 +6,7 @@ export const URLS = {
   redmine: process.env.DEMO_REDMINE_URL ?? "http://localhost:3080",
   gitea: process.env.DEMO_GITEA_URL ?? "http://localhost:3000",
   phoenix: process.env.DEMO_PHOENIX_URL ?? "http://localhost:6006",
+  bookstack: process.env.DEMO_BOOKSTACK_URL ?? "http://localhost:6875",
 };
 
 export const USER_PASSWORD = process.env.DEMO_USER_PASSWORD ?? "Foo-User-2026!";

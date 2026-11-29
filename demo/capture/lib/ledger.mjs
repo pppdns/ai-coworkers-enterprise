@@ -1,5 +1,6 @@
 // What each take made in the shared systems, so --cleanup can take it away again.
-// Kept in .build/ledger.json: { posts: [id], issues: [id], prs: [{ repo, number, reviewers, teams }] }.
+// Kept in .build/ledger.json: { posts: [id], issues: [id], prs: [{ repo, number, reviewers, teams }],
+// comments: [{ pageId, login, since }] } (BookStack comments an agent made for `login`).
 
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -8,8 +9,9 @@ import { BUILD } from "./paths.mjs";
 const FILE = join(BUILD, "ledger.json");
 
 function load() {
-  if (!existsSync(FILE)) return { posts: [], issues: [], prs: [] };
-  return JSON.parse(readFileSync(FILE, "utf8"));
+  const empty = { posts: [], issues: [], prs: [], comments: [] };
+  if (!existsSync(FILE)) return empty;
+  return { ...empty, ...JSON.parse(readFileSync(FILE, "utf8")) };
 }
 
 function save(l) {

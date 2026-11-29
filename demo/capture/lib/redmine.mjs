@@ -32,3 +32,19 @@ export async function issuesSince(login, sinceMs, postIds) {
   const found = await redmine("GET", `/issues.json?author_id=${user.id}&status_id=*&created_on=%3E%3D${since}&limit=100`);
   return (found?.issues ?? []).filter((i) => postIds.some((p) => (i.description || "").includes(p))).map((i) => i.id);
 }
+
+// Files a ticket as `login` (admin, switched to that user), returning its ID.
+export async function fileTicketAs(login, issue) {
+  const res = await fetch(`${URLS.redmine}/issues.json`, {
+    method: "POST",
+    headers: { authorization: AUTH, "content-type": "application/json", "X-Redmine-Switch-User": login },
+    body: JSON.stringify({ issue }),
+  });
+  if (!res.ok) throw new Error(`filing a ticket as ${login}: HTTP ${res.status} ${await res.text()}`);
+  return (await res.json()).issue.id;
+}
+
+// The journal entries (comments, changes) on a ticket, as admin sees them.
+export async function journals(id) {
+  return (await redmine("GET", `/issues/${id}.json?include=journals`))?.issue?.journals ?? [];
+}

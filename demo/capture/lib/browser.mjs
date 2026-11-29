@@ -46,6 +46,13 @@ const SIGN_IN = {
     await page.locator("form.ui.form button.primary, form button[type=submit]").first().click();
     await page.waitForURL((u) => !u.pathname.startsWith("/user/login"), { timeout: 30_000 });
   },
+  async bookstack(page, login) {
+    await page.goto(`${URLS.bookstack}/login`);
+    await page.locator("#email").fill(login.includes("@") ? login : `${login}@foo.example`);
+    await page.locator("#password").fill(login.startsWith("admin") ? ADMIN_PASSWORD : USER_PASSWORD);
+    await page.locator("form button[type=submit], form .button").first().click();
+    await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 30_000 });
+  },
   async phoenix(page, login) {
     await page.goto(`${URLS.phoenix}/login`);
     await page.locator('input[name="email"]').fill(login);
@@ -60,6 +67,7 @@ const STILL_SIGNED_IN = {
   mattermost: async (req) => (await req.get(`${URLS.mattermost}/api/v4/users/me`)).ok(),
   redmine: async (req) => !(await req.get(`${URLS.redmine}/my/account`, { maxRedirects: 0 })).headers().location,
   gitea: async (req) => (await req.get(`${URLS.gitea}/user/settings`, { maxRedirects: 0 })).status() === 200,
+  bookstack: async (req) => !(await req.get(`${URLS.bookstack}/`, { maxRedirects: 0 })).headers().location?.includes("/login"),
   phoenix: async (req) => {
     const r = await req.post(`${URLS.phoenix}/graphql`, { data: { query: "{ viewer { id } }" } });
     return r.ok() && Boolean((await r.json()).data?.viewer);

@@ -15,16 +15,24 @@ import { BUILD } from "./lib/paths.mjs";
 import { close } from "./lib/browser.mjs";
 import { ledger } from "./lib/ledger.mjs";
 import { redmine, issuesSince } from "./lib/redmine.mjs";
+import { deleteAgentComments } from "./lib/bookstack.mjs";
 import { api, login, getPreferences, setPreferences, calmPreferences, deletePost } from "./lib/mattermost.mjs";
 import { URLS, ADMIN_PASSWORD, USER_PASSWORD } from "./lib/config.mjs";
 
-const SHOTS = ["hero", "triage", "approval", "phoenix", "secret", "terminal"];
+const SHOTS = [
+  "hero", "wiki", "stale", "unstick", "dealdesk", "triage", "approval",
+  "permissions", "deny", "injection", "crash", "phoenix", "secret", "terminal",
+];
 
 // The people on camera, with the custom status each shows (instead of "Update your status").
 const CAST = {
   "ada.tanaka": { emoji: "briefcase", text: "Renewals, NA East" },
   "harper.petrov": { emoji: "computer", text: "API Gateway" },
   "lena.rossi": { emoji: "computer", text: "API Gateway" },
+  "ines.weber": { emoji: "seedling", text: "People Ops" },
+  "alex.bianchi": { emoji: "computer", text: "Webhooks" },
+  "jordan.hughes": { emoji: "handshake", text: "Sales" },
+  "nadia.sato": { emoji: "wave", text: "Sales" },
 };
 // Who is filmed in Gitea, in its dark theme like Mattermost.
 const GITEA_CAST = ["harper.petrov"];
@@ -85,6 +93,10 @@ async function cleanup() {
     await redmine("DELETE", `/issues/${id}.json`);
     console.log(`deleted ticket #${id}`);
   }
+  for (const c of l.comments) {
+    const gone = deleteAgentComments(c.pageId, c.login, c.since);
+    console.log(`deleted BookStack comments ${gone.join(", ") || "(none)"} on page ${c.pageId}`);
+  }
   for (const id of [...l.posts].reverse()) {
     await deletePost(id).catch((e) => console.log(`post ${id}: ${e.message}`));
   }
@@ -103,7 +115,7 @@ async function cleanup() {
     console.log(`restored reviewers on ${pr.repo}#${pr.number} (withdrew ${[...extra, ...extraTeams].join(", ") || "none"})`);
   }
   // The PR baselines stay: they are the seeded state every later cleanup restores.
-  ledger.write({ posts: [], issues: [], prs: l.prs });
+  ledger.write({ posts: [], issues: [], prs: l.prs, comments: [] });
   if (process.argv.includes("--restore-users") && existsSync(BACKUP)) {
     for (const f of readdirSync(BACKUP)) {
       if (f.startsWith("gitea-")) {
