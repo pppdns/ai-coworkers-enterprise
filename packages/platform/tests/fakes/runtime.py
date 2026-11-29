@@ -79,8 +79,11 @@ PLANS: dict[str, list[Call] | None] = {
 LEAKED_SECRET = "fake-provider-token-7f3a9c2e"  # registered with the redactor by the test
 
 
-def scripted_model(plan: str, count_file: Path | None = None) -> FunctionModel:
-    calls = PLANS[plan]
+def scripted_model(
+    plan: str, count_file: Path | None = None, calls: list[Call] | None = None
+) -> FunctionModel:
+    """The plan's calls, or ``calls`` when given (for plans with run-time arguments)."""
+    calls = calls if calls is not None else PLANS[plan]
 
     def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         if count_file is not None:
@@ -162,7 +165,11 @@ TEAM_POLICY = {
 TEAM_FILE = {
     "version": 1,
     "teams": {
-        TEAM: {"name": "Eng Api Gateway", "department": "Engineering", "members": [REQUESTER]},
+        TEAM: {
+            "name": "Eng Api Gateway",
+            "department": "Engineering",
+            "members": [REQUESTER, "lena.rossi"],  # she's in the seed's team: live tests
+        },
         "sales-na": {"name": "Sales NA", "department": "Sales", "members": [OUTSIDER]},
     },
 }
@@ -231,21 +238,23 @@ class Harness:
     pool: AsyncConnectionPool
     config_dir: Path
     plan: str
-    gate: Gate = field(default_factory=Gate)
+    gate: AbstractCapability[Any] = field(default_factory=Gate)  # the outer slot
     fake: FakeRedmine = field(default_factory=FakeRedmine)
     chat: FakeChat = field(default_factory=FakeChat)
     model_count: Path | None = None
+    script: list[Call] | None = None  # instead of the plan's calls
+    tools: ToolGateway | None = None  # instead of the fake Redmine
     limits: RunLimits = DEFAULTS
     max_attempts: int = 3
     lease: float = 30.0
 
     def runtime(self) -> Runtime:
-        model = scripted_model(self.plan, self.model_count)
+        model = scripted_model(self.plan, self.model_count, self.script)
         return Runtime(
             pool=self.pool,
             config_dir=self.config_dir,
             models=ModelGateway({"default": "scripted"}, build=lambda _id: model),
-            tools=ToolGateway({"redmine": self.fake.server}),
+            tools=self.tools or ToolGateway({"redmine": self.fake.server}),
             chat=self.chat,
             limits=self.limits,
             max_attempts=self.max_attempts,

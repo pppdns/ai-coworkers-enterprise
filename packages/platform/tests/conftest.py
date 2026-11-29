@@ -1,9 +1,11 @@
-"""Throwaway databases for tests marked ``db`` (layer checks, run by ``scripts/test-layer runs``).
+"""Throwaway databases for tests marked ``db`` (layer checks, run by ``scripts/test-layer runs``),
+and the seeded Redmine for tests marked ``redmine`` (``scripts/test-layer mcp-redmine``).
 
 The migrations are applied once into a template database; each test gets its own copy, owned
 by the platform's role, and it's dropped afterwards. Without ``FOO_TEST_ADMIN_DATABASE_URL``
 (an admin on the shared server) and ``FOO_TEST_DATABASE_URL`` (the platform's role), the
-``db`` tests are skipped, so the module checks stay offline (M36).
+``db`` tests are skipped, so the module checks stay offline (M36); without
+``FOO_TEST_REDMINE_URL`` and ``FOO_TEST_REDMINE_API_KEY`` (an admin's), the ``redmine`` ones.
 """
 
 from __future__ import annotations
@@ -19,15 +21,18 @@ import pytest
 
 ADMIN_URL = os.environ.get("FOO_TEST_ADMIN_DATABASE_URL")
 APP_URL = os.environ.get("FOO_TEST_DATABASE_URL")
+REDMINE_URL = os.environ.get("FOO_TEST_REDMINE_URL")
+REDMINE_KEY = os.environ.get("FOO_TEST_REDMINE_API_KEY")
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    if ADMIN_URL and APP_URL:
-        return
-    skip = pytest.mark.skip(reason="needs a database: run scripts/test-layer runs")
+    no_db = pytest.mark.skip(reason="needs a database: run scripts/test-layer runs")
+    no_redmine = pytest.mark.skip(reason="needs Redmine: run scripts/test-layer mcp-redmine")
     for item in items:
-        if "db" in item.keywords:
-            item.add_marker(skip)
+        if "db" in item.keywords and not (ADMIN_URL and APP_URL):
+            item.add_marker(no_db)
+        if "redmine" in item.keywords and not (REDMINE_URL and REDMINE_KEY):
+            item.add_marker(no_redmine)
 
 
 def _with_db(url: str, name: str) -> str:

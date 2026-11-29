@@ -43,6 +43,7 @@ addopts = "-q --strict-markers"
 pythonpath = ["packages/platform/tests"]  # shared fakes: `import fakes`
 markers = [
     "db: needs a throwaway database on the shared Postgres (scripts/test-layer runs)",
+    "redmine: needs the seeded Redmine (scripts/test-layer mcp-redmine)",
 ]
 
 # Module layers of the core package (M43). Imports only go down; ":" allows imports

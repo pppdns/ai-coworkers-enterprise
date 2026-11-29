@@ -1,0 +1,84 @@
+"""The repeat check proven against the seeded Redmine (M15, MS2): a write repeated in the same
+run, whether the model asks twice or a step runs again after a failure, files one ticket."""
+
+from __future__ import annotations
+
+import os
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+from fakes.runtime import Harness, message, write_spec
+from foo_mcp_redmine import build_server
+from psycopg_pool import AsyncConnectionPool
+from pydantic_ai import RunContext
+from pydantic_ai.capabilities import AbstractCapability
+from pydantic_ai.messages import ToolCallPart
+
+from foo_platform.audit import for_run
+from foo_platform.runs import load_run, submit
+from foo_platform.tool_gateway import ToolGateway
+
+pytestmark = [pytest.mark.db, pytest.mark.redmine]
+
+
+@dataclass
+class FailOnceAfterWrite(AbstractCapability[Any]):
+    """The worker dies (here: raises) after the ticket was filed and logged, before the step was
+    saved, so the job is retried and the step runs again (M14)."""
+
+    failed: bool = False
+
+    async def wrap_tool_execute(
+        self, ctx: RunContext[Any], *, call: ToolCallPart, tool_def: Any, args: Any, handler: Any
+    ) -> Any:
+        result = await handler(args)
+        if call.tool_name == "redmine_create_issue" and not self.failed:
+            self.failed = True
+            raise RuntimeError("worker died after the write")
+        return result
+
+
+def _tickets_with(subject: str) -> list[int]:
+    resp = httpx.get(
+        os.environ["FOO_TEST_REDMINE_URL"] + "/issues.json",
+        params={"project_id": "platform-tests", "status_id": "*", "subject": f"~{subject}"},
+        headers={"X-Redmine-API-Key": os.environ["FOO_TEST_REDMINE_API_KEY"]},
+    )
+    resp.raise_for_status()
+    return [i["id"] for i in resp.json()["issues"]]
+
+
+async def test_a_repeated_write_files_one_ticket(db_url: str, tmp_path: Path) -> None:
+    subject = f"Repeat proof {uuid.uuid4().hex[:12]}"
+    create = (
+        "redmine_create_issue",
+        {"project": "platform-tests", "subject": subject, "description": "From a test."},
+    )
+    write_spec(tmp_path)
+    server = build_server(
+        os.environ["FOO_TEST_REDMINE_URL"], os.environ["FOO_TEST_REDMINE_API_KEY"]
+    )
+    async with AsyncConnectionPool(db_url, open=False) as pool:
+        await submit(pool, message(by="lena.rossi"), config_dir=tmp_path)
+        h = Harness(
+            pool,
+            tmp_path,
+            "file",
+            gate=FailOnceAfterWrite(),
+            script=[create, create],  # the model asks twice, too
+            tools=ToolGateway({"redmine": server}),
+        )
+        assert await h.drain(skip_backoff=True) == 2  # failed once, then finished
+        async with pool.connection() as conn:
+            cur = await conn.execute("SELECT id FROM runs")
+            [(run_id,)] = await cur.fetchall()
+            run = await load_run(conn, run_id)
+            kinds = [e.kind for e in await for_run(conn, run_id)]
+    assert run is not None and run.status == "done"
+    assert kinds.count("tool_call") == 1
+    assert kinds.count("tool_call_repeated") == 2  # the rerun step, and the model's second ask
+    assert len(_tickets_with(subject)) == 1

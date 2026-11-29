@@ -51,7 +51,10 @@ class ToolGateway:
 
         out: list[AbstractToolset[Any]] = []
         for server, allowed in sorted(by_server.items()):
-            toolset = MCPToolset(self._servers[server], process_tool_call=with_identity)
+            # A server's error (Redmine said no) is a failed call the model sees, not a retry.
+            toolset = MCPToolset(
+                self._servers[server], process_tool_call=with_identity, tool_error_behavior="failed"
+            )
             out.append(
                 toolset.filtered(lambda _ctx, td, allowed=allowed: td.name in allowed).prefixed(
                     server

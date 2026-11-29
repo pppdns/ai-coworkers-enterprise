@@ -7,10 +7,16 @@
 #   scripts/test-layer runs   the tests marked db (events, jobs, audit log, runs, crash and
 #                             resume) from the host, one throwaway database per test. Starts
 #                             the dev-only db-port forwarder (127.0.0.1:55432) if it's down.
-#   Extra arguments after the layer go to pytest (runs only), e.g. -k crash.
+#   scripts/test-layer mcp-redmine
+#                             the Redmine MCP server's contract tests against the seeded Redmine,
+#                             and the repeat check proven there (also needs db-port). Writes only
+#                             to the private project platform-tests, created here if missing,
+#                             as lena.rossi (a member) and ada.tanaka (not one).
+#   Extra arguments after the layer go to pytest (runs, mcp-redmine), e.g. -k crash.
 #
 # Needs the stack up with the platform image built (docker compose -p takehome up -d --wait).
-# Cleans up after itself, also on failure. Prints one line per step; exits 1 on a failure.
+# Cleans up after itself, also on failure (mcp-redmine leaves its closed test tickets in
+# platform-tests). Prints one line per step; exits 1 on a failure.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -61,22 +67,53 @@ layer_db() {
   ok "an edited applied file stops the run"
 }
 
-layer_runs() {
+db_port() {
   if [ -z "$("${DC[@]}" ps -q --status running db-port 2>/dev/null)" ]; then
     # --no-deps: never touch postgres, which may belong to another checkout (LEARNINGS).
     "${DC[@]}" up -d --no-deps --wait db-port >/dev/null 2>&1 || fail "couldn't start db-port"
   fi
   ok "db-port forwards 127.0.0.1:55432 to postgres"
   # Dev passwords from docker-compose.yml: the server's admin and the platform's role.
-  FOO_TEST_ADMIN_DATABASE_URL=postgresql://mmuser:mmpass@127.0.0.1:55432/mattermost \
-  FOO_TEST_DATABASE_URL=postgresql://foo_platform:platformpass@127.0.0.1:55432/foo_platform \
-    uv run --no-sync pytest -m db packages/platform/tests "$@" || fail "db tests failed"
+  export FOO_TEST_ADMIN_DATABASE_URL=postgresql://mmuser:mmpass@127.0.0.1:55432/mattermost
+  export FOO_TEST_DATABASE_URL=postgresql://foo_platform:platformpass@127.0.0.1:55432/foo_platform
+}
+
+layer_runs() {
+  db_port
+  uv run --no-sync pytest -m db packages/platform/tests "$@" || fail "db tests failed"
   ok "db tests passed"
+}
+
+layer_mcp_redmine() {
+  local url=http://localhost:3080 admin=(-sf -u "admin:Foo-Admin-2026!")  # README's dev login
+  local key lena project=platform-tests
+  key=$(curl "${admin[@]}" "$url/users/current.json" | jq -r .user.api_key) ||
+    fail "Redmine isn't answering at $url"
+  if ! curl "${admin[@]}" -o /dev/null "$url/projects/$project.json"; then
+    curl "${admin[@]}" -o /dev/null -H 'Content-Type: application/json' -X POST "$url/projects.json" \
+      -d "{\"project\": {\"name\": \"Platform tests\", \"identifier\": \"$project\", \"is_public\": false,
+           \"description\": \"Throwaway tickets from the platform's contract tests (scripts/test-layer).\",
+           \"tracker_ids\": [1, 2, 3], \"enabled_module_names\": [\"issue_tracking\"]}}" ||
+      fail "couldn't create the $project project"
+    lena=$(curl "${admin[@]}" "$url/users.json?name=lena.rossi" | jq '.users[0].id')
+    curl "${admin[@]}" -o /dev/null -H 'Content-Type: application/json' -X POST \
+      "$url/projects/$project/memberships.json" -d "{\"membership\": {\"user_id\": $lena, \"role_ids\": [4]}}" ||
+      fail "couldn't add lena.rossi to $project"
+    ok "created the private project $project, with lena.rossi as a Developer"
+  else
+    ok "the private project $project is there"
+  fi
+  db_port
+  FOO_TEST_REDMINE_URL=$url FOO_TEST_REDMINE_API_KEY=$key \
+    uv run --no-sync pytest -m redmine packages/mcp-redmine/tests packages/platform/tests "$@" ||
+    fail "redmine tests failed"
+  ok "contract tests and the repeat proof passed"
 }
 
 case "${1:-}" in
   db) layer_db ;;
   runs) shift; layer_runs "$@"; set -- runs ;;
-  *) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  mcp-redmine) shift; layer_mcp_redmine "$@"; set -- mcp-redmine ;;
+  *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
 echo "layer check passed: $1"
