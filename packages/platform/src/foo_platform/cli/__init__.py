@@ -1,7 +1,8 @@
 """The ``foo-platform`` command: one image, one role per process (S1).
 
-Roles: ``api``, ``worker``, ``bootstrap`` (one-shot first-start setup), ``migrate``, and
-``trace-check``, which sends one span through the real pipeline to check tracing.
+Roles: ``api``, ``worker``, ``bootstrap`` (one-shot first-start setup), ``migrate``,
+``trace-check``, which sends one span through the real pipeline to check tracing, and
+``runs show``, which prints a run from the audit log as one reader may see it (M39, M13).
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ import argparse
 import asyncio
 import logging
 import sys
+import uuid
 from pathlib import Path
 
 from foo_platform.settings import Settings, load_settings
@@ -84,6 +86,12 @@ def _worker(settings: Settings) -> None:
     asyncio.run(worker.main(settings))
 
 
+def _runs_show(settings: Settings, run_id: uuid.UUID, reader: str) -> int:
+    from foo_platform.cli import runs
+
+    return asyncio.run(runs.show(settings, run_id, reader))
+
+
 def _trace_check(settings: Settings, text: str) -> None:
     from opentelemetry import trace
 
@@ -107,9 +115,18 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--dir", type=Path, help="migrations folder (default: the package's)")
     t = sub.add_parser("trace-check", help="send one span with the given text to Phoenix")
     t.add_argument("text")
+    r = sub.add_parser("runs", help="inspect runs from the audit log (M39)")
+    r_sub = r.add_subparsers(dest="action", required=True)
+    rs = r_sub.add_parser("show", help="a run's steps, decisions, approvals and errors")
+    rs.add_argument("run_id", type=uuid.UUID)
+    rs.add_argument(
+        "--as", dest="reader", required=True, help="the login reading it: its requester or an admin"
+    )
     args = parser.parse_args(argv)
 
     settings = load_settings()
+    if args.role == "runs":
+        settings.log_level = "WARNING"  # stdout is for the run, not for info logs
     _start(settings, args.role, tracing=args.role in ("api", "worker", "trace-check"))
     try:
         match args.role:
@@ -123,6 +140,8 @@ def main(argv: list[str] | None = None) -> int:
                 _migrate(settings, args.dir)
             case "trace-check":
                 _trace_check(settings, args.text)
+            case "runs":
+                return _runs_show(settings, args.run_id, args.reader)
     except Exception:
         log.exception("role failed", extra={"role": args.role})
         return 1

@@ -30,6 +30,7 @@ Kind = Literal[
     "tool_result_delivered",  # a late result for a deferred call (M14)
     "run_finished",
     "run_failed",
+    "run_viewed",  # a platform admin read the run's data (M13); the body names the reader
 ]
 
 
@@ -99,7 +100,7 @@ async def find_write(conn: AsyncConnection, run_id: uuid.UUID, write_key: str) -
 
 
 async def for_run(conn: AsyncConnection, run_id: uuid.UUID) -> list[AuditRow]:
-    """A run's entries in order. Unfiltered: people read them through rundata (MS2, M13)."""
+    """A run's entries in order. Unfiltered: people read them through ``rundata`` (M13)."""
     async with conn.cursor(row_factory=class_row(AuditRow)) as cur:
         await cur.execute("SELECT * FROM audit_log WHERE run_id = %s ORDER BY id", (run_id,))
         return await cur.fetchall()
