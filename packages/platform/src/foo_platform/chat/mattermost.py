@@ -125,12 +125,16 @@ class MattermostChat:
             )
             for bot, token in tokens.items()
         }
+        self._tokens = dict(tokens)
         self._ids: dict[str, str] = {}  # bot → its user ID
         self._progress: dict[uuid.UUID, str] = {}  # run → its progress post
 
     @property
     def bots(self) -> list[str]:
         return sorted(self._clients)
+
+    def token(self, bot: str) -> str:
+        return self._tokens[bot]
 
     async def aclose(self) -> None:
         for client in self._clients.values():
@@ -152,6 +156,9 @@ class MattermostChat:
             me = await self._call(self._client({"bot": bot}), "GET", "/users/me")
             self._ids[bot] = me["id"]
         return self._ids[bot]
+
+    async def user(self, bot: str, user_id: str) -> dict[str, Any]:
+        return await self._call(self._client({"bot": bot}), "GET", f"/users/{user_id}")
 
     def permalink(self, post_id: str) -> str:
         return f"{self._public}/_redirect/pl/{post_id}"

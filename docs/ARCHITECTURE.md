@@ -178,7 +178,7 @@ rules:
 | `id` | Given at intake |
 | `source` | `mattermost` or `schedule` |
 | `kind` | `message` starts a run. `approval` continues a waiting one. MS6 adds `schedule` |
-| `dedup_key` | Unique per source event: `mattermost:post:<post id>` for a message, `approval:<run>:<tool call>` for an answer. A second event with the same key is dropped |
+| `dedup_key` | Unique per source event: `mattermost:post:<post id>:<team>/<agent>` for a message, so a post that mentions two agents starts a run for each; `approval:<run>:<tool call>:<login>` for an answer, so someone else's refused click doesn't use up the requester's (both changed in MS3). A second event with the same key is dropped |
 | `occurred_at` | When it happened at the source |
 | `agent`, `team` | The agent addressed (its spec's file name) and its owning team |
 | `requester` | The person's login, the same in all four systems; empty for schedules |
