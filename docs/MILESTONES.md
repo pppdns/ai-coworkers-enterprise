@@ -46,7 +46,7 @@ flowchart LR
 | MS0 | Project skeleton and fast checks | Done |
 | MS1 | Execution core | Done |
 | MS2 | Policy, identity and the tool gateway | Done |
-| MS3 | Mattermost and the first real conversation | Not started |
+| MS3 | Mattermost and the first real conversation | Done |
 | MS4 | Knowledge and the seed-data use cases | Not started |
 | MS5 | Configuration as code | Not started |
 | MS6 | Scheduled work | Not started |
@@ -86,6 +86,12 @@ flowchart LR
 
 ## MS3. Mattermost and the first real conversation
 
+- **Status:** done on 2026-11-29. What exists and how to check it: [packages/platform/AGENTS.md](../packages/platform/AGENTS.md).
+  - **Settled with the user:** the chat adapter posts everything ([AQ11](ASSUMPTIONS.md#delivery)); one bot per agent, named by a `bot` field in the spec ([AQ10](ASSUMPTIONS.md#high-confidence)); end-to-end tests with a scripted model against the real Mattermost.
+  - **Settled while building:** the coarse audience check ([S22](ASSUMPTIONS.md#simplifications)); signed approval buttons ([M10](ASSUMPTIONS.md#identity-and-policy)); message and answer dedup keys that name the agent and the person ([Events](ARCHITECTURE.md#events)); the route switch's names ([D20](ASSUMPTIONS.md#decided)).
+  - **Checked live:** D20's Vercel check and M28's list (`scripts/test-layer model`), and a demo through the app image with the real model: a question with a tool call and a follow-up from the thread, and an approval answered in the DM.
+  - **Also built:** `scripts/verify` ([M39](ASSUMPTIONS.md#verification)).
+  - **Not built here:** slash commands (`/agent help`, `/agent runs`, [H1](ASSUMPTIONS.md#high-confidence)), which are MS5's.
 - **Goal:** a person asks in a thread and gets a correct, permission-safe answer from a real model.
 - **Scope:** bot accounts, created by the bootstrap ([M41](ASSUMPTIONS.md#delivery)); WebSocket intake; mentions and DMs; the thread as memory ([M20](ASSUMPTIONS.md#memory-and-knowledge)); reactions and progress ([M35](ASSUMPTIONS.md#triggers)); approval buttons; the audience check and DM fallback ([H8](ASSUMPTIONS.md#high-confidence), [M23](ASSUMPTIONS.md#guardrails)); a real provider behind the model gateway, through Vercel AI Gateway with the per-machine switch to Anthropic ([D20](ASSUMPTIONS.md#decided)); the Mattermost test driver ([M37](ASSUMPTIONS.md#verification)).
 - **Done when:** end-to-end tests cover a question, an approval and a DM fallback; the permission canaries pass ([M38](ASSUMPTIONS.md#verification)); a live multi-turn run with tools through Vercel keeps thinking blocks and prompt caching ([D20](ASSUMPTIONS.md#decided)).
@@ -120,7 +126,7 @@ flowchart LR
 ## MS9. Setup form and full gates
 
 - **Goal:** people who don't write YAML can set up agents, and one command runs every gate.
-- **Scope:** the setup form ([M2](ASSUMPTIONS.md#composition)); one command for all gates ([M39](ASSUMPTIONS.md#verification)). Cost reports and `/agent usage` are cut ([F33](FUTURE_WORK.md#f33-usage-reports)).
+- **Scope:** the setup form ([M2](ASSUMPTIONS.md#composition)); every remaining gate in `scripts/verify`, the one command for all gates that MS3 started ([M39](ASSUMPTIONS.md#verification)). Cost reports and `/agent usage` are cut ([F33](FUTURE_WORK.md#f33-usage-reports)).
 
 ## MS11. Model benchmarks and a second provider
 

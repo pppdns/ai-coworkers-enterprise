@@ -1,6 +1,6 @@
 # Future work
 
-These features are deliberately left out of this build. They're documented here so the design has a clear way to grow, but none of them will be implemented now. The reasons for each cut are in [ASSUMPTIONS.md](ASSUMPTIONS.md), mostly under the simplifications (`S1`–`S20`). Terms follow [ASSUMPTIONS.md](ASSUMPTIONS.md): "agent" means a platform agent.
+These features are deliberately left out of this build. They're documented here so the design has a clear way to grow, but none of them will be implemented now. The reasons for each cut are in [ASSUMPTIONS.md](ASSUMPTIONS.md), mostly under the simplifications (`S1`–`S22`). Terms follow [ASSUMPTIONS.md](ASSUMPTIONS.md): "agent" means a platform agent.
 
 Each entry covers:
 - **Replaces:** what's built today in its place.
@@ -11,7 +11,7 @@ Each entry covers:
 | Area | Items |
 |---|---|
 | Execution and infrastructure | [F1](#f1-temporal-for-durable-execution) · [F2](#f2-tamper-evident-audit-store) · [F3](#f3-splitting-into-services) · [F4](#f4-high-availability-and-multi-region) · [F24](#f24-exactly-once-writes) · [F27](#f27-per-team-fairness-and-budgets) · [F35](#f35-stopping-runs-by-hand) · [F36](#f36-retention-of-run-data) |
-| Policy and identity | [F5](#f5-cedar-or-opa-policy-engine) · [F6](#f6-richer-approval-routing) · [F7](#f7-per-agent-accounts-in-gitea-and-redmine) · [F8](#f8-secrets-vault-and-rotation) · [F25](#f25-prompt-injection-detector) · [F26](#f26-postgres-row-level-security) · [F31](#f31-trace-access-by-reader) · [F34](#f34-per-team-keys) · [F38](#f38-team-membership-from-the-company-directory) · [F39](#f39-company-wide-deny-on-restricted-sources) |
+| Policy and identity | [F5](#f5-cedar-or-opa-policy-engine) · [F6](#f6-richer-approval-routing) · [F7](#f7-per-agent-accounts-in-gitea-and-redmine) · [F8](#f8-secrets-vault-and-rotation) · [F25](#f25-prompt-injection-detector) · [F26](#f26-postgres-row-level-security) · [F31](#f31-trace-access-by-reader) · [F34](#f34-per-team-keys) · [F38](#f38-team-membership-from-the-company-directory) · [F39](#f39-company-wide-deny-on-restricted-sources) · [F40](#f40-precise-audience-check) |
 | Knowledge and memory | [F9](#f9-permission-aware-search-index) · [F10](#f10-semantic-long-term-memory) · [F11](#f11-personal-data-redaction-for-the-model) |
 | Triggers and interface | [F12](#f12-passive-channel-listening) · [F13](#f13-web-console) · [F14](#f14-company-wide-agents) · [F23](#f23-catch-up-for-missed-events) · [F28](#f28-more-entry-points) · [F29](#f29-delegation-and-a-front-door-bot) · [F33](#f33-usage-reports) |
 | Extensibility and models | [F15](#f15-code-execution) · [F16](#f16-team-supplied-mcp-servers) · [F17](#f17-self-hosted-models) · [F20](#f20-mattermost-agents-as-a-chat-front-end) · [F21](#f21-coding-agent-backends) · [F22](#f22-self-service-tool-grants) · [F30](#f30-model-routing-fallback-and-circuit-breakers) |
@@ -203,6 +203,13 @@ Each entry covers:
 - **Why not now:** it isn't easy. Refusing to run in the 17 private channels is simple, but the deny also has to cover the private Redmine projects and the "People Ops – Confidential" book. That needs policy rules that match a tool's arguments ([M9](ASSUMPTIONS.md#identity-and-policy)), every MCP server filtering restricted items out of search results, and its own evals. A deny for the channels alone would be inconsistent: the same content would stay reachable by DM.
 - **Adopt when:** Foo approves its draft Acceptable Use of AI Tools policy, or any rule says AI tools must not process a source.
 - **How it fits:** the company policy file lists the restricted channels, projects and books. The chat adapter refuses events from those channels, the policy engine denies calls whose arguments name a listed source, and each MCP server drops listed sources from its results. Members still use agents elsewhere. Routing only that content to self-hosted models is the alternative ([F17](#f17-self-hosted-models)).
+
+### F40. Precise audience check
+
+- **Replaces:** the coarse check ([S22](ASSUMPTIONS.md#simplifications)): an answer built on anything restricted goes to the requester's DM, whatever the channel.
+- **Why not now:** comparing audiences means checking every channel member against every source, as each of them, on every reply; the coarse rule never posts too widely and needs one flag per tool result.
+- **Adopt when:** people often get private answers in a private channel whose members could all read the source, for example a team channel about the team's own private project.
+- **How it fits:** MCP servers already mark each result; they'd mark it with its audience (a Redmine project's members, a channel's members) instead of `restricted`. The chat adapter then compares that audience with the channel's members before posting, and falls back to the DM as now. The canaries ([M38](ASSUMPTIONS.md#verification)) keep testing it.
 
 ---
 

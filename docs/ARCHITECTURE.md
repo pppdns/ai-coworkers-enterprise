@@ -63,7 +63,7 @@ flowchart TB
 
 | Component | Does | Status | Refs |
 |---|---|---|---|
-| Chat adapter | Mattermost intake, reactions, progress, approval cards, replies, audience check | Outline | [H1](ASSUMPTIONS.md#high-confidence), [M23](ASSUMPTIONS.md#guardrails), [M35](ASSUMPTIONS.md#triggers) |
+| Chat adapter | Mattermost intake, reactions, progress, approval cards, replies, audience check; built in MS3 | Outline | [H1](ASSUMPTIONS.md#high-confidence), [M23](ASSUMPTIONS.md#guardrails), [M35](ASSUMPTIONS.md#triggers), [S22](ASSUMPTIONS.md#simplifications) |
 | Trigger adapter | Schedules, including scheduled scans | Outline | [M19](ASSUMPTIONS.md#triggers) |
 | Events and jobs | One event format, duplicate check, one queue | Outline | [S2](ASSUMPTIONS.md#simplifications), [M18](ASSUMPTIONS.md#execution) |
 | Execution | Pydantic AI's agent loop, runs that resume, waits, budgets | Outline | [M14](ASSUMPTIONS.md#execution), [M17](ASSUMPTIONS.md#execution), [M32](ASSUMPTIONS.md#delivery) |
@@ -246,7 +246,8 @@ limits:                   # optional; can only lower the platform's defaults (M1
 - **Decided:** the servers run inside the worker process ([M4](ASSUMPTIONS.md#composition), [S21](ASSUMPTIONS.md#simplifications)). Identity travels in each call's MCP metadata, set by the gateway and never by the model. A server gets its credential when the gateway builds it.
 - **Decided:** each tool declares its risk class in its MCP metadata (`meta.risk`: `read`, `write`, `hard_write` or `external`), and a tool with none is denied (built in MS1). Redmine's server comes first, with five tools ([M4](ASSUMPTIONS.md#composition)).
 - **Decided (MS2):** Redmine's server is built ([packages/mcp-redmine](../packages/mcp-redmine/AGENTS.md)). The gateway gives it its key from the secrets store when the worker starts (`tool_gateway.build_servers`, the one list of servers). A server's error reaches the model as a failed call. The coding agents' `redmine` server is the same package, read-only, over stdio.
-- **Not designed:** the tools of the other servers, and which side posts to Mattermost ([AQ11](#open-design-questions)).
+- **Decided (MS3):** the chat adapter, not a tool, posts everything a run says to Mattermost ([AQ11](ASSUMPTIONS.md#delivery), M43). Each server marks every object in a result `public` or `restricted`, and the gateway logs it with the result; that decides where the answer may go ([S22](ASSUMPTIONS.md#simplifications)).
+- **Not designed:** the tools of the other servers.
 
 ## Model access
 
@@ -321,19 +322,19 @@ packages/platform/
 - **Decided (MS0):** five services, started in this order on every `up`:
   1. `platform-init` (one-shot) generates the secrets and creates the platform's database, its role and Phoenix's schema.
   2. `phoenix` starts.
-  3. `platform-bootstrap` (one-shot, the app image) applies migrations, makes sure the app has a Phoenix key, and, once Redmine is healthy, that the secrets store holds a working key for the shared Redmine account (MS2).
+  3. `platform-bootstrap` (one-shot, the app image) applies migrations, makes sure the app has a Phoenix key, and, once Redmine is healthy, that the secrets store holds a working key for the shared Redmine account (MS2). Once Mattermost answers, it makes sure every agent has its bot and a working token, and that Mattermost may call the approval URL (MS3).
   4. `platform-api` (127.0.0.1:8090) and `platform-worker` start.
 
   Secrets sit in two volumes: `phoenix-secrets` for Phoenix and the bootstrap, and `platform-secrets` for the app. The api and worker never mount the first.
 - **Decided:** a one-shot bootstrap sets up the four systems on first start and only creates what's missing ([M41](ASSUMPTIONS.md#delivery)).
-- **Not designed:** which bot accounts and tokens, and how tokens reach the secrets store ([AQ10](#open-design-questions)).
+- **Decided (MS3):** one bot per agent, named in its spec, with its token in the secrets store ([H3](ASSUMPTIONS.md#high-confidence), answers AQ10). The `api` role holds each bot's WebSocket and serves `POST /mattermost/actions` for approval buttons; the `worker` posts as the bots. Only the worker gets the LLM key.
 
 ## Verification
 
 **Outline.** Module checks, layer checks and full gates, with fakes at the interfaces ([D17](ASSUMPTIONS.md#decided), [M36](ASSUMPTIONS.md#verification)–[M39](ASSUMPTIONS.md#verification)).
 - **Decided:** ruff lints and formats, ty checks types ([M42](ASSUMPTIONS.md#verification)).
 - **Decided (MS0):** pytest with pytest-asyncio for tests, import-linter for the layers ([M43](ASSUMPTIONS.md#delivery)). `scripts/check` runs the module checks, and the pre-commit hook runs it on staged files. `scripts/test-layer` runs layer checks against the running stack ([M39](ASSUMPTIONS.md#verification)). Usage: [AGENTS.md](../AGENTS.md#verifying-platform-code).
-- **Not designed:** `scripts/verify`, the full gates, which arrive with the first end-to-end test.
+- **Decided (MS3):** `scripts/verify` runs the full gates: every module check, then every layer check, the end-to-end tests (`test-layer mattermost`: the tests' own api and worker with a scripted model, against the real Mattermost and Redmine) included; `--live` adds the real model.
 
 ## Open design questions
 
@@ -341,11 +342,9 @@ Decide each one by the milestone that needs it, record the answer in [ASSUMPTION
 
 | ID | Question | Needed by |
 |---|---|---|
-| AQ10 | Which bot accounts and tokens the bootstrap creates for Mattermost intake. The one credential MS2 needs is decided ([M12](ASSUMPTIONS.md#identity-and-policy)), and tokens reach the secrets store through the bootstrap ([M41](ASSUMPTIONS.md#delivery)) | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
-| AQ11 | Chat adapter or Mattermost MCP server: which posts replies, reactions and approvals | [MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
 | AQ12 | Config repo layout. The defaults live in `config-repo/` ([M41](ASSUMPTIONS.md#delivery)) | [MS5](MILESTONES.md#ms5-configuration-as-code) |
 | AQ17 | Which OpenAI models to benchmark; how they're reached (by default the Vercel gateway's OpenAI-format endpoint, since the per-machine switch only reaches Anthropic, [D20](ASSUMPTIONS.md#decided)); how many runs per case; the budget | [MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider) |
 
-**Answered:** AQ1, the agent-loop framework: Pydantic AI ([M32](ASSUMPTIONS.md#delivery), [decision](decisions/agent-loop.md)). AQ2, the modules inside the core package: flat, one per component, in layers ([M43](ASSUMPTIONS.md#delivery)). AQ3, the tables and how state is saved: [Data and storage](#data-and-storage) and our own capability after every step ([M14](ASSUMPTIONS.md#execution)). AQ4, the event format: [Events](#events) ([M19](ASSUMPTIONS.md#triggers)). AQ5, the spec schema: [M2](ASSUMPTIONS.md#composition). AQ6, the policy rule format: [M9](ASSUMPTIONS.md#identity-and-policy). AQ7, the team lookup source: a frozen team file, generated from the Mattermost job titles ([H4](ASSUMPTIONS.md#high-confidence)). AQ8, the MCP transport: in-process ([M4](ASSUMPTIONS.md#composition)). AQ9, the provider and models: Anthropic, with a three-entry model list ([M28](ASSUMPTIONS.md#observability-and-quality)). AQ15, the tracing UI: Arize Phoenix ([M25](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/tracing-ui.md)). AQ16, the eval tool: pydantic-evals through pytest ([M27](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/eval-tool.md)).
+**Answered:** AQ1, the agent-loop framework: Pydantic AI ([M32](ASSUMPTIONS.md#delivery), [decision](decisions/agent-loop.md)). AQ2, the modules inside the core package: flat, one per component, in layers ([M43](ASSUMPTIONS.md#delivery)). AQ3, the tables and how state is saved: [Data and storage](#data-and-storage) and our own capability after every step ([M14](ASSUMPTIONS.md#execution)). AQ4, the event format: [Events](#events) ([M19](ASSUMPTIONS.md#triggers)). AQ5, the spec schema: [M2](ASSUMPTIONS.md#composition). AQ6, the policy rule format: [M9](ASSUMPTIONS.md#identity-and-policy). AQ7, the team lookup source: a frozen team file, generated from the Mattermost job titles ([H4](ASSUMPTIONS.md#high-confidence)). AQ8, the MCP transport: in-process ([M4](ASSUMPTIONS.md#composition)). AQ9, the provider and models: Anthropic, with a three-entry model list ([M28](ASSUMPTIONS.md#observability-and-quality)). AQ10, the bots: one per agent, named in its spec, made by the bootstrap ([H3](ASSUMPTIONS.md#high-confidence)). AQ11, who posts to Mattermost: the chat adapter ([M43](ASSUMPTIONS.md#delivery)). AQ15, the tracing UI: Arize Phoenix ([M25](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/tracing-ui.md)). AQ16, the eval tool: pydantic-evals through pytest ([M27](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/eval-tool.md)).
 
 **Dropped with their features:** AQ13, how spec PRs run evals ([F32](FUTURE_WORK.md#f32-eval-checks-on-spec-prs)). AQ14, the front-door bot's name ([F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot)).

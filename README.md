@@ -8,7 +8,7 @@ A platform for "agentic coworkers" that any team at Foo Corp can set up and use.
 |---|---|
 | Foo Corp's internal systems, with seed data | Works: see [Install](#install) |
 | Design: decisions, assumptions, open questions | In progress: [docs/](docs/) |
-| The platform | The app, its database and Arize Phoenix start with the stack, with fast checks and redacted logs and traces ([MS0](docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks)). Its execution core is built and tested with fakes: runs that resume after a crash or a wait, a job queue, an audit log and run limits ([MS1](docs/MILESTONES.md#ms1-execution-core)). Every tool call is checked by layered policy, runs as the person who asked, and isn't repeated; hard-to-undo writes wait for their approval. The first real tools work against Redmine ([MS2](docs/MILESTONES.md#ms2-policy-identity-and-the-tool-gateway)). No real model or Mattermost yet: next is [MS3](docs/MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) |
+| The platform | The app, its database and Arize Phoenix start with the stack, with fast checks and redacted logs and traces ([MS0](docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks)). Its execution core is built and tested with fakes: runs that resume after a crash or a wait, a job queue, an audit log and run limits ([MS1](docs/MILESTONES.md#ms1-execution-core)). Every tool call is checked by layered policy, runs as the person who asked, and isn't repeated; hard-to-undo writes wait for their approval. The first real tools work against Redmine ([MS2](docs/MILESTONES.md#ms2-policy-identity-and-the-tool-gateway)). People ask an agent in Mattermost and a real model answers in the thread; approvals are buttons in the conversation, and answers from private sources go to a DM ([MS3](docs/MILESTONES.md#ms3-mattermost-and-the-first-real-conversation)). Next: agents across all four systems ([MS4](docs/MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases)) |
 
 ## What the platform will do
 
@@ -38,7 +38,7 @@ docker compose -p takehome up -d --wait
 
 Agents need an LLM key ([D20](docs/ASSUMPTIONS.md#decided)). Put a Vercel AI Gateway key in a `.env` file next to `docker-compose.yml` (`AI_GATEWAY_API_KEY=…`), or, with only an Anthropic key, set `FOO_LLM_ROUTE=anthropic` and `FOO_ANTHROPIC_API_KEY=…` there or in your shell. Without one, everything starts, and agents reply that no model is configured.
 
-The first start restores everything from `seed/` (under a minute), builds the platform's image and starts it beside the four systems: its database, generated secrets, Arize Phoenix for traces, and the app. Nothing needs configuring by hand. Later milestones add the default agents to the same start.
+The first start restores everything from `seed/` (under a minute), builds the platform's image and starts it beside the four systems: its database, generated secrets, Arize Phoenix for traces, the app, and a Mattermost bot for each default agent. Nothing needs configuring by hand.
 
 To reset everything to the seed data:
 
@@ -57,9 +57,20 @@ All systems run locally, seeded with Foo Corp's people, teams and history.
 | BookStack (wiki) | http://localhost:6875 | `admin@foo.example` / `Foo-Admin-2026!` |
 | Redmine (tickets) | http://localhost:3080 | `admin` / `Foo-Admin-2026!` |
 | Arize Phoenix (the platform's traces) | http://localhost:6006 | `admin@localhost` / `Foo-Admin-2026!` |
-| Platform API | http://localhost:8090/healthz | none; health only until MS3 |
+| Platform API | http://localhost:8090/healthz | none; health, and the callback Mattermost's approval buttons use |
 
 Every employee has an account, e.g. `lee.kowalski` / `Foo-User-2026!` (BookStack uses the email, `lee.kowalski@foo.example`).
+
+## Try it
+
+Sign in to Mattermost as an employee in the API Gateway team, for example `lena.rossi` / `Foo-User-2026!`, open the `Team Eng Api Gateway` channel and ask the team's agent, `@gateway-triage`:
+
+- *@gateway-triage are there open tickets in the IT project about VPN?* It reacts 👀, searches Redmine as Lena, and answers in the thread with links; follow-ups in the thread keep the context.
+- *@gateway-triage close ticket #N* for one of her tickets: closing is hard to undo, so it asks first with Approve and Decline buttons that only Lena can use.
+- Ask about a ticket in a private project: the answer goes to Lena's DM with the bot, and the thread only says so.
+- DM the bot directly, or add it to another channel to use it there; removing it from a channel turns it off there.
+
+Every step is in the run's audit log, which the requester and platform admins can read (`docker compose -p takehome exec -T platform-api foo-platform runs show <run> --as lena.rossi`; run IDs are in the worker's logs), and in its trace in Phoenix.
 
 ## Develop
 
@@ -71,6 +82,9 @@ scripts/check                  # all module checks: lint, format, types, import 
 scripts/check telemetry        # one module
 scripts/test-layer db          # a layer against the running stack
 scripts/test-layer runs        # the database-backed tests, crash and resume included (starts db-port)
+scripts/test-layer mattermost  # end to end against the real Mattermost and Redmine, with a scripted model
+scripts/test-layer model       # the real model through each route (paid, cents)
+scripts/verify                 # all of the above, before merging (--live adds the paid model check)
 ```
 
 ## Docs

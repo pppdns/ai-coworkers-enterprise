@@ -29,6 +29,10 @@ Check the load first (`uptime`) and run these one at a time.
 | Events, jobs, audit, runs, the gateways, agents (anything with a `db` test) | `scripts/test-layer runs` (host pytest on throwaway databases through the dev-only `db-port`, `127.0.0.1:55432`); pass `-k <name>` to narrow it. These tests are skipped by `scripts/check`, so it alone isn't enough |
 | Compose, the Dockerfile, `platform-init/`, the bootstrap, settings | `docker compose -p takehome up -d --wait --build platform-init phoenix platform-bootstrap platform-api platform-worker`, twice: the second run recreates nothing but the one-shots. Then the live checks in [packages/platform/AGENTS.md](../../../packages/platform/AGENTS.md#verify) |
 | Logging, tracing or redaction (`telemetry`) | `scripts/check telemetry`, then the "Redaction reaches Phoenix" live check |
+| The Redmine MCP server | `scripts/test-layer mcp-redmine` |
+| Chat, the api's intake or callbacks, how runs reply (audience, progress, reactions) | `scripts/test-layer mattermost`: end to end with a scripted model; about 15 s |
+| The model gateway or the route settings | `scripts/test-layer model` (paid, cents: the real model through each route) |
+| Before merging | `scripts/verify`, all of the above one at a time; `--live` adds `model` |
 
 - Name the services in `up`: an unnamed `up` from a worktree can restart shared services ([LEARNINGS](../../LEARNINGS.md#up-from-another-checkout-recreates-postgres-and-wiki-db)).
 - Reset the shared stack only when the check needs it, such as a from-scratch start ([AGENTS.md](../../../AGENTS.md#coding-agent-workflow)).

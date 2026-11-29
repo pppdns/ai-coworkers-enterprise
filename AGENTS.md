@@ -59,7 +59,8 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
 - **Phase:** building.
   - [MS0](docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks) and [MS1](docs/MILESTONES.md#ms1-execution-core) are done: the app runs in the stack beside Arize Phoenix, and its worker runs jobs from the queue, with runs that resume after a crash or a wait.
   - [MS2](docs/MILESTONES.md#ms2-policy-identity-and-the-tool-gateway) is done: every tool call is checked by policy and runs as the requester, and the Redmine MCP server works against the seeded Redmine.
-  - Next milestone: [MS3](docs/MILESTONES.md#ms3-mattermost-and-the-first-real-conversation).
+  - [MS3](docs/MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) is done: people ask an agent in Mattermost (a mention or a DM) and a real model answers in the thread, through Vercel AI Gateway or Anthropic directly; hard writes wait for an approval button; an answer from a private source goes to the requester's DM.
+  - Next milestone: [MS4](docs/MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases).
 - **Open questions** that would change scope: [docs/ASSUMPTIONS.md#open-questions](docs/ASSUMPTIONS.md#open-questions). Until they're answered, the defaults listed there apply.
 - **Not designed yet:** see the section labels and the open design questions in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#open-design-questions).
 
@@ -185,7 +186,7 @@ A coding agent's task is done only when a check it ran shows the work does what 
 | Agent loop and execution | `scripts/check agents runs`: unit tests with `FunctionModel` | `scripts/test-layer runs`: the crash-and-resume tests ([M38](docs/ASSUMPTIONS.md#verification)) in worker processes of their own, on throwaway databases; never by stopping the shared stack's worker |
 | Policy and permissions | `scripts/check policy identity`: policy table tests | `scripts/test-layer runs -k policy` (decisions in real runs) and the contract tests' denied user; check the denial and its audit entry ([D4](docs/ASSUMPTIONS.md#decided)) |
 | Platform MCP servers and tool gateway | `scripts/check mcp-redmine tool_gateway`: unit tests with the system's HTTP client stubbed | `scripts/test-layer mcp-redmine`: contract tests against the seeded system as test users, and the repeat check proven there |
-| Mattermost adapter and UI | Unit tests with the fake chat interface | The Mattermost test driver ([M37](docs/ASSUMPTIONS.md#verification)) in a throwaway channel; buttons and dialogs in a real browser (MCP `playwright`) |
+| Mattermost adapter and UI | `scripts/check chat api runs`: the trigger filter, the DM rule and signed buttons; runs with the fake chat interface | `scripts/test-layer mattermost`: the Mattermost test driver ([M37](docs/ASSUMPTIONS.md#verification)) in a throwaway channel; buttons and dialogs in a real browser (MCP `playwright`) |
 | Database migrations | `scripts/check db`, then `scripts/test-layer db`: a throwaway database on the shared server, applied, rerun (nothing applies), an edited file refused, dropped | Inspect the schema; check existing rows survive |
 | Logs, traces and redaction | `scripts/check telemetry` (redaction table and pipeline tests) | Find the run's spans in Phoenix: the expected attributes are there, no secret is (`foo-platform trace-check`; [how](packages/platform/AGENTS.md#verify)) |
 | Compose and start automation | Run the start step you changed twice: the second run changes nothing | The stack comes up healthy, and again after the reset a from-scratch start needs ([when to reset](#coding-agent-workflow)) |
@@ -201,7 +202,9 @@ Three tiers ([M36](docs/ASSUMPTIONS.md#verification), [M39](docs/ASSUMPTIONS.md#
   - `db`.
   - `runs`, which runs every test marked `db` from the host on throwaway databases (seconds each; the crash tests take about half a minute).
   - `mcp-redmine`, the Redmine server's contract tests against the seeded Redmine.
-- **When the work is done, before merging:** the full gates (end-to-end, permission canaries, crash and resume), `scripts/verify`, *not built yet*; until then, the live checks in the changed part's `AGENTS.md`.
+  - `mattermost`, end to end: the tests' own api and worker, with a scripted model, against the real Mattermost and Redmine; the permission canaries included.
+  - `model`, the real model through each route (paid, cents; needs no stack).
+- **When the work is done, before merging:** the full gates, `scripts/verify`: every module check, then every layer check one at a time (about two minutes); `scripts/verify --live` adds `model`. Then the live checks in the changed part's `AGENTS.md`.
 - **Before merging platform-agent spec or prompt changes, and before a release:** the platform-agent evals with a real model, *not built yet*.
 
 **Keep only long-term useful tests.** Every test costs run time on every change for as long as it lives. A test stays only if it guards real branching logic, permissions (policy tables, permission canaries), repeated writes, crash and resume, redaction, a named past regression, or a schema drift. Temporary tests written while building are fine; delete the ones that fail this bar before finishing. Prefer one table-driven test over many near-identical ones. Never assert copy, constants, or that a fake received the test's own input.

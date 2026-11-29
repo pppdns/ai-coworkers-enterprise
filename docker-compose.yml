@@ -5,7 +5,7 @@
 #   BookStack   http://localhost:6875   wiki
 #   Redmine     http://localhost:3080   tickets
 # The agent platform runs beside them:
-#   Platform    http://localhost:8090   API (health only until MS3)
+#   Platform    http://localhost:8090   API: health, and Mattermost's approval buttons
 #   Phoenix     http://localhost:6006   traces
 # Shared by the platform's containers: one image (S1), a role each.
 x-platform-env: &platform-env

@@ -8,10 +8,10 @@ One package, import name `foo_platform`, code in `src/` ([M43](../../docs/ASSUMP
 
 | Module | Layer | Does | Since |
 |---|---|---|---|
-| `cli` | 1 | The `foo-platform` command: `api`, `worker`, `bootstrap`, `migrate`, `trace-check`, `runs show <run> --as <login>` (M39). Sets up logging, then the redactor, then tracing, in that order. `worker` builds the MCP servers from the secrets store, and wires `runs` with no model provider (MS3) and the fake chat, so a run it picks up fails with a clear reason | MS0 |
-| `api` | 1 | FastAPI app. MS0: `GET /healthz` (200 when the database answers, else 503) | MS0 |
+| `cli` | 1 | The `foo-platform` command: `api`, `worker`, `bootstrap`, `migrate`, `trace-check`, `runs show <run> --as <login>` (M39). Sets up logging, then the redactor, then tracing, in that order. `worker` builds the MCP servers and the Mattermost adapter from the secrets store, and the model gateway on `FOO_LLM_ROUTE` with its key; without Mattermost it posts to the logging fake chat, and without a key a run fails saying what to set | MS0 |
+| `api` | 1 | FastAPI app. MS0: `GET /healthz` (200 when the database answers, else 503). MS3: in its lifespan, one WebSocket per bot (`chat.listen`, reconnecting); a post addressed to a bot becomes a `message` event and gets `:eyes:` once accepted; `POST /mattermost/actions` verifies a button's signed context and submits an `approval` event as the clicker (`api/mattermost.py`) | MS0 |
 | `bootstrap` | 1 | One-shot first-start setup that only creates what's missing ([M41](../../docs/ASSUMPTIONS.md#delivery)). MS0 parts: apply migrations; create the app's Phoenix system API key with the admin secret, or replace a key Phoenix rejects. MS2 part (`redmine`): the shared Redmine account `foo-agents`, a Redmine admin, with its API key in the secrets store; kept while it works. A Redmine setup error (`RedmineSetupError`, an HTTP error) is logged and the bootstrap goes on, so the worker starts without the Redmine server. MS3 part (`mattermost`): as the seed's admin, turns on bot accounts, access tokens and the approval URL's host among Mattermost's allowed internal connections; per spec, its bot (a new one joins team `foo` and channel `team-<team>`; an existing one isn't added back, H3) and a working token in the secrets store (`mattermost.bot.<bot>`, older tokens not revoked); and the key that signs approval buttons (`mattermost.actions_key`). Errors are logged the same way | MS0 |
-| `runs` | 2 | Intake (`submit`: an event and its run or answer, in one transaction), `execute` (one job: continue from the saved conversation, pause, finish or fail), the worker (cap, leases, `LISTEN foo_jobs`), and the `runs` table. Approvals and late results share one wait: answers collect on the run row until every pending call has one ([M14](../../docs/ASSUMPTIONS.md#execution)). A worker settles a run only while it holds the job's lease, checked in the settling transaction | MS1 |
+| `runs` | 2 | Intake (`submit`: an event and its run or answer, in one transaction), `execute` (one job: continue from the saved conversation, pause, finish or fail; a first step opens with the thread from the chat interface, M20; the reply and cards are private when the run read anything restricted, M23), the worker (cap, leases, `LISTEN foo_jobs`), and the `runs` table. Approvals and late results share one wait: answers collect on the run row until every pending call has one ([M14](../../docs/ASSUMPTIONS.md#execution)). A worker settles a run only while it holds the job's lease, checked in the settling transaction | MS1 |
 | `agents` | 3 | `build`: a spec into a Pydantic AI agent, with the checks in one fixed order, outermost first: the outer slot (tracing), `PolicyCheck`, `Progress` (the name of each call policy let through, to the progress post), audit, repeat check, `SaveState`. Run limits ([M17](../../docs/ASSUMPTIONS.md#execution)) | MS1 |
 | `tool_gateway` | 4 | MCP toolsets per spec, the requester and run in each call's `_meta`, server errors as failed calls; `build_servers`, the one list of MCP servers, each built with its credential from `secrets` ([M4](../../docs/ASSUMPTIONS.md#composition)); `RepeatCheck`: a write already logged in this run → the logged result ([M15](../../docs/ASSUMPTIONS.md#execution)); it also logs each result's `audience` (`audience_of`: `public` only if the server marked every object so, M23) | MS1 |
 | `model_gateway` | 4 | Resolves a spec's `model` through the model list to an `AnthropicModel` on the configured route: Vercel AI Gateway or Anthropic directly (`FOO_LLM_ROUTE`, D20), with per-block prompt caching; prices Vercel's answers under Anthropic's ID. Tests pass `FunctionModel` through `build` | MS1 |
@@ -53,15 +53,19 @@ uv run pytest packages/platform/tests/telemetry -k pipeline   # one test while i
 
 A pass prints `all checks passed`. A failure prints the failing step's output and `failed: <steps>`.
 
-**Layer checks** (the running stack, under a minute):
+**Layer checks** (the running stack, a minute or two):
 
 ```sh
 scripts/test-layer db          # migrations on a throwaway database: apply, rerun (nothing), edited file refused
 scripts/test-layer runs        # every test marked db, from the host; about 35 s
 scripts/test-layer runs -k crash   # narrow it; arguments after the layer go to pytest
 scripts/test-layer mcp-redmine # the Redmine server against the seeded Redmine, and the repeat proof; seconds
+scripts/test-layer mattermost  # end to end against the real Mattermost and Redmine, scripted model; about 15 s
 scripts/test-layer model       # the real model through each route (paid, about $0.03): thinking, caching, cost
+scripts/verify                 # every module and layer check, one at a time; --live adds model
 ```
+
+`mattermost` ([tests/e2e](tests/e2e/)) runs the api role (uvicorn, a free port on 127.0.0.1) and a worker in the pytest process, on one throwaway database, with the scripted `Director` model, the real Redmine server and the real bootstrap part for its own bot `platform-e2e`. Mattermost reaches the approval callback at `host.docker.internal`, so it works on Docker Desktop; on Linux it would need the `mattermost` service to map `host.docker.internal` and the server to listen beyond 127.0.0.1 (not tested). A pass prints `layer check passed: mattermost`. It leaves an archived `e2e-…` channel, closed tickets in `platform-tests`, and the bot's DMs with `lena.rossi` and `ada.tanaka`.
 
 `model` needs no stack. It reads `AI_GATEWAY_API_KEY` from the root `.env` and `FOO_ANTHROPIC_API_KEY` from the environment, and skips a route without its key. A pass prints each route's requests with their cache reads and the run's cost.
 
@@ -96,16 +100,21 @@ Query the platform's database: `docker compose -p takehome exec -T postgres psql
 1. Build the image under its own tag: `docker build -t foo-platform:check .`.
 2. Create a throwaway database as `mmuser`, and a throwaway volume with a `secrets_key` (64 hex characters, owned by 10001).
 3. Run its `bootstrap` twice with `docker run --rm --network takehome_default`, passing `FOO_DATABASE_URL=postgresql://foo_platform:platformpass@postgres:5432/<db>`, `FOO_SECRETS_DIR`, `FOO_REDMINE_URL=http://redmine:3000` and `FOO_REDMINE_ADMIN_PASSWORD`. The first run stores the Redmine credential; the second says it works.
-4. Start its `worker` the same way and `submit` an event from the host through `127.0.0.1:55432`.
-5. Until MS3, a pass is:
-   - the log line `MCP servers ready` with `["redmine"]`;
-   - a run that fails with "no model provider is configured yet";
-   - a `run_failed` audit entry and a `chat post` log line.
-6. Drop the database, the volume and the image afterwards.
+   Pass also `FOO_MATTERMOST_URL=http://mattermost:8065`, `FOO_MATTERMOST_ADMIN_PASSWORD`, and `FOO_MATTERMOST_ACTIONS_URL=http://<api container name>:8000/mattermost/actions`. The first run makes the default agents' bots (or finds them) and stores their tokens; the second says "bot token on file works".
+4. Start its `api` (with `FOO_API_HOST=0.0.0.0`, under that container name) and its `worker` the same way, the worker with `FOO_LLM_ROUTE` and `FOO_AI_GATEWAY_API_KEY` (or `FOO_ANTHROPIC_API_KEY`) in its environment, never on the command line.
+5. In a throwaway channel with the bot and `lena.rossi`, ask as her (the e2e driver works from a script). A pass is:
+   - the log lines `MCP servers ready` with `["redmine"]` and `Mattermost bots ready`;
+   - a threaded reply from the real model, `:eyes:` then `:white_check_mark:`, and a progress post naming the tools;
+   - a follow-up in the thread answered from the thread;
+   - a request to close a `platform-tests` ticket: the card in her DM (the ticket is private), her approval closes it, and the card shows "Approved by @lena.rossi";
+   - `runs show` for her run as her, refused as `ada.tanaka`; the run's spans in Phoenix by the audit entries' `trace_id`, with no key in them.
+6. Drop the containers, the database, the volume and the image afterwards, archive the channel, and take the api container's name back out of Mattermost's `AllowedUntrustedInternalConnections`.
 
 **Pitfalls**
 - **Don't apply an unmerged branch's migrations to the shared `foo_platform` database.** They're forward only: once applied, a worktree without those files fails with "its file is gone", and an edited one with "changed after it was applied". Rebuilding `platform-bootstrap` from a branch applies them, so check new migrations on throwaway databases (`test-layer db`, `test-layer runs`, the live check above) until they're on `main`. `docker compose -p takehome build platform-api` from a branch also retags the shared `foo-platform:dev`, and the next `up` without `--build` from any checkout runs it: after `test-layer db`, rebuild it from the main checkout.
-- **`cost_limit` needs price data.** Pydantic AI enforces the cost limit only for models it has prices for; with `FunctionModel` it warns `CostNotFoundWarning` and skips it. Check the model list's models when MS3 adds the provider.
+- **`cost_limit` needs price data.** Pydantic AI enforces the cost limit only for models it has prices for; with `FunctionModel` it warns `CostNotFoundWarning` and skips it. The model list's models are priced (checked by `test-layer model`); Vercel's answers only through the gateway's own pricing.
+- **Test files need unique basenames across folders:** pytest imports them by name, so a second `test_mattermost.py` fails collection in `scripts/check` (not in the pre-commit hook, which runs no tests).
+- **A developer's shell may set `FOO_LLM_ROUTE` and `FOO_ANTHROPIC_API_KEY`** (the per-machine switch, D20). Settings read them, so a test about settings `delenv`s them first; Compose passes the shell's values to the worker over the root `.env`.
 - `up` from a worktree recreates `postgres` and `wiki-db` when another checkout created them: their bind mounts are relative paths. It's a one-second restart with the data kept, but it interrupts every session; see [LEARNINGS](../../.agents/LEARNINGS.md#up-from-another-checkout-recreates-postgres-and-wiki-db). To touch only the platform, name its services: `up -d --wait platform-init phoenix platform-bootstrap platform-api platform-worker`.
 - Phoenix refuses non-TLD emails such as `x@localhost` for new users (HTTP 500), except its built-in admin.
 - `scripts/check` runs `uv sync --frozen`; after `uv add`, commit `uv.lock` with the change.
