@@ -42,14 +42,20 @@ class FailOnceAfterWrite(AbstractCapability[Any]):
         return result
 
 
-def _tickets_with(subject: str) -> list[int]:
-    resp = httpx.get(
-        os.environ["FOO_TEST_REDMINE_URL"] + "/issues.json",
-        params={"project_id": "platform-tests", "status_id": "*", "subject": f"~{subject}"},
+def _redmine(method: str, path: str, **kwargs: Any) -> httpx.Response:
+    resp = httpx.request(
+        method,
+        os.environ["FOO_TEST_REDMINE_URL"] + path,
         headers={"X-Redmine-API-Key": os.environ["FOO_TEST_REDMINE_API_KEY"]},
+        **kwargs,
     )
     resp.raise_for_status()
-    return [i["id"] for i in resp.json()["issues"]]
+    return resp
+
+
+def _tickets_with(subject: str) -> list[int]:
+    params = {"project_id": "platform-tests", "status_id": "*", "subject": f"~{subject}"}
+    return [i["id"] for i in _redmine("GET", "/issues.json", params=params).json()["issues"]]
 
 
 async def test_a_repeated_write_files_one_ticket(db_url: str, tmp_path: Path) -> None:
@@ -81,4 +87,7 @@ async def test_a_repeated_write_files_one_ticket(db_url: str, tmp_path: Path) ->
     assert run is not None and run.status == "done"
     assert kinds.count("tool_call") == 1
     assert kinds.count("tool_call_repeated") == 2  # the rerun step, and the model's second ask
-    assert len(_tickets_with(subject)) == 1
+    tickets = _tickets_with(subject)
+    for ticket in tickets:  # leave only closed tickets behind
+        _redmine("PUT", f"/issues/{ticket}.json", json={"issue": {"status_id": 5}})
+    assert len(tickets) == 1

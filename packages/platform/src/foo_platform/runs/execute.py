@@ -230,13 +230,14 @@ async def _run(rt: Runtime, run: store.RunRow, job: Job, owner: str) -> None:
         await store.save_conversation(conn, run.id, result.conversation)
         if isinstance(output, DeferredToolRequests):
             await store.set_status(conn, run.id, "waiting", clear_answers=True)
+            names = ToolGateway.spec_names(loaded.spec.tools)  # as the other entries name tools
             for call in _pending_calls(output):
                 await audit.record(
                     conn,
                     run_id=run.id,
                     principal=principal,
                     kind="approval_asked" if call.kind == "approval" else "tool_call",
-                    tool=call.tool,
+                    tool=names.get(call.tool, call.tool),
                     tool_call_id=call.tool_call_id,
                     body={"args": call.args, "outcome": "waiting", "wait": call.kind},
                 )

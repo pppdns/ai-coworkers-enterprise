@@ -92,10 +92,7 @@ async def test_someone_outside_the_project_sees_and_writes_nothing() -> None:
 
 @pytest.mark.parametrize(
     ("login", "message"),
-    [
-        (None, "only acts for a named requester"),
-        ("no.such.person", "no active Redmine account"),
-    ],
+    [("no.such.person", "no active Redmine account")],  # no requester at all: the unit tests
 )
 async def test_a_call_for_nobody_or_an_unknown_person_is_refused(
     login: str | None, message: str

@@ -378,7 +378,7 @@ These are facts from the seed data. The assumptions below rely on them.
   They're scripts in `scripts/`, next to `check-docs`, not a Makefile (decided 2026-11-28). `scripts/check` and `scripts/test-layer` (with `db`, a throwaway database on the shared server) arrived in MS0, `test-layer runs` in MS1, and `test-layer mcp-redmine` and `scripts/check mcp-redmine` in MS2; `scripts/verify` arrives with the first full gate.
 
   Each command prints a short summary of what failed.
-  - **Runs can be inspected from the command line:** a CLI such as `agentctl runs show <id>` prints a run's steps, policy decisions, approvals and errors from the audit log. Logs are JSON. Claude Code can then see why a check failed, not just that it did.
+  - **Runs can be inspected from the command line:** `foo-platform runs show <run> --as <login>` (built in MS2) prints a run's steps, policy decisions, approvals and errors from the audit log. Logs are JSON. Claude Code can then see why a check failed, not just that it did.
 - **M42. Ruff lints and formats, ty checks types** (decided 2026-11-28, for the module checks in [M36](#verification)).
   - *Why:* both are from Astral, like uv ([M40](#delivery)); they're fast enough for checks that take seconds; one tool replaces Black, isort and Flake8; both have official coding-agent skills ([.agents/AGENTS.md](../.agents/AGENTS.md#installed)).
   - *Trade-off:* ty is still beta (0.0.x on 2026-11-28), so a rule may change between versions. Pin it exactly like every dependency. If it blocks real work, switch to Pyright.

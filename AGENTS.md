@@ -81,6 +81,7 @@ Read a doc when the task needs it, not up front.
 | [.agents/LEARNINGS.md](.agents/LEARNINGS.md) | Hard-won lessons and recurring issues for coding agents. Read at the start of every task. |
 | [.agents/AGENTS.md](.agents/AGENTS.md) | Coding-agent tooling: what goes in `.agents/`, installed and planned skills and MCP servers, setup. |
 | [packages/platform/AGENTS.md](packages/platform/AGENTS.md) | The core package: modules and layers, its rules, and its Verify section (module, layer and live checks). |
+| [packages/mcp-redmine/AGENTS.md](packages/mcp-redmine/AGENTS.md) | The Redmine MCP server: its tools, acting as the requester, its rules, and its Verify section (contract tests). |
 
 ## Environment
 
