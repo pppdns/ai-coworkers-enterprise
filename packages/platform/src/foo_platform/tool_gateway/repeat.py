@@ -18,7 +18,7 @@ from typing import Any
 import psycopg
 from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel
-from pydantic_ai import ApprovalRequired, CallDeferred, RunContext, ToolFailed
+from pydantic_ai import ApprovalRequired, CallDeferred, RunContext
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.tools import ToolDefinition
@@ -26,19 +26,13 @@ from pydantic_core import to_jsonable_python
 
 from foo_platform.audit import find_write, record
 from foo_platform.identity import Principal
-from foo_platform.policy import RISKS, WRITE_RISKS
+from foo_platform.policy import risk_of
 
 
 def write_key(run_id: uuid.UUID, tool: str, args: Mapping[str, Any]) -> str:
     plain = to_jsonable_python([str(run_id), tool, args], fallback=str)
     canonical = json.dumps(plain, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()
-
-
-def _risk(tool_def: ToolDefinition) -> str | None:
-    meta = (tool_def.metadata or {}).get("meta") or {}
-    risk = meta.get("risk")
-    return risk if risk in RISKS else None
 
 
 def _args(args: Any) -> dict[str, Any]:
@@ -72,22 +66,10 @@ class RepeatCheck(AbstractCapability[Any]):
             "tool_call_id": call.tool_call_id,
         }
         plain_args = _args(args)
-        risk = _risk(tool_def)
-        if risk is None:
-            async with self.pool.connection() as conn:
-                await record(
-                    conn,
-                    kind="tool_call",
-                    body={
-                        "args": plain_args,
-                        "outcome": "refused",
-                        "reason": "the tool declares no risk class",
-                    },
-                    **entry,
-                )
-            raise ToolFailed(f"{tool} is refused: it declares no risk class")
-
-        key = write_key(self.run_id, tool, plain_args) if risk in WRITE_RISKS else None
+        # Policy, outside this check, denies a tool with no risk class (M4); counting anything
+        # but a read as a write keeps this check safe on its own.
+        risk = risk_of(tool_def)
+        key = write_key(self.run_id, tool, plain_args) if risk != "read" else None
         if key is not None:
             async with self.pool.connection() as conn:
                 done = await find_write(conn, self.run_id, key)

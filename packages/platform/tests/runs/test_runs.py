@@ -10,7 +10,6 @@ import pytest
 from fakes.redmine import FakeRedmine
 from fakes.runtime import (
     LEAKED_SECRET,
-    Gate,
     Harness,
     approval,
     message,
@@ -85,7 +84,7 @@ async def test_limits_cover_the_whole_run_across_a_pause(db_url: str, tmp_path: 
     write_spec(tmp_path, {"steps": 4})
     async with AsyncConnectionPool(db_url, open=False) as pool:
         await submit(pool, message(), config_dir=tmp_path)
-        h = Harness(pool, tmp_path, "carry", gate=Gate(ask=frozenset({"redmine_close_issue"})))
+        h = Harness(pool, tmp_path, "carry")  # close_issue asks: it's a hard write
         await h.drain()
         run_id = await _single_run(pool)
         run, kinds = await _state(pool, run_id)

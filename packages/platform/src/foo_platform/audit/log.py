@@ -22,6 +22,7 @@ SCHEMA_VERSION = 1
 Kind = Literal[
     "run_started",
     "model_call",
+    "policy_decision",  # the effect, the layer and rule that decided, every layer's answer (M9)
     "tool_call",  # with its result; a write that succeeded carries its write key (M15)
     "tool_call_repeated",  # a finished write came up again; the logged result was returned
     "approval_asked",

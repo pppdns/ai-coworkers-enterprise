@@ -1,5 +1,5 @@
-"""The tool gateway: identity travels in each call's metadata, a tool without a risk class
-never runs, and a finished write isn't made again in the same run (M4, M10, M15)."""
+"""The tool gateway: identity travels in each call's metadata, and a finished write isn't made
+again in the same run (M4, M15)."""
 
 import uuid
 
@@ -15,7 +15,7 @@ from foo_platform.identity import Principal
 from foo_platform.tool_gateway import RepeatCheck, ToolGateway, write_key
 
 CAROL = Principal("carol.wu", "triage", "eng-api-gateway")
-TOOLS = ["redmine.search_issues", "redmine.create_issue", "redmine.unclassified"]
+TOOLS = ["redmine.search_issues", "redmine.create_issue"]
 
 
 def test_a_write_key_names_the_run_the_tool_and_the_arguments() -> None:
@@ -59,22 +59,6 @@ async def test_the_requester_travels_in_the_call_metadata() -> None:
             "run": str(run_id),
         }
     ]
-
-
-@pytest.mark.db
-async def test_a_tool_without_a_risk_class_never_runs(db_url: str) -> None:
-    from fakes.rows import insert_run
-
-    async with AsyncConnectionPool(db_url, open=False) as pool:
-        async with pool.connection() as conn:
-            run_id = await insert_run(conn)
-        fake = FakeRedmine()
-        check = RepeatCheck(pool, run_id, CAROL, ToolGateway.spec_names(TOOLS))
-        await _agent(fake, _calls(("redmine_unclassified", {})), run_id, [check]).run("hi")
-        assert fake.calls == []
-        async with pool.connection() as conn:
-            [entry] = await for_run(conn, run_id)
-        assert (entry.kind, entry.body["outcome"]) == ("tool_call", "refused")
 
 
 @pytest.mark.db

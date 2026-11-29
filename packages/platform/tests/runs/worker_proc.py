@@ -16,7 +16,6 @@ from psycopg_pool import AsyncConnectionPool
 
 async def main(db_url: str, config_dir: str, work: str, plan: str, crash: str | None) -> None:
     gate = Gate(
-        ask=frozenset({"redmine_close_issue"}),
         defer=frozenset({"redmine_create_issue"}) if plan == "late" else frozenset(),
         crash=crash,
     )

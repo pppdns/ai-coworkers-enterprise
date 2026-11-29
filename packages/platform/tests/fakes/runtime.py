@@ -1,5 +1,5 @@
 """Everything a run needs, with fakes at the interfaces (M37): a scripted model, the fake
-Redmine server, a gate in the outer slot, and a runtime to run jobs with.
+Redmine server, a gate in the outer slot, config files, and a runtime to run jobs with.
 
 Shared by the in-process tests in ``tests/runs`` and the worker process they start
 (``tests/runs/worker_proc.py``), which counts model calls in a file so a test can count them
@@ -18,7 +18,7 @@ from typing import Any
 
 import yaml
 from psycopg_pool import AsyncConnectionPool
-from pydantic_ai import ApprovalRequired, CallDeferred, RunContext
+from pydantic_ai import CallDeferred, RunContext
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import (
     ModelMessage,
@@ -41,11 +41,13 @@ from foo_platform.runs.execute import give_up_or_retry
 from foo_platform.tool_gateway import ToolGateway
 
 TEAM, AGENT, REQUESTER = "eng-api-gateway", "triage", "carol.wu"
+OUTSIDER = "dan.ng"  # in another team: the team's policy lets him read only
 TOOLS = [
     "redmine.search_issues",
     "redmine.create_issue",
     "redmine.close_issue",
     "redmine.slow_lookup",
+    "redmine.unclassified",
 ]
 DEFAULTS = RunLimits(steps=30, tokens=100_000, cost_usd=5.0, seconds=60)
 
@@ -69,6 +71,7 @@ PLANS: dict[str, list[Call] | None] = {
         ("redmine_search_issues", {"query": "q5"}),
     ],
     "slow": [("redmine_slow_lookup", {})],
+    "unclassified": [("redmine_unclassified", {})],
     "loop": None,  # never answers
     "broken": [],  # every model call fails, like a provider that's down
     "leaky": [],  # fails with a secret in its error message
@@ -106,10 +109,10 @@ def count(path: Path) -> int:
 
 @dataclass
 class Gate(AbstractCapability[Any]):
-    """Stands in for MS2's policy check in the outer slot: asks for approval before some
-    tools, defers others for a late result, and can kill the process at a chosen point."""
+    """In the outer slot, outside the policy check: defers some tools for a late result,
+    standing in for a backend that answers later (D23), and can kill the process at a chosen
+    point. Approvals come from the real policy check: ``close_issue`` is a hard write."""
 
-    ask: frozenset[str] = frozenset()
     defer: frozenset[str] = frozenset()
     # "before_request:N": exit as model request N is about to start (step N-1 saved).
     # "after_write": exit right after a create_issue call returned and was audited.
@@ -120,9 +123,11 @@ class Gate(AbstractCapability[Any]):
     async def wrap_tool_execute(
         self, ctx: RunContext[Any], *, call: ToolCallPart, tool_def: Any, args: Any, handler: Any
     ) -> Any:
-        if call.tool_name in self.ask and not ctx.tool_call_approved:
-            raise ApprovalRequired()
-        if self.crash == "before_approved_close" and call.tool_name == "redmine_close_issue":
+        if (
+            self.crash == "before_approved_close"
+            and call.tool_name == "redmine_close_issue"
+            and ctx.tool_call_approved
+        ):
             os._exit(9)
         if call.tool_name in self.defer:
             raise CallDeferred()
@@ -140,7 +145,38 @@ class Gate(AbstractCapability[Any]):
         return request_context
 
 
+COMPANY_POLICY = {
+    "version": 1,
+    "rules": [
+        {"tools": ["*"], "risk": ["read", "write"], "effect": "allow"},
+        {"tools": ["*"], "risk": ["hard_write", "external"], "effect": "ask"},
+    ],
+}
+TEAM_POLICY = {
+    "version": 1,
+    "rules": [
+        {"tools": ["redmine.*"], "requester": "member", "effect": "allow"},
+        {"tools": ["redmine.search_issues"], "effect": "allow"},
+    ],
+}
+TEAM_FILE = {
+    "version": 1,
+    "teams": {
+        TEAM: {"name": "Eng Api Gateway", "department": "Engineering", "members": [REQUESTER]},
+        "sales-na": {"name": "Sales NA", "department": "Sales", "members": [OUTSIDER]},
+    },
+}
+
+
 def write_spec(config_dir: Path, limits: dict[str, Any] | None = None) -> None:
+    """The agent's spec, with the company and team policy files and the team file."""
+    for rel, body in (
+        ("company/policy.yaml", COMPANY_POLICY),
+        ("company/teams.yaml", TEAM_FILE),
+        (f"teams/{TEAM}/policy.yaml", TEAM_POLICY),
+    ):
+        (config_dir / rel).parent.mkdir(parents=True, exist_ok=True)
+        (config_dir / rel).write_text(yaml.safe_dump(body))
     path = config_dir / "teams" / TEAM / "agents" / f"{AGENT}.yaml"
     path.parent.mkdir(parents=True, exist_ok=True)
     spec: dict[str, Any] = {
@@ -155,7 +191,9 @@ def write_spec(config_dir: Path, limits: dict[str, Any] | None = None) -> None:
     path.write_text(yaml.safe_dump(spec))
 
 
-def message(text: str = "File a ticket about the Friday deploys", key: str = "p1") -> Event:
+def message(
+    text: str = "File a ticket about the Friday deploys", key: str = "p1", by: str = REQUESTER
+) -> Event:
     return Event.model_validate(
         {
             "source": "mattermost",
@@ -164,7 +202,7 @@ def message(text: str = "File a ticket about the Friday deploys", key: str = "p1
             "occurred_at": datetime.now(UTC),
             "agent": AGENT,
             "team": TEAM,
-            "requester": REQUESTER,
+            "requester": by,
             "reply_to": {"channel": "c1", "post": key},
             "payload": {"text": text},
         }

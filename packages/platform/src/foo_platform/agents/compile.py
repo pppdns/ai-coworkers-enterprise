@@ -15,8 +15,9 @@ from foo_platform.agents.limits import LimitError, RunLimits, merge_limits
 from foo_platform.agents.state import SaveState, SaveStateFn
 from foo_platform.audit import AuditCapability
 from foo_platform.identity import Principal
-from foo_platform.management import LoadedSpec
+from foo_platform.management import LoadedSpec, PolicyLayers
 from foo_platform.model_gateway import ModelGateway
+from foo_platform.policy import PolicyCheck
 from foo_platform.tool_gateway import RepeatCheck, ToolGateway
 
 
@@ -40,19 +41,25 @@ def build(
     tools: ToolGateway,
     defaults: RunLimits,
     save_state: SaveStateFn,
+    policy: PolicyLayers,
+    member: bool,
     outer: Sequence[AbstractCapability[Any]] = (),
 ) -> CompiledAgent:
-    """``outer`` holds the capabilities that wrap all the others, tracing first. MS2 puts the
-    policy check there, so it decides before any other check sees a tool call (M32)."""
+    """``policy`` holds the company and team layers, and ``member`` says whether the requester
+    counts as a member of the agent's team (M9). ``outer`` holds what wraps the platform's
+    checks: tracing, and in tests the fakes that stand in for later wait sources."""
     spec = loaded.spec
     try:
         limits = merge_limits(defaults, spec.limits)
     except LimitError as e:
         raise CompileError(f"{loaded.team}/{loaded.agent}: {e}") from e
+    names = ToolGateway.spec_names(spec.tools)
     capabilities: list[AbstractCapability[Any]] = [
         *outer,
+        # The outermost check: it decides before any other check sees a tool call (M32).
+        PolicyCheck(pool, run_id, principal, policy, spec.tools, member, names),
         AuditCapability(pool, run_id, principal),
-        RepeatCheck(pool, run_id, principal, ToolGateway.spec_names(spec.tools)),
+        RepeatCheck(pool, run_id, principal, names),
         SaveState(save_state),  # innermost: it saves what the others let through
     ]
     agent: Agent[None, str | DeferredToolRequests] = Agent(
