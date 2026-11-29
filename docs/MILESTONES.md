@@ -45,7 +45,7 @@ flowchart LR
 |---|---|---|
 | MS0 | Project skeleton and fast checks | Done |
 | MS1 | Execution core | Done |
-| MS2 | Policy, identity and the tool gateway | Not started |
+| MS2 | Policy, identity and the tool gateway | Done |
 | MS3 | Mattermost and the first real conversation | Not started |
 | MS4 | Knowledge and the seed-data use cases | Not started |
 | MS5 | Configuration as code | Not started |
@@ -74,6 +74,11 @@ flowchart LR
 
 ## MS2. Policy, identity and the tool gateway
 
+- **Status:** done on 2026-11-29. What exists and how to check it: [packages/platform/AGENTS.md](../packages/platform/AGENTS.md) and [packages/mcp-redmine/AGENTS.md](../packages/mcp-redmine/AGENTS.md).
+  - **Settled with the user:** platform admins as a settings list ([M13](ASSUMPTIONS.md#identity-and-policy)), and a private `platform-tests` project in the seeded Redmine for the contract tests.
+  - **Settled while building:** `foo-agents` is a Redmine admin, and the server refuses calls without a requester until MS6 ([S12](ASSUMPTIONS.md#simplifications)).
+  - **Also built:** `foo-platform runs show` ([M39](ASSUMPTIONS.md#verification)).
+  - **Also built:** the coding agents' `redmine` MCP server is now ours, read-only ([.agents/AGENTS.md](../.agents/AGENTS.md#installed)).
 - **Goal:** every tool call is checked, runs as the requester, and can't be duplicated.
 - **Scope:** principals and team lookup ([H4](ASSUMPTIONS.md#high-confidence)); layered default-deny policy ([M9](ASSUMPTIONS.md#identity-and-policy)); risk classes and approval decisions, using the pause and resume from MS1 ([M10](ASSUMPTIONS.md#identity-and-policy)); secrets store ([M12](ASSUMPTIONS.md#identity-and-policy)); acting as the user ([S4](ASSUMPTIONS.md#simplifications)); no repeated writes within a run, proven against Redmine (the check itself arrived in MS1, [M15](ASSUMPTIONS.md#execution)); the audit view, through the module that filters run data by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)); the first real MCP server, for Redmine, running in-process ([M4](ASSUMPTIONS.md#composition)); the bootstrap's first part, which creates the Redmine credential ([M12](ASSUMPTIONS.md#identity-and-policy)); the team file, generated once from the seed ([H4](ASSUMPTIONS.md#high-confidence)).
 - **Done when:** policy table tests pass; contract tests pass for the first MCP server; a write repeated in the same run never creates a second object.

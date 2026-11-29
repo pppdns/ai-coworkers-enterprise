@@ -56,7 +56,10 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
 
 ## Status
 
-- **Phase:** building. [MS0](docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks) and [MS1](docs/MILESTONES.md#ms1-execution-core) are done: the app runs in the stack beside Arize Phoenix, and its worker runs jobs from the queue, with runs that resume after a crash or a wait, all tested with fakes. Next milestone: [MS2](docs/MILESTONES.md#ms2-policy-identity-and-the-tool-gateway).
+- **Phase:** building.
+  - [MS0](docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks) and [MS1](docs/MILESTONES.md#ms1-execution-core) are done: the app runs in the stack beside Arize Phoenix, and its worker runs jobs from the queue, with runs that resume after a crash or a wait.
+  - [MS2](docs/MILESTONES.md#ms2-policy-identity-and-the-tool-gateway) is done: every tool call is checked by policy and runs as the requester, and the Redmine MCP server works against the seeded Redmine.
+  - Next milestone: [MS3](docs/MILESTONES.md#ms3-mattermost-and-the-first-real-conversation).
 - **Open questions** that would change scope: [docs/ASSUMPTIONS.md#open-questions](docs/ASSUMPTIONS.md#open-questions). Until they're answered, the defaults listed there apply.
 - **Not designed yet:** see the section labels and the open design questions in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#open-design-questions).
 
@@ -179,8 +182,8 @@ A coding agent's task is done only when a check it ran shows the work does what 
 |---|---|---|
 | Docs and Markdown | `scripts/check-docs <files>` | Each ID you cite says what your text claims; each link lands on the right section |
 | Agent loop and execution | `scripts/check agents runs`: unit tests with `FunctionModel` | `scripts/test-layer runs`: the crash-and-resume tests ([M38](docs/ASSUMPTIONS.md#verification)) in worker processes of their own, on throwaway databases; never by stopping the shared stack's worker |
-| Policy and permissions | Policy table tests | Act as a seeded user who should be denied; check the denial and its audit entry ([D4](docs/ASSUMPTIONS.md#decided)) |
-| Platform MCP servers and tool gateway | Unit tests with the system's HTTP client stubbed | Contract tests against the seeded system; a call through the gateway as a test user, checked in the target system and the audit log |
+| Policy and permissions | `scripts/check policy identity`: policy table tests | `scripts/test-layer runs -k policy` (decisions in real runs) and the contract tests' denied user; check the denial and its audit entry ([D4](docs/ASSUMPTIONS.md#decided)) |
+| Platform MCP servers and tool gateway | `scripts/check mcp-redmine tool_gateway`: unit tests with the system's HTTP client stubbed | `scripts/test-layer mcp-redmine`: contract tests against the seeded system as test users, and the repeat check proven there |
 | Mattermost adapter and UI | Unit tests with the fake chat interface | The Mattermost test driver ([M37](docs/ASSUMPTIONS.md#verification)) in a throwaway channel; buttons and dialogs in a real browser (MCP `playwright`) |
 | Database migrations | `scripts/check db`, then `scripts/test-layer db`: a throwaway database on the shared server, applied, rerun (nothing applies), an edited file refused, dropped | Inspect the schema; check existing rows survive |
 | Logs, traces and redaction | `scripts/check telemetry` (redaction table and pipeline tests) | Find the run's spans in Phoenix: the expected attributes are there, no secret is (`foo-platform trace-check`; [how](packages/platform/AGENTS.md#verify)) |
@@ -193,7 +196,10 @@ A coding agent's task is done only when a check it ran shows the work does what 
 Three tiers ([M36](docs/ASSUMPTIONS.md#verification), [M39](docs/ASSUMPTIONS.md#verification)); each prints one line per step and exits 1 on a failure:
 
 - **While iterating:** `scripts/check <module>` for each core module you changed (lint, format, types, import layers, its tests, docs; seconds), or `scripts/check` for everything. The pre-commit hook runs it on staged files (`scripts/setup-git-hooks` once per clone).
-- **When a layer is done:** `scripts/test-layer <layer>` against the running stack. Today: `db`, and `runs`, which runs every test marked `db` from the host on throwaway databases (seconds each; the crash tests take about half a minute).
+- **When a layer is done:** `scripts/test-layer <layer>` against the running stack. Today:
+  - `db`.
+  - `runs`, which runs every test marked `db` from the host on throwaway databases (seconds each; the crash tests take about half a minute).
+  - `mcp-redmine`, the Redmine server's contract tests against the seeded Redmine.
 - **When the work is done, before merging:** the full gates (end-to-end, permission canaries, crash and resume), `scripts/verify`, *not built yet*; until then, the live checks in the changed part's `AGENTS.md`.
 - **Before merging platform-agent spec or prompt changes, and before a release:** the platform-agent evals with a real model, *not built yet*.
 

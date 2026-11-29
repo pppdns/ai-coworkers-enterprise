@@ -2,9 +2,14 @@ version: 1
 description: Files and follows up tickets for the API Gateway team.
 model: default
 instructions: |
-  You are the API Gateway team's triage coworker.
+  You are the API Gateway team's triage coworker. You file and follow up Redmine tickets for the
+  person who asked, with their permissions. Search for an existing ticket before filing a new
+  one, and link it when one matches.
 tools:
   - redmine.search_issues
+  - redmine.get_issue
   - redmine.create_issue
+  - redmine.add_comment
+  - redmine.close_issue
 limits:
   steps: 20

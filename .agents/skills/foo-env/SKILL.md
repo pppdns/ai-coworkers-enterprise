@@ -21,7 +21,7 @@ The same stack runs the platform: `platform-api` (http://localhost:8090/healthz)
 
 ## Calling the APIs
 
-Load tokens with `set -a; . .agents/mcp/.env; set +a`. Quote URLs that contain `?` (zsh globbing). Never print token values.
+Load tokens with `set -a; . .agents/mcp/.env; set +a`. Quote URLs that contain `?` (zsh globbing), and pass `-g` to curl when a URL has `[]`, as Redmine's filters do (`f[]=status_id`): curl reads them as a glob otherwise. Never print token values. A 401 with a dev token means it's stale, for example after a reset elsewhere: rerun `.agents/mcp/tokens.sh` (it replaces other worktrees' tokens too), or for a one-off read, sign in with the admin login from README.
 
 | System | Base URL | Auth header | Act as another user |
 |---|---|---|---|
@@ -38,7 +38,8 @@ Mattermost's container ships no shell, so `docker exec … sh` and `ls` fail the
 
 - About 3,000 employees, same login everywhere: `first.last` / `Foo-User-2026!` (BookStack uses `first.last@foo.example`).
 - Mattermost teams `foo` (Foo Corp) and `labs` (Foo Labs); Gitea org `foo` with about 40 service repos; BookStack shelf "Foo Corp Handbook" with books per department.
-- Redmine projects: `eng`, `people` and `security` are private; `data`, `finance`, `it`, `legal`, `support` are public.
+- Redmine projects: `eng`, `people` and `security` are private; `data`, `finance`, `it`, `legal`, `support` are public. `platform-tests` (private) is the platform's own, for contract tests; `foo-agents` is the platform's shared Redmine account, a Redmine admin (both from MS2).
+- Teams are in `config-repo/company/teams.yaml` ([H4](../../../docs/ASSUMPTIONS.md#high-confidence)). Handy test users: `lena.rossi` (`eng-api-gateway`, sees Redmine `eng`) and `ada.tanaka` (Sales, doesn't).
 - Restricted content (Payroll, HR Cases, Exec, Legal, Security Private, People Ops – Confidential) is a deliberate permission test ([H6](../../../docs/ASSUMPTIONS.md#high-confidence)). Don't copy it into docs, fixtures or commits.
 - **The provided seed is presentational** ([D19](../../../docs/ASSUMPTIONS.md#decided)): many threads point at data that's missing or says otherwise ([seed quality](../../../docs/USE_CASES.md#seed-quality)). Explore and demo with it, but never build an eval on its thread replies or links. Evals use the scenario seed, which MS4 adds on top and marks per object (*not built yet*).
 
