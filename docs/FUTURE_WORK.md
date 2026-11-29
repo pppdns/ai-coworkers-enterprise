@@ -361,14 +361,19 @@ Each entry covers:
 
 ### F16. Team-supplied MCP servers
 
-- **Replaces:** an approved tool catalog only ([M7](ASSUMPTIONS.md#composition)).
-- **Why not now:** a team's MCP server is unreviewed code or an unknown endpoint. It can leak data or hide instructions in its tool descriptions.
-- **Adopt when:** teams need integrations the catalog doesn't have.
+- **Replaces:** an approved tool catalog, plus open remote servers teams add by config ([M7](ASSUMPTIONS.md#composition), [M45](ASSUMPTIONS.md#composition)).
+- **Built in MS5:** a team adds a remote MCP server as `teams/<team>/mcp/<name>.yaml`, which lists the tools agents see with their risk class, sends no identity and needs no auth ([M45](ASSUMPTIONS.md#composition)).
+- **Why the rest isn't built yet:** a server a team writes or hosts is unreviewed code or an unknown endpoint. It can leak data or hide instructions in its tool descriptions, and most useful remote servers need a credential.
+- **Adopt when:** teams need a server that needs sign-in, or integrations the catalog doesn't have.
 - **How it fits:**
-  - A review process for adding tools to the catalog.
-  - Scanning tool descriptions for injected instructions.
-  - Scopes and risk classes per tool.
-  - Team-supplied servers run in the sandbox tiers from [F15](#f15-code-execution), with outbound network locked down.
+  - **Auth** as new variants of the config's `auth` field: a shared token from the secrets store, named in the config ([M12](ASSUMPTIONS.md#identity-and-policy)), then per-user OAuth with a sign-in link in Mattermost, which `MCPToolset` already supports per run.
+  - **A shared catalog** in `company/mcp/`, the same format, that any team can grant.
+  - **Egress control:** resolve a server's host before each connection and refuse internal addresses, or allow only listed hosts.
+  - **Tool descriptions pinned** by a hash in the config, so a changed description waits for review, and scanned for injected instructions.
+  - **A live drift check:** the configs' tools against each server's `tools/list`.
+  - **Asking before an external call** once the run has read a restricted source.
+  - **Scopes and risk classes per tool,** with a review process for adding tools to the catalog.
+  - **Team-written servers** run in the sandbox tiers from [F15](#f15-code-execution), with outbound network locked down.
 
 ### F17. Self-hosted models
 
