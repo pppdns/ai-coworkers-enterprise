@@ -101,7 +101,7 @@ docker compose -p takehome up -d --wait   # start (first run restores seed/ and 
 docker compose -p takehome down -v        # reset; only when needed, every worktree shares this stack
 ```
 
-An unnamed `up` from a worktree other than the one that created the containers restarts `postgres` and `wiki-db`; name the services you need ([LEARNINGS](.agents/LEARNINGS.md#up-from-another-checkout-recreates-postgres-and-wiki-db)).
+An unnamed `up` from a worktree other than the one that created the containers restarts `postgres` and `wiki-db`; naming the services you need spares `wiki-db`, not `postgres` ([LEARNINGS](.agents/LEARNINGS.md#up-from-another-checkout-recreates-postgres-and-wiki-db)).
 
 ## Coding-agent skills and MCP servers
 
