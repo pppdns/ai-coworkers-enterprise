@@ -339,7 +339,7 @@ packages/platform/
 
 ## Verification
 
-**Outline.** Module checks, layer checks and full gates, with fakes at the interfaces ([D17](ASSUMPTIONS.md#decided), [M36](ASSUMPTIONS.md#verification)–[M39](ASSUMPTIONS.md#verification)).
+**Outline.** Module checks, layer checks and full gates, with fakes at the interfaces ([D17](ASSUMPTIONS.md#decided), [M36](ASSUMPTIONS.md#verification)–[M39](ASSUMPTIONS.md#verification)). What each check covers, per part: [EVALUATIONS.md](EVALUATIONS.md).
 - **Decided:** ruff lints and formats, ty checks types ([M42](ASSUMPTIONS.md#verification)).
 - **Decided (MS0):** pytest with pytest-asyncio for tests, import-linter for the layers ([M43](ASSUMPTIONS.md#delivery)). `scripts/check` runs the module checks, and the pre-commit hook runs it on staged files. `scripts/test-layer` runs layer checks against the running stack ([M39](ASSUMPTIONS.md#verification)). Usage: [AGENTS.md](../AGENTS.md#verifying-platform-code).
 - **Decided (MS3):** `scripts/verify` runs the full gates: every module check, then every layer check, the end-to-end tests (`test-layer mattermost`: the tests' own api and worker with a scripted model, against the real Mattermost and Redmine) included; `--live` adds the real model.

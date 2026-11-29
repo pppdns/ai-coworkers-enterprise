@@ -78,6 +78,7 @@ Read a doc when the task needs it, not up front.
 | [docs/FUTURE_WORK.md](docs/FUTURE_WORK.md) | Platform features cut for now, and how each fits later. IDs: `F`. |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | *Draft.* Platform design with diagrams; each section marked Decided, Outline or Not designed. IDs: `AQ` (open design questions). |
 | [docs/MILESTONES.md](docs/MILESTONES.md) | Build order: goal, scope, done-when and decisions needed for each milestone. IDs: `MS`. |
+| [docs/EVALUATIONS.md](docs/EVALUATIONS.md) | Every check and eval in the system, grouped by part and by the property it guards, with its tier. How to run them: [Verifying platform code](#verifying-platform-code). |
 | [docs/USE_CASES.md](docs/USE_CASES.md) | Use cases found in the Mattermost seed, checked against the other systems, with priorities and eval checks. IDs: `UC`. |
 | [docs/decisions/](docs/decisions/) | One file per decision that needs more than a few lines, with the options compared and what was tested. |
 | [scenario-seed/README.md](scenario-seed/README.md) | The scenario seed's format and how the bootstrap writes it ([D19](docs/ASSUMPTIONS.md#decided)). Data for coding agents and eval tooling only. |
