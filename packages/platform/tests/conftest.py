@@ -38,16 +38,16 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     no_live = pytest.mark.skip(reason="calls a real model, paid: run scripts/test-layer model")
     no_mattermost = pytest.mark.skip(reason="needs the stack: run scripts/test-layer mattermost")
     for item in items:
-        if "db" in item.keywords and not (ADMIN_URL and APP_URL):
+        # Markers, not keywords: a keyword also matches a folder's name, so tests/db/ would skip.
+        if item.get_closest_marker("db") and not (ADMIN_URL and APP_URL):
             item.add_marker(no_db)
-        if "redmine" in item.keywords and not (REDMINE_URL and REDMINE_KEY):
+        if item.get_closest_marker("redmine") and not (REDMINE_URL and REDMINE_KEY):
             item.add_marker(no_redmine)
-        if "live" in item.keywords and not LIVE_MODELS:
+        if item.get_closest_marker("live") and not LIVE_MODELS:
             item.add_marker(no_live)
         e2e_ready = MATTERMOST_URL and REDMINE_URL and REDMINE_KEY and ADMIN_URL and APP_URL
-        if "mattermost" in item.keywords and not e2e_ready:
+        if item.get_closest_marker("mattermost") and not e2e_ready:
             item.add_marker(no_mattermost)
-        # The marker, not the keyword: tests/evals/ also holds free tests of the runner.
         if item.get_closest_marker("evals") and not (EVALS and ADMIN_URL and APP_URL):
             item.add_marker(pytest.mark.skip(reason="calls a real model, paid: run scripts/eval"))
 

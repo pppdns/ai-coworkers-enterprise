@@ -1,0 +1,40 @@
+"""The README's links to the scenario seed's threads: a scenario with a thread redirects to its
+permalink on the public Mattermost URL; one without a thread, or an unknown one, is a 404."""
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+
+from foo_platform.api import create_app
+from foo_platform.settings import Settings
+
+pytestmark = pytest.mark.db
+
+
+@pytest.mark.parametrize(
+    ("scenario", "public_url", "location"),
+    [
+        ("UC2-01", "http://localhost:8065/", "http://localhost:8065/foo/pl/post2"),
+        ("UC4-01", "http://localhost:8065", None),  # only a review, no thread
+        ("UC9-01", "http://localhost:8065", None),  # not in the ledger
+        ("UC2-01", None, None),  # no Mattermost
+    ],
+)
+def test_a_scenario_link_reaches_its_thread(
+    db_url: str, scenario: str, public_url: str | None, location: str | None
+) -> None:
+    with psycopg.connect(db_url, autocommit=True) as conn:
+        conn.execute(
+            "INSERT INTO scenario_objects (scenario, key, system, ref) VALUES"
+            " ('UC2-01', 'page', 'bookstack', '7'), ('UC2-01', 'thread', 'mattermost', 'post2'),"
+            " ('UC4-01', 'review', 'gitea', '3')"
+        )
+    settings = Settings(database_url=SecretStr(db_url), mattermost_public_url=public_url)
+    with TestClient(create_app(settings), follow_redirects=False) as client:
+        response = client.get(f"/try/{scenario}")
+    if location is None:
+        assert response.status_code == 404
+    else:
+        assert response.status_code == 302
+        assert response.headers["location"] == location

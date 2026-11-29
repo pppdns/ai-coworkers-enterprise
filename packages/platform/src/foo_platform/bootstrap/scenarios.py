@@ -158,6 +158,17 @@ async def ledger(conn: psycopg.AsyncConnection) -> dict[tuple[str, str], str]:
     return {(s, k): r for s, k, r in await cur.fetchall()}
 
 
+async def thread_post(conn: psycopg.AsyncConnection, scenario: str) -> str | None:
+    """The ID of a scenario's Mattermost thread (its first post), or ``None`` if it has none."""
+    cur = await conn.execute(
+        "SELECT ref FROM scenario_objects WHERE scenario = %s AND system = 'mattermost'"
+        " ORDER BY key LIMIT 1",
+        (scenario,),
+    )
+    row = await cur.fetchone()
+    return row[0] if row else None
+
+
 async def _record(
     conn: psycopg.AsyncConnection, scenario: str, key: str, system: str, ref: str
 ) -> None:

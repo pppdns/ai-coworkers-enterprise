@@ -1,16 +1,19 @@
 """The HTTP API role: health, and Mattermost (MS3): each agent bot's WebSocket intake, and the
-callback Mattermost calls when someone clicks an approval button."""
+callback Mattermost calls when someone clicks an approval button. Also stable links to the
+scenario seed's threads, for trying the agents (README)."""
 
 from __future__ import annotations
 
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from typing import Annotated
 
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, Path, Request
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from foo_platform.api.mattermost import MattermostIntake
+from foo_platform.bootstrap.scenarios import thread_post
 from foo_platform.chat import ACTIONS_KEY_SECRET, load_mattermost
 from foo_platform.db import create_pool, ping
 from foo_platform.management import SpecError, list_specs
@@ -21,6 +24,7 @@ log = logging.getLogger(__name__)
 
 HEALTH_PATH = "/healthz"
 ACTIONS_PATH = "/mattermost/actions"
+TRY_PATH = "/try/{scenario}"
 
 
 def create_app(settings: Settings) -> FastAPI:
@@ -86,7 +90,20 @@ def create_app(settings: Settings) -> FastAPI:
             return JSONResponse({"error": {"message": "not JSON"}}, status_code=400)
         return JSONResponse(await intake.on_action(body if isinstance(body, dict) else {}))
 
+    @app.get(TRY_PATH)
+    async def try_scenario(
+        scenario: Annotated[str, Path(pattern=r"^UC\d+-\d+$")],
+    ) -> Response:
+        """A scenario's thread in Mattermost. Its post IDs differ on every fresh stack, so the
+        README links here; Mattermost still checks that the reader may see the thread."""
+        async with pool.connection() as conn:
+            post = await thread_post(conn, scenario)
+        if post is None or not settings.mattermost_public_url:
+            return JSONResponse({"error": f"no thread for {scenario}"}, status_code=404)
+        base = settings.mattermost_public_url.rstrip("/")
+        return RedirectResponse(f"{base}/{settings.mattermost_team}/pl/{post}", status_code=302)
+
     return app
 
 
-__all__ = ["ACTIONS_PATH", "HEALTH_PATH", "create_app"]
+__all__ = ["ACTIONS_PATH", "HEALTH_PATH", "TRY_PATH", "create_app"]
