@@ -8,7 +8,7 @@ A platform for "agentic coworkers" that any team at Foo Corp can set up and use.
 |---|---|
 | Foo Corp's internal systems, with seed data | Works: see [Install](#install) |
 | Design: decisions, assumptions, open questions | In progress: [docs/](docs/) |
-| The platform | Skeleton running: the app, its database and Arize Phoenix start with the stack, with fast checks and redacted logs and traces ([MS0](docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks)). No agents yet: next is [MS1](docs/MILESTONES.md#ms1-execution-core) |
+| The platform | The app, its database and Arize Phoenix start with the stack, with fast checks and redacted logs and traces ([MS0](docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks)). Its execution core is built and tested with fakes: runs that resume after a crash or a wait, a job queue, an audit log and run limits ([MS1](docs/MILESTONES.md#ms1-execution-core)). No real model or system yet: next is [MS2](docs/MILESTONES.md#ms2-policy-identity-and-the-tool-gateway) |
 
 ## What the platform will do
 
@@ -68,6 +68,7 @@ scripts/setup-git-hooks        # once per clone: fast checks on staged files bef
 scripts/check                  # all module checks: lint, format, types, import layers, tests, docs (seconds)
 scripts/check telemetry        # one module
 scripts/test-layer db          # a layer against the running stack
+scripts/test-layer runs        # the database-backed tests, crash and resume included (starts db-port)
 ```
 
 ## Docs

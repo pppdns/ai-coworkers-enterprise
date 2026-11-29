@@ -134,7 +134,9 @@ stateDiagram-v2
 
 - **Decided:** one of the platform's capabilities saves the run's messages after every step, tool results included ([M14](ASSUMPTIONS.md#execution)). The tables are in [Data and storage](#data-and-storage).
 - **Decided:** a worker holds a lease on the job it runs and renews it. An expired lease is how a crash is noticed ([M14](ASSUMPTIONS.md#execution)). One worker runs a set number of jobs at once ([M18](ASSUMPTIONS.md#execution)).
-- **Not designed:** retry, lease and timeout values.
+- **Decided (MS1):** the values, all settings (`FOO_*`): a 30 s lease renewed every 10 s; 3 attempts, then the run fails; a retry waits 2^attempt s (at most 60), jittered ([M16](ASSUMPTIONS.md#execution)); 4 jobs at once per worker; a worker wakes on `NOTIFY foo_jobs` and also looks every 5 s ([S2](ASSUMPTIONS.md#simplifications)). Default run limits: 30 model requests, 400,000 tokens, $5 and 600 s of running time; a spec can only lower them ([M17](ASSUMPTIONS.md#execution)).
+- **Decided (MS1):** one wait for approvals and late results ([M14](ASSUMPTIONS.md#execution)). Answers collect on the run's row; once every call it waits on has one, a continue job is queued. A limit, a bad spec or a missing provider fails the run at once; other errors are retried.
+- **Decided (MS1):** the checks around the loop, outermost first: the outer slot (tracing, and the policy check from MS2), the audit entry for each model call, the repeat check, then the save after each step. Waits are raised in the outer slot, because an MCP server can't raise them across the protocol.
 
 ## Identity, permissions and policy
 
@@ -191,11 +193,11 @@ rules:
 | `runs` | `runs` | One row per run: agent, spec version, status (the states in [Execution model](#execution-model)), the saved messages, pending approvals and tool calls, usage so far, and the error if it failed |
 | `audit_log` | `audit` | One row per thing that happened: kind, step, tool, tool call ID, write key, trace ID, and a JSON body in a versioned schema |
 
-- **`audit_log` is append-only:** a trigger rejects updates and deletes ([S3](ASSUMPTIONS.md#simplifications)). Kinds in v1: run started, model call, policy decision, tool call with its result, approval asked, approval answered, run finished, run failed.
+- **`audit_log` is append-only:** a trigger rejects updates and deletes ([S3](ASSUMPTIONS.md#simplifications)). Kinds in v1: run started, model call, policy decision (from MS2), tool call with its result, tool call repeated, approval asked, approval answered, tool result delivered, run finished, run failed. Bodies are redacted before they're stored ([D13](ASSUMPTIONS.md#decided)).
 - **The repeat check is a unique index** on the run and the write key in `audit_log` ([M15](ASSUMPTIONS.md#execution)). Only the tool-call entry of a write that succeeded carries a key, so a failed write can be tried again.
 - **Phoenix's tables are in the same database, in a `phoenix` schema** that only Phoenix's role can use ([M30](ASSUMPTIONS.md#delivery)). The trace ID on each audit row links a run's audit entries to its trace.
 - **Workers claim jobs** with `FOR UPDATE SKIP LOCKED` ([S2](ASSUMPTIONS.md#simplifications)).
-- **Migrations are numbered SQL files** ([M43](ASSUMPTIONS.md#delivery)). Column types and indexes are settled in the MS1 migration.
+- **Migrations are numbered SQL files** ([M43](ASSUMPTIONS.md#delivery)). Column types and indexes are in MS1's `0001`–`0004`, one table each. `runs` also keeps the answers a waiting run has received and its running time so far.
 - **Decided:** the secrets store's key is made by the stack and kept in a named volume ([M12](ASSUMPTIONS.md#identity-and-policy)).
 - **Not designed:** the secrets table's columns (MS2) and the config cache (MS5).
 
@@ -236,7 +238,7 @@ limits:                   # optional; can only lower the platform's defaults (M1
 **Outline.** One MCP server per system ([M4](ASSUMPTIONS.md#composition)), all reached through the tool gateway.
 - The tool gateway is a Pydantic AI capability around every tool call, plus the MCP client that carries the requester's identity to each server on every call ([M32](ASSUMPTIONS.md#delivery)).
 - **Decided:** the servers run inside the worker process ([M4](ASSUMPTIONS.md#composition), [S21](ASSUMPTIONS.md#simplifications)). Identity travels in each call's MCP metadata, set by the gateway and never by the model. A server gets its credential when the gateway builds it.
-- **Decided:** each tool declares its risk class in its MCP metadata, and a tool with none is denied. Redmine's server comes first, with five tools ([M4](ASSUMPTIONS.md#composition)).
+- **Decided:** each tool declares its risk class in its MCP metadata (`meta.risk`: `read`, `write`, `hard_write` or `external`), and a tool with none is denied (built in MS1). Redmine's server comes first, with five tools ([M4](ASSUMPTIONS.md#composition)).
 - **Not designed:** the tools of the other servers, and which side posts to Mattermost ([AQ11](#open-design-questions)).
 
 ## Model access

@@ -44,7 +44,7 @@ flowchart LR
 | ID | Milestone | Status |
 |---|---|---|
 | MS0 | Project skeleton and fast checks | Done |
-| MS1 | Execution core | Not started |
+| MS1 | Execution core | Done |
 | MS2 | Policy, identity and the tool gateway | Not started |
 | MS3 | Mattermost and the first real conversation | Not started |
 | MS4 | Knowledge and the seed-data use cases | Not started |
@@ -66,6 +66,7 @@ flowchart LR
 
 ## MS1. Execution core
 
+- **Status:** done on 2026-11-29. What exists and how to check it: [packages/platform/AGENTS.md](../packages/platform/AGENTS.md). Built here rather than in MS2: the repeat check ([M15](ASSUMPTIONS.md#execution)), because the crash-and-resume tests need it. Settled while building: the queue's lease, retry and limit values ([Execution model](ARCHITECTURE.md#execution-model)).
 - **Goal:** runs that survive crashes and waits, built and tested entirely with fakes.
 - **Scope:** events table with a duplicate check; job queue with a cap on runs in parallel ([M18](ASSUMPTIONS.md#execution)); team and requester columns on run data ([M13](ASSUMPTIONS.md#identity-and-policy)); Pydantic AI's agent loop with the scripted fake model and fake tools behind the gateways ([M32](ASSUMPTIONS.md#delivery)); run state saved at each step, with resume after a crash ([M14](ASSUMPTIONS.md#execution)); pausing for an event and resuming; the audit log ([S3](ASSUMPTIONS.md#simplifications)); run limits ([M17](ASSUMPTIONS.md#execution)); a minimal spec loaded from `config-repo/` and compiled for the loop ([M41](ASSUMPTIONS.md#delivery)).
 - **Done when:** crash-and-resume tests pass ([M38](ASSUMPTIONS.md#verification)); a run paused for an approval, or for a tool's late result ([D23](ASSUMPTIONS.md#decided)), resumes in a new process; duplicate events are dropped; a run stops at its limits.
@@ -74,7 +75,7 @@ flowchart LR
 ## MS2. Policy, identity and the tool gateway
 
 - **Goal:** every tool call is checked, runs as the requester, and can't be duplicated.
-- **Scope:** principals and team lookup ([H4](ASSUMPTIONS.md#high-confidence)); layered default-deny policy ([M9](ASSUMPTIONS.md#identity-and-policy)); risk classes and approval decisions, using the pause and resume from MS1 ([M10](ASSUMPTIONS.md#identity-and-policy)); secrets store ([M12](ASSUMPTIONS.md#identity-and-policy)); acting as the user ([S4](ASSUMPTIONS.md#simplifications)); no repeated writes within a run ([M15](ASSUMPTIONS.md#execution)); the audit view, through the module that filters run data by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)); the first real MCP server, for Redmine, running in-process ([M4](ASSUMPTIONS.md#composition)); the bootstrap's first part, which creates the Redmine credential ([M12](ASSUMPTIONS.md#identity-and-policy)); the team file, generated once from the seed ([H4](ASSUMPTIONS.md#high-confidence)).
+- **Scope:** principals and team lookup ([H4](ASSUMPTIONS.md#high-confidence)); layered default-deny policy ([M9](ASSUMPTIONS.md#identity-and-policy)); risk classes and approval decisions, using the pause and resume from MS1 ([M10](ASSUMPTIONS.md#identity-and-policy)); secrets store ([M12](ASSUMPTIONS.md#identity-and-policy)); acting as the user ([S4](ASSUMPTIONS.md#simplifications)); no repeated writes within a run, proven against Redmine (the check itself arrived in MS1, [M15](ASSUMPTIONS.md#execution)); the audit view, through the module that filters run data by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)); the first real MCP server, for Redmine, running in-process ([M4](ASSUMPTIONS.md#composition)); the bootstrap's first part, which creates the Redmine credential ([M12](ASSUMPTIONS.md#identity-and-policy)); the team file, generated once from the seed ([H4](ASSUMPTIONS.md#high-confidence)).
 - **Done when:** policy table tests pass; contract tests pass for the first MCP server; a write repeated in the same run never creates a second object.
 - **Decide first:** nothing open. Answered on 2026-11-28: the policy rule format ([M9](ASSUMPTIONS.md#identity-and-policy)), the team lookup source ([H4](ASSUMPTIONS.md#high-confidence)), the MCP transport and the first MCP server ([M4](ASSUMPTIONS.md#composition)), and where the secrets store's key and MS2's credential come from ([M12](ASSUMPTIONS.md#identity-and-policy)).
 
