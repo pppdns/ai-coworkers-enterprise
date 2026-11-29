@@ -47,7 +47,7 @@ const cursorSvg = `<svg class="cursor" viewBox="0 0 26 32"><path d="M2 2 L2 26 L
 for (const it of items) {
   if (it.kind === "open") {
     html.push(`<section id="open" class="clip card-scene" data-start="${it.start}" data-duration="${it.dur}">
-  <div class="line kicker" data-in="0.15">Foo Corp agent platform</div>
+  <div class="line kicker" data-in="0.15">${wordy("Foo Corp agent platform")}</div>
   <div class="line display big" data-in="0.45">${wordy("Coworkers that live")}</div>
   <div class="line display big2" data-in="0.9">${wordy("in")} <span class="w accent" style="display:inline-block">Mattermost.</span></div>
   <div class="line chips" data-in="2.0">

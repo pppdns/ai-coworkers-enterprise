@@ -20,8 +20,8 @@ const PROJECT = join(DEMO, ".build", "score");
 const MEDIA = join(DEMO, "film", "media");
 
 // Levels: the bed sits low; the UI sounds sit clearly over it.
-const MUSIC_LUFS = -24;
-const SFX_GAIN_DB = 4; // on top of synth.mjs's own balance (about 5 dB over the bed)
+const MUSIC_LUFS = -28;
+const SFX_GAIN_DB = 8; // keeps the UI sounds where they were when the bed sat at -24 // on top of synth.mjs's own balance (about 5 dB over the bed)
 
 const { total, items } = JSON.parse(readFileSync(join(MEDIA, "timeline.json"), "utf8"));
 const scenes = JSON.parse(readFileSync(join(MEDIA, "scenes.json"), "utf8"));

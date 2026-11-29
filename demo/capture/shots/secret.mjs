@@ -97,6 +97,7 @@ export default async function secret({ dir }) {
     if (!res.ok() || !JSON.parse(body).data?.length) throw new Error(`couldn't read the trace's spans: HTTP ${res.status()}`);
     return body.includes(key);
   })();
+  if (take.leakedInTrace) throw new Error(`the raw key reached Phoenix in trace ${run.trace}: the redaction failed`);
   writeFileSync(join(dir, "take.json"), JSON.stringify(take, null, 2) + "\n");
   return take;
 }

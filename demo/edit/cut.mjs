@@ -8,7 +8,7 @@
 // events.json, plus an offset), so a re-take keeps the same edit. A segment with "speed"
 // plays faster (the waits while the model works). For each scene this writes
 // film/media/<scene>.mp4 and adds its events, remapped to scene time, and its sped-up
-// ranges to film/media/scenes.js, which the film reads.
+// ranges to film/media/scenes.json, which film/build.mjs reads.
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";

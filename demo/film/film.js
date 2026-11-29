@@ -184,7 +184,7 @@
   function railMoves(tl, rail) {
     const t0 = Number(rail.dataset.start), t1 = t0 + Number(rail.dataset.duration);
     words(tl, rail.querySelector(".eyebrow"), t0 + 0.1, { stagger: 0.06 });
-    words(tl, rail.querySelector(".sub"), t0 + 0.3, { stagger: 0.05 });
+    if (rail.querySelector(".sub .w")) words(tl, rail.querySelector(".sub"), t0 + 0.3, { stagger: 0.05 });
     words(tl, rail.querySelector(".title"), t0 + 0.35, { stagger: 0.09, dur: 0.6 });
     tl.fromTo(rail.querySelector(".bar"), { scaleX: 0, transformOrigin: "0 50%" }, { scaleX: 1, duration: 0.6, ease: "expo.out" }, t0 + 0.5);
     out(tl, rail.querySelector(".head"), t1 - 0.4, 0.35);

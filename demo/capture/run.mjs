@@ -14,7 +14,7 @@ import { execFileSync } from "node:child_process";
 import { BUILD } from "./lib/paths.mjs";
 import { close } from "./lib/browser.mjs";
 import { ledger } from "./lib/ledger.mjs";
-import { redmine } from "./lib/redmine.mjs";
+import { redmine, issuesSince } from "./lib/redmine.mjs";
 import { api, login, getPreferences, setPreferences, calmPreferences, deletePost } from "./lib/mattermost.mjs";
 import { URLS, ADMIN_PASSWORD, USER_PASSWORD } from "./lib/config.mjs";
 
@@ -138,7 +138,17 @@ async function shot(name) {
   console.log(`load: ${execFileSync("uptime").toString().trim()}`);
   const started = Date.now();
   const { default: run } = await import(`./shots/${name}.mjs`);
-  const result = await run({ dir, take: n });
+  let result;
+  try {
+    result = await run({ dir, take: n });
+  } finally {
+    // Whatever the agents filed from this take's threads, even a ticket no reply linked,
+    // goes in the ledger so cleanup removes it.
+    const posts = ledger.read().posts;
+    for (const who of Object.keys(CAST)) {
+      for (const id of await issuesSince(who, started, posts)) ledger.add("issues", id);
+    }
+  }
   console.log(`${name} take ${n} done in ${Math.round((Date.now() - started) / 1000)} s: ${dir}`);
   console.log(JSON.stringify(result, null, 2));
 }
@@ -149,7 +159,7 @@ try {
   else if (cmd === "cleanup") await cleanup();
   else if (SHOTS.includes(cmd)) await shot(cmd);
   else {
-    console.error(`usage: run.mjs prep | cleanup [--restore-users] | ${SHOTS.join(" | ")} [--take N]`);
+    console.error(`usage: run.mjs prep | cleanup [--restore-users] | ${SHOTS.join(" | ")} [--take N] [--hero-take N (phoenix, terminal)] [--eval (terminal)]`);
     process.exitCode = 2;
   }
 } finally {
