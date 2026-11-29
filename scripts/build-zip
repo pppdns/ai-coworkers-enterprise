@@ -28,6 +28,7 @@ a failure. Needs git, zip and unzip.
 # ruff: noqa: T201, S603, S607
 
 import argparse
+import re
 import shutil
 import subprocess
 import sys
@@ -38,6 +39,14 @@ ROOT = Path(__file__).resolve().parent.parent
 FOLDER = "foo-platform"
 BIG = 1024 * 1024  # blobs at least this large, and not in the packaged commit, are stripped
 LOCAL_FILES = (".env", ".agents/mcp/.env", ".claude/settings.local.json")
+# A Markdown link's or image's local target: no scheme, no anchor-only link.
+LINK = re.compile(r"\]\((?![a-z][a-z0-9+.-]*:|#)([^)\s#]+)")
+
+
+def readme_targets(repo: Path) -> list[str]:
+    """README's local links (the demo video, the docs) that aren't in the copy."""
+    text = (repo / "README.md").read_text()
+    return [t for t in dict.fromkeys(LINK.findall(text)) if not (repo / t).exists()]
 
 
 def run_git(*args: str, cwd: Path = ROOT) -> subprocess.CompletedProcess[str]:
@@ -86,6 +95,7 @@ def check(repo: Path, tree: str, commits: str) -> bool:
             (repo / f).exists() for f in LOCAL_FILES
         ),
         "working tree clean": git("status", "--porcelain", cwd=repo) == "",
+        "README's local links (the demo video too) are in the zip": not readme_targets(repo),
     }
     for name, ok in results.items():
         print(f"{'ok  ' if ok else 'FAIL'} {name}")
