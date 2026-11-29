@@ -36,7 +36,6 @@ flowchart LR
 flowchart TB
     subgraph APP["Platform app"]
         CH["Chat adapter (Mattermost)"]
-        TR["Trigger adapter: scheduler"]
         EV["Events and jobs"]
         EX["Execution: workers, agent loop"]
         MGMT["Management: specs, policies, skills"]
@@ -46,7 +45,6 @@ flowchart TB
         OT["Telemetry with redaction"]
     end
     CH --> EV
-    TR --> EV
     EV --> EX
     MGMT --> EX
     MGMT --> PO
@@ -64,7 +62,7 @@ flowchart TB
 | Component | Does | Status | Refs |
 |---|---|---|---|
 | Chat adapter | Mattermost intake, reactions, progress, approval cards, replies, the restricted-source note; built in MS3 | Outline | [H1](ASSUMPTIONS.md#high-confidence), [M23](ASSUMPTIONS.md#guardrails), [M35](ASSUMPTIONS.md#triggers), [S22](ASSUMPTIONS.md#simplifications) |
-| Trigger adapter | Schedules, including scheduled scans | Outline | [M19](ASSUMPTIONS.md#triggers) |
+| Trigger adapter | Schedules, including scheduled scans. Cut: [F41](FUTURE_WORK.md#f41-scheduled-work) | Not built | [M19](ASSUMPTIONS.md#triggers) |
 | Events and jobs | One event format, duplicate check, one queue | Outline | [S2](ASSUMPTIONS.md#simplifications), [M18](ASSUMPTIONS.md#execution) |
 | Execution | Pydantic AI's agent loop, runs that resume, waits, budgets | Outline | [M14](ASSUMPTIONS.md#execution), [M17](ASSUMPTIONS.md#execution), [M32](ASSUMPTIONS.md#delivery) |
 | Management | Loads versioned specs, policies and skills from the config repo | Outline | [M2](ASSUMPTIONS.md#composition), [S7](ASSUMPTIONS.md#simplifications) |
@@ -141,7 +139,7 @@ stateDiagram-v2
 ## Identity, permissions and policy
 
 **Outline.** [D4](ASSUMPTIONS.md#decided), [M8](ASSUMPTIONS.md#identity-and-policy)–[M13](ASSUMPTIONS.md#identity-and-policy), [S4](ASSUMPTIONS.md#simplifications).
-- Every run carries a principal: requester, agent and team. The team is the agent's owning team. A scheduled run has no requester, so that team stands in for the person.
+- Every run carries a principal: requester, agent and team. The team is the agent's owning team. A scheduled run ([F41](FUTURE_WORK.md#f41-scheduled-work)) would have no requester, so that team would stand in for the person.
 - Effective permissions are the overlap of agent grants, the requester's access and team policy.
 - **Decided:** a person's team comes from a frozen team file in the config repo, generated once from the seed ([H4](ASSUMPTIONS.md#high-confidence)). A run's team is the agent's owning team; the requester's team only decides whether rules treat them as a member.
 - **Decided:** the rule format ([M9](ASSUMPTIONS.md#identity-and-policy)). Inside a layer the first matching rule decides, and no match means deny. Across the company, team and agent layers the strictest answer wins. The agent's layer is the `tools` list of its spec.
@@ -176,8 +174,8 @@ rules:
 |---|---|
 | `version` | `1`. It changes only when a field changes meaning; a new `kind` doesn't change it |
 | `id` | Given at intake |
-| `source` | `mattermost` or `schedule` |
-| `kind` | `message` starts a run. `approval` continues a waiting one. MS6 adds `schedule` |
+| `source` | `mattermost`; `schedule` with schedules ([F41](FUTURE_WORK.md#f41-scheduled-work)) |
+| `kind` | `message` starts a run. `approval` continues a waiting one. Schedules would add `schedule` ([F41](FUTURE_WORK.md#f41-scheduled-work)) |
 | `dedup_key` | Unique per source event: `mattermost:post:<post id>:<team>/<agent>` for a message, so a post that mentions two agents starts a run for each; `approval:<run>:<tool call>:<login>` for an answer, so someone else's refused click doesn't use up the requester's (both changed in MS3). A second event with the same key is dropped |
 | `occurred_at` | When it happened at the source |
 | `agent`, `team` | The agent addressed (its spec's file name) and its owning team |
@@ -297,7 +295,6 @@ packages/platform/
     cli/            entry point: api, worker and bootstrap roles; run inspection (runs show, M39)
     api/            HTTP: health; Mattermost callbacks (MS3); config-repo merge webhook (MS5)
     bootstrap/      one-shot first-start setup, a part per milestone (M41)
-    triggers/       schedules (MS6)
     runs/           workers: saved state, resume, waits (M14)
     agents/         compiles a spec into a Pydantic AI agent with the platform checks (M32)
     tool_gateway/   MCP client, credentials, acting as the requester, repeat check (M4, S4, M15)

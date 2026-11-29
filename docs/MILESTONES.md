@@ -30,16 +30,10 @@ Adding these later would mean rewriting earlier work, so they're part of `MS0` a
 ```mermaid
 flowchart LR
     MS0["MS0 Skeleton"] --> MS1["MS1 Execution core"] --> MS2["MS2 Policy and tool gateway"] --> MS3["MS3 Mattermost"] --> MS4["MS4 Knowledge and use cases"]
-    MS4 --> MS5["MS5 Config as code"]
-    MS4 --> MS6["MS6 Scheduled work"]
-    MS5 --> MS9["MS9 Setup form and gates"]
-    MS6 --> MS9
-    MS9 --> MS10["MS10 Submission"]
-    MS4 --> MS11["MS11 Model benchmarks"]
-    MS11 --> MS10
+    MS4 --> MS5["MS5 Config as code"] --> MS12["MS12 Summaries and a support agent"] --> MS11["MS11 Benchmarks and tuning"] --> MS10["MS10 Submission"]
 ```
 
-`MS5` and `MS6` depend only on `MS4`, so their order can change. `MS11` also depends only on `MS4`. Our pick is to run it last before `MS10`, because it's tuning and it needs real models, not fakes.
+Re-planned with the user on 2026-11-29: the build is close to the task, and reviewers spend minutes on it, so what's left makes the existing platform usable and polished instead of adding new kinds of features. Scheduled work (MS6) and the setup form (MS9) were cut. `MS5` shows how a team sets up an agent; `MS12` adds the use cases a reviewer expects to try first; `MS11` tunes models, prompts and tool descriptions over every suite, so it runs after the new agents exist.
 
 | ID | Milestone | Status |
 |---|---|---|
@@ -49,11 +43,12 @@ flowchart LR
 | MS3 | Mattermost and the first real conversation | Done |
 | MS4 | Knowledge and the seed-data use cases | Done |
 | MS5 | Configuration as code | Not started |
-| MS6 | Scheduled work | Not started |
+| MS6 | Scheduled work | Cut: [F41](FUTURE_WORK.md#f41-scheduled-work) |
 | MS7 | Agents working together | Cut: [F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot) |
 | MS8 | Coding-agent handoff | Cut: [F21](FUTURE_WORK.md#f21-coding-agent-backends) |
-| MS9 | Setup form and full gates | Not started |
-| MS11 | Model benchmarks and a second provider | Not started |
+| MS9 | Setup form and full gates | Cut: [F42](FUTURE_WORK.md#f42-setup-form); the gates are built ([M39](ASSUMPTIONS.md#verification)) |
+| MS12 | Thread summaries and a support agent | Not started |
+| MS11 | Model benchmarks and a second provider, with tuning | Not started |
 | MS10 | Submission | Not started |
 
 ## MS0. Project skeleton and fast checks
@@ -76,7 +71,7 @@ flowchart LR
 
 - **Status:** done on 2026-11-29. What exists and how to check it: [packages/platform/AGENTS.md](../packages/platform/AGENTS.md) and [packages/mcp-redmine/AGENTS.md](../packages/mcp-redmine/AGENTS.md).
   - **Settled with the user:** platform admins as a settings list ([M13](ASSUMPTIONS.md#identity-and-policy)), and a private `platform-tests` project in the seeded Redmine for the contract tests.
-  - **Settled while building:** `foo-agents` is a Redmine admin, and the server refuses calls without a requester until MS6 ([S12](ASSUMPTIONS.md#simplifications)).
+  - **Settled while building:** `foo-agents` is a Redmine admin, and the server refuses calls without a requester ([S12](ASSUMPTIONS.md#simplifications); scheduled runs would change that, [F41](FUTURE_WORK.md#f41-scheduled-work)).
   - **Also built:** `foo-platform runs show` ([M39](ASSUMPTIONS.md#verification)).
   - **Also built:** the coding agents' `redmine` MCP server is now ours, read-only ([.agents/AGENTS.md](../.agents/AGENTS.md#installed)).
 - **Goal:** every tool call is checked, runs as the requester, and can't be duplicated.
@@ -117,14 +112,21 @@ flowchart LR
 
 ## MS5. Configuration as code
 
-- **Goal:** teams change their agents through reviewed PRs, without a restart.
-- **Scope:** the bootstrap pushes `config-repo/` to Gitea, which replaces the local directory as the source ([S7](ASSUMPTIONS.md#simplifications), [M41](ASSUMPTIONS.md#delivery)); reload on merge; code owners for policies and grants ([M7](ASSUMPTIONS.md#composition)); skills ([M5](ASSUMPTIONS.md#composition)); spec versions recorded per run; `/agent help` and `/agent runs` ([H1](ASSUMPTIONS.md#high-confidence)).
-- **Decide first:** the rest of [AQ12](ARCHITECTURE.md#open-design-questions), the config repo layout. *Already answered:* eval suites stay in the config repo, and the Gitea MCP server refuses reads of that repo ([M27](ASSUMPTIONS.md#observability-and-quality)); MS5 builds the refusal and its contract test.
+- **Goal:** a team sets up or changes its agent through a reviewed PR in Gitea, and the bot picks it up without a restart.
+- **Scope** (slimmed with the user on 2026-11-29):
+  - the bootstrap creates the config repo in Gitea and pushes `config-repo/` once, which replaces the image's copy as the source ([S7](ASSUMPTIONS.md#simplifications), [M41](ASSUMPTIONS.md#delivery));
+  - a `CODEOWNERS` file there: each team's folder reviewed by that team, company files by platform admins ([M7](ASSUMPTIONS.md#composition));
+  - the worker and api reload after a merge; a commit that doesn't load is refused whole and the last good config stays;
+  - a new agent's bot is made on reload, so a merged spec can be asked at once ([H3](ASSUMPTIONS.md#high-confidence));
+  - the config commit recorded per run ([M2](ASSUMPTIONS.md#composition));
+  - the Gitea MCP server refuses reads of the config repo, with its contract test ([M27](ASSUMPTIONS.md#observability-and-quality));
+  - `/agent help`: the agents in this channel and what each does ([H1](ASSUMPTIONS.md#high-confidence)).
+- **Not built here:** skills ([M5](ASSUMPTIONS.md#composition)), `/agent runs`, and the setup form ([F42](FUTURE_WORK.md#f42-setup-form)).
+- **Decide first:** the rest of [AQ12](ARCHITECTURE.md#open-design-questions), the config repo layout (our proposal: today's `config-repo/` layout, unchanged), and how a merge is noticed (our proposal: polling the default branch, simpler than S7's webhook). *Already answered:* eval suites stay in the config repo, and the Gitea MCP server refuses reads of that repo ([M27](ASSUMPTIONS.md#observability-and-quality)).
 
 ## MS6. Scheduled work
 
-- **Goal:** agents also start on a schedule, not only from chat.
-- **Scope:** schedules and scheduled scans of Gitea and Redmine, such as stale PRs and stuck requests ([M19](ASSUMPTIONS.md#triggers)); the shared agent account that scheduled runs write through ([S12](ASSUMPTIONS.md#simplifications)). Starting agents from Gitea and Redmine is cut ([S18](ASSUMPTIONS.md#simplifications)).
+**Cut** with the user on 2026-11-29: stale PRs and stuck requests only show over days and weeks, and the build is reviewed in minutes. Schedules, scans and digests moved to [F41](FUTURE_WORK.md#f41-scheduled-work); the same use cases work on request ([UC4](USE_CASES.md#uc4-chase-a-stale-pr-review), [UC5](USE_CASES.md#uc5-check-on-and-unstick-a-request)).
 
 ## MS7. Agents working together
 
@@ -136,17 +138,29 @@ flowchart LR
 
 ## MS9. Setup form and full gates
 
-- **Goal:** people who don't write YAML can set up agents, and one command runs every gate.
-- **Scope:** the setup form ([M2](ASSUMPTIONS.md#composition)); every remaining gate in `scripts/verify`, the one command for all gates that MS3 started ([M39](ASSUMPTIONS.md#verification)). Cost reports and `/agent usage` are cut ([F33](FUTURE_WORK.md#f33-usage-reports)).
+**Cut** with the user on 2026-11-29. The setup form moved to [F42](FUTURE_WORK.md#f42-setup-form): teams set up agents through PRs ([MS5](#ms5-configuration-as-code)). The one command for every gate, `scripts/verify`, was built in MS3 and grows with each layer ([M39](ASSUMPTIONS.md#verification)). Cost reports and `/agent usage` are [F33](FUTURE_WORK.md#f33-usage-reports).
+
+## MS12. Thread summaries and a support agent
+
+- **Goal:** the first things a reviewer tries work, and a second team shows how teams set up agents of their own.
+- **Scope** (chosen with the user on 2026-11-29):
+  - [UC16](USE_CASES.md#uc16-summarize-a-thread), "summarize this thread", in `helpdesk`, with eval cases and a permission canary;
+  - a `support-desk` agent for the Support team: customer-reply drafts from the approved macros ([UC10](USE_CASES.md#uc10-draft-a-customer-reply)), and a new escalation linked to the known ticket and incident ([UC9](USE_CASES.md#uc9-is-this-already-known)); its spec, grants, bot, scenario seed and eval suite.
+- **Not built here:** an on-call agent for incidents and first-pass PR reviews ([UC9](USE_CASES.md#uc9-is-this-already-known), [UC12](USE_CASES.md#uc12-first-pass-pr-review-and-coding-handoff)).
+- **Done when:** both suites pass their bar, canaries included, on the cheapest entry that meets it ([M28](ASSUMPTIONS.md#observability-and-quality)); both are asked live in seeded threads through the app image.
 
 ## MS11. Model benchmarks and a second provider
 
-Runs after `MS9` and before `MS10` (our pick; see the overview).
+Runs after `MS12`, so it covers every suite, and before `MS10`.
 
-- **Goal:** the models platform agents use are chosen from measurements, across Anthropic and OpenAI models.
-- **Scope:** OpenAI models as entries in the model list, by default through the same Vercel gateway ([M28](ASSUMPTIONS.md#observability-and-quality), [AQ17](ARCHITECTURE.md#open-design-questions)), so a Vercel key is needed to run them; a benchmark command that runs the eval suites ([M27](ASSUMPTIONS.md#observability-and-quality)) once per model and writes one table of quality, cost and latency per model, with cost and latency read from the audit log ([S3](ASSUMPTIONS.md#simplifications)); the platform's owner confirms or changes the defaults in the model list from that table. Routing between models during a run stays deferred ([F30](FUTURE_WORK.md#f30-model-routing-fallback-and-circuit-breakers)).
-- **Done when** (our proposal): the table covers the three Anthropic entries and at least one OpenAI model on the Core use cases; the Core evals run end to end on an OpenAI model, through the same policy checks, approvals and audit entries; [M28](ASSUMPTIONS.md#observability-and-quality) records the chosen defaults and the table behind them.
-- **Decide first:** [AQ17](ARCHITECTURE.md#open-design-questions) which OpenAI models, how they're reached and how many runs per case. Benchmark runs call real models and cost money, so the budget is agreed before a run.
+- **Goal:** the models, prompts and tool descriptions platform agents use are chosen from measurements, across Anthropic and OpenAI models.
+- **Scope:**
+  - OpenAI models as entries in the model list, by default through the same Vercel gateway ([M28](ASSUMPTIONS.md#observability-and-quality), [AQ17](ARCHITECTURE.md#open-design-questions)), so a Vercel key is needed to run them;
+  - a benchmark command that runs the eval suites ([M27](ASSUMPTIONS.md#observability-and-quality)) several times per model and writes one table of quality, cost and latency per model, with cost and latency read from the audit log ([S3](ASSUMPTIONS.md#simplifications));
+  - tuning between a baseline and the final run: what each agent's model receives (instructions, first prompt, tool schemas) is checked against its traces, and the MCP tools' descriptions get the facts a model needs to pick and call them; each change answers a failure or waste seen in traces, and stays only if the results hold or improve, so prompts don't grow for nothing;
+  - the platform's owner confirms or changes the defaults in the model list from that table. Routing between models during a run stays deferred ([F30](FUTURE_WORK.md#f30-model-routing-fallback-and-circuit-breakers)).
+- **Done when** (our proposal): the table covers the three Anthropic entries and at least one OpenAI model on every suite; the evals run end to end on an OpenAI model, through the same policy checks, approvals and audit entries; [M28](ASSUMPTIONS.md#observability-and-quality) records the chosen defaults, the table behind them and what tuning changed.
+- **Decide first:** [AQ17](ARCHITECTURE.md#open-design-questions). *Answered with the user on 2026-11-29:* 5 runs per case and $60 for all of MS11, asked again before going over. *Still open:* which OpenAI models, picked from the gateway's live list when MS11 starts.
 
 ## MS10. Submission
 

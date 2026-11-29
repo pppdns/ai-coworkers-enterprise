@@ -60,7 +60,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **D7. Resilience:** retries, runs that survive crashes by resuming from their last saved step, finished writes that aren't repeated, and explicit error handling ([M14](#execution), [M15](#execution)).
 - **D8. Policy-as-code permissions based on teams,** extensible and flexible.
 - **D9. Progress is visible to the user** while a run is in progress.
-- **D10. Agents can be started by events and by people.** In this build the events are schedules ([S18](#simplifications)).
+- **D10. Agents can be started by events and by people.** **Deferred:** this build starts them only from people in Mattermost ([S18](#simplifications)). Schedules, the first kind of event, were cut with the user on 2026-11-29 ([F41](FUTURE_WORK.md#f41-scheduled-work)).
 - **D11. Risky tools run in isolation.** This build runs no code ([D14](#decided)), so no sandbox is built yet.
 - **D12. API keys and credentials are kept separate** per team and per agent. **Deferred:** this build has one LLM key for the platform ([S20](#simplifications)), and all agents share the Gitea and Redmine credentials ([S12](#simplifications)), held in the secrets store ([M12](#identity-and-policy)). Each agent still has its own Mattermost bot ([H3](#high-confidence)). [F34](FUTURE_WORK.md#f34-per-team-keys) adds keys per team and per agent.
 - **D13. Highly sensitive values are masked in traces, logs and the audit log.**
@@ -160,7 +160,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - interactive buttons for approvals
 
   *Basis:* "Company foo is running its business on Mattermost."
-- **H2. In this build, people start agents only in Mattermost.** Scheduled scans watch Gitea and Redmine ([M19](#triggers)). Assigning a ticket or a PR review to an agent from Gitea or Redmine is deferred ([S18](#simplifications), [F28](FUTURE_WORK.md#f28-more-entry-points)). *Basis:* the Mattermost flow is what the task is about.
+- **H2. In this build, people start agents only in Mattermost.** Scheduled scans of Gitea and Redmine are deferred ([F41](FUTURE_WORK.md#f41-scheduled-work)). Assigning a ticket or a PR review to an agent from Gitea or Redmine is deferred ([S18](#simplifications), [F28](FUTURE_WORK.md#f28-more-entry-points)). *Basis:* the Mattermost flow is what the task is about.
 - **H3. Each agent has its own identity in Mattermost,** as a separate bot account. In Gitea and Redmine, agents share one account ([S12](#simplifications)). An agent only listens in channels it has been added to. Adding it is how a team opts in, and removing it revokes access.
   - **The bots** (decided 2026-11-29 with the user; answers [AQ10](ARCHITECTURE.md#open-design-questions)): the bootstrap makes one per agent spec, named by the spec's `bot` field ([M2](#composition)), with its access token in the secrets store ([M12](#identity-and-policy)). A new bot joins team `foo` and its owning team's `team-<team>` channel; an existing one is never added back, so a team's removal sticks. *Alternatives:* the file name as the username, which Mattermost's 22-character limit and uniqueness make awkward; one shared bot, which loses H3.
 - **H4. "Team" means a unit of the organisation, not a Mattermost team.** One lookup, with one entry point, works out a person's team from one source: a team file in the config repo, `company/teams.yaml`, generated once from the seed and then frozen (decided 2026-11-28; answers [AQ7](ARCHITECTURE.md#open-design-questions); [S19](#simplifications)).
@@ -194,13 +194,13 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Schema v1 is minimal** (decided 2026-11-28; answers [AQ5](ARCHITECTURE.md#open-design-questions); [example](ARCHITECTURE.md#platform-agent-configuration)): `version`, `description`, `model`, `instructions`, `tools` and optional `limits`; MS3 added an optional `bot`, the username of the agent's Mattermost bot ([H3](#high-confidence)), which defaults to the file name and must be unique. The file name is the agent's name and the folder is its team, so neither is repeated inside. Unknown fields are rejected, so a typo fails loudly. Triggers, skills and an agent's own policy rules join the schema in the milestone that needs them.
   - **`model` names an entry in the platform's model list,** not a provider, so the provider can change without touching specs ([M28](#observability-and-quality)). The list is part of the app's settings and always has a `default` entry. **`limits` can only lower the platform's defaults** ([M17](#execution)).
   - Specs live in a config repo in Gitea ([S7](#simplifications)).
-  - Non-technical staff create specs from templates with a Mattermost slash command. It opens a form (an interactive dialog) and turns the answers into a PR, so they never edit YAML.
+  - Non-technical staff would create specs from templates with a Mattermost slash command that opens a form (an interactive dialog) and turns the answers into a PR, so they never edit YAML. **Deferred** with the user on 2026-11-29 ([F42](FUTURE_WORK.md#f42-setup-form)): teams edit specs through PRs.
 - **M3. A capability gets an interface only when a second implementation exists now:** a fake for tests, a stub, or a real alternative.
   - **Interfaces now:**
     - the model provider: real providers and a scripted fake ([M37](#verification))
     - tools: MCP servers ([M4](#composition))
     - the chat interface: Mattermost and a fake for tests ([M37](#verification))
-    - trigger sources: Mattermost and schedules ([M19](#triggers))
+    - trigger sources: Mattermost, and schedules later ([M19](#triggers), [F41](FUTURE_WORK.md#f41-scheduled-work))
   - **Plain modules until a second implementation is needed:** memory, retrieval and the policy engine. Each still has one clear entry point, so it can become an interface later without changing its callers. The sandbox isn't built ([D14](#decided)).
   - **Adding a provider or backend** means writing an adapter and configuring it, not changing the core.
 - **M4. MCP is the only tool protocol.** The Gitea, Redmine, BookStack and Mattermost integrations are built as MCP servers, and every tool call goes through one tool gateway. Engineers extend the platform by writing MCP servers, not agent code ([S6](#simplifications)). The servers use the standard protocol, so other MCP clients could use them later ([F20](FUTURE_WORK.md#f20-mattermost-agents-as-a-chat-front-end)).
@@ -208,7 +208,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **The requester's identity travels in each call's MCP metadata (`_meta`),** set by the tool gateway. The model controls only a tool's arguments, so it can't act as someone else. The gateway gives a server its credential when it builds it ([M12](#identity-and-policy)), so no credential travels in a call.
   - **Each tool declares its risk class in its MCP metadata** ([M10](#identity-and-policy)). A tool that declares none is denied.
   - **Tested** ([spike 6](research/pydantic-ai-loop/README.md)): an in-process server received the requester and the run ID on every call.
-  - **A server's error reaches the model as a failed call** (built in MS2), not a retry, so a refusal from the system ends that call and the model adapts. A server never acts as its own account for a run: a call that names no requester is refused, until scheduled runs come with MS6 ([S12](#simplifications)).
+  - **A server's error reaches the model as a failed call** (built in MS2), not a retry, so a refusal from the system ends that call and the model adapts. A server never acts as its own account for a run: a call that names no requester is refused ([S12](#simplifications)). Scheduled runs would change that ([F41](FUTURE_WORK.md#f41-scheduled-work)).
   - **The first MCP server is Redmine's** (built in MS2, [packages/mcp-redmine](../packages/mcp-redmine/AGENTS.md)), with `search_issues`, `get_issue`, `create_issue`, `add_comment` and `close_issue`. *Why:* filing tickets is the most common Core use case ([UC6](USE_CASES.md#uc6-file-a-ticket-from-a-thread)), these five cover a read, an easy-to-undo write and a hard-to-undo write, Redmine can act as the requester ([S4](#simplifications)), and its private projects test permissions.
   - *Alternatives:* HTTP, each server as its own service with identity in per-run headers (tested in spike 1). It's the closest to production, but adds a service and a port per server, and authentication between the gateway and each server. Or a subprocess over stdio, which needs the same call metadata plus a process to supervise.
 - **M5. Skills are versioned `SKILL.md` packages in the config repo** ([S7](#simplifications)): instructions, optional tool bindings and supporting files. They load only when needed.
@@ -223,7 +223,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Policy:** the layers are company, the owner team's `policy.yaml`, then the agent's `tools`. `requester: member` means a member of the owner team, so the owner grants its tools to `anyone` to serve everyone. Every call still runs as the requester ([D4](#decided)).
   - **Each run records two teams:** its `team` is the owner team, as for any agent ([H4](#high-confidence)), and `requester_team` is the requester's own. Who sees the content stays as in [M13](#identity-and-policy); a metadata view for the owner team comes with `/agent runs` ([MS5](MILESTONES.md#ms5-configuration-as-code)).
   - **Its bot joins team `foo` and no channel:** people DM it or add it to a channel ([H3](#high-confidence)).
-  - **Not built:** cost charged back to the requester's team ([F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets), [F33](FUTURE_WORK.md#f33-usage-reports)), and scheduled runs for company-wide agents, which need an actor narrower than the owner team ([MS6](MILESTONES.md#ms6-scheduled-work)).
+  - **Not built:** cost charged back to the requester's team ([F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets), [F33](FUTURE_WORK.md#f33-usage-reports)), and scheduled runs for company-wide agents, which need an actor narrower than the owner team ([F41](FUTURE_WORK.md#f41-scheduled-work)).
 
 ### Identity and policy
 
@@ -232,7 +232,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - what the person who started the run can do
   - what the policy of the agent's owning team allows
 
-  A run's team is always the agent's owning team ([H4](#high-confidence)). For scheduled runs, that team also stands in for the person.
+  A run's team is always the agent's owning team ([H4](#high-confidence)). For scheduled runs ([F41](FUTURE_WORK.md#f41-scheduled-work)), that team would also stand in for the person.
 - **M9. Policy is stored as code,** as YAML rules checked by a small engine module with one entry point ([S9](#simplifications), [M3](#composition)).
   - Nothing is allowed unless a policy allows it.
   - Policies stack in layers: company, then team, then agent.
@@ -265,7 +265,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Built in MS2:** a `secrets` table with one row per credential, encrypted with AES-256-GCM. The key is `secrets_key` in the `platform-secrets` volume, written by `platform-init`. The secret's name is bound into the encryption, so a row copied under another name doesn't decrypt. Every value read is registered with the redactor ([D13](#decided)).
 - **M13. Run data is read through one module that filters by the reader.** It builds on the audit log's single query module ([S3](#simplifications)).
   - **Every row of run data records its team and its requester, if there is one:** events, jobs, run state and the audit log.
-  - **A run's content is visible to its requester and to platform admins.** Others see only what the run posted to them ([M23](#guardrails)). Runs with no requester, such as scheduled scans, are visible to platform admins only. Admin views are audit-logged.
+  - **A run's content is visible to its requester and to platform admins.** Others see only what the run posted to them ([M23](#guardrails)). Runs with no requester, such as scheduled scans ([F41](FUTURE_WORK.md#f41-scheduled-work)), are visible to platform admins only. Admin views are audit-logged.
   - **Platform admins are a list of logins in the app's settings,** `FOO_PLATFORM_ADMINS`, comma-separated (decided 2026-11-29; Compose sets `admin`). MS3 reuses it for Mattermost. *Alternative:* Mattermost's system-admin role, which would make chat admins platform admins too.
   - **Built in MS2:** `rundata.audit_view`, and `foo-platform runs show <run> --as <login>` on top of it ([M39](#verification)). An unknown run gets the same answer as someone else's.
   - **The boundary is the person, not the team** ([D4](#decided)). A run can read a private source its requester can reach, so a teammate or channel member mustn't see its tool results. A filter by team wouldn't stop that.
@@ -305,11 +305,11 @@ These are facts from the seed data. The assumptions below rely on them.
 
 - **M19. Every trigger produces the same event format.** Agent specs declare their triggers and filters. The supported triggers ([S8](#simplifications)) are:
   - mentions, DMs and slash commands
-  - schedules, including scheduled scans of Gitea and Redmine
+  - schedules, including scheduled scans of Gitea and Redmine: **deferred** ([F41](FUTURE_WORK.md#f41-scheduled-work); cut with the user on 2026-11-29)
 
-  **Event format v1** (decided 2026-11-28; answers [AQ4](ARCHITECTURE.md#open-design-questions); [fields](ARCHITECTURE.md#events)): one envelope with `version`, `id`, `source`, `kind`, `dedup_key`, `occurred_at`, `agent`, `team`, `requester`, `reply_to` and `payload`. `kind` is `message`, which starts a run, or `approval`, which continues a waiting one; MS6 adds `schedule`. A unique index on `dedup_key` drops duplicates ([M15](#execution)).
+  **Event format v1** (decided 2026-11-28; answers [AQ4](ARCHITECTURE.md#open-design-questions); [fields](ARCHITECTURE.md#events)): one envelope with `version`, `id`, `source`, `kind`, `dedup_key`, `occurred_at`, `agent`, `team`, `requester`, `reply_to` and `payload`. `kind` is `message`, which starts a run, or `approval`, which continues a waiting one; schedules would add `schedule` ([F41](FUTURE_WORK.md#f41-scheduled-work)). A unique index on `dedup_key` drops duplicates ([M15](#execution)).
 
-  Proactive behaviour comes from scheduled scans. Message actions, Gitea and Redmine triggers ([S18](#simplifications), [F28](FUTURE_WORK.md#f28-more-entry-points)) and passive channel listening ([F12](FUTURE_WORK.md#f12-passive-channel-listening)) are deferred.
+  Agents act when asked; proactive behaviour would come from scheduled scans ([F41](FUTURE_WORK.md#f41-scheduled-work)). Message actions, Gitea and Redmine triggers ([S18](#simplifications), [F28](FUTURE_WORK.md#f28-more-entry-points)) and passive channel listening ([F12](FUTURE_WORK.md#f12-passive-channel-listening)) are deferred.
 - **M34. A front-door bot that routes requests is deferred** ([F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot)). `/agent help` answers "which agents can help here?" ([H1](#high-confidence)).
 - **M35. Reactions show the state of a request at a glance,** the way many comment-triggered bots do:
   - `:eyes:` as soon as the agent picks up the request, before any work starts
@@ -448,7 +448,6 @@ These are facts from the seed data. The assumptions below rely on them.
     - retrieval through each system's search API
     - the thread as memory
     - skills in the config repo
-    - scheduled triggers
   - **Not built:** everything in [FUTURE_WORK.md](FUTURE_WORK.md).
   - **Build order:** [MILESTONES.md](MILESTONES.md).
 
@@ -490,7 +489,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **`rundata` is how people read run data** ([M13](#identity-and-policy)): the audit view, run inspection and `/agent runs` all go through it. It builds on `audit`'s query module and reads the other tables with its own queries, so it doesn't depend on the modules that write them. *Trade-off accepted:* it depends on their table schemas, which the import check can't see, so a schema change needs a `rundata` test. Workers read their own run state through `runs`.
   - **Each table has one module that writes it.** Migrations are one sequence in `db`: numbered SQL files, applied in order by a small runner that records each one. Forward only, no ORM (decided 2026-11-28). *Alternative:* Alembic, which brings SQLAlchemy in for a handful of tables.
   - **Tests mirror the modules** (`packages/platform/tests/<module>/`), so a module check runs one folder. Fakes shared by several modules ([M37](#verification)) sit in `tests/fakes/`.
-  - **Modules are created when they're built,** like packages ([M40](#delivery)). MS0: `cli`, `api`, `bootstrap`, `db`, `telemetry`, `settings`. MS1: `runs`, `agents`, `tool_gateway`, `model_gateway`, `audit`, `events`, `jobs`, `management`, `identity` with just the principal, and `chat` with just the interface and its fake. MS2: `policy`, `secrets`, `rundata`, and team lookup in `identity`. MS3: the Mattermost adapter in `chat`. MS6: `triggers`. Work not placed yet, such as the bootstrap's parts and the eval runner, gets its module, under these rules, in the milestone that builds it.
+  - **Modules are created when they're built,** like packages ([M40](#delivery)). MS0: `cli`, `api`, `bootstrap`, `db`, `telemetry`, `settings`. MS1: `runs`, `agents`, `tool_gateway`, `model_gateway`, `audit`, `events`, `jobs`, `management`, `identity` with just the principal, and `chat` with just the interface and its fake. MS2: `policy`, `secrets`, `rundata`, and team lookup in `identity`. MS3: the Mattermost adapter in `chat`. A `triggers` module would come with schedules ([F41](FUTURE_WORK.md#f41-scheduled-work)). Work not placed yet, such as the bootstrap's parts and the eval runner, gets its module, under these rules, in the milestone that builds it.
   - *Alternatives:* folders by technical layer (`models/`, `services/`, `repositories/`), where one feature spreads across many folders and a module check can't target it; grouping components under a few parents (`execution/`, `access/`), which adds a level without adding a boundary; import rules by convention only, which [M40](#delivery) already rejects for package boundaries.
 
 ---
@@ -520,8 +519,8 @@ Each simplification is decided. It lists what changes, the trade-off accepted, a
 - **S7. A Gitea repo stores specs, policies and skills.** One folder per team. A Gitea webhook reloads the platform after each merge. Versioning, diffs, review and rollback come from git. A Mattermost slash command opens PRs for non-technical users, and review by the team lead is the approval step. Changes to tool grants and company policy also need review by the platform team ([M7](#composition)).
   - *Trade-off:* changes take effect only after review and merge.
   - *Later:* editing through the web console ([F13](FUTURE_WORK.md#f13-web-console)), with the repo still the source of truth.
-- **S8. No passive listening to channels.** Scheduled scans provide proactive behaviour.
-  - *Trade-off:* agents won't notice something said in a channel unless someone asks or a scan finds it.
+- **S8. No passive listening to channels.** Agents act when asked; scheduled scans would add proactive behaviour first ([F41](FUTURE_WORK.md#f41-scheduled-work)).
+  - *Trade-off:* agents won't notice something said in a channel unless someone asks.
   - *Later:* [F12](FUTURE_WORK.md#f12-passive-channel-listening).
 - **S9. Simple policy rules instead of OPA or Cedar.** YAML rules (team, agent, tool, risk class → allow, deny or needs approval), read in layers, with deny by default.
   - *Trade-off:* less expressive, and no formal analysis of policies.
@@ -532,9 +531,9 @@ Each simplification is decided. It lists what changes, the trade-off accepted, a
 - **S11. The Mattermost thread is the only memory.** No notes table.
   - *Trade-off:* an agent forgets what it learned once the thread ends, and looks it up again in the source systems.
   - *Later:* [F10](FUTURE_WORK.md#f10-semantic-long-term-memory).
-- **S12. One shared agent account in each system.** Each agent still has its own Mattermost bot. In Gitea, Redmine and BookStack, the acting agent is named in the comment text, revision summary and audit trail. Scheduled runs, which have no requester, write through it ([M8](#identity-and-policy)).
-  - *Trade-off:* scheduled runs show as "Foo Agents" in Gitea and Redmine rather than the specific agent, and permissions there can't differ per agent. Runs with a requester write as that person ([S4](#simplifications)).
-  - **In Redmine the account is `foo-agents`, a Redmine admin** (MS2), because only an admin's key may act as another user. That makes it as valuable as S4's admin token. Until MS6 designs scheduled runs, the Redmine server refuses a call with no requester rather than act as this account ([M4](#composition)).
+- **S12. One shared agent account in each system.** Each agent still has its own Mattermost bot. In Gitea, Redmine and BookStack, the acting agent is named in the comment text, revision summary and audit trail. Scheduled runs, which have no requester, would write through it ([M8](#identity-and-policy), [F41](FUTURE_WORK.md#f41-scheduled-work)).
+  - *Trade-off:* scheduled runs would show as "Foo Agents" in Gitea and Redmine rather than the specific agent, and permissions there can't differ per agent. Runs with a requester write as that person ([S4](#simplifications)).
+  - **In Redmine the account is `foo-agents`, a Redmine admin** (MS2), because only an admin's key may act as another user. That makes it as valuable as S4's admin token. The Redmine server refuses a call with no requester rather than act as this account ([M4](#composition)); scheduled runs would need that designed ([F41](FUTURE_WORK.md#f41-scheduled-work)).
   - **In Gitea, BookStack and Mattermost too** (MS4), each as valuable as the Redmine key: Gitea's `foo-agents` is a site admin, because only an admin's token may use `Sudo`; BookStack's has the Admin role, because BookStack can't act as another user, so the server must see everything to check the requester's own permissions (M11); Mattermost's reader bot `foo-agents` is a system admin, to check channel membership and to make the short-lived access token a search runs with as the requester, revoked after the call. Each token lives only in the secrets store and the worker that builds the servers.
   - *Later:* [F7](FUTURE_WORK.md#f7-per-agent-accounts-in-gitea-and-redmine).
 - **S13. The requester approves.** Whoever started the run approves its actions.
@@ -543,7 +542,7 @@ Each simplification is decided. It lists what changes, the trade-off accepted, a
 - **S14. No sandbox and no code execution** ([D14](#decided)).
   - *Trade-off:* agents can't run tests or builds.
   - *Later:* [F15](FUTURE_WORK.md#f15-code-execution), as an external MCP tool or service, and the coding-agent handoff designed in [D16](#decided) ([F21](FUTURE_WORK.md#f21-coding-agent-backends)).
-- **S15. No catch-up for events missed while the platform is down.** A mention that arrives during an outage is dropped, and the person asks again in a new comment. Many comment-triggered bots elsewhere behave the same way. Runs that were already picked up resume ([M14](#execution)), and scheduled scans run at their next time.
+- **S15. No catch-up for events missed while the platform is down.** A mention that arrives during an outage is dropped, and the person asks again in a new comment. Many comment-triggered bots elsewhere behave the same way. Runs that were already picked up resume ([M14](#execution)).
   - *Trade-off:* a request made during an outage gets no answer. The reactions in [M35](#triggers) make this visible: no reaction means the agent never received the request.
   - *Later:* [F23](FUTURE_WORK.md#f23-catch-up-for-missed-events).
 - **S16. No Postgres row-level security.** Run data is read through one module that filters by the reader ([M13](#identity-and-policy)).
@@ -552,7 +551,7 @@ Each simplification is decided. It lists what changes, the trade-off accepted, a
 - **S17. One queue with no per-team fairness or team budgets** ([M18](#execution)). Each run still has hard limits ([M17](#execution)).
   - *Trade-off:* a busy team can delay others, and a team's total spend has no cap.
   - *Later:* [F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets).
-- **S18. Agents start only from Mattermost and schedules** ([M19](#triggers)). No Gitea or Redmine triggers and no message actions. Redmine 6.0.12 here has no webhooks, and message actions need a Mattermost plugin ([M29](#delivery)).
+- **S18. Agents start only from Mattermost** ([M19](#triggers)). Schedules are deferred ([F41](FUTURE_WORK.md#f41-scheduled-work)). No Gitea or Redmine triggers and no message actions. Redmine 6.0.12 here has no webhooks, and message actions need a Mattermost plugin ([M29](#delivery)).
   - *Trade-off:* people can't assign a ticket or a PR review to an agent. They mention it in Mattermost instead.
   - *Later:* [F28](FUTURE_WORK.md#f28-more-entry-points).
 - **S19. One source for team membership: a frozen team file** ([H4](#high-confidence)).
