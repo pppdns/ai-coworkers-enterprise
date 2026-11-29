@@ -1,7 +1,8 @@
 // Restarting the platform's worker mid-run, for the crash-and-resume shot. The worker is
 // shared by every session, so it's only restarted when no other run holds a job.
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { REPO } from "./paths.mjs";
 import { query } from "./db.mjs";
 
@@ -13,9 +14,10 @@ export function otherActiveJobs(runId) {
   );
 }
 
-export function restartWorker() {
+// Async on purpose: a blocking call would stall the page's screencast while Docker works.
+export async function restartWorker() {
   const startedAt = new Date();
-  execFileSync("docker", ["compose", "-p", "takehome", "restart", "platform-worker"], { cwd: REPO, stdio: "ignore" });
+  await promisify(execFile)("docker", ["compose", "-p", "takehome", "restart", "platform-worker"], { cwd: REPO });
   return startedAt;
 }
 

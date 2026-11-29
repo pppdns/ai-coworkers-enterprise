@@ -13,7 +13,7 @@ import { VIEWPORT, SCALE } from "./config.mjs";
 
 export const FRAME = { width: VIEWPORT.width * SCALE, height: VIEWPORT.height * SCALE };
 
-export async function threadAsk({ dir, clip, channel, root, replies = [], requester, bot, text, logins = {}, hold = 3000, onRequest }) {
+export async function threadAsk({ dir, clip, channel, root, replies = [], requester, bot, text, logins = {}, hold = 3000, onRequest, onStep, timeout }) {
   const ch = await channelByName(channel);
   const botUserId = await botId(bot);
   const rootPost = await post(root.by, ch.id, root.text);
@@ -27,7 +27,7 @@ export async function threadAsk({ dir, clip, channel, root, replies = [], reques
   const rec = new Recorder(page, join(dir, clip), FRAME);
   await rec.start();
   await sleep(1000);
-  const r = await ask(page, rec, { rootId: rootPost.id, text, label: clip, botUserId, dir, onRequest });
+  const r = await ask(page, rec, { rootId: rootPost.id, text, label: clip, botUserId, dir, onRequest, onStep, timeout });
   await sleep(hold);
   await rec.stop();
   return { ctx, page, rootId: rootPost.id, botUserId, run: r.run, requestPostId: r.requestPostId, reply: r.run.reply?.message ?? "" };

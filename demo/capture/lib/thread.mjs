@@ -22,7 +22,7 @@ export async function openThread(page, channel, rootId) {
 
 // Types `text` in the thread's reply box as the signed-in person, sends it, and follows the
 // agent's run until it settles. Marks every step on `rec` under `label`.
-export async function ask(page, rec, { rootId, text, label, botUserId, dir, onRequest }) {
+export async function ask(page, rec, { rootId, text, label, botUserId, dir, onRequest, onStep, timeout }) {
   const replyBox = page.locator("#reply_textbox");
   rec.mark(`${label}:rhs`, { box: await box(page.locator("#rhsContainer")) });
   await sleep(900);
@@ -52,6 +52,7 @@ export async function ask(page, rec, { rootId, text, label, botUserId, dir, onRe
   rec.mark(`${label}:request`, { post: requestPostId, box: await box(page.locator(`#rhsPost_${requestPostId}`)) });
   if (onRequest) await onRequest(requestPostId);
   const run = await followRun({
+    timeout,
     rootId,
     requestPostId,
     botUserId,
@@ -60,6 +61,7 @@ export async function ask(page, rec, { rootId, text, label, botUserId, dir, onRe
       const loc = page.locator(`#rhsPost_${target}`);
       await loc.waitFor({ timeout: 10_000 }).catch(() => {});
       rec.mark(`${label}:${kind}`, { post: p.id, box: await box(loc) });
+      if (onStep) await onStep(kind, p);
     },
   });
   await sleep(600);

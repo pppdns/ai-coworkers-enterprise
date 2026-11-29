@@ -65,7 +65,37 @@ export default async function approval({ dir }) {
   await cardLoc.scrollIntoViewIfNeeded();
   await sleep(500);
   rec.mark("close:card", { post: card.id, box: await box(cardLoc) });
-  await sleep(2500);
+
+  // Someone else tries first: Harper is in the channel and sees the card, but it isn't his.
+  const ctxH = await contextFor({ mattermost: "harper.petrov" });
+  const pageH = await ctxH.newPage();
+  await openThread(pageH, SCRIPT.channel, root.id);
+  const cardH = pageH.locator(`#rhsPost_${card.id}`);
+  await cardH.scrollIntoViewIfNeeded();
+  mkdirSync(join(dir, "other"), { recursive: true });
+  const recH = new Recorder(pageH, join(dir, "other"), FRAME);
+  await recH.start();
+  await sleep(900);
+  recH.mark("other:card", { box: await box(cardH) });
+  const approveH = cardH.getByRole("button", { name: "Approve" });
+  await approveH.hover();
+  await sleep(600);
+  recH.mark("other:approve", { box: await box(approveH) });
+  await approveH.click();
+  const refusal = pageH.getByText("Only the person who asked can answer this, and only once.").last();
+  await refusal.waitFor({ timeout: 20_000 });
+  await refusal.scrollIntoViewIfNeeded().catch(() => {});
+  await sleep(300);
+  // The ephemeral post that holds the refusal (only Harper sees it).
+  const refusedPost = refusal.locator("xpath=ancestor::div[starts-with(@id, 'rhsPost_') or starts-with(@id, 'post_')][1]");
+  recH.mark("other:refused", { box: (await refusedPost.count()) ? await box(refusedPost) : await box(refusal) });
+  await sleep(3000);
+  await recH.stop();
+  await ctxH.close();
+  const after = await api("admin", "GET", `/posts/${card.id}`);
+  take.cardKeptButtons = Boolean(after.props?.attachments?.[0]?.actions?.length);
+  if (!take.cardKeptButtons) throw new Error("the card lost its buttons after Harper's click");
+  await sleep(1500);
   const approve = cardLoc.getByRole("button", { name: "Approve" });
   rec.mark("close:approve-hover", { box: await box(approve) });
   await approve.hover();
