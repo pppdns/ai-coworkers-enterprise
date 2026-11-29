@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     worker_heartbeat_file: Path = Path("/tmp/foo-platform-worker.heartbeat")  # noqa: S108
     worker_heartbeat_seconds: float = 10.0
 
+    # Redmine (M4, S4): where the worker's MCP server reaches it, and where people do, for links.
+    redmine_url: str | None = None
+    redmine_public_url: str | None = None
+    # Platform admins (M13): logins that may read any run's data; each view is audit-logged.
+    platform_admins: list[str] = []
+
     # Platform-agent specs: config-repo/ until MS5 (M41). The image copies it to /app.
     config_dir: Path = Path("config-repo")
     # The model list (M28): a spec names an entry, never a provider. No provider until MS3.
@@ -69,6 +75,9 @@ class Settings(BaseSettings):
     secrets_key: SecretStr | None = None
     # The UI password of Phoenix's built-in admin; only the bootstrap gets it.
     phoenix_admin_password: SecretStr | None = None
+    # The seed's Redmine admin password; only the bootstrap gets it, to create the shared agent
+    # account (S12) and its API key, which goes to the secrets store (M12).
+    redmine_admin_password: SecretStr | None = None
 
     @model_validator(mode="after")
     def _load_secret_files(self) -> Self:
@@ -93,6 +102,7 @@ class Settings(BaseSettings):
             (self.redaction_key, "secret"),
             (self.secrets_key, "secret"),
             (self.phoenix_admin_password, "password"),
+            (self.redmine_admin_password, "password"),
         ):
             if value is not None:
                 out.append((value.get_secret_value(), kind))

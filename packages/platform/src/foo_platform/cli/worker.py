@@ -1,7 +1,8 @@
 """The worker role: runs jobs from the queue through ``runs`` (M14, M18).
 
-Until MS3 there's no model provider and no Mattermost, and until MS2 no MCP server: a run
-the worker picks up fails with a clear reason, and posts go to the logging fake chat.
+Until MS3 there's no model provider and no Mattermost: a run the worker picks up fails with a
+clear reason, and posts go to the logging fake chat. The MCP servers (MS2: Redmine) are built
+at start with their credentials from the secrets store.
 """
 
 from __future__ import annotations
@@ -18,9 +19,10 @@ from foo_platform.chat import FakeChat
 from foo_platform.db import create_pool
 from foo_platform.model_gateway import ModelGateway
 from foo_platform.runs import Runtime, run_worker
+from foo_platform.secrets import SecretsError, SecretsStore
 from foo_platform.settings import Settings
 from foo_platform.telemetry import instrumentation
-from foo_platform.tool_gateway import ToolGateway
+from foo_platform.tool_gateway import ToolGateway, build_servers
 
 log = logging.getLogger(__name__)
 
@@ -43,13 +45,23 @@ async def main(settings: Settings) -> None:
     database_url = settings.database_url.get_secret_value()
     pool = create_pool(database_url, max_size=settings.worker_concurrency * 2 + 2)
     await pool.open(wait=False)
+    servers = {}
+    if settings.secrets_key is None:
+        log.warning("no secrets key; running without MCP servers")
+    else:
+        try:
+            async with pool.connection() as conn:
+                store = SecretsStore(settings.secrets_key.get_secret_value())
+                servers = await build_servers(conn, store, settings)
+        except SecretsError:
+            log.exception("the secrets store can't be read; running without MCP servers")
     provider = trace.get_tracer_provider()
     outer = [instrumentation(provider)] if isinstance(provider, TracerProvider) else []
     rt = Runtime(
         pool=pool,
         config_dir=settings.config_dir,
         models=ModelGateway(settings.models),
-        tools=ToolGateway({}),
+        tools=ToolGateway(servers),
         chat=FakeChat(),
         limits=limits(settings),
         max_attempts=settings.job_max_attempts,

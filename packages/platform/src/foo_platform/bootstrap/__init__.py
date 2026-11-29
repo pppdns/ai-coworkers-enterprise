@@ -2,7 +2,8 @@
 
 It only creates what's missing, so it runs on every start. Parts arrive with their
 milestones. MS0's: apply migrations, give the app a Phoenix API key, and let people sign in
-to Phoenix with the documented password without a forced change.
+to Phoenix with the documented password without a forced change. MS2's: the shared Redmine
+agent account and its API key in the secrets store (``redmine``).
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from pathlib import Path
 
 import httpx
 
+from foo_platform.bootstrap.redmine import RedmineSetupError, ensure_redmine_account
 from foo_platform.db import migrate
 from foo_platform.settings import Settings
 from foo_platform.telemetry import register_secrets
@@ -32,6 +34,7 @@ async def run(settings: Settings) -> None:
     log.info("migrations applied", extra={"applied": applied})
     ensure_phoenix_key(settings)
     ensure_phoenix_admin_login(settings)
+    await ensure_redmine_account(settings)
 
 
 def _wait_ready(client: httpx.Client, timeout: float = 120.0) -> None:
@@ -130,4 +133,11 @@ def _write_secret(path: Path, value: str) -> None:
     tmp.replace(path)
 
 
-__all__ = ["BootstrapError", "ensure_phoenix_admin_login", "ensure_phoenix_key", "run"]
+__all__ = [
+    "BootstrapError",
+    "RedmineSetupError",
+    "ensure_phoenix_admin_login",
+    "ensure_phoenix_key",
+    "ensure_redmine_account",
+    "run",
+]

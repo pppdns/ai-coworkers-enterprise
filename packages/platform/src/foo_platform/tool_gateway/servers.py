@@ -1,0 +1,35 @@
+"""The one list of MCP servers in code (M4): each is built in this process (S21) with its
+credential from the secrets store (M12), which never travels in a call."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from foo_mcp_redmine import build_server as build_redmine
+from psycopg import AsyncConnection
+
+from foo_platform.secrets import SecretsStore
+from foo_platform.settings import Settings
+
+log = logging.getLogger(__name__)
+
+REDMINE_SECRET = "redmine.api_key"  # noqa: S105 - the name; the bootstrap writes the value
+
+
+async def build_servers(
+    conn: AsyncConnection, store: SecretsStore, settings: Settings
+) -> dict[str, Any]:
+    """Server name → server object, for each server whose system and credential are set up.
+    A missing one is left out, so its tools fail the run that names them, with a clear reason."""
+    servers: dict[str, Any] = {}
+    if settings.redmine_url:
+        key = await store.get(conn, REDMINE_SECRET, kind="api_key")
+        if key is None:
+            log.warning("no Redmine credential in the secrets store; the bootstrap makes it")
+        else:
+            servers["redmine"] = build_redmine(
+                settings.redmine_url, key, public_url=settings.redmine_public_url
+            )
+    log.info("MCP servers ready", extra={"servers": sorted(servers)})
+    return servers

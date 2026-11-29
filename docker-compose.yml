@@ -13,6 +13,9 @@ x-platform-env: &platform-env
   FOO_PHOENIX_URL: http://phoenix:6006
   FOO_SECRETS_DIR: /run/platform-secrets
   FOO_LOG_LEVEL: INFO
+  FOO_REDMINE_URL: http://redmine:3000
+  FOO_REDMINE_PUBLIC_URL: http://localhost:3080
+  FOO_PLATFORM_ADMINS: '["admin"]'  # logins that may read any run (M13); each view is audited
 
 x-platform: &platform
   build: .
@@ -259,8 +262,9 @@ services:
       retries: 30
       start_period: 20s
 
-  # One-shot, every start: migrations and the app's Phoenix API key (M41). The only
-  # platform container that sees the Phoenix admin secret.
+  # One-shot, every start: migrations, the app's Phoenix API key, and the shared Redmine agent
+  # account with its key in the secrets store (M41, M12). The only platform container that sees
+  # the Phoenix admin secret and the seed's Redmine admin password.
   platform-bootstrap:
     <<: *platform
     restart: "no"
@@ -270,10 +274,13 @@ services:
         condition: service_completed_successfully
       phoenix:
         condition: service_healthy
+      redmine:
+        condition: service_healthy
     environment:
       <<: *platform-env
       FOO_PHOENIX_SECRETS_DIR: /run/phoenix-secrets
       FOO_PHOENIX_ADMIN_PASSWORD: *phoenix-admin-password
+      FOO_REDMINE_ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin (README)
     volumes:
       - platform-secrets:/run/platform-secrets
       - phoenix-secrets:/run/phoenix-secrets:ro
