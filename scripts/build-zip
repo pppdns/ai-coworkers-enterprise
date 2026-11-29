@@ -29,25 +29,52 @@ a failure. Needs git, zip and unzip.
 # ruff: noqa: T201, S603, S607
 
 import argparse
+import posixpath
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parent.parent
 FOLDER = "foo-platform"
 BIG = 1024 * 1024  # blobs at least this large, and not in the packaged commit, are stripped
 LOCAL_FILES = (".env", ".agents/mcp/.env", ".claude/settings.local.json")
-# A Markdown link's or image's local target: no scheme, no anchor-only link.
-LINK = re.compile(r"\]\((?![a-z][a-z0-9+.-]*:|#)([^)\s#]+)")
+# Link targets in Markdown: inline links and images, `<...>` targets, reference definitions,
+# and HTML src/href attributes (a <video> tag, say). A path with parentheses fails the check.
+LINKS = (
+    re.compile(r"\]\(\s*<([^>]+)>"),
+    re.compile(r"\]\(\s*([^)<\s]+)"),
+    re.compile(r"^\s*\[[^\]]+\]:\s*<?([^>\s]+)", re.MULTILINE),
+    re.compile(r"""\b(?:src|href)\s*=\s*["']([^"']+)["']""", re.IGNORECASE),
+)
+CODE = re.compile(r"^(```|~~~).*?^\1[^\n]*$|`[^`\n]+`", re.MULTILINE | re.DOTALL)
+SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*:", re.IGNORECASE)
 
 
 def readme_targets(repo: Path) -> list[str]:
-    """README's local links (the demo video, the docs) that aren't in the copy."""
-    text = (repo / "README.md").read_text()
-    return [t for t in dict.fromkeys(LINK.findall(text)) if not (repo / t).exists()]
+    """README's local link targets (the demo video, the docs) that aren't tracked in the copy.
+
+    Matched against `git ls-files`, not the disk: exact case, as on a reviewer's Linux or in
+    Gitea, even when this Mac's filesystem ignores it, and only files the zip really holds.
+    """
+    readme = repo / "README.md"
+    if not readme.exists():
+        return ["README.md"]
+    text = CODE.sub("", readme.read_text())
+    tracked = set(git("ls-files", cwd=repo).splitlines())
+    missing = []
+    for pattern in LINKS:
+        for raw in pattern.findall(text):
+            target = unquote(raw.split("#", 1)[0].split("?", 1)[0])
+            if not target or SCHEME.match(target):
+                continue  # an anchor in README itself, or a URL
+            path = posixpath.normpath(target).removeprefix("./")
+            if path not in tracked and not any(f.startswith(f"{path}/") for f in tracked):
+                missing.append(raw)
+    return list(dict.fromkeys(missing))
 
 
 def run_git(*args: str, cwd: Path = ROOT) -> subprocess.CompletedProcess[str]:

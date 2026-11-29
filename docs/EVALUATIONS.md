@@ -147,12 +147,12 @@ The evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality); to
 ### Demo and submission
 
 - **The demo video's checks,** from its own Verify section ([demo/AGENTS.md](../demo/AGENTS.md#verify)): each shot captured from the live stack, the HyperFrames composition, frame snapshots, the final file's format and loudness, the README preview, and a cleanup that undoes what the takes wrote.
-- **The submission zip:** `scripts/build-zip` checks the copy before and after zipping: its files equal the commit's tree, every commit is there, `git fsck` passes, nothing local leaked, and every local link in README, the demo video's too, is in the zip ([D18](ASSUMPTIONS.md#decided)).
+- **The submission zip:** `scripts/build-zip` checks the copy before and after zipping: its files equal the commit's tree, every commit is there, `git fsck` passes, nothing local leaked, and every local link in README, the demo video's too, names a file the zip tracks, in exact case ([D18](ASSUMPTIONS.md#decided)).
 - **A start from a fresh unzip** (by hand; last passed 2026-11-29, on main at `f847639`; rerun it before submitting, [MS10](MILESTONES.md#ms10-submission)):
   1. Build the zip, unzip it into an empty folder, and copy a `.env` with a model key into its `foo-platform/`.
-  2. Reset the shared stack with `docker compose -p takehome down -v --rmi local`, then, from the unzipped folder, `build --no-cache` and `up -d --wait`.
+  2. Reset the shared stack: `docker compose -p takehome down -v --rmi local`, which also removes the app image (`docker images foo-platform` lists none). Then, from the unzipped folder, `docker compose -p takehome build --no-cache` and `docker compose -p takehome up -d --wait`; the scripts expect the project name `takehome`.
   3. Check: every service is healthy, `platform-bootstrap` exits 0 with no errors, and the scenario seed reports none failed.
-  4. Ask each kind of agent one README prompt as its test user (`@gateway-triage` as `lena.rossi`, `@helpdesk` as `ada.tanaka`, `@arch-research` as `lena.singh`); each answers in the thread with links. Then run `scripts/verify` from the unzipped folder.
+  4. Ask each kind of agent a README prompt as a member of its team: on 2026-11-29, `@gateway-triage` as `lena.rossi`, `@helpdesk` as `ada.tanaka` and `@arch-research` as `lena.singh`. Each answered in the thread with links. Then run `scripts/verify` from the unzipped folder.
   5. Bring the stack back from the main checkout (`up -d --wait` there) and rerun `.agents/mcp/tokens.sh` in every checkout.
 
 ## By property
