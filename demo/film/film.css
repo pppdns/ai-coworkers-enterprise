@@ -96,13 +96,99 @@ body { font-family: "Inter", sans-serif; color: var(--ink); -webkit-font-smoothi
 .card .mark { background: rgba(142, 166, 255, 0.16); border-radius: 6px; }
 
 /* The end */
-#end .big { left: 156px; top: 300px; font-size: 96px; }
-#end .diagram { position: absolute; left: 160px; top: 500px; display: flex; align-items: center; gap: 0; }
-#end .stack { left: 160px; top: 700px; font-size: 32px; color: var(--muted); font-weight: 500; }
-.node { padding: 22px 30px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line); font-size: 30px; font-weight: 600; }
-.node small { display: block; margin-top: 6px; font-size: 20px; font-weight: 500; color: var(--muted); }
-.node.core { border-color: rgba(142, 166, 255, 0.6); color: var(--accent); box-shadow: 0 0 60px rgba(142, 166, 255, 0.15); }
-.arrow { width: 70px; height: 2px; margin: 0 14px; background: linear-gradient(90deg, var(--faint), var(--accent)); }
+#end .kicker { left: 160px; top: 330px; font-size: 30px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+#end .big { left: 156px; top: 384px; font-size: 96px; }
+#end .stack { left: 160px; top: 560px; font-size: 34px; color: var(--ink); font-weight: 500; }
+#end .docs { left: 160px; top: 630px; font-size: 30px; color: var(--muted); font-weight: 500; }
+
+/* Contents */
+.toc .eyebrow { left: 160px; top: 190px; font-size: 30px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+.toc .trows { left: 160px; top: 270px; display: flex; flex-direction: column; gap: 6px; }
+.trow { display: grid; grid-template-columns: 90px 1020px 140px 230px; align-items: baseline; padding: 18px 0; border-bottom: 1px solid var(--line); font-size: 38px; }
+.trow .tn { color: var(--accent); font-weight: 700; font-size: 30px; letter-spacing: 0.06em; }
+.trow .tname { color: var(--ink); font-weight: 600; }
+.trow .tat { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.trow .tlen { color: var(--muted); font-weight: 500; font-size: 30px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Config cards: planned options, set apart from the real fields */
+.card .row.planned { color: #b9a77a; }
+.card .row.planned::before { content: ""; position: absolute; left: -16px; top: 4px; bottom: 4px; border-left: 2px dashed rgba(247, 192, 109, 0.55); }
+.card .row.planned .key { color: #d9b36c; }
+.card .row.planned .dim { color: #c9a25a; font-style: italic; }
+
+/* Diagrams: React Flow's look on the film's ground. A board like a window, the full diagram
+   always in view; focus by brightness, a lit edge and a travelling dot. */
+.board { position: absolute; left: 472px; top: 92px; width: 1376px; height: 896px; border-radius: 18px; overflow: hidden;
+  background: #0b0d12; box-shadow: 0 50px 140px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--line); }
+.board .titlebar { position: absolute; left: 0; top: 0; right: 0; height: 36px; background: #13151c; border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 10px; padding: 0 16px; font-size: 15px; color: var(--muted); z-index: 2; }
+.board .titlebar i { width: 11px; height: 11px; border-radius: 50%; background: #2a2d38; display: inline-block; }
+.board .titlebar .name { margin-left: 14px; color: var(--ink); font-weight: 600; }
+.board .titlebar .host { color: #8a90a6; }
+.board .sweep { position: absolute; inset: 0; pointer-events: none; z-index: 3;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.05) 50%, transparent 65%); transform: translateX(-120%); }
+.dview { position: absolute; left: 0; top: 36px; width: 1376px; height: 860px; }
+.dview .react-flow { background: transparent; --xy-background-color: transparent; font-family: "Inter", sans-serif; }
+.dview .react-flow__node { cursor: default; }
+.dmarkers { position: absolute; }
+
+.dn { position: relative; width: 100%; height: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 14px; padding: 0 20px;
+  border-radius: 14px; background: #141824; border: 1.5px solid rgba(255, 255, 255, 0.13); color: var(--ink);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
+.dn .glow { position: absolute; inset: -1.5px; border-radius: 14px; border: 2px solid var(--accent); opacity: 0;
+  box-shadow: 0 0 0 4px rgba(142, 166, 255, 0.12), 0 0 40px rgba(142, 166, 255, 0.35); pointer-events: none; }
+.dn .ic { flex: none; width: 26px; height: 26px; fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.dn .tx { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dn b { font-size: 23px; font-weight: 600; line-height: 1.2; }
+.dn b.mono { font-family: "JetBrains Mono", monospace; font-size: 22px; font-weight: 600; }
+.dn small { font-size: 16px; color: var(--muted); font-weight: 500; line-height: 1.3; }
+.dn small.mono { font-family: "JetBrains Mono", monospace; font-size: 15px; }
+.dn.t-core { background: linear-gradient(160deg, #1b2240, #141a30); border-color: rgba(142, 166, 255, 0.55); justify-content: center; }
+.dn.t-core b { font-size: 28px; font-weight: 700; line-height: 1.15; }
+.dn.t-core .ic { stroke: var(--accent); width: 32px; height: 32px; }
+.dn.t-minor b { font-size: 20px; font-weight: 500; color: #c9cddb; }
+.dn.t-planned { border-style: dashed; background: rgba(20, 24, 36, 0.6); }
+.dn.t-planned b { font-size: 20px; font-weight: 500; color: #c9cddb; }
+.dn .tag { position: absolute; right: 12px; top: -12px; padding: 3px 10px; border-radius: 999px; background: #2a2416; border: 1px solid rgba(247, 192, 109, 0.5);
+  color: #f7c06d; font-size: 14px; font-weight: 600; letter-spacing: 0.04em; }
+.dn.t-state { justify-content: center; border-radius: 37px; }
+.dn.t-state b { font-size: 24px; }
+.dn.t-state .glow { border-radius: 37px; }
+.dn.t-dot { padding: 0; border-radius: 50%; background: #c9cddb; border: none; box-shadow: none; }
+.dn.t-dot.end { background: transparent; border: 2px solid #c9cddb; box-shadow: inset 0 0 0 4px #0b0d12, inset 0 0 0 10px #c9cddb; }
+.dn.t-dot .glow { border-radius: 50%; }
+.dn.t-group { background: rgba(142, 166, 255, 0.025); border: 1.5px dashed rgba(142, 166, 255, 0.28); box-shadow: none; align-items: flex-start; padding: 12px 18px; }
+.dn.t-group .gl { font-size: 17px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(142, 166, 255, 0.8); }
+
+.de path { fill: none; }
+.de .de-base { stroke: #6d7590; stroke-width: 2; }
+.de.dotted .de-base, .de.dotted .de-lit { stroke-dasharray: 3 7; stroke-linecap: round; }
+.de.planned .de-base, .de.planned .de-lit { stroke-dasharray: 9 8; }
+.de .de-lit { stroke: var(--accent); stroke-width: 3; opacity: 0; filter: drop-shadow(0 0 6px rgba(142, 166, 255, 0.7)); }
+.de .de-dot { stroke: #dfe5ff; stroke-width: 9; stroke-linecap: round; opacity: 0; filter: drop-shadow(0 0 8px rgba(142, 166, 255, 0.9)); }
+
+.dlabels { position: absolute; left: 0; top: 0; width: 1376px; height: 860px; pointer-events: none; }
+.dl { position: absolute; transform: translate(-50%, -50%); }
+.dl.a-left { transform: translate(0, -50%); }
+.dl.a-right { transform: translate(-100%, -50%); }
+.dl > span { display: inline-block; max-width: 230px; padding: 6px 12px; border-radius: 10px; background: #10131b; border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 16px; line-height: 1.3; font-weight: 500; color: #b4bacb; text-align: center; white-space: normal; }
+.dl.planned > span { border-style: dashed; color: #8f95a8; }
+.dl .pl { color: #f7c06d; }
+
+/* The sequence diagram */
+.seq { position: absolute; inset: 0; }
+.seqsvg { position: absolute; left: 0; top: 0; }
+.seqsvg .life { stroke: rgba(255, 255, 255, 0.12); stroke-width: 1.5; stroke-dasharray: 4 6; }
+.seqsvg .seqframe { fill: rgba(142, 166, 255, 0.03); stroke: rgba(142, 166, 255, 0.3); stroke-width: 1.5; stroke-dasharray: 6 6; }
+.seqp { position: absolute; justify-content: center; padding: 0 12px; gap: 10px; }
+.seqp b { font-size: 18px; text-align: center; }
+.seqp .ic { width: 22px; height: 22px; }
+.seqtag { position: absolute; font-size: 14px; color: rgba(142, 166, 255, 0.85); font-weight: 500; }
+.seqtag b { font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-right: 6px; }
+.dl.seql { transform: translate(-50%, -50%); }
+.dl.seql.a-right { transform: translate(-100%, -50%); }
+.dl.seql > span { max-width: none; white-space: nowrap; padding: 0 6px; border: none; background: #0b0d12; font-size: 15px; color: #c3c8d6; }
 
 /* Split screen: two windows side by side, full frame, labelled, one caption below */
 .win.split-l, .win.split-r { top: 196px; width: 908px; height: 604px; }
