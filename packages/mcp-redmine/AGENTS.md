@@ -10,7 +10,7 @@ Instructions for coding agents working on the platform's Redmine MCP server. The
 - **Tools and their risk classes** (`meta.risk`, [M10](../../docs/ASSUMPTIONS.md#identity-and-policy)):
   - read: `search_issues`, `get_issue`
   - write: `create_issue`, `add_comment`
-  - hard_write: `close_issue`
+  - hard_write: `close_issue`, `update_issue` (subject, description, status, assignee, priority; MS4)
 - **Acting as the requester:**
   - Every call acts as `_meta.act_as` through `X-Redmine-Switch-User`, so Redmine applies its own permissions.
   - A call with no requester is refused, so the admin key never acts as itself. Writes name the acting agent (`_meta.agent`, [S12](../../docs/ASSUMPTIONS.md#simplifications)).
@@ -22,7 +22,8 @@ Instructions for coding agents working on the platform's Redmine MCP server. The
 - **Never import `foo_platform`** ([M40](../../docs/ASSUMPTIONS.md#delivery)). It talks to the platform only through MCP. Two checks enforce this: an import-linter `forbidden` contract, and `scripts/check` running the tests in `.venv-mcp-redmine`, an environment with only this package installed.
 - **Every tool declares its risk class.** The platform denies one that doesn't.
 - **Errors are `ToolError`s with a reason the model can act on.** 403 and 404 give the same answer, so a refusal doesn't reveal whether a ticket exists. `mask_error_details` hides anything else.
-- **Redmine ignores a status change its workflow forbids, without an error.** Read the ticket back after a change that matters, as `close_issue` does.
+- **Redmine ignores a status change its workflow forbids, without an error.** Read the ticket back after a change that matters, as `close_issue` and `update_issue` do.
+- **Only admins can list users,** so `update_issue` looks an assignee's login up with the key's own account; the change itself is made as the requester.
 - **Pin dependencies exactly,** like the core: `uv add --package foo-mcp-redmine <pkg>==<version>`.
 
 ## Verify
@@ -35,7 +36,7 @@ Instructions for coding agents working on the platform's Redmine MCP server. The
 
 - **The layer check** first creates the private project `platform-tests` if it's missing, with `lena.rossi` as a Developer.
 - **It then runs the contract tests** ([tests/test_contract.py](tests/test_contract.py)):
-  - Lena files, comments on, reads, finds and closes a ticket.
+  - Lena files, comments on, reads, finds, changes and closes a ticket.
   - `ada.tanaka` (Sales, in neither `platform-tests` nor `eng`) can't see, file, close or find it.
   - A call naming nobody, or an unknown login, is refused.
   - A ticket in `platform-tests` is marked `restricted`; tickets in the public project `it` are marked `public`.

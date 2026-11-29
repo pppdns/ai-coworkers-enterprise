@@ -63,6 +63,13 @@ async def test_a_ticket_lifecycle_as_a_member() -> None:
     found = await _call("search_issues", {"query": token, "project": PROJECT}, "lena.rossi")
     assert [f["id"] for f in found] == [issue_id]
 
+    changed = await _call(
+        "update_issue",
+        {"issue_id": issue_id, "subject": subject + " (edited)", "assignee": "lena.rossi"},
+        "lena.rossi",
+    )
+    assert (changed["subject"], changed["assigned_to"]) == (subject + " (edited)", "Lena Rossi")
+
     closed = await _call("close_issue", {"issue_id": issue_id, "comment": "Done."}, "lena.rossi")
     assert closed["status"] == "Closed"
     still_open = await _call("search_issues", {"query": token, "project": PROJECT}, "lena.rossi")
@@ -88,6 +95,8 @@ async def test_someone_outside_the_project_sees_and_writes_nothing() -> None:
     with pytest.raises(ToolError, match="wasn't found, or the requester can't see it"):
         await _call("get_issue", {"issue_id": created["id"]}, "ada.tanaka")
     assert await _call("search_issues", {"query": created["subject"]}, "ada.tanaka") == []
+    with pytest.raises(ToolError, match="wasn't found, or the requester can't see it"):
+        await _call("update_issue", {"issue_id": created["id"], "subject": "x"}, "ada.tanaka")
     with pytest.raises(ToolError):
         await _call(
             "create_issue", {"project": "eng", "subject": "x", "description": "x"}, "ada.tanaka"

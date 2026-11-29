@@ -17,6 +17,7 @@ RISKS = {
     "create_issue": "write",
     "add_comment": "write",
     "close_issue": "hard_write",
+    "update_issue": "hard_write",
 }
 Tracker = Literal["Bug", "Feature", "Support"]
 # Who may read a result (M23): every tool result names it, in an ``audience`` field on each
@@ -41,12 +42,36 @@ class _Redmine:
             base_url=base_url, headers=headers, transport=transport, timeout=20.0
         )
         self._public: dict[int, bool] = {}  # project ID → public, for this call
+        self._admin = httpx.AsyncClient(
+            base_url=base_url,
+            headers={"X-Redmine-API-Key": api_key},
+            transport=transport,
+            timeout=20.0,
+        )
 
     async def __aenter__(self) -> Self:
         return self
 
     async def __aexit__(self, *exc: object) -> None:
         await self._client.aclose()
+        await self._admin.aclose()
+
+    async def user_id(self, login: str) -> int:
+        """A login's user ID, looked up with the key's own account, since only admins list
+        users; it reveals only that the login exists. What the requester may do with it is
+        still Redmine's call, as them."""
+        try:
+            resp = await self._admin.get("/users.json", params={"name": login, "status": "*"})
+        except httpx.HTTPError:
+            raise ToolError("Redmine didn't answer; try again later") from None
+        users = [
+            u
+            for u in (resp.json() if resp.status_code == 200 else {}).get("users", [])
+            if u.get("login") == login
+        ]
+        if not users:
+            raise ToolError(f"Redmine has no user {login}")
+        return users[0]["id"]
 
     async def call(self, method: str, path: str, *, what: str, **kwargs: Any) -> Any:
         try:
@@ -269,5 +294,61 @@ def build_server(
             if (issue.get("status") or {}).get("id") not in {s["id"] for s in closed}:
                 raise ToolError(f"Redmine didn't close {what}: the requester may not close it")
             return await summary(r, issue)
+
+    @tool("update_issue", title="Change a ticket")
+    async def update_issue(
+        issue_id: int,
+        ctx: Context,
+        subject: Annotated[str | None, Field(max_length=255)] = None,
+        description: str | None = None,
+        status: Annotated[str | None, Field(description="A status name, e.g. In Progress")] = None,
+        assignee: Annotated[str | None, Field(description="A login, e.g. lena.rossi")] = None,
+        priority: Annotated[str | None, Field(description="A priority name, e.g. High")] = None,
+        comment: str = "",
+    ) -> dict[str, Any]:
+        """Change a ticket's fields as the requester; only the fields given change."""
+        what = f"ticket #{issue_id}"
+        update: dict[str, Any] = {}
+        async with redmine(ctx) as r:
+            if subject is not None:
+                update["subject"] = subject
+            if description is not None:
+                update["description"] = description
+            if status is not None:
+                found = await r.call("GET", "/issue_statuses.json", what="the statuses")
+                ids = [x["id"] for x in found["issue_statuses"] if x["name"] == status]
+                if not ids:
+                    raise ToolError(f"Redmine has no status {status}")
+                update["status_id"] = ids[0]
+            if priority is not None:
+                found = await r.call(
+                    "GET", "/enumerations/issue_priorities.json", what="the priorities"
+                )
+                ids = [x["id"] for x in found["issue_priorities"] if x["name"] == priority]
+                if not ids:
+                    raise ToolError(f"Redmine has no priority {priority}")
+                update["priority_id"] = ids[0]
+            if assignee is not None:
+                update["assigned_to_id"] = await r.user_id(assignee)
+            if not update and not comment:
+                raise ToolError("name at least one field to change")
+            update["notes"] = (comment or "Updated.") + footer(ctx)
+            await r.call("PUT", f"/issues/{issue_id}.json", json={"issue": update}, what=what)
+            # Redmine ignores a change its workflow or the requester's role doesn't allow.
+            after = (await r.call("GET", f"/issues/{issue_id}.json", what=what))["issue"]
+            ignored = [
+                name
+                for name, key, want in (
+                    ("status", "status", update.get("status_id")),
+                    ("priority", "priority", update.get("priority_id")),
+                    ("assignee", "assigned_to", update.get("assigned_to_id")),
+                )
+                if want is not None and (after.get(key) or {}).get("id") != want
+            ]
+            if subject is not None and after.get("subject") != subject:
+                ignored.append("subject")
+            if ignored:
+                raise ToolError(f"Redmine didn't change {', '.join(ignored)} on {what}")
+            return await summary(r, after)
 
     return server

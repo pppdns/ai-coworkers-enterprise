@@ -159,3 +159,18 @@ async def test_each_ticket_says_who_may_read_it(
     server, _ = _server(handle)
     got = await _call(server, "get_issue", {"issue_id": 7})
     assert got["audience"] == audience
+
+
+async def test_an_update_redmine_ignored_is_an_error() -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/issue_statuses.json":
+            return httpx.Response(200, json={"issue_statuses": [{"id": 2, "name": "In Progress"}]})
+        if request.method == "PUT":
+            return httpx.Response(204)
+        return httpx.Response(200, json={"issue": ISSUE})  # status still New: the workflow refused
+
+    server, seen = _server(handle)
+    with pytest.raises(ToolError, match="didn't change status"):
+        await _call(server, "update_issue", {"issue_id": 7, "status": "In Progress"})
+    [put] = [r for r in seen if r.method == "PUT"]
+    assert json.loads(put.content)["issue"]["status_id"] == 2
