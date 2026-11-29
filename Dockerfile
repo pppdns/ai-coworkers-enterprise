@@ -22,8 +22,11 @@ FROM python:3.14.10-slim
 # A fixed UID: platform-init gives this user the platform-secrets volume.
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 COPY --link --from=build /app/.venv /app/.venv
+# Default platform-agent specs (M41); the loader reads them here until MS5.
+COPY --link config-repo/ /app/config-repo/
 ENV PATH=/app/.venv/bin:$PATH \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    FOO_CONFIG_DIR=/app/config-repo
 USER 10001
 ENTRYPOINT ["foo-platform"]
 CMD ["--help"]
