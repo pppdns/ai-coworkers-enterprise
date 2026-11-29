@@ -127,7 +127,6 @@ Each entry covers:
   - The team lead approves high-risk tools.
   - Each tool gets an approval mode from [D15](ASSUMPTIONS.md#decided): *ask every time*, *run automatically in DMs* or *run automatically everywhere*.
   - The approval card offers *approve similar actions for this run*.
-  - After an approved call in a channel, the requester chooses whether to share the result there or keep it private.
 
 ### F7. Per-agent accounts in Gitea and Redmine
 
@@ -206,10 +205,10 @@ Each entry covers:
 
 ### F40. Precise audience check
 
-- **Replaces:** the coarse check ([S22](ASSUMPTIONS.md#simplifications)): an answer built on anything restricted goes to the requester's DM, whatever the channel.
-- **Why not now:** comparing audiences means checking every channel member against every source, as each of them, on every reply; the coarse rule never posts too widely and needs one flag per tool result.
-- **Adopt when:** people often get private answers in a private channel whose members could all read the source, for example a team channel about the team's own private project.
-- **How it fits:** MCP servers already mark each result; they'd mark it with its audience (a Redmine project's members, a channel's members) instead of `restricted`. The chat adapter then compares that audience with the channel's members before posting, and falls back to the DM as now. The canaries ([M38](ASSUMPTIONS.md#verification)) keep testing it.
+- **Replaces:** answers posted where they were asked, with a note when they drew on a restricted source ([D27](ASSUMPTIONS.md#decided), [S22](ASSUMPTIONS.md#simplifications)). From MS3 to MS4 the coarse rule sent such answers to the requester's DM instead.
+- **Why not now:** comparing audiences means checking every channel member against every source, as each of them, on every reply; and the DM fallback sent nearly every answer to a DM, because few channels' members can all read a source.
+- **Adopt when:** Foo wants restricted content kept out of channels whatever the requester chooses, for example to follow its draft AI policy.
+- **How it fits:** MCP servers already mark each result; they'd mark it with its audience (a Redmine project's members, a repo's teams, a channel's members) instead of `restricted`. The chat adapter then compares that audience with the channel's members before posting, and falls back to the DM, or offers the requester a "post in thread" button. The canaries ([M38](ASSUMPTIONS.md#verification)) keep testing it.
 
 ---
 
@@ -264,15 +263,7 @@ Each entry covers:
 
 ### F14. Company-wide agents
 
-- **Replaces:** agents owned by one team ([Q8](ASSUMPTIONS.md#optional-ask-only-if-the-email-has-room)).
-- **Why not now:** one team owning each agent keeps policy, cost, run visibility and the actor of event runs simple.
-- **Adopt when:** a service team, such as IT Helpdesk or People Ops, wants one agent that serves everyone.
-- **How it fits:** the permission model already holds, because every run is limited to what the requester can reach ([M8](ASSUMPTIONS.md#identity-and-policy), [D4](ASSUMPTIONS.md#decided)). What changes:
-  - **Config:** a company folder in the config repo next to the team folders ([S7](ASSUMPTIONS.md#simplifications), [AQ12](ARCHITECTURE.md#open-design-questions)). The owner team writes the spec, and the platform team reviews it, as for company policy ([M7](ASSUMPTIONS.md#composition)).
-  - **Access:** checked by company policy ([M9](ASSUMPTIONS.md#identity-and-policy)), not granted by adding the bot to a channel ([H3](ASSUMPTIONS.md#high-confidence)). Channel membership is then only how it hears mentions. People also reach it by DM, or through the front-door bot once it exists ([F29](#f29-delegation-and-a-front-door-bot)).
-  - **Each run records two teams:** the requester's and the owner's. The owner team sees its agent's runs as metadata, for support. Who sees the content stays as in [M13](ASSUMPTIONS.md#identity-and-policy).
-  - **Credentials and model keys** belong to the owner team, once keys are per team ([F34](#f34-per-team-keys)), and cost is charged back to the requester's team. Team budgets come with [F27](#f27-per-team-fairness-and-budgets), plus a cap the owner team sets on its agent overall.
-  - **Event-triggered runs need their own actor.** With no person behind a schedule, [M8](ASSUMPTIONS.md#identity-and-policy) uses the owning team, which for a company-wide agent would be far too broad. Such runs either act within the owner team's own systems only, or start only from a person's action.
+**Built in MS4** as [M44](ASSUMPTIONS.md#composition). Still deferred from it: cost charged back to the requester's team ([F27](#f27-per-team-fairness-and-budgets), [F33](#f33-usage-reports)), the owner team's metadata view of its agent's runs (with `/agent runs`, MS5), and scheduled runs for company-wide agents, which need their own actor.
 
 ### F23. Catch-up for missed events
 

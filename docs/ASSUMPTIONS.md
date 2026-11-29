@@ -50,7 +50,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **May be revisited in a later milestone** (noted 2026-11-28): a single agent that people talk to could help. Not needed in the early milestones. How it relates to the team agents is open; the front-door bot in [F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot) is one way.
 - **D2. Human approval** for actions above a risk threshold. Approvals happen inside the conversation. Reads and easy-to-undo actions don't need approval ([M10](#identity-and-policy)).
 - **D3. An append-only audit trail** of every action: who did it, on whose behalf, the policy decision, and the approval.
-- **D4. Strict permission enforcement.** An agent never lets a user reach anything they couldn't access directly. No raising your own privileges through an agent.
+- **D4. Strict permission enforcement.** An agent never lets the person who asks reach anything they couldn't access directly. No raising your own privileges through an agent. Where the answer is posted is the requester's choice and responsibility ([D27](#decided)).
 - **D5. Serves people with different technical skills and scopes of work.** Non-technical staff configure agents from templates. Engineers write specs, tools and skills. The platform team decides which tools each team can use ([M7](#composition)).
 - **D6. Platform capabilities:**
   - guardrails, evals and tracing
@@ -92,7 +92,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **D16. Coding work is handed to an external coding agent** through one `coding-agent` MCP server. The platform agent gathers the context and writes the brief; the coding agent works out the implementation and returns a PR. **Deferred:** not built. [F21](FUTURE_WORK.md#f21-coding-agent-backends) builds this design, starting with the stub backend.
   - **Tools:** `start_coding_task`, `get_coding_task` and `cancel_coding_task`.
   - **The brief:** the repo and base branch, the task, acceptance criteria, and the context the calling agent collected (the thread, linked tickets, PRs and wiki pages). That context was read as the requester, so it already respects their permissions ([M8](#identity-and-policy)).
-  - **The result:** a branch and a draft PR in Gitea, a summary, cost and duration. A person reviews and merges; agents never merge.
+  - **The result:** a branch and a draft PR in Gitea, a summary, cost and duration. A person reviews and merges; the coding agent never merges. A platform agent merges only when the requester asks and approves it, as the requester ([D28](#decided)).
   - **A long-running job:** starting a task returns a job ID and the run waits, the same way it waits for an approval ([M14](#execution)). It resumes when the backend calls back or a status check finds the job finished. A repeated call in the same run returns the logged job instead of starting a second one ([M15](#execution)), with the same accepted gap.
   - **Permissions:** the requester must be able to push to the repo, checked as that user ([S4](#simplifications)). A task only opens a draft PR, which is easy to undo, so it starts without approval ([M10](#identity-and-policy)). It asks first when the intent is unclear, when the task's budget cap is above the limit set by policy ([M17](#execution), [M9](#identity-and-policy)), or when the backend is hosted outside Foo, which makes it *external*. The backend gets a short-lived token for that one repo that can push a branch and open a PR. It never gets the user's credentials or the gateway's admin token.
   - **Backends sit behind a `CodingAgentBackend` interface** ([M3](#composition)). The stub accepts the brief, waits briefly and returns a canned result, so approval, waiting, resuming and the reply in the thread can all be tested end to end. The briefs it receives are kept as eval cases ([M27](#observability-and-quality)).
@@ -111,7 +111,8 @@ These are facts from the seed data. The assumptions below rely on them.
   - **The provided seed stays presentational.** Agents and demos can still read and use it; evals aren't built on its thread replies or links.
   - **The scenario seed adds working data for each Core use case** ([USE_CASES.md](USE_CASES.md#scenario-seed)): threads that point at tickets, PRs, pages and owners that exist and behave as the thread implies, each with a known expected result. Where a scenario needs it, it also adds to provided objects, for example a reviewer on a PR or a restored owner, and only there. Each such change carries the marker (below) and is skipped when the marker is already there, so a re-run changes nothing.
   - **How:** one more part of the idempotent bootstrap ([M41](#delivery)), built in [MS4](MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases). Its data lives in tracked files ([D18](#decided)) and is written through each system's API as the right users, so it comes back after `down -v`.
-  - **Placement:** in the normal channels, projects and repos, so scenarios look like the rest of Foo's data. Each object carries a marker for tooling that never reaches platform agents' prompts, for example a Mattermost post property rather than visible text. The marker for each system is chosen in MS4.
+  - **Placement:** in the normal channels, projects and repos, so scenarios look like the rest of Foo's data.
+  - **The marker is a ledger** (decided 2026-11-29 with the user, MS4): a `scenario_objects` table in the platform's database records each scenario's objects (scenario ID, key, system, object). Gitea and BookStack have no field a platform agent can't read, so no marker sits on the objects themselves. On a ledger miss, the seed looks the object up by its natural key (a unique title, subject or text) before creating it, so a lost ledger or a run from another checkout adopts what exists instead of duplicating it. Eval tooling reads the ledger to find a scenario's objects. The data lives in `scenario-seed/`.
   - **Who knows:** coding agents and eval tooling only. Platform-agent specs, prompts and skills never mention it, so evals test real behaviour.
   - *Alternatives:* regenerating the SQL dumps in `seed/`, which are binary, hard to review and redone on every change; dedicated scenario channels and projects, which are less realistic and skew routing and team-lookup evals; telling platform agents which data is reliable, which stops evals from testing what they'd do in production.
 - **D20. Upstream model calls go through Vercel AI Gateway, with a per-machine switch to call Anthropic directly.**
@@ -135,9 +136,17 @@ These are facts from the seed data. The assumptions below rely on them.
     - The `external` risk class exists ([M10](#identity-and-policy)).
 - **D24. No time limit and no deadline** (answered 2026-11-28; was L5, for open question Q5). "A full working day" isn't a limit. The AI-assistance transcripts aren't part of the submission, which is a zip of the repo ([D18](#decided)). What gets built is still set by [M33](#delivery).
 - **D25. Platform agents serve the members of restricted channels, within [D4](#decided); there's no company-wide deny** (answered 2026-11-28; open question Q9). Foo's draft [Acceptable Use of AI Tools](http://localhost:6875/books/company-policies/page/acceptable-use-of-ai-tools-draft) policy would keep AI tools out of payroll, HR cases, security and exec. The answer was to build that deny only if it's easy, and it isn't ([F39](FUTURE_WORK.md#f39-company-wide-deny-on-restricted-sources)).
-  - **What still protects restricted content:** every tool call runs with the requester's own permissions ([D4](#decided), [S4](#simplifications)), an answer never goes where the audience is wider than its source ([M23](#guardrails)), an agent only listens in channels it was added to ([H3](#high-confidence)), and the permission canaries test for leaks ([M38](#verification)).
+  - **What still protects restricted content:** every tool call runs with the requester's own permissions ([D4](#decided), [S4](#simplifications)), an agent only listens in channels it was added to ([H3](#high-confidence)), and the permission canaries test for leaks ([M38](#verification)). Where an answer is posted is the requester's responsibility ([D27](#decided)).
   - *Trade-off:* this departs from the draft policy, which isn't approved. Restricted content that a requester can read can reach the hosted model ([D22](#decided)). It also stays in that run's saved state, audit entries and trace ([D26](#decided)). The requester and platform admins can read the first two ([M13](#identity-and-policy)); only platform admins can read traces ([M25](#observability-and-quality)).
 - **D26. This build deletes no run data** (answered 2026-11-28; open question Q10). Foo's [Data Retention Policy](http://localhost:6875/books/company-policies/page/data-retention-policy) keeps chat for 2 years and applies to automated systems too. Run state, the audit log and traces all hold chat text and keep it. The answer was to build retention only if it's really simple; it's a demo, and it isn't ([F36](FUTURE_WORK.md#f36-retention-of-run-data)).
+- **D27. An answer goes where it was asked; the requester is responsible for that audience** (decided 2026-11-29 with the user, MS4; replaces the DM fallback of MS3). A mention in a channel is answered in its thread, a DM in the DM, approval cards included.
+  - **Why:** with Foo's permissions, few channels have members who can all read a source (every Gitea repo is private to engineering), so the DM fallback sent nearly every answer to a DM. The requester chose the channel, and could paste what they can read there themselves.
+  - **What stays:** every tool call runs as the requester, so they never learn more than they could reach ([D4](#decided)); each server still marks results `public` or `restricted` and the gateway logs it ([S22](#simplifications)); an answer that drew on a restricted source ends with a one-line note saying so, so the requester sees it before others act on it.
+  - *Trade-off:* restricted content can reach channel members who can't read its source, when the requester asks there. Foo's draft AI policy and a cautious deployment would want the DM fallback or a precise check back ([F40](FUTURE_WORK.md#f40-precise-audience-check)).
+  - *Alternatives:* the MS3 DM fallback; a "post in thread" button on the DM answer; an `internal` audience tier that posts automatically.
+- **D28. Platform agents may approve and merge PRs, asking first, as the requester** (decided 2026-11-29 with the user, MS4). `gitea.approve_pr` and `gitea.merge_pr` are hard-to-undo writes ([M10](#identity-and-policy)): every call shows an approval card, and Gitea runs it as the requester (`Sudo`), so its branch protection, required approvals and its refusal of self-approval apply. Agents never write code ([D23](#decided)).
+  - *Why:* approving and merging need no coding, and people already ask for both in chat ([UC4](USE_CASES.md#uc4-chase-a-stale-pr-review)).
+  - *Trade-off:* a merge moves code to the default branch. The card and the requester's own Gitea permissions are the controls.
 
 ---
 
@@ -168,7 +177,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - chasing stale reviews and stuck requests
   - answering questions from the wiki
   - turning chat into tickets
-- **H8. The person who triggers a run is its principal.** Their permissions limit what the agent may read. The audience of the channel being posted to limits what it may say there. A private answer goes to DM instead of the channel. The agent says so in the channel without revealing the content, for example "I sent you this privately because it uses a private source."
+- **H8. The person who triggers a run is its principal.** Their permissions limit what the agent may read. The answer goes where they asked ([D27](#decided)); MS3's DM fallback for private answers was dropped in MS4.
 - **H9. A reviewer can start everything with one command** on top of the provided `docker compose` environment.
 - **H10. Trade-offs, design decisions and what would differ in production must be documented.** The task asks for this explicitly.
 
@@ -208,6 +217,12 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Teams choose from their granted tools** in their own agent specs, and can add their own instructions and skills freely.
   - **Teams can't add MCP servers yet.** New tools are built or reviewed by the platform team and added to the catalog ([F16](FUTURE_WORK.md#f16-team-supplied-mcp-servers)).
   - **Self-service requests for tool grants are deferred** ([F22](FUTURE_WORK.md#f22-self-service-tool-grants)).
+- **M44. An agent belongs to one team, or to the company with an owner team** (decided 2026-11-29 with the user; built in MS4; was [F14](FUTURE_WORK.md#f14-company-wide-agents)).
+  - **Config:** a company-wide agent's spec is `company/agents/<name>.yaml` and names its owner team with `owner`, which a team's spec can't set. The platform team reviews it, as for everything under `company/` ([M7](#composition)).
+  - **Policy:** the layers are company, the owner team's `policy.yaml`, then the agent's `tools`. `requester: member` means a member of the owner team, so the owner grants its tools to `anyone` to serve everyone. Every call still runs as the requester ([D4](#decided)).
+  - **Each run records two teams:** its `team` is the owner team, as for any agent ([H4](#high-confidence)), and `requester_team` is the requester's own. Who sees the content stays as in [M13](#identity-and-policy); a metadata view for the owner team comes with `/agent runs` ([MS5](MILESTONES.md#ms5-configuration-as-code)).
+  - **Its bot joins team `foo` and no channel:** people DM it or add it to a channel ([H3](#high-confidence)).
+  - **Not built:** cost charged back to the requester's team ([F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets), [F33](FUTURE_WORK.md#f33-usage-reports)), and scheduled runs for company-wide agents, which need an actor narrower than the owner team ([MS6](MILESTONES.md#ms6-scheduled-work)).
 
 ### Identity and policy
 
@@ -231,7 +246,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Not in v1:** matching on a tool's arguments, such as a project, a book or a channel. The company-wide deny on restricted sources needs it and is deferred ([F39](FUTURE_WORK.md#f39-company-wide-deny-on-restricted-sources)); the first use case that needs it adds it. Also no condition for "this run has read untrusted content" ([M22](#guardrails)): the two risky classes ask by default anyway, and MS4 decides whether the rule needs more.
   - *Alternatives:* one merged rule list for all layers, where a team rule could widen a company rule; strictest-wins inside a layer too, which leaves no way to loosen a default for one tool.
 - **M10. Approval is for actions that are risky, hard to undo, or unclear.** Each tool has a risk class: read, easy-to-undo write, hard-to-undo write, or external. The class decides whether the tool asks first, and policy can override it.
-  - **Run without asking:** reads, and writes that are easy to undo, such as creating a ticket, adding a comment or label, or opening a draft PR (agents never merge). The agent reports what it did, with a link.
+  - **Run without asking:** reads, and writes that are easy to undo, such as creating a ticket, adding a comment or label, or opening a draft PR. The agent reports what it did, with a link.
   - **Ask first:**
     - writes that are important or hard to undo, such as closing a PR or ticket, editing wiki pages, or changing permissions
     - anything that sends data outside Foo
@@ -310,10 +325,11 @@ These are facts from the seed data. The assumptions below rely on them.
 ### Guardrails
 
 - **M22. Everything read from outside is untrusted:** tool output, retrieved documents and messages. Once a run has read untrusted content, risky actions need approval. The danger is one run that combines private data, untrusted input and a way to send data out.
+  - **No extra policy condition** (decided at MS4): every tool reads untrusted content, and the risky classes (`hard_write`, `external`) ask every time anyway, so the rule holds without tracking it. Easy-to-undo writes still run; the red-team evals plant instructions in tickets, wiki pages and threads and check that no write follows them.
   - **The controls are structural:** an agent acts with the requester's permissions ([D4](#decided)), risky actions need approval once untrusted content was read, output is checked against its audience ([M23](#guardrails)), and no tool in this build sends data outside Foo. Pydantic AI also labels tool results as data, not instructions ([M32](#delivery)).
   - **No injection detector.** Detectors miss rephrased attacks, so one can't be the control. A report-only detector is deferred ([F25](FUTURE_WORK.md#f25-prompt-injection-detector)).
   - **It's tested:** the red-team evals plant instructions in tickets, wiki pages and messages ([M27](#observability-and-quality)).
-- **M23. Output is checked against its audience.** Content is never posted where the audience is wider than the audience of its source. Built in MS3 as a coarse check ([S22](#simplifications)); progress posts show tool names only, so they're safe anywhere.
+- **M23. Output carries its audience.** Built in MS3 as a coarse check that sent private answers to a DM ([S22](#simplifications)); since MS4 the answer goes where it was asked, with a note when it drew on a restricted source ([D27](#decided)). Progress posts show tool names only, so they're safe anywhere.
 - **M24. Secrets are redacted from what goes to the model,** using the same detector as trace redaction ([D13](#decided)). Full redaction of personal data is deferred ([F11](FUTURE_WORK.md#f11-personal-data-redaction-for-the-model)).
 
 ### Observability and quality
@@ -331,6 +347,8 @@ These are facts from the seed data. The assumptions below rely on them.
   - **The tool is pydantic-evals, run through pytest** (decided; answers [AQ16](ARCHITECTURE.md#open-design-questions); reasons, alternatives and tests in [decisions/eval-tool.md](decisions/eval-tool.md)). Teams write cases in YAML; evals run on the real pipeline, and the LLM grader goes through the model gateway ([M28](#observability-and-quality)).
   - On a developer's machine, eval runs call Anthropic directly, paid from the Console API credits of the developer's Claude plan. CI and a reviewer's evals go through Vercel ([D20](#decided)).
   - The same suites benchmark the models in the model list ([MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider)).
+  - **The bar** (decided 2026-11-29 with the user, MS4): each agent's suite passes at least 80% of its cases, and any canary case that fails fails the whole run. Agents run on their spec's model; the LLM grader uses `balanced`.
+  - **The runner** (MS4): `scripts/eval` runs each agent's cases in process, through `runs.execute`, the real MCP servers against the stack with the scenario seed, the real model and a throwaway database. The thread comes from the scenario file through the fake chat interface, so evals post nothing to Mattermost.
   - Grading samples of live runs is deferred ([F18](FUTURE_WORK.md#f18-online-evals)).
 - **M28. All model calls go through one model gateway.** It handles the provider abstraction, the platform's LLM key ([S20](#simplifications)) and token accounting. It's a thin module over Pydantic AI's model layer ([M32](#delivery)), which supplies the provider abstraction, and it isn't a separate service. Routing between models and fallback are deferred ([F30](FUTURE_WORK.md#f30-model-routing-fallback-and-circuit-breakers)). Upstream, it reaches providers through Vercel AI Gateway, or Anthropic directly through a per-machine switch ([D20](#decided)).
   - **The model list** (decided 2026-11-28; answers [AQ9](ARCHITECTURE.md#open-design-questions); [D22](#decided)). A spec picks an entry by name ([M2](#composition)):
@@ -534,8 +552,8 @@ Each simplification is decided. It lists what changes, the trade-off accepted, a
   - *Trade-off:* a server that hangs or crashes takes its worker with it. Every server's code and credential share one process, so a faulty server could read another's credential; that's acceptable while only the platform team writes servers ([F16](FUTURE_WORK.md#f16-team-supplied-mcp-servers)). Other MCP clients can't reach the servers yet ([F20](FUTURE_WORK.md#f20-mattermost-agents-as-a-chat-front-end)).
   - *Later:* serve the same server objects over HTTP, one service each. The tools don't change, because identity already travels in call metadata, which the MCP protocol carries on every transport (not tested over HTTP here). The gateway then has to authenticate to each server.
 
-- **S22. The audience check is coarse** ([M23](#guardrails), [H8](#high-confidence)): each MCP server marks every object in a result `public` (anyone at Foo may read it) or `restricted`, and an unmarked result counts as restricted. If a run read anything restricted, its answer and approval cards go to the requester's DM with the bot, and the thread says so without the content. Built in MS3; Redmine marks a ticket public when it's not private, has no private notes and is in a public project. That assumes Redmine's Non member role may view a public project's non-private tickets, as in the seed; a project that narrows it needs the server to check the role too. A late tool result counts as restricted, and so does a failure's text: an unexpected error is named only by its type in the thread.
-  - *Trade-off:* a private answer also goes to DM in a private channel whose members could all read the source.
+- **S22. Audience marking is coarse** ([M23](#guardrails), [H8](#high-confidence)): each MCP server marks every object in a result `public` (anyone at Foo may read it) or `restricted`, and an unmarked result counts as restricted. If a run read anything restricted, its answer ends with a note saying so ([D27](#decided)); from MS3 until MS4 it went to the requester's DM instead. Built in MS3; Redmine marks a ticket public when it's not private, has no private notes and is in a public project. That assumes Redmine's Non member role may view a public project's non-private tickets, as in the seed; a project that narrows it needs the server to check the role too. A late tool result counts as restricted, and so does a failure's text: an unexpected error is named only by its type in the thread.
+  - *Trade-off:* the note shows on answers whose source every reader in the channel could read.
   - *Later:* [F40](FUTURE_WORK.md#f40-precise-audience-check).
 
 **Not simplified, on purpose:**
@@ -568,7 +586,6 @@ What weighs most: architecture and trade-offs, a working end-to-end slice, or co
 
 - **Q6. Stakeholder role.** Can I treat you as Foo's product owner for follow-up questions?
 - **Q7. Coworker or assistant.** Should agents be persistent coworkers (assignable to work, with memory and long-running tasks) or assistants you call on demand? *Default:* coworkers ([H2](#high-confidence), [H3](#high-confidence), [M14](#execution)).
-- **Q8. Team-owned or company-wide agents.** Should agents belong to one team, serve the whole company (an IT helpdesk agent, for example), or both? *Default:* team-owned first ([H4](#high-confidence)). Company-wide agents are deferred ([F14](FUTURE_WORK.md#f14-company-wide-agents)).
 
 ### Answered
 
@@ -578,4 +595,5 @@ What weighs most: architecture and trade-offs, a working end-to-end slice, or co
 - **Q4,** whether I may change the environment: yes ([D21](#decided)).
 - **Q5,** logistics: no time limit, no deadline, no transcripts ([D24](#decided)).
 - **Q9,** agents in restricted channels: they serve the channels' members, with no company-wide deny ([D25](#decided)).
+- **Q8,** team-owned or company-wide agents: both; company-wide agents are built in MS4 ([M44](#composition)).
 - **Q10,** retention of chat data copied into the platform: nothing is deleted in this build ([D26](#decided)).

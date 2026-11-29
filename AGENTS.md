@@ -151,9 +151,9 @@ High level only; see [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) for each part. O
 
 Each has its reason in [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md). Ask before breaking one.
 
-- A platform agent never gives a user access to anything they couldn't reach directly ([D4](docs/ASSUMPTIONS.md#decided)).
+- A platform agent never gives the requester access to anything they couldn't reach directly ([D4](docs/ASSUMPTIONS.md#decided)). Answers go where they were asked ([D27](docs/ASSUMPTIONS.md#decided)).
 - Every platform-agent tool call goes through the tool gateway and the policy check; every step is written to the audit log ([S3](docs/ASSUMPTIONS.md#simplifications)).
-- A write that already finished in a run isn't made again ([M15](docs/ASSUMPTIONS.md#execution)). Platform agents never merge PRs.
+- A write that already finished in a run isn't made again ([M15](docs/ASSUMPTIONS.md#execution)). Platform agents approve or merge a PR only when the requester asks and approves the card ([D28](docs/ASSUMPTIONS.md#decided)).
 - Secrets never reach prompts, logs or traces ([D13](docs/ASSUMPTIONS.md#decided), [M12](docs/ASSUMPTIONS.md#identity-and-policy)).
 - No code execution in this build ([D14](docs/ASSUMPTIONS.md#decided)). No Mattermost Agents plugin ([D15](docs/ASSUMPTIONS.md#decided)).
 - An interface only where a second implementation exists now ([M3](docs/ASSUMPTIONS.md#composition)).

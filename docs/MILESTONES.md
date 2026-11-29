@@ -47,7 +47,7 @@ flowchart LR
 | MS1 | Execution core | Done |
 | MS2 | Policy, identity and the tool gateway | Done |
 | MS3 | Mattermost and the first real conversation | Done |
-| MS4 | Knowledge and the seed-data use cases | Not started |
+| MS4 | Knowledge and the seed-data use cases | In progress |
 | MS5 | Configuration as code | Not started |
 | MS6 | Scheduled work | Not started |
 | MS7 | Agents working together | Cut: [F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot) |
@@ -102,7 +102,10 @@ flowchart LR
 - **Goal:** agents do useful work across all four systems.
 - **Scope:** MCP servers for the remaining systems; retrieval through search APIs with citations ([M21](ASSUMPTIONS.md#memory-and-knowledge)); easy-to-undo write tools for the remaining systems; the untrusted-content rule ([M22](ASSUMPTIONS.md#guardrails)); the Core seed-data use cases ([H7](ASSUMPTIONS.md#high-confidence), [USE_CASES.md](USE_CASES.md#core)); the scenario seed, as a bootstrap part ([D19](ASSUMPTIONS.md#decided), [what it needs](USE_CASES.md#scenario-seed)); agent evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality)).
 - **Done when:** each Core use case has at least one seeded scenario with its expected result, and its eval passes its threshold.
-- **Decide first:** the scenario data format, location and marker per system; eval thresholds; which use cases to demo (proposal in [USE_CASES.md](USE_CASES.md#questions-this-raises)). The eval tool is decided ([M27](ASSUMPTIONS.md#observability-and-quality)).
+- **Decide first:** nothing open. Answered on 2026-11-29 with the user:
+  - the demo set ([USE_CASES.md](USE_CASES.md#questions-this-raises)); the scenario data and its ledger ([D19](ASSUMPTIONS.md#decided)); the eval bar and runner ([M27](ASSUMPTIONS.md#observability-and-quality)), with up to $50 of model calls for MS4 and each agent's model picked from eval runs on smaller entries;
+  - company-wide agents, pulled in from F14 ([M44](ASSUMPTIONS.md#composition)); answers where they were asked ([D27](ASSUMPTIONS.md#decided)); PR approvals and merges, asking first ([D28](ASSUMPTIONS.md#decided));
+  - the write tools: Redmine `update_issue` (asks); Gitea `create_issue`, `comment`, `request_review`, and `close_issue`, `approve_pr`, `merge_pr` (ask); BookStack `comment_on_page`, and `create_page`, `update_page` (ask), through a shared account after checking the requester's permission ([M11](ASSUMPTIONS.md#identity-and-policy)); Mattermost reads only ([AQ11](ASSUMPTIONS.md#delivery)); no new policy condition for untrusted content ([M22](ASSUMPTIONS.md#guardrails)).
 
 ## MS5. Configuration as code
 
