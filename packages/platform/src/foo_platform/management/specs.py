@@ -1,6 +1,11 @@
 """Spec schema v1 (M2): ``teams/<team>/agents/<name>.yaml``. The folder is the team and the
 file name is the agent, so neither is repeated inside. Unknown fields are rejected.
 
+A company-wide agent (M44, MS4) is ``company/agents/<name>.yaml`` and names its ``owner`` team,
+which a team's spec can't set. Everywhere else it is that team's agent: a run's team is the
+owner (H4), and the owner's policy file is its team layer (M9). One team can't have a team
+agent and a company-wide agent of the same name.
+
 ``bot`` (MS3, AQ10) is the username of the agent's own Mattermost bot (H3); it defaults to the
 file name, and must be a valid Mattermost username, unique across all specs."""
 
@@ -46,6 +51,7 @@ class Spec(BaseModel):
     tools: list[str] = Field(default_factory=list)  # also the agent's policy layer (M9)
     limits: Limits = Field(default_factory=Limits)
     bot: str | None = None  # the Mattermost bot's username; the file name when unset
+    owner: str | None = None  # a company-wide agent's owner team (M44); only there
 
     @field_validator("tools")
     @classmethod
@@ -62,45 +68,87 @@ class LoadedSpec:
     agent: str
     version: str  # the file's sha256 until the config repo exists; from MS5 the commit (M2)
     spec: Spec
+    company_wide: bool = False  # from company/agents/, serving everyone (M44)
 
     @property
     def bot(self) -> str:
         return self.spec.bot or self.agent
 
 
-def load_spec(config_dir: Path, team: str, agent: str) -> LoadedSpec:
-    if not (NAME.match(team) and NAME.match(agent)):
-        raise SpecError(f"bad team or agent name: {team!r}, {agent!r}")
-    path = config_dir / "teams" / team / "agents" / f"{agent}.yaml"
+def _parse(config_dir: Path, path: Path) -> tuple[bytes, Spec]:
     try:
         raw = path.read_bytes()
     except FileNotFoundError:
-        raise SpecError(f"no spec for agent {agent!r} of team {team!r}") from None
+        raise SpecError(f"no spec at {path.relative_to(config_dir)}") from None
     try:
-        spec = Spec.model_validate(yaml.safe_load(raw))
+        return raw, Spec.model_validate(yaml.safe_load(raw))
     except (yaml.YAMLError, ValidationError) as e:
         raise SpecError(f"{path.relative_to(config_dir)}: {e}") from e
-    loaded = LoadedSpec(team, agent, hashlib.sha256(raw).hexdigest(), spec)
+
+
+def _checked(config_dir: Path, path: Path, loaded: LoadedSpec) -> LoadedSpec:
+    where = path.relative_to(config_dir)
+    if loaded.company_wide != (loaded.spec.owner is not None):
+        raise SpecError(
+            f"{where}: a company-wide agent names its owner team; a team's agent doesn't"
+        )
+    if loaded.company_wide and not NAME.match(loaded.team):
+        raise SpecError(f"{where}: bad owner team {loaded.team!r}")
     if not BOT.match(loaded.bot):
         raise SpecError(
-            f"{path.relative_to(config_dir)}: bot username {loaded.bot!r} isn't a Mattermost "
-            "username (a letter, then 2 to 21 of a-z, 0-9, '.', '_', '-'); set `bot:`"
+            f"{where}: bot username {loaded.bot!r} isn't a Mattermost username (a letter, "
+            "then 2 to 21 of a-z, 0-9, '.', '_', '-'); set `bot:`"
         )
     return loaded
 
 
+def load_spec(config_dir: Path, team: str, agent: str) -> LoadedSpec:
+    """The agent ``agent`` of ``team``: the team's own, or a company-wide one it owns."""
+    if not (NAME.match(team) and NAME.match(agent)):
+        raise SpecError(f"bad team or agent name: {team!r}, {agent!r}")
+    path = config_dir / "teams" / team / "agents" / f"{agent}.yaml"
+    company = config_dir / "company" / "agents" / f"{agent}.yaml"
+    if path.is_file():
+        raw, spec = _parse(config_dir, path)
+        return _checked(config_dir, path, LoadedSpec(team, agent, _sha(raw), spec))
+    if company.is_file():
+        raw, spec = _parse(config_dir, company)
+        if spec.owner == team:
+            return _checked(config_dir, company, LoadedSpec(team, agent, _sha(raw), spec, True))
+    raise SpecError(f"no spec for agent {agent!r} of team {team!r}")
+
+
+def _sha(raw: bytes) -> str:
+    return hashlib.sha256(raw).hexdigest()
+
+
 def list_specs(config_dir: Path) -> list[LoadedSpec]:
-    """Every agent in the config repo, by team then name. Fails on a bad spec or on two
-    agents that claim the same bot, so neither gets the other's messages."""
+    """Every agent in the config repo: the teams' by team then name, then the company-wide
+    ones. Fails on a bad spec, on two agents that claim the same bot, so neither gets the
+    other's messages, and on a team agent and a company-wide one of the same team and name."""
     out: list[LoadedSpec] = []
-    by_bot: dict[str, LoadedSpec] = {}
     for path in sorted(config_dir.glob("teams/*/agents/*.yaml")):
-        loaded = load_spec(config_dir, path.parents[1].name, path.stem)
-        if (other := by_bot.get(loaded.bot)) is not None:
-            raise SpecError(
-                f"bot {loaded.bot!r} is claimed by {other.team}/{other.agent} "
-                f"and {loaded.team}/{loaded.agent}"
+        out.append(load_spec(config_dir, path.parents[1].name, path.stem))
+    for path in sorted(config_dir.glob("company/agents/*.yaml")):
+        if not NAME.match(path.stem):
+            raise SpecError(f"bad agent name: {path.stem!r}")
+        raw, spec = _parse(config_dir, path)
+        out.append(
+            _checked(
+                config_dir, path, LoadedSpec(spec.owner or "", path.stem, _sha(raw), spec, True)
             )
-        by_bot[loaded.bot] = loaded
-        out.append(loaded)
+        )
+    seen: dict[str, LoadedSpec] = {}
+    for loaded in out:
+        for key, what in (
+            (f"bot:{loaded.bot}", f"bot {loaded.bot!r}"),
+            (f"agent:{loaded.team}/{loaded.agent}", f"agent {loaded.team}/{loaded.agent}"),
+        ):
+            if (other := seen.get(key)) is not None:
+                where = "a company-wide agent" if loaded.company_wide else "a team's agent"
+                raise SpecError(
+                    f"{what} is claimed by {other.team}/{other.agent} and "
+                    f"{loaded.team}/{loaded.agent} ({where})"
+                )
+            seen[key] = loaded
     return out

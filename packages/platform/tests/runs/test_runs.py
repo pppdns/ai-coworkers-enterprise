@@ -10,6 +10,8 @@ import pytest
 from fakes.redmine import FakeRedmine
 from fakes.runtime import (
     LEAKED_SECRET,
+    OUTSIDER,
+    TEAM,
     Harness,
     approval,
     message,
@@ -52,6 +54,18 @@ async def test_a_duplicate_event_starts_nothing(db_url: str, tmp_path: Path) -> 
                 " (SELECT count(*) FROM jobs)"
             )
             assert await cur.fetchone() == (1, 1, 1)
+
+
+async def test_a_run_records_the_requesters_own_team(db_url: str, tmp_path: Path) -> None:
+    """A run's team is the agent's owner; ``requester_team`` is the requester's (M44)."""
+    write_spec(tmp_path)
+    async with AsyncConnectionPool(db_url, open=False) as pool:
+        await submit(pool, message(key="p1"), config_dir=tmp_path)
+        await submit(pool, message(key="p2", by=OUTSIDER), config_dir=tmp_path)
+        await submit(pool, message(key="p3", by="no.team"), config_dir=tmp_path)
+        async with pool.connection() as conn:
+            cur = await conn.execute("SELECT team, requester_team FROM runs ORDER BY created_at")
+            assert await cur.fetchall() == [(TEAM, TEAM), (TEAM, "sales-na"), (TEAM, None)]
 
 
 @pytest.mark.parametrize(

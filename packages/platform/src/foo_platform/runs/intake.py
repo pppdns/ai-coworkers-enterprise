@@ -12,7 +12,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from foo_platform import audit, events, jobs
 from foo_platform.events import ApprovalPayload, Event
-from foo_platform.identity import Principal
+from foo_platform.identity import Principal, team_directory
 from foo_platform.management import SpecError, load_spec
 from foo_platform.runs import store
 
@@ -52,6 +52,11 @@ async def _start(conn: AsyncConnection, event: Event, config_dir: Path) -> None:
         principal=principal,
         spec_version=loaded.version,
         reply_to=event.reply_to,
+        # The requester's own team, apart from the run's (the owner's), for company-wide
+        # agents (M44). A missing team file means no team, not a failed intake.
+        requester_team=(
+            team_directory(config_dir).team_of(event.requester) if event.requester else None
+        ),
     )
     await jobs.enqueue(
         conn,

@@ -236,7 +236,7 @@ limits:                   # optional; can only lower the platform's defaults (M1
   steps: 20
 ```
 
-- **Decided:** four paths, because MS1 and MS2 read them: `teams/<team>/agents/<name>.yaml`, `teams/<team>/policy.yaml`, `company/policy.yaml` and `company/teams.yaml`, the team file ([H4](ASSUMPTIONS.md#high-confidence)).
+- **Decided:** four paths, because MS1 and MS2 read them: `teams/<team>/agents/<name>.yaml`, `teams/<team>/policy.yaml`, `company/policy.yaml` and `company/teams.yaml`, the team file ([H4](ASSUMPTIONS.md#high-confidence)). MS4 added `company/agents/<name>.yaml`, a company-wide agent with an `owner` team ([M44](ASSUMPTIONS.md#composition)).
 - **Not designed:** the rest of the config repo layout: skills, evals, the tool catalog ([AQ12](#open-design-questions)).
 
 ## Tools and integrations

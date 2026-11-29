@@ -163,7 +163,9 @@ async def _new_reader_token(client: httpx.AsyncClient, admin: httpx.AsyncClient)
     return made["token"]
 
 
-async def _join(client: httpx.AsyncClient, settings: Settings, bot_id: str, team: str) -> None:
+async def _join(
+    client: httpx.AsyncClient, settings: Settings, bot_id: str, team: str | None
+) -> None:
     """A new bot joins the Mattermost team and its owning team's channel, if there's one."""
     mm_team = _check(
         await client.get(f"/api/v4/teams/name/{settings.mattermost_team}"), "find the team"
@@ -175,6 +177,8 @@ async def _join(client: httpx.AsyncClient, settings: Settings, bot_id: str, team
         ),
         "add the bot to the team",
     )
+    if team is None:
+        return
     channel = await client.get(f"/api/v4/teams/{mm_team['id']}/channels/name/team-{team}")
     if channel.status_code == 404:
         return
@@ -208,7 +212,8 @@ async def _bot(client: httpx.AsyncClient, settings: Settings, loaded: LoadedSpec
         ),
         f"create the bot {loaded.bot}",
     )
-    await _join(client, settings, created["user_id"], loaded.team)
+    # A company-wide agent's bot joins no channel: people DM it or add it (M44).
+    await _join(client, settings, created["user_id"], None if loaded.company_wide else loaded.team)
     log.info("created a Mattermost bot", extra={"bot": loaded.bot, "agent": loaded.agent})
     return created["user_id"]
 

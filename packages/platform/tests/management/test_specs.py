@@ -77,3 +77,38 @@ def test_two_agents_cannot_share_a_bot(tmp_path: Path) -> None:
 
 def test_the_repos_own_specs_load() -> None:
     assert list_specs(REPO_CONFIG)
+
+
+def _company(root: Path, body: object, agent: str = "helpdesk") -> None:
+    path = root / "company" / "agents" / f"{agent}.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(body))
+
+
+def test_a_company_wide_agent_is_its_owner_teams_agent(tmp_path: Path) -> None:
+    _company(tmp_path, GOOD | {"owner": "it"})
+    loaded = load_spec(tmp_path, "it", "helpdesk")
+    assert (loaded.team, loaded.company_wide) == ("it", True)
+    assert [(s.team, s.agent) for s in list_specs(tmp_path)] == [("it", "helpdesk")]
+    with pytest.raises(SpecError, match="no spec"):
+        load_spec(tmp_path, "sales", "helpdesk")  # only its owner runs it
+
+
+@pytest.mark.parametrize(
+    ("team_spec", "company_spec", "error"),
+    [
+        (GOOD | {"owner": "t"}, None, "a team's agent doesn't"),
+        (None, GOOD, "names its owner team"),
+        (GOOD | {"bot": "helper"}, GOOD | {"owner": "x", "bot": "helper"}, "bot 'helper'"),
+        (GOOD | {"bot": "one"}, GOOD | {"owner": "t", "bot": "two"}, "agent t/agent"),
+    ],
+)
+def test_ownership_is_explicit_and_unique(
+    tmp_path: Path, team_spec: dict | None, company_spec: dict | None, error: str
+) -> None:
+    if team_spec is not None:
+        _write(tmp_path, team_spec)
+    if company_spec is not None:
+        _company(tmp_path, company_spec, agent="agent")
+    with pytest.raises(SpecError, match=error):
+        list_specs(tmp_path)

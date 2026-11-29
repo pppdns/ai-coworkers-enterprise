@@ -54,10 +54,11 @@ async def insert(
     principal: Principal,
     spec_version: str,
     reply_to: dict[str, Any] | None,
+    requester_team: str | None = None,
 ) -> None:
     await conn.execute(
-        "INSERT INTO runs (id, event_id, team, requester, agent, spec_version, reply_to)"
-        " VALUES (%s, %s, %s, %s, %s, %s, %s)",
+        "INSERT INTO runs (id, event_id, team, requester, agent, spec_version, reply_to,"
+        " requester_team) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
         (
             run_id,
             event_id,
@@ -66,6 +67,7 @@ async def insert(
             principal.agent,
             spec_version,
             Jsonb(reply_to) if reply_to is not None else None,
+            requester_team,
         ),
     )
 

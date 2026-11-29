@@ -23,7 +23,7 @@ One package, import name `foo_platform`, code in `src/` ([M43](../../docs/ASSUMP
 | `events` | 5 | Event envelope v1 ([M19](../../docs/ASSUMPTIONS.md#triggers)); `accept` drops a duplicate `dedup_key` | MS1 |
 | `jobs` | 5 | The queue: `claim` (oldest first, `SKIP LOCKED`, expired leases), `renew`, `finish`, `retry_later`, `fail` | MS1 |
 | `audit` | 5 | `record`, `find_write`, `for_run` (the one query module) and `read_restricted` (did the run read a result not marked public) for `audit_log`; bodies redacted; `AuditCapability` logs model calls. People read entries through `rundata` | MS1 |
-| `management` | 5 | The config-repo files and their schemas: `load_spec` (spec v1, [M2](../../docs/ASSUMPTIONS.md#composition)), `list_specs` (every agent; fails on two agents with one bot), `load_policies` (rule format v1, [M9](../../docs/ASSUMPTIONS.md#identity-and-policy)), `load_teams` (the team file) | MS1 |
+| `management` | 5 | The config-repo files and their schemas: `load_spec` (spec v1, [M2](../../docs/ASSUMPTIONS.md#composition); a team's agent, or a company-wide one it owns, M44), `list_specs` (every agent, teams' then company-wide; fails on two agents with one bot, or one team with a team and a company-wide agent of one name), `load_policies` (rule format v1, [M9](../../docs/ASSUMPTIONS.md#identity-and-policy)), `load_teams` (the team file) | MS1 |
 | `db` | 6 | Connection pool (psycopg 3) and the migration runner; SQL files in `db/migrations/` | MS0 |
 | `telemetry` | 6 | JSON logs, OpenTelemetry to Phoenix, and the redactor both go through ([D13](../../docs/ASSUMPTIONS.md#decided)) | MS0 |
 | `settings` | 6 | `FOO_*` environment variables and the secret files in the mounted volumes | MS0 |
