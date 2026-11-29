@@ -49,7 +49,7 @@ Re-planned with the user on 2026-11-29: the build is close to the task, and revi
 | MS9 | Setup form and full gates | Cut: [F42](FUTURE_WORK.md#f42-setup-form); the gates are built ([M39](ASSUMPTIONS.md#verification)) |
 | MS12 | Thread summaries and a support agent | Not started |
 | MS11 | Model benchmarks and a second provider, with tuning | Not started |
-| MS10 | Submission | Not started |
+| MS10 | Submission | Started early: the demo video and the zip script |
 
 ## MS0. Project skeleton and fast checks
 

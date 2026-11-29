@@ -107,6 +107,8 @@ def main() -> int:
         )
     date = git("log", "-1", "--format=%cd", "--date=format:%Y%m%d", sha)
     out = (args.out or ROOT / "dist" / f"foo-platform-{date}-{sha[:8]}.zip").resolve()
+    if out.is_dir():
+        sys.exit(f"--out is a directory: {out}")
     print(f"packaging {args.ref} at {sha[:12]} ({commits} commits) into {out}")
 
     with tempfile.TemporaryDirectory(prefix="build-zip-") as tmp:
@@ -136,14 +138,19 @@ def main() -> int:
             )  # fmt: skip
             if done.returncode:
                 sys.exit(f"git filter-repo failed:\n{done.stdout}{done.stderr}")
-        # Drop what the fetch and the rewrite leave behind, then the stripped objects.
+        git("checkout", "--quiet", "main", cwd=repo)
+        # Drop what the fetch, the rewrite and the checkout leave behind: reflogs carry the
+        # packager's name, email and time. Then the stripped objects, and the settings git
+        # probed from this machine's filesystem, which would be wrong on a reviewer's.
         dot_git = repo / ".git"
         shutil.rmtree(dot_git / "filter-repo", ignore_errors=True)
+        shutil.rmtree(dot_git / "logs", ignore_errors=True)
         for name in ("FETCH_HEAD", "ORIG_HEAD"):
             (dot_git / name).unlink(missing_ok=True)
         git("reflog", "expire", "--expire=now", "--all", cwd=repo)
         git("gc", "--quiet", "--prune=now", cwd=repo)
-        git("checkout", "--quiet", "main", cwd=repo)
+        for key in ("core.ignorecase", "core.precomposeunicode"):
+            run_git("config", "--unset", key, cwd=repo)
         history = sum(f.stat().st_size for f in dot_git.rglob("*") if f.is_file()) / 1024 / 1024
         print(f"stripped {len(blobs)} old blobs of 1 MiB or more; .git is {history:.0f} MB")
 
@@ -151,16 +158,18 @@ def main() -> int:
         if not check(repo, tree, commits):
             return 1
 
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.unlink(missing_ok=True)
+        # Built and checked in the temp dir, and moved to --out only once it passes.
+        built = Path(tmp) / "built.zip"
         # -y keeps symlinks (.claude/skills), -X leaves out extra file attributes.
-        subprocess.run(["zip", "-qryX", str(out), FOLDER], cwd=repo.parent, check=True)
+        subprocess.run(["zip", "-qryX", str(built), FOLDER], cwd=repo.parent, check=True)
 
         unzipped = Path(tmp) / "unzipped"
-        subprocess.run(["unzip", "-q", str(out), "-d", str(unzipped)], check=True)
+        subprocess.run(["unzip", "-q", str(built), "-d", str(unzipped)], check=True)
         print("checking the unzipped zip:")
         if not check(unzipped / FOLDER, tree, commits):
             return 1
+        out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(built, out)
 
     print(f"built {out} ({out.stat().st_size / 1024 / 1024:.0f} MB)")
     return 0
