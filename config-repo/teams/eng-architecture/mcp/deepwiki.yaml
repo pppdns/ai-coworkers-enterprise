@@ -1,0 +1,11 @@
+# DeepWiki for the Architecture team (M45): answers about public GitHub repos. It's outside
+# Foo, so only public repo names and questions go to it; the platform team reviewed it (M7).
+version: 1
+description: DeepWiki, generated docs and answers about public GitHub repos. Public data only.
+url: https://mcp.deepwiki.com/mcp
+auth: none
+audience: public      # its answers are about public repos: no restricted-source note (M23)
+tools:                # the only tools agents see, with their risk class (M10)
+  read_wiki_structure: read
+  ask_wiki_question: read
+  # read_wiki_contents is left out: it returns a repo's whole wiki, which floods the context
