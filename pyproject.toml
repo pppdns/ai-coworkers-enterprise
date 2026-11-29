@@ -8,6 +8,7 @@ exclude-newer = "7 days"
 
 [dependency-groups]
 dev = [
+    "fastmcp-slim[server]==4.2.4",
     "import-linter==2.17",
     "pytest==9.2.0",
     "pytest-asyncio==1.5.0",
@@ -59,7 +60,7 @@ layers = [
     "cli : api : bootstrap : (triggers)",
     "(runs)",
     "(agents)",
-    "(tool_gateway) : (model_gateway) : (chat) : (rundata)",
-    "(policy) : identity : (audit) : (secrets) : events : jobs : management",
+    "tool_gateway : model_gateway : chat : (rundata)",
+    "(policy) : identity : audit : (secrets) : events : jobs : management",
     "db : telemetry : settings",
 ]

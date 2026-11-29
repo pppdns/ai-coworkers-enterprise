@@ -1,0 +1,15 @@
+"""The audit log: the single record of what happened in a run (S3). Its writer and its one
+query module; every feature reads entries through ``for_run``, so the format stays here."""
+
+from foo_platform.audit.capability import AuditCapability
+from foo_platform.audit.log import SCHEMA_VERSION, AuditRow, Kind, find_write, for_run, record
+
+__all__ = [
+    "SCHEMA_VERSION",
+    "AuditCapability",
+    "AuditRow",
+    "Kind",
+    "find_write",
+    "for_run",
+    "record",
+]
