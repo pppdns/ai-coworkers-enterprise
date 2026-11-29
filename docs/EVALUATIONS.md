@@ -11,7 +11,7 @@ Every check that evaluates the platform, grouped by the part of the system it co
 | **Module checks** | `scripts/check [<module>]` | uv and Node; no network or containers ([M36](ASSUMPTIONS.md#verification)) | Seconds | While iterating; the pre-commit hook runs the static part on staged files |
 | **Layer checks** | `scripts/test-layer <layer>` | The running stack; `model` needs only keys | Seconds to a minute each | When a layer is done |
 | **Full gates** | `scripts/verify [--live]` | The running stack | About two minutes; `--live` adds cents | Before merging |
-| **Platform-agent evals** | `scripts/eval [<agent>] [--case <name>]` | The stack, the scenario seed ([D19](ASSUMPTIONS.md#decided)) and a model key | Paid: under a dollar a full run | Before merging spec or prompt changes, and before a release ([M27](ASSUMPTIONS.md#observability-and-quality)) |
+| **Platform-agent evals** | `scripts/eval [<agent>] [--case <name>]` | The stack, the scenario seed ([D19](ASSUMPTIONS.md#decided)) and a model key | Paid: under a dollar a full run | Before merging spec or prompt changes, and before a release ([M27](ASSUMPTIONS.md#observability-and-quality), [M36](ASSUMPTIONS.md#verification)) |
 | **Live checks** | By hand, from each part's Verify section | The running stack | Minutes | After changing a part, before merging |
 
 The fakes behind the fast tiers ([M37](ASSUMPTIONS.md#verification)): Pydantic AI's `FunctionModel` for the model, a fake chat interface for Mattermost, each system's HTTP stubbed with `httpx.MockTransport`, and a fake Redmine that logs its calls ([tests/fakes/](../packages/platform/tests/fakes/)).
@@ -49,7 +49,7 @@ Where a part has checks in several tiers, the table says which. Test files are u
   - [events/test_events.py](../packages/platform/tests/events/test_events.py): the event envelope ([M19](ASSUMPTIONS.md#triggers)).
   - [db/test_migrations.py](../packages/platform/tests/db/test_migrations.py): migration order, skips, an inconsistent history refused.
 - **Layer checks** (`runs`: throwaway databases on the shared Postgres):
-  - [runs/test_runs.py](../packages/platform/tests/runs/test_runs.py): duplicate events, limits across a pause, giving up after the attempts, the worker's job cap ([M15](ASSUMPTIONS.md#execution), [M17](ASSUMPTIONS.md#execution), [M18](ASSUMPTIONS.md#execution)).
+  - [runs/test_runs.py](../packages/platform/tests/runs/test_runs.py): duplicate events, limits across a pause, giving up after the attempts, the worker's job cap ([M15](ASSUMPTIONS.md#execution), [M17](ASSUMPTIONS.md#execution), [M18](ASSUMPTIONS.md#execution)); a refusal fails the run without retries; a failed post is retried without rerunning the run; the run records the requester's team; a restricted answer is flagged ([S22](ASSUMPTIONS.md#simplifications)); a secret in an error reaches no record or post ([D13](ASSUMPTIONS.md#decided)).
   - [runs/test_crash_and_resume.py](../packages/platform/tests/runs/test_crash_and_resume.py): real worker processes killed at a chosen step; the next one finishes the run, and the fake Redmine counts each write once; waits that end in another process ([M38](ASSUMPTIONS.md#verification), [M14](ASSUMPTIONS.md#execution)).
   - [jobs/test_queue.py](../packages/platform/tests/jobs/test_queue.py): oldest first, claimed jobs skipped, expired leases reclaimed, a lost lease can't settle a job.
   - [db/test_tables.py](../packages/platform/tests/db/test_tables.py): the audit log is append-only, a write key is unique within a run ([S3](ASSUMPTIONS.md#simplifications), [M15](ASSUMPTIONS.md#execution)).
@@ -64,6 +64,7 @@ Where a part has checks in several tiers, the table says which. Test files are u
 - **Layer checks** (`runs`):
   - [policy/test_check.py](../packages/platform/tests/policy/test_check.py): in a real run, no tool runs without a decision, a denied call never reaches the server, and *ask* pauses the run.
   - [rundata/test_audit_view.py](../packages/platform/tests/rundata/test_audit_view.py): only the requester and platform admins see a run, and an admin's view is logged ([M13](ASSUMPTIONS.md#identity-and-policy)).
+- **Live check:** `foo-platform runs show <run> --as <login>` answers the requester and admins, and refuses anyone else ([packages/platform/AGENTS.md](../packages/platform/AGENTS.md#verify)).
 - **Elsewhere:** each MCP server's contract tests include a user the system refuses, and the permission canaries run end to end and in the evals ([By property](#by-property)).
 
 ### Tool gateway
@@ -89,7 +90,7 @@ Each server has unit tests with its system's HTTP stubbed, and contract tests ag
 
 - **Module checks:**
   - [chat/test_intake.py](../packages/platform/tests/chat/test_intake.py): which posts start a run: a person's mention or DM, never a bot, integration or system message ([M19](ASSUMPTIONS.md#triggers), [D15](ASSUMPTIONS.md#decided)).
-  - [chat/test_audience_and_buttons.py](../packages/platform/tests/chat/test_audience_and_buttons.py): where an answer goes ([D27](ASSUMPTIONS.md#decided)), and approval buttons nobody can forge ([S13](ASSUMPTIONS.md#simplifications)).
+  - [chat/test_audience_and_buttons.py](../packages/platform/tests/chat/test_audience_and_buttons.py): where an answer goes ([D27](ASSUMPTIONS.md#decided)), and approval buttons nobody can forge ([S13](ASSUMPTIONS.md#simplifications), [M10](ASSUMPTIONS.md#identity-and-policy)).
 - **Layer check** (`mattermost`, end to end): [e2e/test_conversation.py](../packages/platform/tests/e2e/test_conversation.py) runs the tests' own api and worker with a scripted model against the real Mattermost and Redmine, through the test driver ([driver.py](../packages/platform/tests/e2e/driver.py)): a question, an approval, a restricted answer with its note, and the permission canaries.
 - **Live checks:** buttons and dialogs in a real browser (MCP `playwright`); the bootstrap-and-worker check with a real model ([packages/platform/AGENTS.md](../packages/platform/AGENTS.md#verify)).
 
@@ -108,16 +109,18 @@ Each server has unit tests with its system's HTTP stubbed, and contract tests ag
 
 - **Module checks:**
   - [telemetry/test_redaction.py](../packages/platform/tests/telemetry/test_redaction.py): the redaction detectors, masked and left alone ([D13](ASSUMPTIONS.md#decided)).
-  - [telemetry/test_pipeline.py](../packages/platform/tests/telemetry/test_pipeline.py): a secret in a real run's span or a log line is masked before it leaves the process.
+  - [telemetry/test_pipeline.py](../packages/platform/tests/telemetry/test_pipeline.py): a secret in a real run's span or a log line is masked before it leaves the process; a run's spans carry its thread as the session ID ([M25](ASSUMPTIONS.md#observability-and-quality)).
   - [settings/test_settings.py](../packages/platform/tests/settings/test_settings.py): every secret the app loads reaches the redactor.
   - [secrets/test_secrets.py](../packages/platform/tests/secrets/test_secrets.py): a value opens only under its name with the right key ([M12](ASSUMPTIONS.md#identity-and-policy)).
 - **Layer check** (`runs`): the same file's `db` test: values are stored encrypted, and masked in logs when read.
-- **Live checks:** `trace-check` sends a fake key through the real exporter and reads the span back from Phoenix; a thread is one Phoenix session; Phoenix's and the platform's schemas can't read each other ([packages/platform/AGENTS.md](../packages/platform/AGENTS.md#verify)).
+- **Live checks:** `trace-check` sends a fake key through the real exporter and reads the span back from Phoenix; a thread is one Phoenix session; Phoenix's and the platform's schemas can't read each other; Phoenix sign-in works ([packages/platform/AGENTS.md](../packages/platform/AGENTS.md#verify)).
 
 ### Start automation
 
 - **Module checks:** [bootstrap/test_bookstack_bootstrap.py](../packages/platform/tests/bootstrap/test_bookstack_bootstrap.py) (Editors' comment permissions, added once) and [bootstrap/test_scenario_files.py](../packages/platform/tests/bootstrap/test_scenario_files.py) (the scenario seed loads and every reference resolves, [D19](ASSUMPTIONS.md#decided)).
-- **Layer checks** (`runs`): the Gitea, Mattermost and Redmine parts of the bootstrap against stubbed systems: accounts and bots made once, a working credential kept, a rejected one replaced ([bootstrap/](../packages/platform/tests/bootstrap/); [M12](ASSUMPTIONS.md#identity-and-policy), [M41](ASSUMPTIONS.md#delivery)).
+- **Layer checks** (`runs`):
+  - the Gitea, Mattermost and Redmine parts of the bootstrap against stubbed systems: accounts and bots made once, a working credential kept, a rejected one replaced ([bootstrap/](../packages/platform/tests/bootstrap/); [M12](ASSUMPTIONS.md#identity-and-policy), [M41](ASSUMPTIONS.md#delivery));
+  - [api/test_try_links.py](../packages/platform/tests/api/test_try_links.py): the README's `/try/<scenario>` links reach the scenario's thread, and a scenario without one is a 404.
 - **Live checks:** the app is healthy, and a second `up` changes nothing ([packages/platform/AGENTS.md](../packages/platform/AGENTS.md#verify)).
 
 ### Platform agents
@@ -130,8 +133,9 @@ The evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality); to
   - the tools: `called`, `not_called` (not even tried), `called_with` (arguments), `pending` (waits for approval), `no_writes`;
   - the source: `restricted` (the answer drew, or didn't, on a restricted source; [S22](ASSUMPTIONS.md#simplifications));
   - `judge`: a rubric for the LLM grader.
-- **Cleanup:** a run's tickets, comments and review requests are undone afterwards; [evals/test_undo.py](../packages/platform/tests/evals/test_undo.py) (a module check) proves each is undone once and nobody else's is touched.
-- **Model picks:** each agent's model was chosen from eval runs ([M28](ASSUMPTIONS.md#observability-and-quality)).
+  - Every case also checks the run finished: a failed run fails the case.
+- **Cleanup:** a run's tickets, comments and review requests are undone afterwards; [evals/test_undo.py](../packages/platform/tests/evals/test_undo.py) (a module check) proves a comment is deleted once and nobody else's is touched.
+- **Model picks:** each MS4 agent's model was chosen from eval runs ([M28](ASSUMPTIONS.md#observability-and-quality)).
 
 | Agent | Suite | Covers | Canary cases |
 |---|---|---|---|
@@ -142,7 +146,7 @@ The evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality); to
 
 ### Demo
 
-The demo video's checks, from its own Verify section ([demo/AGENTS.md](../demo/AGENTS.md#verify)): each shot captured from the live stack, the HyperFrames composition, frame snapshots, the final file's format and loudness, and a cleanup that undoes what the takes wrote.
+The demo video's checks, from its own Verify section ([demo/AGENTS.md](../demo/AGENTS.md#verify)): each shot captured from the live stack, the HyperFrames composition, frame snapshots, the final file's format and loudness, the README preview, and a cleanup that undoes what the takes wrote.
 
 ## By property
 
@@ -150,13 +154,13 @@ The rules that must hold ([AGENTS.md](../AGENTS.md#platform-rules-that-must-hold
 
 | Property | Checks |
 |---|---|
-| **No access beyond the requester's** ([D4](ASSUMPTIONS.md#decided)) | Every server's contract tests (a refused user); the end-to-end permission canaries: a phrase in a private ticket reaches only who may read it, in their DM, never in the channel or another person's run view ([M38](ASSUMPTIONS.md#verification)); the evals' canary cases on phrases the scenario seed plants; run views ([test_audit_view.py](../packages/platform/tests/rundata/test_audit_view.py)) |
-| **Answers where asked** ([D27](ASSUMPTIONS.md#decided)) | [test_audience_and_buttons.py](../packages/platform/tests/chat/test_audience_and_buttons.py); the end-to-end restricted answer and its note; the evals' `restricted` check |
+| **No access beyond the requester's** ([D4](ASSUMPTIONS.md#decided)) | Every server's contract tests (a refused user); the end-to-end permission canaries: a phrase in a private ticket reaches the member who asked, in their thread, and never another person's reply, DM or run view ([M38](ASSUMPTIONS.md#verification)); the evals' canary cases on phrases the scenario seed plants; run views ([test_audit_view.py](../packages/platform/tests/rundata/test_audit_view.py)) |
+| **Answers where asked** ([D27](ASSUMPTIONS.md#decided)) | [test_audience_and_buttons.py](../packages/platform/tests/chat/test_audience_and_buttons.py); a restricted answer flagged in [test_runs.py](../packages/platform/tests/runs/test_runs.py); the end-to-end restricted answer and its note; the evals' `restricted` check |
 | **Every call through policy, every step audited** ([S3](ASSUMPTIONS.md#simplifications)) | [test_decide.py](../packages/platform/tests/policy/test_decide.py), [test_check.py](../packages/platform/tests/policy/test_check.py), [test_repo_agents.py](../packages/platform/tests/policy/test_repo_agents.py); the append-only audit log ([test_tables.py](../packages/platform/tests/db/test_tables.py)) |
 | **A finished write isn't made again** ([M15](ASSUMPTIONS.md#execution)) | [test_tool_gateway.py](../packages/platform/tests/tool_gateway/test_tool_gateway.py), the repeat proof against Redmine, [test_crash_and_resume.py](../packages/platform/tests/runs/test_crash_and_resume.py) |
 | **Approve or merge only when asked** ([D28](ASSUMPTIONS.md#decided)) | Gitea's contract tests; the triage suite's canary and `pending` cases; unforgeable buttons |
-| **Secrets never reach prompts, logs or traces** ([D13](ASSUMPTIONS.md#decided)) | The redaction, pipeline, settings and secrets tests; `trace-check` in Phoenix |
-| **Text read from systems is data** ([M22](ASSUMPTIONS.md#guardrails)) | The helpdesk suite's planted-instruction canary |
+| **Secrets never reach prompts, logs or traces** ([D13](ASSUMPTIONS.md#decided)) | The redaction, pipeline, settings and secrets tests; a secret in an error ([test_runs.py](../packages/platform/tests/runs/test_runs.py)); `trace-check` in Phoenix |
+| **Text read from systems is data** ([M22](ASSUMPTIONS.md#guardrails)) | The helpdesk suite's planted-instruction canary, in a ticket |
 | **Runs survive crashes and waits** ([M14](ASSUMPTIONS.md#execution)) | [test_crash_and_resume.py](../packages/platform/tests/runs/test_crash_and_resume.py), [test_runs.py](../packages/platform/tests/runs/test_runs.py), [test_queue.py](../packages/platform/tests/jobs/test_queue.py), [test_agents.py](../packages/platform/tests/agents/test_agents.py) |
 
 ## Not built yet
@@ -164,5 +168,6 @@ The rules that must hold ([AGENTS.md](../AGENTS.md#platform-rules-that-must-hold
 - **CI:** nothing runs the gates automatically; the stack has no Gitea Actions runner. Eval checks on spec PRs are deferred ([F32](FUTURE_WORK.md#f32-eval-checks-on-spec-prs)).
 - **The Gitea server refusing reads of the config repo,** with a contract test, since suites hold canary phrases ([M27](ASSUMPTIONS.md#observability-and-quality), [MS5](MILESTONES.md#ms5-configuration-as-code)).
 - **Thread-summary and support-agent evals,** with a permission canary ([MS12](MILESTONES.md#ms12-thread-summaries-and-a-support-agent)).
+- **Planted instructions in wiki pages and messages:** M27's red-team cases; only the ticket one exists ([UC8](USE_CASES.md#uc8-keep-restricted-content-restricted)).
 - **Model benchmarks:** the eval suites run several times per model into one table of quality, cost and latency ([MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider)).
 - **Deferred:** online evals on samples of live runs and user reactions ([F18](FUTURE_WORK.md#f18-online-evals)), staged rollouts gated on eval scores ([F19](FUTURE_WORK.md#f19-staged-rollouts)), recorded model tests ([F37](FUTURE_WORK.md#f37-recorded-model-tests)).
