@@ -60,7 +60,8 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
   - [MS0](docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks) and [MS1](docs/MILESTONES.md#ms1-execution-core) are done: the app runs in the stack beside Arize Phoenix, and its worker runs jobs from the queue, with runs that resume after a crash or a wait.
   - [MS2](docs/MILESTONES.md#ms2-policy-identity-and-the-tool-gateway) is done: every tool call is checked by policy and runs as the requester, and the Redmine MCP server works against the seeded Redmine.
   - [MS3](docs/MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) is done: people ask an agent in Mattermost (a mention or a DM) and a real model answers in the thread, through Vercel AI Gateway or Anthropic directly; hard writes wait for an approval button.
-  - Next milestone: [MS4](docs/MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases).
+  - [MS4](docs/MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases) is done: MCP servers for all four systems, a company-wide helpdesk agent and two team agents, the scenario seed, and evals with a real model (`scripts/eval`) that every agent passes.
+  - Next: [MS5](docs/MILESTONES.md#ms5-configuration-as-code) or [MS6](docs/MILESTONES.md#ms6-scheduled-work), in either order.
 - **Open questions** that would change scope: [docs/ASSUMPTIONS.md#open-questions](docs/ASSUMPTIONS.md#open-questions). Until they're answered, the defaults listed there apply.
 - **Not designed yet:** see the section labels and the open design questions in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#open-design-questions).
 
@@ -78,6 +79,7 @@ Read a doc when the task needs it, not up front.
 | [docs/MILESTONES.md](docs/MILESTONES.md) | Build order: goal, scope, done-when and decisions needed for each milestone. IDs: `MS`. |
 | [docs/USE_CASES.md](docs/USE_CASES.md) | Use cases found in the Mattermost seed, checked against the other systems, with priorities and eval checks. IDs: `UC`. |
 | [docs/decisions/](docs/decisions/) | One file per decision that needs more than a few lines, with the options compared and what was tested. |
+| [scenario-seed/README.md](scenario-seed/README.md) | The scenario seed's format and how the bootstrap writes it ([D19](docs/ASSUMPTIONS.md#decided)). Data for coding agents and eval tooling only. |
 | [docs/research/](docs/research/README.md) | Reports, notes and test scripts behind decisions. Background only, and large: read a folder when you revisit the decision it backs. |
 | [.agents/LEARNINGS.md](.agents/LEARNINGS.md) | Hard-won lessons and recurring issues for coding agents. Read at the start of every task. |
 | [.agents/AGENTS.md](.agents/AGENTS.md) | Coding-agent tooling: what goes in `.agents/`, installed and planned skills and MCP servers, setup. |
@@ -193,7 +195,7 @@ A coding agent's task is done only when a check it ran shows the work does what 
 | Database migrations | `scripts/check db`, then `scripts/test-layer db`: a throwaway database on the shared server, applied, rerun (nothing applies), an edited file refused, dropped | Inspect the schema; check existing rows survive |
 | Logs, traces and redaction | `scripts/check telemetry` (redaction table and pipeline tests) | Find the run's spans in Phoenix: the expected attributes are there, no secret is (`foo-platform trace-check`; [how](packages/platform/AGENTS.md#verify)) |
 | Compose and start automation | Run the start step you changed twice: the second run changes nothing | The stack comes up healthy, and again after the reset a from-scratch start needs ([when to reset](#coding-agent-workflow)) |
-| Platform-agent specs and prompts | `FunctionModel` tests show the spec loads and its tools are wired; they ignore the prompt. Then one eval case with a real model | The full evals ([M27](docs/ASSUMPTIONS.md#observability-and-quality)); read failing traces, not just the score |
+| Platform-agent specs and prompts | `scripts/check policy` (every default spec's tools exist and policy grants them), then one eval case: `scripts/eval <agent> --case <name>` (paid, cents) | The full evals, `scripts/eval` ([M27](docs/ASSUMPTIONS.md#observability-and-quality)); read failing traces, not just the score |
 | Coding-agent tooling | Run the script or hook with sample input | Use the skill or subagent on a real task, in a fresh session or subagent |
 
 ## Verifying platform code
@@ -209,7 +211,7 @@ Three tiers ([M36](docs/ASSUMPTIONS.md#verification), [M39](docs/ASSUMPTIONS.md#
   - `mattermost`, end to end: the tests' own api and worker, with a scripted model, against the real Mattermost and Redmine; the permission canaries included.
   - `model`, the real model through each route (paid, cents; needs no stack).
 - **When the work is done, before merging:** the full gates, `scripts/verify`: every module check, then every layer check one at a time (about two minutes); `scripts/verify --live` adds `model`. Then the live checks in the changed part's `AGENTS.md`.
-- **Before merging platform-agent spec or prompt changes, and before a release:** the platform-agent evals with a real model, *not built yet*.
+- **Before merging platform-agent spec or prompt changes, and before a release:** the platform-agent evals with a real model, `scripts/eval` (a few minutes, under a dollar a full run on the agents' models): each agent passes 80% of its cases and every canary case ([M27](docs/ASSUMPTIONS.md#observability-and-quality)). `--model <entry>` compares a model-list entry.
 
 **Keep only long-term useful tests.** Every test costs run time on every change for as long as it lives. A test stays only if it guards real branching logic, permissions (policy tables, permission canaries), repeated writes, crash and resume, redaction, a named past regression, or a schema drift. Temporary tests written while building are fine; delete the ones that fail this bar before finishing. Prefer one table-driven test over many near-identical ones. Never assert copy, constants, or that a fake received the test's own input.
 

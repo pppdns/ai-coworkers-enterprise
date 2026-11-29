@@ -99,7 +99,7 @@ Priority: **Core** = proposed MS4 demo and eval set; **Next** = later milestones
 ### UC4. Chase a stale PR review
 
 - **Seen:** "PR for *admin-console* has been waiting on review for 12 days, can someone take a look?" (45 threads, 34 channels). Usually "on it", sometimes "left comments" or "approved".
-- **Ground truth:** 29 repos each have one open PR, "handle retry idempotency". None has requested reviewers or reviews. The owning team comes from `CODEOWNERS`, its members from Gitea. The PR creation dates (2026-09-29) are later than the chat posts, a seed artifact, so the age must come from Gitea, not from the message.
+- **Ground truth:** 29 repos each have one open PR, "handle retry idempotency". None has reviews; Gitea requested the `CODEOWNERS` team on each when it was opened (found at MS4), so chasing one means asking named members. The owning team comes from `CODEOWNERS`, its members from Gitea. The PR creation dates (2026-09-29) are later than the chat posts, a seed artifact, so the age must come from Gitea, not from the message.
 - **Agent does:** on request (a mention), or on a schedule ([UC13](#uc13-scheduled-digests)): finds the PR, its age and review state, the owning team and its members; requests a review from the owning team in Gitea and replies with who was asked. It approves or merges only when asked, after the requester approves the card ([D28](ASSUMPTIONS.md#decided)).
 - **Risk:** requesting reviewers and posting are easy-to-undo writes, no approval. On request, only someone who could request reviewers themselves can have the agent do it ([D4](ASSUMPTIONS.md#decided)). On a schedule, the run writes through the shared agent account ([S12](ASSUMPTIONS.md#simplifications)), and policy limits it to the owning team's repos ([M8](ASSUMPTIONS.md#identity-and-policy)).
 - **Eval checks:** admin-console #1 → reviewers requested from `team-eng-admin-console`; age computed from Gitea; a step repeated in the same run, for example after a crash, doesn't request or post twice ([M15](ASSUMPTIONS.md#execution)).
@@ -233,7 +233,7 @@ Social posts and broadcasts: closed-deal celebrations (37), the running club, pe
 
 ## Scenario seed
 
-What the scenario seed ([D19](ASSUMPTIONS.md#decided)) must create, per Core use case, so each one works end to end and has a known right answer. It's built in [MS4](MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases).
+What the scenario seed ([D19](ASSUMPTIONS.md#decided)) must create, per Core use case, so each one works end to end and has a known right answer. Built in [MS4](MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases) for the demo set ([scenario-seed/](../scenario-seed/README.md)); the eval cases are in `config-repo/**/evals/`.
 
 | UC | Data the scenarios need |
 |---|---|

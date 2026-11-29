@@ -8,7 +8,7 @@ A platform for "agentic coworkers" that any team at Foo Corp can set up and use.
 |---|---|
 | Foo Corp's internal systems, with seed data | Works: see [Install](#install) |
 | Design: decisions, assumptions, open questions | In progress: [docs/](docs/) |
-| The platform | The app, its database and Arize Phoenix start with the stack, with fast checks and redacted logs and traces ([MS0](docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks)). Its execution core is built and tested with fakes: runs that resume after a crash or a wait, a job queue, an audit log and run limits ([MS1](docs/MILESTONES.md#ms1-execution-core)). Every tool call is checked by layered policy, runs as the person who asked, and isn't repeated; hard-to-undo writes wait for their approval. The first real tools work against Redmine ([MS2](docs/MILESTONES.md#ms2-policy-identity-and-the-tool-gateway)). People ask an agent in Mattermost and a real model answers in the thread; approvals are buttons in the conversation ([MS3](docs/MILESTONES.md#ms3-mattermost-and-the-first-real-conversation)). Next: agents across all four systems ([MS4](docs/MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases)) |
+| The platform | The app, its database and Arize Phoenix start with the stack, with fast checks and redacted logs and traces ([MS0](docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks)). Its execution core is built and tested with fakes: runs that resume after a crash or a wait, a job queue, an audit log and run limits ([MS1](docs/MILESTONES.md#ms1-execution-core)). Every tool call is checked by layered policy, runs as the person who asked, and isn't repeated; hard-to-undo writes wait for their approval. The first real tools work against Redmine ([MS2](docs/MILESTONES.md#ms2-policy-identity-and-the-tool-gateway)). People ask an agent in Mattermost and a real model answers in the thread; approvals are buttons in the conversation ([MS3](docs/MILESTONES.md#ms3-mattermost-and-the-first-real-conversation)). Agents work across all four systems: a company-wide `@helpdesk`, `@deal-desk` and `@gateway-triage`, on a scenario seed with evals they pass ([MS4](docs/MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases)). Next: configuration as code and scheduled work |
 
 ## What the platform will do
 
@@ -69,6 +69,12 @@ Sign in to Mattermost as an employee in the API Gateway team, for example `lena.
 - *@gateway-triage close ticket #N* for one of her tickets: closing is hard to undo, so it asks first with Approve and Decline buttons that only Lena can use.
 - Ask about a ticket in a private project: the answer stays in the thread and ends with a note that its source is restricted; whoever asks is responsible for where they ask ([D27](docs/ASSUMPTIONS.md#decided)).
 - DM the bot directly, or add it to another channel to use it there; removing it from a channel turns it off there.
+
+The scenario seed ([scenario-seed/](scenario-seed/README.md)) adds threads to try the other agents in, for example as `ada.tanaka`:
+
+- In `~ask-finance`, reply to her conference-ticket question with *@helpdesk can you answer this?*: the rule from the Expense Policy, quoted and linked. *@helpdesk please file this* in her invoice thread files a Finance Requests ticket as her.
+- In `~eng-all`, as `alex.bianchi`, reply *@helpdesk can you check?* to "Who owns webhooks?": the owner from the repo's CODEOWNERS, and the stale catalog row named.
+- In `~deal-desk`, as a rep, ask *@deal-desk who signs off?* on a deal thread: the approvals from the Contract Playbook.
 
 Every step is in the run's audit log, which the requester and platform admins can read (`docker compose -p takehome exec -T platform-api foo-platform runs show <run> --as lena.rossi`; run IDs are in the worker's logs), and in its trace in Phoenix.
 

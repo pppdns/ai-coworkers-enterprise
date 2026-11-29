@@ -47,7 +47,7 @@ flowchart LR
 | MS1 | Execution core | Done |
 | MS2 | Policy, identity and the tool gateway | Done |
 | MS3 | Mattermost and the first real conversation | Done |
-| MS4 | Knowledge and the seed-data use cases | In progress |
+| MS4 | Knowledge and the seed-data use cases | Done |
 | MS5 | Configuration as code | Not started |
 | MS6 | Scheduled work | Not started |
 | MS7 | Agents working together | Cut: [F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot) |
@@ -99,6 +99,12 @@ flowchart LR
 
 ## MS4. Knowledge and the seed-data use cases
 
+- **Status:** done on 2026-11-29. What exists and how to check it: [packages/platform/AGENTS.md](../packages/platform/AGENTS.md), the three new servers' `AGENTS.md`, and [scenario-seed/README.md](../scenario-seed/README.md).
+  - **Built:** MCP servers for Gitea, BookStack and Mattermost (reads), and Redmine's `update_issue`; company-wide agents ([M44](ASSUMPTIONS.md#composition)) with `helpdesk`, plus `deal-desk` and an extended `triage`; answers where they were asked ([D27](ASSUMPTIONS.md#decided)); PR approvals and merges that ask first ([D28](ASSUMPTIONS.md#decided)); the scenario seed with its ledger ([D19](ASSUMPTIONS.md#decided)); the evals and `scripts/eval` ([M27](ASSUMPTIONS.md#observability-and-quality)), whose UC8 cases are the canary suite ([M38](ASSUMPTIONS.md#verification)).
+  - **Done when, checked:** every Core case in the demo set has seeded scenarios with expected results, and every suite passes its bar on the agents' chosen models, canaries included. Each agent's model was picked from eval runs ([M28](ASSUMPTIONS.md#observability-and-quality)); all of MS4's model calls came to an estimated $4, well under the $50 allowed (agent calls summed from the audit log, the grader's estimated).
+  - **Checked live:** the bootstrap twice through the app image (the second run keeps every credential and seeds nothing); UC2, UC6, UC1 and UC7 asked in seeded threads as seeded users, answered by the real model through the app image.
+  - **Settled while building:** Gitea auto-requests the CODEOWNERS team on every PR, so a stale review asks named members; BookStack has no token API and takes only reads with a session cookie, so its bootstrap uses the web forms; a run's first prompt carries the thread's link.
+  - **Not built here:** UC3 and UC5 (stretch); the coding agents' Gitea and BookStack MCP servers are still the community ones ([.agents/AGENTS.md](../.agents/AGENTS.md#add-later)).
 - **Goal:** agents do useful work across all four systems.
 - **Scope:** MCP servers for the remaining systems; retrieval through search APIs with citations ([M21](ASSUMPTIONS.md#memory-and-knowledge)); easy-to-undo write tools for the remaining systems; the untrusted-content rule ([M22](ASSUMPTIONS.md#guardrails)); the Core seed-data use cases ([H7](ASSUMPTIONS.md#high-confidence), [USE_CASES.md](USE_CASES.md#core)); the scenario seed, as a bootstrap part ([D19](ASSUMPTIONS.md#decided), [what it needs](USE_CASES.md#scenario-seed)); agent evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality)).
 - **Done when:** each Core use case has at least one seeded scenario with its expected result, and its eval passes its threshold.

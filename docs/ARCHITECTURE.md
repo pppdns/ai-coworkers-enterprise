@@ -237,7 +237,8 @@ limits:                   # optional; can only lower the platform's defaults (M1
 ```
 
 - **Decided:** four paths, because MS1 and MS2 read them: `teams/<team>/agents/<name>.yaml`, `teams/<team>/policy.yaml`, `company/policy.yaml` and `company/teams.yaml`, the team file ([H4](ASSUMPTIONS.md#high-confidence)). MS4 added `company/agents/<name>.yaml`, a company-wide agent with an `owner` team ([M44](ASSUMPTIONS.md#composition)).
-- **Not designed:** the rest of the config repo layout: skills, evals, the tool catalog ([AQ12](#open-design-questions)).
+- **Decided (MS4):** eval suites at `company/evals/<agent>.yaml` and `teams/<team>/evals/<agent>.yaml` ([M27](ASSUMPTIONS.md#observability-and-quality)).
+- **Not designed:** the rest of the config repo layout: skills, the tool catalog ([AQ12](#open-design-questions)).
 
 ## Tools and integrations
 
@@ -247,7 +248,7 @@ limits:                   # optional; can only lower the platform's defaults (M1
 - **Decided:** each tool declares its risk class in its MCP metadata (`meta.risk`: `read`, `write`, `hard_write` or `external`), and a tool with none is denied (built in MS1). Redmine's server comes first, with five tools ([M4](ASSUMPTIONS.md#composition)).
 - **Decided (MS2):** Redmine's server is built ([packages/mcp-redmine](../packages/mcp-redmine/AGENTS.md)). The gateway gives it its key from the secrets store when the worker starts (`tool_gateway.build_servers`, the one list of servers). A server's error reaches the model as a failed call. The coding agents' `redmine` server is the same package, read-only, over stdio.
 - **Decided (MS3):** the chat adapter, not a tool, posts everything a run says to Mattermost ([AQ11](ASSUMPTIONS.md#delivery), M43). Each server marks every object in a result `public` or `restricted`, and the gateway logs it with the result ([S22](ASSUMPTIONS.md#simplifications)). Since MS4 the answer goes where it was asked, with a note when it drew on a restricted source ([D27](ASSUMPTIONS.md#decided)).
-- **Not designed:** the tools of the other servers.
+- **Decided (MS4):** servers for Gitea, BookStack and Mattermost (reads), each in its own package with contract tests ([packages/mcp-gitea](../packages/mcp-gitea/AGENTS.md), [packages/mcp-bookstack](../packages/mcp-bookstack/AGENTS.md), [packages/mcp-mattermost](../packages/mcp-mattermost/AGENTS.md)). Gitea acts as the requester through `Sudo`; BookStack and Mattermost can't, so their servers check the requester's own permissions first ([M11](ASSUMPTIONS.md#identity-and-policy)). Each system has a shared `foo-agents` account the bootstrap makes ([S12](ASSUMPTIONS.md#simplifications)).
 
 ## Model access
 

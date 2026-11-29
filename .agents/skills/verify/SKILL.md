@@ -29,10 +29,12 @@ Check the load first (`uptime`) and run these one at a time.
 | Events, jobs, audit, runs, the gateways, agents (anything with a `db` test) | `scripts/test-layer runs` (host pytest on throwaway databases through the dev-only `db-port`, `127.0.0.1:55432`); pass `-k <name>` to narrow it. These tests are skipped by `scripts/check`, so it alone isn't enough |
 | Compose, the Dockerfile, `platform-init/`, the bootstrap, settings | `docker compose -p takehome up -d --wait --build platform-init phoenix platform-bootstrap platform-api platform-worker`, twice: the second run recreates nothing but the one-shots. Then the live checks in [packages/platform/AGENTS.md](../../../packages/platform/AGENTS.md#verify) |
 | Logging, tracing or redaction (`telemetry`) | `scripts/check telemetry`, then the "Redaction reaches Phoenix" live check |
-| The Redmine MCP server | `scripts/test-layer mcp-redmine` |
+| An MCP server | `scripts/test-layer mcp-<system>` (`mcp-redmine`, `mcp-gitea`, `mcp-bookstack`, `mcp-mattermost`): contract tests as test users against the seeded system |
+| The scenario seed (`scenario-seed/`, the bootstrap's `scenarios` part) | `scripts/check bootstrap` (the files load), then run the part twice on a throwaway database: the second run records every object and creates none |
+| A platform agent's spec, instructions or policy, or anything a run's answer depends on | `scripts/check policy`, then `scripts/eval <agent> --case <name>` (paid, cents), then the agent's whole suite. A failing case's report shows its tools and reply; read the run's trace in Phoenix for more |
 | Chat, the api's intake or callbacks, how runs reply (audience, progress, reactions) | `scripts/test-layer mattermost`: end to end with a scripted model; about 15 s |
 | The model gateway or the route settings | `scripts/test-layer model` (paid, cents: the real model through each route) |
-| Before merging | `scripts/verify`, all of the above one at a time; `--live` adds `model` |
+| Before merging | `scripts/verify`, all of the above but the evals one at a time; `--live` adds `model`. Spec or prompt changes also need `scripts/eval` (paid, under a dollar) |
 
 - Name the services in `up`: an unnamed `up` from a worktree can restart shared services ([LEARNINGS](../../LEARNINGS.md#up-from-another-checkout-recreates-postgres-and-wiki-db)).
 - Reset the shared stack only when the check needs it, such as a from-scratch start ([AGENTS.md](../../../AGENTS.md#coding-agent-workflow)).
