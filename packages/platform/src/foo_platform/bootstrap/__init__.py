@@ -6,7 +6,7 @@ to Phoenix with the documented password without a forced change. MS2's: the shar
 agent account and its API key in the secrets store (``redmine``). MS3's: each agent's
 Mattermost bot and its token, and the key that signs approval buttons (``mattermost``).
 MS4's: the shared Gitea and BookStack agent accounts and their tokens (``gitea``,
-``bookstack``).
+``bookstack``), and the scenario seed (``scenarios``, D19).
 """
 
 from __future__ import annotations
@@ -22,6 +22,13 @@ from foo_platform.bootstrap.bookstack import BookStackSetupError, ensure_booksta
 from foo_platform.bootstrap.gitea import GiteaSetupError, ensure_gitea_account
 from foo_platform.bootstrap.mattermost import MattermostSetupError, ensure_mattermost_bots
 from foo_platform.bootstrap.redmine import RedmineSetupError, ensure_redmine_account
+from foo_platform.bootstrap.scenarios import (
+    ScenarioError,
+    ensure_scenarios,
+    ledger,
+    load_scenarios,
+    render,
+)
 from foo_platform.db import migrate
 from foo_platform.settings import Settings
 from foo_platform.telemetry import register_secrets
@@ -59,6 +66,11 @@ async def run(settings: Settings) -> None:
     except MattermostSetupError, httpx.HTTPError:
         # The same: the platform starts, and agents whose bot isn't set up aren't reachable.
         log.exception("couldn't set up the Mattermost bots; agents without one aren't reachable")
+    try:
+        await ensure_scenarios(settings)
+    except ScenarioError, httpx.HTTPError:
+        # The platform works without it; only the demo and evals need it.
+        log.exception("couldn't write the whole scenario seed; the demo and evals need it")
 
 
 def _wait_ready(client: httpx.Client, timeout: float = 120.0) -> None:
@@ -163,11 +175,16 @@ __all__ = [
     "GiteaSetupError",
     "MattermostSetupError",
     "RedmineSetupError",
+    "ScenarioError",
     "ensure_bookstack_account",
     "ensure_gitea_account",
     "ensure_mattermost_bots",
     "ensure_phoenix_admin_login",
     "ensure_phoenix_key",
     "ensure_redmine_account",
+    "ensure_scenarios",
+    "ledger",
+    "load_scenarios",
+    "render",
     "run",
 ]

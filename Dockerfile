@@ -13,6 +13,9 @@ WORKDIR /src
 COPY pyproject.toml uv.lock .python-version ./
 COPY packages/platform/pyproject.toml packages/platform/
 COPY packages/mcp-redmine/pyproject.toml packages/mcp-redmine/
+COPY packages/mcp-gitea/pyproject.toml packages/mcp-gitea/
+COPY packages/mcp-bookstack/pyproject.toml packages/mcp-bookstack/
+COPY packages/mcp-mattermost/pyproject.toml packages/mcp-mattermost/
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --package foo-platform --no-install-workspace
 COPY packages/ packages/
@@ -25,9 +28,12 @@ RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 COPY --link --from=build /app/.venv /app/.venv
 # Default platform-agent specs (M41); the loader reads them here until MS5.
 COPY --link config-repo/ /app/config-repo/
+# The scenario seed's data (D19), which the bootstrap writes into the four systems.
+COPY --link scenario-seed/ /app/scenario-seed/
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
-    FOO_CONFIG_DIR=/app/config-repo
+    FOO_CONFIG_DIR=/app/config-repo \
+    FOO_SCENARIO_DIR=/app/scenario-seed
 USER 10001
 ENTRYPOINT ["foo-platform"]
 CMD ["--help"]

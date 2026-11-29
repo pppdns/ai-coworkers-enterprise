@@ -5,7 +5,8 @@ an admin's token may act as another user (``Sudo``, S4); the MCP server never ac
 account itself for a run (M4). Its token goes to the secrets store. On every start a token on
 file that still works is kept; otherwise the account is found or created as the seed's admin,
 given a fresh random password (Gitea makes tokens only for a user signed in as themselves), and
-a new token is stored. The password is never kept.
+a new token is stored. The password is never kept. Older tokens aren't revoked, so another
+database the same account works with (a test or eval run, a second checkout) keeps working.
 """
 
 from __future__ import annotations
@@ -93,11 +94,10 @@ async def _agent_account(client: httpx.AsyncClient, auth: httpx.BasicAuth, passw
 
 async def _new_token(client: httpx.AsyncClient, password: str) -> str:
     auth = httpx.BasicAuth(AGENT_LOGIN, password)
-    # One token per name: drop the old one, which no longer works or decrypts.
-    await client.delete(f"/api/v1/users/{AGENT_LOGIN}/tokens/{TOKEN_NAME}", auth=auth)
+    # Gitea wants a unique name per token; older ones stay, for other databases.
     resp = await client.post(
         f"/api/v1/users/{AGENT_LOGIN}/tokens",
-        json={"name": TOKEN_NAME, "scopes": SCOPES},
+        json={"name": f"{TOKEN_NAME}-{random.token_hex(4)}", "scopes": SCOPES},
         auth=auth,
     )
     if resp.status_code != 201:

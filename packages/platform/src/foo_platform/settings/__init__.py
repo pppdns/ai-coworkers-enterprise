@@ -61,6 +61,8 @@ class Settings(BaseSettings):
 
     # Platform-agent specs: config-repo/ until MS5 (M41). The image copies it to /app.
     config_dir: Path = Path("config-repo")
+    # The scenario seed's data (D19), which the bootstrap writes; the image copies it to /app.
+    scenario_dir: Path | None = None
     # The model list (M28): a spec names an entry, never a provider. IDs are Anthropic's; the
     # gateway turns them into each route's own.
     models: dict[str, str] = {

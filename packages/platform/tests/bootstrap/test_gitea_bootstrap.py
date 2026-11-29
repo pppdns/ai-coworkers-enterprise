@@ -55,8 +55,6 @@ class StubGitea:
             )
             if (user, password) != ("foo-agents", self.password):
                 return httpx.Response(401)
-            if method == "DELETE":
-                return httpx.Response(204)
             token = os.urandom(20).hex()
             self.tokens.add(token)
             return httpx.Response(201, json={"sha1": token})
