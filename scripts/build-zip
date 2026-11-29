@@ -10,7 +10,8 @@
 
 Usage: scripts/build-zip [--ref REF] [--out PATH]
   --ref  the commit to package (default: the local main; warns if it differs from origin/main)
-  --out  the zip to write (default: dist/foo-platform-<yyyymmdd>-<shortsha>.zip)
+  --out  the zip to write (default: dist/foo-platform-<yyyymmdd>-<shortsha>.zip, named after
+         the source commit; its ID inside the zip differs)
 
 The zip holds one folder, foo-platform/, with the commit's files and a .git that has only
 the branch main: no remotes, stashes, local config or other branches. The history is a
@@ -133,7 +134,8 @@ def main() -> int:
             ids.write_text("\n".join(blobs) + "\n")
             done = subprocess.run(
                 [sys.executable, "-m", "git_filter_repo", "--quiet", "--force",
-                 "--strip-blobs-with-ids", str(ids), "--prune-empty", "never"],
+                 "--strip-blobs-with-ids", str(ids), "--prune-empty", "never",
+                 "--prune-degenerate", "never"],
                 cwd=repo, capture_output=True, text=True, check=False,
             )  # fmt: skip
             if done.returncode:
@@ -142,6 +144,8 @@ def main() -> int:
         # Drop what the fetch, the rewrite and the checkout leave behind: reflogs carry the
         # packager's name, email and time. Then the stripped objects, and the settings git
         # probed from this machine's filesystem, which would be wrong on a reviewer's.
+        # Unset, ignorecase means false: right on Linux; on macOS or Windows a reviewer can
+        # set it again with `git config core.ignorecase true`.
         dot_git = repo / ".git"
         shutil.rmtree(dot_git / "filter-repo", ignore_errors=True)
         shutil.rmtree(dot_git / "logs", ignore_errors=True)
