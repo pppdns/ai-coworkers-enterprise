@@ -15,12 +15,14 @@ export const TOOLS = {
   bookstack: { name: "BookStack", host: "localhost:6875" },
 };
 
+// `toc` is the chapter's line on the contents screen and its marker in the MP4.
 export const CHAPTERS = {
-  1: { eyebrow: "01  @helpdesk", sub: "company-wide agent", title: ["A ticket,", "from the thread"] },
-  2: { eyebrow: "02  @helpdesk", sub: "the wiki, the repos and the tickets", title: ["One helpdesk,", "many questions"] },
-  3: { eyebrow: "03  Team agents", sub: "each team's own agent and tools", title: ["Team agents", "act in your tools"] },
-  4: { eyebrow: "04  Guardrails", sub: "permissions, policy, injection, crashes", title: ["Safe by", "design"] },
-  5: { eyebrow: "05  Under the hood", sub: "", title: ["Traced, audited", "and tested"] },
+  0: { eyebrow: "00  Overview", sub: "from docs/ARCHITECTURE.md", title: ["How it", "fits together"], toc: "Overview: how the parts fit together" },
+  1: { eyebrow: "01  @helpdesk", sub: "company-wide agent", title: ["Filing a ticket", "from a thread"], toc: "Filing a ticket from a Mattermost thread" },
+  2: { eyebrow: "02  @helpdesk", sub: "the wiki, the repos and the tickets", title: ["Helpdesk", "answers"], toc: "Helpdesk answers from the wiki, repos and tickets" },
+  3: { eyebrow: "03  Team agents", sub: "each team's own agent, tools and config", title: ["Team", "agents"], toc: "Team agents: their tools, config and approvals" },
+  4: { eyebrow: "04  Limits", sub: "permissions, policy, injection, crashes", title: ["Permissions", "and failures"], toc: "Permissions, policy, prompt injection and a crash" },
+  5: { eyebrow: "05  Under the hood", sub: "", title: ["Traces, config", "and evals"], toc: "Traces, redaction, config and evals" },
 };
 
 // Where the text cards' content comes from: take folders under .build/takes, and the spec file.
@@ -31,10 +33,42 @@ export const CARD_SOURCES = {
   deny: "deny/1",
   crash: "crash/1",
   mcp: "config-repo/teams/eng-architecture/mcp/deepwiki.yaml",
+  agent: "config-repo/teams/eng-architecture/agents/research.yaml",
+};
+
+// Options the config cards show that aren't built: each top-level line says "not fully
+// implemented yet" and cites its design in docs/FUTURE_WORK.md (build.mjs checks both). Field
+// names are illustrative: the F items describe the features, not a schema. They live here, not
+// in config-repo/, whose loader rejects unknown fields.
+export const PLANNED = {
+  agent: {
+    at: 4.2,
+    lines: [
+      "# Planned options:",
+      "skills: [rate-limit-patterns]          # not fully implemented yet (F44)",
+      "schedules:                             # not fully implemented yet (F41)",
+      '  - cron: "0 9 * * MON"',
+      "    prompt: Summarise last week's rate-limit changes in envoyproxy/envoy",
+      "    channel: team-eng-architecture",
+      "listen: [team-eng-architecture]        # not fully implemented yet (F12)",
+      "triggers: [gitea.review_requested]     # not fully implemented yet (F28)",
+      "rollout: { percent: 10 }               # not fully implemented yet (F19)",
+    ],
+  },
+  mcp: {
+    at: 4.8,
+    after: /^auth:/,
+    lines: [
+      "# auth: { secret: deepwiki-token }   # not fully implemented yet (F16): a token from the secrets store",
+      "# auth: oauth                        # not fully implemented yet (F16): each person signs in",
+    ],
+  },
 };
 
 export const PLAN = [
   { kind: "open", id: "open", dur: 7.4 },
+  { kind: "toc", id: "toc", dur: 7.0 },
+  { kind: "diagram", id: "context", diagram: "context", chapter: 0 },
 
   {
     kind: "shot", id: "hero-ask", scene: "hero-ask", tool: "mattermost", minX: THREAD.x, chapter: 1,
@@ -54,7 +88,7 @@ export const PLAN = [
     kind: "shot", id: "hero-redmine", scene: "hero-redmine", tool: "redmine", chapter: 1,
     captions: [
       { at: 0.2, text: "In Redmine, the ticket is Ada's own." },
-      { at: 3.6, text: "Agents act with the requester's permissions. No super-user bot." },
+      { at: 3.6, text: "Agents act with the requester's permissions, not a shared admin account." },
     ],
     camera: [
       { at: 0, box: { x: 10, y: 110, w: 1110, h: 450 } },
@@ -77,6 +111,7 @@ export const PLAN = [
       { at: "ask2:reply+0.2", event: "ask2:reply", pad: 28, dur: 1.0 },
     ],
   },
+  { kind: "diagram", id: "lifecycle", diagram: "lifecycle", chapter: 1 },
 
   { kind: "chapter", id: "ch2", chapter: 2, dur: 2.8 },
 
@@ -163,9 +198,20 @@ export const PLAN = [
       { at: "foo:reply+0.2", event: "foo:reply", pad: 24, dur: 1.0 },
     ],
   },
+  { kind: "diagram", id: "tools", diagram: "tools", chapter: 3 },
   {
-    kind: "card", id: "research-config", card: "mcp", chapter: 3, hold: 5.0, markDelay: 0.8,
-    captions: [{ at: 0, text: "A remote MCP server is a few lines of team config, behind the same policy checks." }],
+    kind: "card", id: "research-agent", card: "agent", chapter: 3, hold: 4.0, markDelay: 0.8,
+    captions: [
+      { at: 0, text: "A team agent is one YAML file: instructions, model, tools, limits." },
+      { at: 4.0, text: "The marked options are planned, not built yet." },
+    ],
+  },
+  {
+    kind: "card", id: "research-config", card: "mcp", chapter: 3, hold: 4.0, markDelay: 0.8,
+    captions: [
+      { at: 0, text: "A remote MCP server: a URL, an audience and the tools agents may call." },
+      { at: 4.6, text: "Servers that need a sign-in are planned." },
+    ],
   },
   {
     kind: "shot", id: "triage-chase", scene: "triage-chase", tool: "mattermost", minX: THREAD.x, chapter: 3,
@@ -272,6 +318,7 @@ export const PLAN = [
       { at: "ask:reply+0.2", event: "ask:reply", pad: 24, dur: 1.0 },
     ],
   },
+  { kind: "diagram", id: "states", diagram: "states", chapter: 4 },
   {
     kind: "shot", id: "crash", scene: "crash", tool: "mattermost", minX: THREAD.x, chapter: 4,
     captions: [
@@ -301,6 +348,7 @@ export const PLAN = [
   },
 
   { kind: "chapter", id: "ch5", chapter: 5, dur: 2.8 },
+  { kind: "diagram", id: "components", diagram: "components", chapter: 5 },
 
   {
     kind: "shot", id: "phoenix", scene: "phoenix-trace", tool: "phoenix", chapter: 5,
@@ -329,7 +377,7 @@ export const PLAN = [
   },
   {
     kind: "shot", id: "secret-phoenix", scene: "secret-phoenix", tool: "phoenix", chapter: 5,
-    captions: [{ at: 0.3, text: "Before anything leaves the platform, the redactor masks it in traces and logs." }],
+    captions: [{ at: 0.3, text: "The redactor masks it before spans and logs are written." }],
     camera: [
       { at: 0, box: { x: 250, y: 40, w: 1190, h: 744 } },
       { at: "phoenix:redacted", events: ["phoenix:redacted"], row: { x: 700, w: 730 }, pad: 90, dur: 1.0 },
@@ -349,8 +397,8 @@ export const PLAN = [
   {
     kind: "card", id: "evals", card: "eval", chapter: 5, hold: 3.2,
     captions: [
-      { at: 0, text: "Evals with a real model gate every change." },
-      { at: 2.5, text: "Every permission canary must pass." },
+      { at: 0, text: "Evals run each agent on a real model before changes merge." },
+      { at: 3.6, text: "Every permission canary must pass." },
     ],
   },
 

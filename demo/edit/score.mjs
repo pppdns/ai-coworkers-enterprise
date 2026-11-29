@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Writes the film's score from its timeline: an original music bed, low, and one UI sound per
-// visible event (a click, a reaction landing, a window arriving). Synthesised in code by the
-// motion-director skill's synth.mjs (no samples, no downloaded music), then mixed here.
+// Writes the film's soundtrack from its timeline: one UI sound per visible event (a click, a
+// reaction landing, a window arriving, a diagram's focus). No music. Synthesised in code by the
+// motion-director skill's synth.mjs (no samples), then levelled here.
 //
 //   node edit/score.mjs        (needs the skill at ~/.claude/skills/motion-director)
 //
@@ -19,19 +19,15 @@ const SKILL = process.env.MOTION_DIRECTOR ?? join(homedir(), ".claude", "skills"
 const PROJECT = join(DEMO, ".build", "score");
 const MEDIA = join(DEMO, "film", "media");
 
-// Levels: the bed sits low; the UI sounds sit clearly over it.
-// Music plays only at the edges: under the open, each chapter title and the end card, fading in
-// just before and out into the next scene. The walkthroughs keep only their UI sounds.
-const MUSIC_LUFS = -22; // the bed where it plays
-const SFX_PEAK_DB = -6; // the UI sounds' loudest peak, set from their own stem (not the music's)
-const FADE_IN = 0.6;
-const FADE_OUT = 1.5;
+// The UI sounds' loudest peak. synth.mjs also renders a music bed (it needs one to level each
+// effect against); the film uses only the effects stem.
+const SFX_PEAK_DB = -6;
 
 const { total, items } = JSON.parse(readFileSync(join(MEDIA, "timeline.json"), "utf8"));
 const scenes = JSON.parse(readFileSync(join(MEDIA, "scenes.json"), "utf8"));
 const r3 = (n) => Math.round(n * 1000) / 1000;
 
-// The style, chosen by ear from samples of each (2026-11-29): warm, near 96 BPM, in F major.
+// The synth's style; it shapes only the discarded bed and so each effect's level against it.
 const VIBE = "warm";
 const KEY = "F major";
 const BAR_SECONDS = 2.5; // 4 beats at 96 BPM
@@ -68,7 +64,8 @@ shots[0].from = 0;
 // UI sounds on visible events only.
 const sfx = [];
 for (const it of items) {
-  if (["shot", "card", "split"].includes(it.kind)) sfx.push({ type: "whoosh", at: r3(it.start + 0.05), event: `${it.id} window arrives` });
+  if (["shot", "card", "split", "diagram"].includes(it.kind)) sfx.push({ type: "whoosh", at: r3(it.start + 0.05), event: `${it.id} window arrives` });
+  for (const b of it.beats || []) sfx.push({ type: "tick", at: r3(it.start + b), event: `${it.id} focus` });
   if (it.kind === "chapter") sfx.push({ type: "shimmer", at: r3(it.start + 0.3), event: `${it.id} title` });
   if (it.kind !== "shot") continue;
   for (const e of scenes[it.scene].events) {
@@ -101,9 +98,7 @@ mkdirSync(join(PROJECT, "sound"), { recursive: true });
 writeFileSync(join(PROJECT, "sound", "beats.json"), JSON.stringify(grid, null, 2) + "\n");
 execFileSync("node", [join(SKILL, "scripts", "synth.mjs"), "--project", PROJECT], { stdio: "inherit" });
 
-// Mix the stems ourselves: the music bed at MUSIC_LUFS and gated to the edges, the effects
-// set from their own peak (SFX_PEAK_DB), then a limiter for the peaks.
-const music = join(PROJECT, "sound", "music.wav");
+// Keep the effects stem, its loudest peak at SFX_PEAK_DB, through a limiter.
 const fx = join(PROJECT, "sound", "sfx.wav");
 const measure = (f) => {
   // ffmpeg prints the EBU R128 summary on stderr; spawnSync keeps it without a shell.
@@ -112,23 +107,16 @@ const measure = (f) => {
   if (!all.length) throw new Error(`no loudness measured for ${f}`);
   return Number(all.at(-1)[1]);
 };
-const musicNow = measure(music);
-const gain = MUSIC_LUFS - musicNow;
 const sfxPeak = (() => {
   const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", fx, "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" });
   return Number(/max_volume:\s+(-?[\d.]+) dB/.exec(r.stderr)[1]);
 })();
 const sfxGain = SFX_PEAK_DB - sfxPeak;
-// The bed's envelope: for each edge item a trapezoid (fade in, hold, fade out), their max.
-const edges = items.filter((i) => ["open", "chapter", "end"].includes(i.kind)).map((i) => [i.start, i.start + i.dur]);
-const trap = ([a, b]) =>
-  `clip((t-${r3(a - FADE_IN)})/${FADE_IN},0,1)*clip((${r3(b + FADE_OUT)}-t)/${FADE_OUT},0,1)`;
-const envelope = edges.map(trap).reduce((acc, e) => (acc ? `max(${acc},${e})` : e), "");
 mkdirSync(join(DEMO, "film", "assets"), { recursive: true });
 const out = join(DEMO, "film", "assets", "score.m4a");
 execFileSync("ffmpeg", [
-  "-y", "-loglevel", "error", "-i", music, "-i", fx,
-  "-filter_complex", `[0:a]volume=${gain.toFixed(2)}dB,volume='${envelope}':eval=frame[m];[1:a]volume=${sfxGain.toFixed(2)}dB[s];[m][s]amix=inputs=2:normalize=0,alimiter=limit=0.89[a]`,
+  "-y", "-loglevel", "error", "-i", fx,
+  "-filter_complex", `[0:a]volume=${sfxGain.toFixed(2)}dB,alimiter=limit=0.89[a]`,
   "-map", "[a]", "-c:a", "aac", "-b:a", "160k", out,
 ], { stdio: "inherit" });
-console.log(`score: ${bars} bars at ${bpm} BPM, ${placed.length} UI sounds; music ${musicNow} -> ${MUSIC_LUFS} LUFS at ${edges.length} edges, silent between; film mix ${measure(out)} LUFS -> ${out}`);
+console.log(`score: ${placed.length} UI sounds, no music; peak ${SFX_PEAK_DB} dB, ${measure(out)} LUFS -> ${out}`);

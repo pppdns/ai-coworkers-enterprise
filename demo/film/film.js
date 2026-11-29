@@ -192,6 +192,73 @@
     captionMoves(tl, item, (at) => (typeof at === "number" ? at : item.cues[at]), t0, t1);
   }
 
+  // A diagram: the board comes in like a window, the diagram builds in reading order (nodes rise,
+  // edges draw, labels follow), then each beat lights its parts and dims the rest. The camera
+  // never moves: the whole diagram stays in view.
+  function diagramMoves(tl, item) {
+    const sec = document.getElementById(`dia-${item.id}`);
+    const board = sec.querySelector(".board");
+    const t0 = item.start, t1 = item.start + item.dur;
+    tl.fromTo(board, { autoAlpha: 0, y: 40, scale: 0.97, filter: "blur(12px)" },
+      { autoAlpha: 1, y: 0, scale: 1, filter: "blur(0px)", duration: 0.7, ease: "expo.out" }, t0);
+    tl.fromTo(board.querySelector(".sweep"), { xPercent: -120 }, { xPercent: 120, duration: 1.1, ease: "power2.inOut" }, t0 + 0.15);
+    tl.to(board, { autoAlpha: 0, y: -24, scale: 0.985, filter: "blur(10px)", duration: 0.35, ease: "power3.in" }, t1 - 0.35);
+
+    const parts = [...sec.querySelectorAll(".dn[data-id], .de[data-id], .dl[data-id], .seqframe[data-id], .seqtag[data-id]")];
+    const rest = (el) => (el.classList.contains("planned") || el.classList.contains("t-planned") ? 0.55 : 1);
+    const orders = parts.map((el) => Number(el.dataset.order)).filter((n) => n >= 0);
+    const maxOrder = Math.max(1, ...orders);
+    const firstBeat = item.beats.length ? item.beats[0].at : item.dur - 1;
+    const build = Math.max(0.8, Math.min(2.0, firstBeat - 0.9));
+    const when = (el) => t0 + 0.45 + (Math.max(0, Number(el.dataset.order)) / maxOrder) * build;
+
+    parts.forEach((el) => {
+      const at = when(el);
+      if (el.classList.contains("de")) {
+        const base = el.querySelector(".de-base");
+        const drawn = !el.classList.contains("dotted") && !el.classList.contains("planned");
+        tl.fromTo(el, { opacity: 0 }, { opacity: rest(el), duration: 0.3, ease: "power1.out" }, at);
+        if (drawn) {
+          const len = Math.ceil(base.getTotalLength()) + 2;
+          tl.fromTo(base, { strokeDasharray: `${len} ${len}`, strokeDashoffset: len }, { strokeDashoffset: 0, duration: 0.55, ease: "power2.inOut" }, at);
+        }
+      } else if (el.classList.contains("dl")) {
+        tl.fromTo(el, { opacity: 0 }, { opacity: rest(el), duration: 0.35, ease: "power1.out" }, at + 0.35);
+      } else if (el.classList.contains("dn") && !el.classList.contains("t-group")) {
+        tl.fromTo(el, { opacity: 0, y: 10, scale: 0.96 }, { opacity: rest(el), y: 0, scale: 1, duration: 0.5, ease: "expo.out" }, at);
+      } else {
+        tl.fromTo(el, { opacity: 0 }, { opacity: rest(el), duration: 0.5, ease: "power1.out" }, at);
+      }
+    });
+
+    // Beats: in focus, full and lit; the rest dim. Lit edges carry a slow travelling dot.
+    item.beats.forEach((b, i) => {
+      const at = t0 + b.at;
+      const until = i + 1 < item.beats.length ? t0 + item.beats[i + 1].at : t1 - 0.35;
+      const on = new Set(b.focus);
+      parts.forEach((el) => {
+        const lit = on.has(el.dataset.id);
+        tl.to(el, { opacity: lit ? 1 : 0.32, duration: 0.6, ease: "power2.inOut" }, at);
+        if (el.classList.contains("dn")) tl.to(el.querySelector(".glow"), { opacity: lit ? 1 : 0, duration: 0.6, ease: "power2.inOut" }, at);
+        if (el.classList.contains("dl")) {
+          tl.to(el.querySelector("span"), { color: lit ? "#eef0f6" : "#b4bacb", borderColor: lit ? "rgba(142,166,255,0.7)" : "rgba(255,255,255,0.12)", duration: 0.6 }, at);
+        }
+        if (!el.classList.contains("de")) return;
+        tl.to(el.querySelector(".de-lit"), { opacity: lit ? 1 : 0, duration: 0.6, ease: "power2.inOut" }, at);
+        if (!lit) return;
+        const dot = el.querySelector(".de-dot");
+        const len = dot.getTotalLength();
+        const lap = Math.max(1.3, len / 240);
+        const laps = Math.max(1, Math.floor((until - at - 0.6) / lap));
+        tl.set(dot, { strokeDasharray: `0.01 ${Math.ceil(len) + 40}`, strokeDashoffset: 0 }, at);
+        tl.fromTo(dot, { opacity: 0 }, { opacity: 1, duration: 0.3 }, at + 0.4);
+        tl.fromTo(dot, { strokeDashoffset: 0 }, { strokeDashoffset: -len, duration: lap, ease: "none", repeat: laps - 1, immediateRender: false }, at + 0.4);
+        tl.to(dot, { opacity: 0, duration: 0.25 }, Math.min(until, at + 0.4 + lap * laps) - 0.25);
+      });
+    });
+    captionMoves(tl, item, (at) => at, t0, t1);
+  }
+
   function railMoves(tl, rail) {
     const t0 = Number(rail.dataset.start), t1 = t0 + Number(rail.dataset.duration);
     words(tl, rail.querySelector(".eyebrow"), t0 + 0.1, { stagger: 0.06 });
@@ -206,8 +273,10 @@
     const t0 = Number(sec.dataset.start), t1 = t0 + Number(sec.dataset.duration);
     const lines = [...sec.querySelectorAll(".line")];
     lines.forEach((l, i) => {
-      if (l.classList.contains("chips") || l.classList.contains("diagram")) {
+      if (l.classList.contains("chips")) {
         tl.fromTo(l.children, { opacity: 0, y: 24, scale: 0.9 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "back.out(1.6)", stagger: 0.12 }, t0 + Number(l.dataset.in));
+      } else if (l.classList.contains("trows")) {
+        tl.fromTo(l.children, { opacity: 0, x: -18 }, { opacity: 1, x: 0, duration: 0.5, ease: "expo.out", stagger: 0.22 }, t0 + Number(l.dataset.in));
       } else {
         words(tl, l, t0 + Number(l.dataset.in), { stagger: 0.08, dur: 0.6 });
       }
@@ -226,6 +295,7 @@
         if (item.kind === "shot") windowMoves(tl, item, SCENES[item.scene]);
         if (item.kind === "split") for (const half of item.halves) windowMoves(tl, half, SCENES[half.scene]);
         if (item.kind === "card") termMoves(tl, item);
+        if (item.kind === "diagram") diagramMoves(tl, item);
       }
       document.querySelectorAll("section.rail").forEach((r) => railMoves(tl, r));
       document.querySelectorAll("section.card-scene").forEach((s) => cardMoves(tl, s));

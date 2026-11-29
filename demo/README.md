@@ -1,22 +1,26 @@
 # Demo video
 
-[foo-platform-demo.mp4](foo-platform-demo.mp4) is a demo of about 5½ minutes, in five chapters:
-1. **A ticket from a thread:** `@helpdesk` files a support escalation as the person who asked, then finds it instead of filing a duplicate.
-2. **One helpdesk, many questions:**
+[foo-platform-demo.mp4](foo-platform-demo.mp4) is a demo of about 6½ minutes. It opens with a contents screen and has chapter markers for players that show them:
+0. **Overview:** the architecture's Context diagram, from [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md#context).
+1. **Filing a ticket from a thread:** `@helpdesk` files a support escalation as the person who asked, then finds it instead of filing a duplicate. The request lifecycle diagram shows what happened.
+2. **Helpdesk answers:**
    - A policy answer from the wiki.
    - A stale runbook, flagged with a note left on the page in BookStack.
    - A stuck access request: who needs to act.
 3. **Team agents:**
    - `@deal-desk` applies its Contract Playbook.
    - `@arch-research` asks DeepWiki, the Architecture team's remote MCP server, about open-source code, and answers questions about Foo's own repos without it.
+   - The tools diagram, then the agent's spec and the server's config. Both cards add planned options, marked "not fully implemented yet" and tied to [FUTURE_WORK.md](../docs/FUTURE_WORK.md).
    - `@gateway-triage` chases a stale review in Gitea.
    - It closes a ticket only after the requester approves; someone else's click is refused.
-4. **Guardrails:**
+4. **Permissions and failures:**
    - The same question from two people, answered within what each can see.
    - A policy denial, with its audit line.
    - An instruction planted in a ticket, ignored.
-   - The worker restarted mid-run, with the run resumed and its write not repeated.
-5. **Under the hood:** the trace and the thread's session in Arize Phoenix, a pasted key masked in the trace, an agent spec and the evals.
+   - The run states diagram, then the worker restarted mid-run, with the run resumed and its write not repeated.
+5. **Under the hood:** the components diagram, the trace and the thread's session in Arize Phoenix, a pasted key masked in the trace, an agent spec and the evals.
+
+The diagrams are the docs' own Mermaid diagrams, redrawn as React Flow graphs. The build refuses a label that isn't in its doc.
 
 Everything in it is a real recording of the local stack, answered by a real model. Nothing is mocked up.
 
@@ -49,7 +53,7 @@ Then point [edit/cuts.json](edit/cuts.json) and `CARD_SOURCES` in [film/plan.mjs
 node edit/cut.mjs && node film/build.mjs
 cd film && env -u GEMINI_API_KEY -u HEYGEN_API_KEY HYPERFRAMES_NO_TELEMETRY=1 DO_NOT_TRACK=1 HYPERFRAMES_SKIP_SKILLS=1 \
   npx hyperframes render -o ../.build/master.mp4 --quality high --video-frame-format png
-ffmpeg -i ../.build/master.mp4 -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p -movflags +faststart -c:a aac -b:a 160k ../foo-platform-demo.mp4
+ffmpeg -i ../.build/master.mp4 -i media/chapters.txt -map 0 -map_chapters 1 -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p -movflags +faststart -c:a aac -b:a 160k ../foo-platform-demo.mp4
 ```
 
 - **Writes are real.** A take posts threads and the agents file, chase and close real tickets. `cleanup` deletes what the takes made and puts the api-gateway PR's reviewers back as seeded.
@@ -57,6 +61,6 @@ ffmpeg -i ../.build/master.mp4 -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420
 - **The pasted key is fake.** The `secret` shot makes up an AWS-style key ID at record time, so nothing token-shaped is committed. The take fails if the raw key is in any span of the run's trace in Phoenix.
 - **Cost.** A take costs a few cents of model calls; `terminal --eval` runs the full evals (under a dollar).
 - **Takes and renders** go in the gitignored `.build/`.
-- **The score** ([film/assets/score.m4a](film/assets/score.m4a)) is original music synthesised in code, playing only under the opening, the chapter titles and the end card; the walkthroughs keep just their UI sounds. Rebuilding it (`node edit/score.mjs`) needs the motion-director skill, which isn't part of this repo.
+- **The soundtrack** ([film/assets/score.m4a](film/assets/score.m4a)) is UI sounds only, no music, synthesised in code: clicks, reactions landing, windows arriving, a tick on each diagram's focus. Rebuilding it (`node edit/score.mjs`) needs the motion-director skill, which isn't part of this repo.
 - **The research shot needs the internet:** its agent calls DeepWiki (`mcp.deepwiki.com`) from the worker container. On a Mac with a per-program firewall, the first connection may need approving.
 - **The README's preview** ([preview.gif](preview.gif)) is cut from the final video: `node edit/preview.mjs` after the video is in place.

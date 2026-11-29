@@ -4,11 +4,20 @@ A platform for "agentic coworkers" that any team at Foo Corp can set up and use.
 
 ## Demo
 
-**[▶ Watch the 5½-minute demo](demo/foo-platform-demo.mp4)**, recorded from the live stack with a real model.
+**[▶ Watch the 6½-minute demo](demo/foo-platform-demo.mp4)**, recorded from the live stack with a real model.
 
 [![A short loop from the demo video, with a play button: click to watch the whole video](demo/preview.gif)](demo/foo-platform-demo.mp4)
 
-It shows the helpdesk filing a ticket from a thread, the helpdesk's other answers, team agents (one with its own remote tools) and an approval, the guardrails (permissions, policy, a planted instruction, a crash mid-run), and the traces, redaction and evals behind them. How it's made, and how to re-record it: [demo/](demo/README.md).
+| Starts at | Chapter |
+|---|---|
+| 0:14 | Overview: how the parts fit together |
+| 0:29 | Filing a ticket from a Mattermost thread |
+| 1:06 | Helpdesk answers from the wiki, repos and tickets |
+| 1:58 | Team agents: their tools, config and approvals |
+| 3:55 | Permissions, policy, prompt injection and a crash |
+| 5:27 | Traces, redaction, config and evals |
+
+How it's made, and how to re-record it: [demo/](demo/README.md).
 
 ## Status
 

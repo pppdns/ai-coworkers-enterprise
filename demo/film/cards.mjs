@@ -73,17 +73,40 @@ export function evalCard(dir) {
   return { name: "Terminal", host: "platform-agent evals, real model", rows, end: t };
 }
 
-// A YAML file from the config repo, shown whole; `mark` picks the lines to light.
-export function yamlCard(file, { host, mark }) {
-  const lines = readFileSync(file, "utf8").trimEnd().split("\n");
-  const rows = lines.map((l, i) => {
-    const html = esc(cut(l))
-      .replace(/^(\s*)([a-z_]+):/, '$1<span class="key">$2</span>:')
-      .replace(/^(\s+- )([a-z]+)\.([a-z_]+)/, '$1<span class="str">$2</span>.$3')
-      .replace(/(#.*)$/, '<span class="dim">$1</span>');
-    return { html, at: 0.4 + i * 0.025, mark: mark(l) };
-  });
-  return { name: "config-repo", host, rows, end: 0.4 + lines.length * 0.025 };
+// A YAML file from the config repo. `mark` picks the lines to light. `fold` shortens a block to
+// its first lines and a dim "... N more" row. `planned` adds lines for features that aren't
+// built, after the line `after` matches (or at the end), from `at` seconds, styled apart.
+const yamlHtml = (l) => esc(cut(l))
+  .replace(/^(\s*#?\s*)([a-z_]+):/, '$1<span class="key">$2</span>:')
+  .replace(/^(\s+- )([a-z]+)\.([a-z_]+)/, '$1<span class="str">$2</span>.$3')
+  .replace(/(#[^#]*not fully implemented yet[^#]*|#.*)$/, '<span class="dim">$1</span>');
+
+export function yamlCard(file, { host, mark, fold = [], planned = null }) {
+  let lines = readFileSync(file, "utf8").trimEnd().split("\n");
+  for (const f of fold) {
+    const i = lines.findIndex((l) => f.key.test(l));
+    if (i < 0) throw new Error(`${file}: nothing to fold at ${f.key}`);
+    // The block: indented lines and the blank lines between them.
+    let j = i + 1;
+    while (j < lines.length && (/^\s+\S/.test(lines[j]) || (lines[j].trim() === "" && /^\s+\S/.test(lines[j + 1] ?? "")))) j++;
+    const hidden = j - (i + 1) - f.keep;
+    if (hidden > 0) lines = [...lines.slice(0, i + 1 + f.keep), { fold: `  … ${hidden} more ${f.what}` }, ...lines.slice(j)];
+  }
+  const rows = lines.map((l, i) => typeof l === "string"
+    ? { html: yamlHtml(l), at: 0.4 + i * 0.025, mark: mark(l) }
+    : { html: `<span class="dim">${esc(l.fold)}</span>`, at: 0.4 + i * 0.025 });
+  let end = 0.4 + lines.length * 0.025;
+  if (planned) {
+    let at = rows.length;
+    if (planned.after) {
+      at = lines.findIndex((l) => typeof l === "string" && planned.after.test(l)) + 1;
+      if (at === 0) throw new Error(`${file}: no line for planned lines after ${planned.after}`);
+    }
+    const extra = planned.lines.map((l, k) => ({ html: yamlHtml(l), at: planned.at + k * 0.12, planned: true }));
+    rows.splice(at, 0, ...extra);
+    end = Math.max(end, extra.at(-1).at);
+  }
+  return { name: "config-repo", host, rows, end };
 }
 
 export function specCard(file) {
@@ -91,8 +114,32 @@ export function specCard(file) {
 }
 
 // A team's remote MCP server (M45): where it is, what its answers are, and the tools agents see.
-export function mcpCard(file, host) {
-  return yamlCard(file, { host, mark: (l) => /^(url|audience):/.test(l) || /^\s+[a-z_]+:\s+read\b/.test(l) });
+export function mcpCard(file, host, planned) {
+  return yamlCard(file, { host: `${host}, with planned options`, planned, mark: (l) => /^(url|audience):/.test(l) || /^\s+[a-z_]+:\s+read\b/.test(l) });
+}
+
+// A team agent's spec, its long blocks folded, with planned options below its real fields.
+export function agentCard(file, host, planned) {
+  return yamlCard(file, {
+    host: `${host}, with planned options`, planned,
+    fold: [{ key: /^instructions:/, keep: 1, what: "lines of instructions" }, { key: /^tools:/, keep: 4, what: "tools" }],
+    mark: (l) => /^(model|bot|tools|limits):/.test(l),
+  });
+}
+
+// Planned lines may only name features FUTURE_WORK.md describes: each group cites an F ID
+// that is one of its headings.
+export function checkPlanned(futureWork, planned) {
+  const md = readFileSync(futureWork, "utf8");
+  for (const [name, p] of Object.entries(planned)) {
+    const ids = p.lines.join("\n").match(/\(F\d+\)/g) || [];
+    if (!ids.length) throw new Error(`planned lines for ${name} cite no F item`);
+    for (const id of ids) {
+      if (!md.includes(`\n### ${id.slice(1, -1)}. `)) throw new Error(`planned lines for ${name} cite ${id}, which docs/FUTURE_WORK.md doesn't have`);
+    }
+    // Every top-level line says so; indented lines continue the one above. "# Planned..." heads the group.
+    for (const l of p.lines) if (/^\S/.test(l) && !/^# Planned/.test(l) && !/not fully implemented yet/.test(l)) throw new Error(`planned line "${l}" doesn't say it's not fully implemented yet`);
+  }
 }
 
 // The audit lines of a `runs show` output, from "HH:MM:SS" on, coloured; `mark` lights rows.
