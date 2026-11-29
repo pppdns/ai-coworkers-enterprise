@@ -9,6 +9,7 @@ everyone in the channel may read (H8, M23).
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import json
@@ -127,7 +128,9 @@ class MattermostChat:
         }
         self._tokens = dict(tokens)
         self._ids: dict[str, str] = {}  # bot → its user ID
-        self._progress: dict[uuid.UUID, str] = {}  # run → its progress post
+        self._progress: dict[uuid.UUID, str] = {}  # run → its progress post, until it settles
+        # One step's tool calls run at once: one lock per run keeps them to one progress post.
+        self._locks: dict[uuid.UUID, asyncio.Lock] = {}
 
     @property
     def bots(self) -> list[str]:
@@ -170,6 +173,16 @@ class MattermostChat:
         bot_id = await self.bot_id(reply_to["bot"])
         body = {"user_id": bot_id, "post_id": reply_to["post_id"], "emoji_name": emoji}
         await self._call(self._client(reply_to), "POST", "/reactions", json=body)
+
+    async def _mark(self, reply_to: ReplyTo, add: str, remove: str | None = None) -> None:
+        """Reactions after a post, best effort: a failed one mustn't make the worker retry,
+        which would post the reply again."""
+        try:
+            if remove:
+                await self.unreact(reply_to, remove)
+            await self.react(reply_to, add)
+        except httpx.HTTPError:
+            log.warning("couldn't update the reactions", exc_info=True)
 
     async def unreact(self, reply_to: ReplyTo, emoji: str) -> None:
         assert reply_to is not None
@@ -222,7 +235,10 @@ class MattermostChat:
         dm = await self._dm_channel(reply_to)
         about = f"About [your request]({self.permalink(reply_to['post_id'])}):\n\n"
         await self.post(reply_to, about + message, props=props, channel_id=dm, root_id=None)
-        await self.post(reply_to, note, props={KIND: "note", RUN: props.get(RUN)})
+        try:  # the answer is out; a lost note mustn't make a retry send it twice
+            await self.post(reply_to, note, props={KIND: "note", RUN: props.get(RUN)})
+        except httpx.HTTPError:
+            log.warning("couldn't post the private-answer note", exc_info=True)
 
     # The chat interface.
 
@@ -255,18 +271,23 @@ class MattermostChat:
             return
         client = self._client(reply_to)
         line = f"- {step}"
-        post_id = self._progress.get(run_id)
-        if post_id is None:
-            post_id = await self._find_progress(reply_to, run_id)
-        if post_id is None:
-            message = f"Working on it:\n{line}"
-            props = {KIND: "progress", RUN: str(run_id)}
-            self._progress[run_id] = await self.post(reply_to, message, props=props)
-            return
-        current = await self._call(client, "GET", f"/posts/{post_id}")
-        patch = {"message": f"{current['message']}\n{line}"}
-        await self._call(client, "PUT", f"/posts/{post_id}/patch", json=patch)
-        self._progress[run_id] = post_id
+        async with self._locks.setdefault(run_id, asyncio.Lock()):
+            post_id = self._progress.get(run_id)
+            if post_id is None:
+                post_id = await self._find_progress(reply_to, run_id)
+            if post_id is None:
+                message = f"Working on it:\n{line}"
+                props = {KIND: "progress", RUN: str(run_id)}
+                self._progress[run_id] = await self.post(reply_to, message, props=props)
+                return
+            current = await self._call(client, "GET", f"/posts/{post_id}")
+            patch = {"message": f"{current['message']}\n{line}"}
+            await self._call(client, "PUT", f"/posts/{post_id}/patch", json=patch)
+            self._progress[run_id] = post_id
+
+    def _settled(self, run_id: uuid.UUID) -> None:
+        self._progress.pop(run_id, None)
+        self._locks.pop(run_id, None)
 
     async def _find_progress(self, reply_to: ReplyTo, run_id: uuid.UUID) -> str | None:
         """The run's progress post after a restart, by its props."""
@@ -288,8 +309,8 @@ class MattermostChat:
             return
         props = {KIND: "reply", RUN: str(run_id)}
         await self._deliver(reply_to, text, props, private=private, note=PRIVATE_NOTE)
-        await self.unreact(reply_to, WAITING)
-        await self.react(reply_to, DONE)
+        self._settled(run_id)
+        await self._mark(reply_to, DONE, remove=WAITING)
 
     async def post_approval_request(
         self, reply_to: ReplyTo, run_id: uuid.UUID, calls: list[PendingCall], *, private: bool
@@ -330,7 +351,7 @@ class MattermostChat:
             else:  # later cards of the same pause: one note in the thread is enough
                 dm = await self._dm_channel(reply_to)
                 await self.post(reply_to, "", props=props, channel_id=dm, root_id=None)
-        await self.react(reply_to, WAITING)
+        await self._mark(reply_to, WAITING)
 
     async def post_failure(self, reply_to: ReplyTo, run_id: uuid.UUID, reason: str) -> None:
         if not reply_to:
@@ -340,8 +361,8 @@ class MattermostChat:
             "if it keeps failing, give the platform team the run ID."
         )
         await self.post(reply_to, message, props={KIND: "failure", RUN: str(run_id)})
-        await self.unreact(reply_to, WAITING)
-        await self.react(reply_to, FAILED)
+        self._settled(run_id)
+        await self._mark(reply_to, FAILED, remove=WAITING)
 
     async def card_answered(self, bot: str, post_id: str, verdict: str) -> dict[str, Any]:
         """The card after an answer, for the button's response: its text, the verdict, no

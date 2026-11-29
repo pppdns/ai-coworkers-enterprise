@@ -175,6 +175,11 @@ async def platform(
     admin = await sign_in(mm_url, "admin", ADMIN_PASSWORD)
     lena, ada = await sign_in(mm_url, "lena.rossi"), await sign_in(mm_url, "ada.tanaka")
     team = await admin._call("GET", "/teams/name/foo")
+    # A new bot joins its team's channel (H3); the test bot leaves the seeded one again.
+    seeded = await admin.client.get(f"/teams/{team['id']}/channels/name/team-{TEAM}")
+    if seeded.status_code == 200:
+        gone = await admin.client.delete(f"/channels/{seeded.json()['id']}/members/{bot_id}")
+        assert gone.status_code in (200, 404), gone.text
     name = f"e2e-{uuid.uuid4().hex[:8]}"
     channel = await admin._call(
         "POST",

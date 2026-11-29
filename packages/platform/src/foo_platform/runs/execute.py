@@ -27,6 +27,7 @@ from pydantic_ai import (
     UsageLimitExceeded,
 )
 from pydantic_ai.capabilities import AbstractCapability
+from pydantic_ai.exceptions import ContentFilterError
 from pydantic_ai.messages import ModelResponse, TextPart, ToolReturnPart
 
 from foo_platform import audit, events, jobs
@@ -203,9 +204,16 @@ async def _run(rt: Runtime, run: store.RunRow, job: Job, owner: str) -> None:
     if remaining <= 0:
         raise RunFailed(f"time limit of {compiled.limits.seconds:g} s reached")
 
-    prompt, request = "", ""
+    prompt, request, thread = "", "", []
+    first = conversation is None
+    if first:
+        # Read before the run counts as started, so a retry doesn't log a second start. The
+        # thread is memory, not the request: without Mattermost the run goes on without it.
+        try:
+            thread = await rt.chat.thread(run.reply_to)
+        except Exception:
+            log.warning("couldn't read the thread", extra={"run_id": str(run.id)}, exc_info=True)
     async with rt.pool.connection() as conn:
-        first = conversation is None
         await store.set_status(
             conn, run.id, "running", spec_version=loaded.version if first else None
         )
@@ -219,8 +227,6 @@ async def _run(rt: Runtime, run: store.RunRow, job: Job, owner: str) -> None:
             )
             request = await _request_text(conn, run)
     if first:
-        # Read once, at the start: a continuation already has it in its saved conversation.
-        thread = await rt.chat.thread(run.reply_to)
         prompt = first_prompt(request, principal.requester, thread)
 
     agent, usage_limits = compiled.agent, compiled.limits.usage_limits()
@@ -240,6 +246,9 @@ async def _run(rt: Runtime, run: store.RunRow, job: Job, owner: str) -> None:
                 )
     except UsageLimitExceeded as e:
         raise RunFailed(f"run limit reached: {e}") from e
+    except ContentFilterError as e:
+        # A refusal (M28): asking again would only repeat it.
+        raise RunFailed("the model declined to answer this request") from e
     except TimeoutError as e:
         if not timer.expired():
             raise  # a tool's or the provider's own timeout: retrying may fix it
@@ -281,14 +290,19 @@ async def _run(rt: Runtime, run: store.RunRow, job: Job, owner: str) -> None:
         await jobs.finish(conn, job.id, owner)
 
 
-async def _fail(rt: Runtime, run: store.RunRow, job: Job, owner: str, reason: str) -> None:
+async def _fail(
+    rt: Runtime, run: store.RunRow, job: Job, owner: str, reason: str, *, said: str | None = None
+) -> None:
+    """``said`` replaces the reason in the chat, for an error whose text could quote what the
+    run read; the run row, the job and the audit log keep the full reason."""
     # The reason goes to the run row, the job and the requester's chat: mask secrets (D13).
     reason = get_redactor().redact_text(reason)
     log.warning("run failed", extra={"run_id": str(run.id), "reason": reason})
     async with rt.pool.connection() as conn, conn.transaction():
         if not await jobs.fail(conn, job.id, owner, reason):
             raise LeaseLost(job.id)
-        await store.set_status(conn, run.id, "failed", error={"reason": reason})
+        error = {"reason": reason} | ({"said": said} if said else {})
+        await store.set_status(conn, run.id, "failed", error=error)
         await audit.record(
             conn, run_id=run.id, principal=run.principal, kind="run_failed", body={"reason": reason}
         )
@@ -323,8 +337,10 @@ async def _notify(rt: Runtime, run: store.RunRow) -> None:
             calls = [replace(c, tool=names.get(c.tool, c.tool)) for c in calls]
             await rt.chat.post_approval_request(run.reply_to, run.id, calls, private=private)
     elif run.status == "failed":
-        reason = (run.error or {}).get("reason", "unknown error")
-        await rt.chat.post_failure(run.reply_to, run.id, reason)
+        error = run.error or {}
+        await rt.chat.post_failure(
+            run.reply_to, run.id, error.get("said") or error.get("reason", "unknown error")
+        )
 
 
 async def give_up_or_retry(rt: Runtime, job: Job, owner: str, error: BaseException) -> None:
@@ -343,7 +359,16 @@ async def give_up_or_retry(rt: Runtime, job: Job, owner: str, error: BaseExcepti
                 await jobs.fail(conn, job.id, owner, f"gave up posting: {message}")
             return
         with contextlib.suppress(LeaseLost):  # another worker has it now
-            await _fail(rt, run, job, owner, f"gave up after {job.attempts} attempts: {message}")
+            await _fail(
+                rt,
+                run,
+                job,
+                owner,
+                f"gave up after {job.attempts} attempts: {message}",
+                # An unexpected error's text may quote what the run read: not in the thread.
+                said=f"something went wrong, and {job.attempts} tries didn't fix it "
+                f"({type(error).__name__})",
+            )
         return
     delay = min(60.0, 2.0**job.attempts) * random.uniform(0.5, 1.5)  # noqa: S311 - not crypto
     async with rt.pool.connection() as conn, conn.transaction():

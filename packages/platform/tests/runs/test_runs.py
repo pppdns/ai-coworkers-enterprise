@@ -81,18 +81,33 @@ async def test_a_run_stops_at_its_limits(
 @pytest.mark.parametrize(
     ("audience", "private"), [("public", False), ("restricted", True), (None, True)]
 )
+@pytest.mark.parametrize(("plan", "post"), [("read", "reply"), ("approval", "approval_request")])
 async def test_an_answer_from_a_restricted_source_goes_only_to_the_requester(
-    db_url: str, tmp_path: Path, audience: str | None, private: bool
+    db_url: str, tmp_path: Path, audience: str | None, private: bool, plan: str, post: str
 ) -> None:
-    # The audience check (M23): an unmarked result counts as restricted.
+    # The audience check (M23), for answers and approval cards: an unmarked result counts as
+    # restricted.
     write_spec(tmp_path)
     async with AsyncConnectionPool(db_url, open=False) as pool:
         await submit(pool, message(), config_dir=tmp_path)
-        h = Harness(pool, tmp_path, "read", fake=FakeRedmine(audience=audience))
+        h = Harness(pool, tmp_path, plan, fake=FakeRedmine(audience=audience))
         await h.drain()
         run_id = await _single_run(pool)
-        assert [p[0] for p in h.chat.posts] == ["reply"]
+        assert [p[0] for p in h.chat.posts] == [post]
         assert (run_id in h.chat.private) is private
+
+
+async def test_a_refusal_fails_the_run_at_once_without_retries(db_url: str, tmp_path: Path) -> None:
+    write_spec(tmp_path)
+    async with AsyncConnectionPool(db_url, open=False) as pool:
+        await submit(pool, message(), config_dir=tmp_path)
+        h = Harness(pool, tmp_path, "refuse")
+        assert await h.drain(skip_backoff=True) == 1  # asking again would only repeat it
+        run, _ = await _state(pool, await _single_run(pool))
+        assert run.status == "failed"
+        assert [(p[0], p[2]) for p in h.chat.posts] == [
+            ("failure", "the model declined to answer this request")
+        ]
 
 
 async def test_limits_cover_the_whole_run_across_a_pause(db_url: str, tmp_path: Path) -> None:

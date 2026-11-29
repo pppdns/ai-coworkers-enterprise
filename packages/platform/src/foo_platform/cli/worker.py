@@ -16,7 +16,7 @@ from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
 
 from foo_platform.agents import RunLimits
-from foo_platform.chat import ChatInterface, FakeChat, load_mattermost
+from foo_platform.chat import ChatInterface, FakeChat, MattermostChat, load_mattermost
 from foo_platform.db import create_pool
 from foo_platform.model_gateway import ModelGateway
 from foo_platform.runs import Runtime, run_worker
@@ -82,4 +82,6 @@ async def main(settings: Settings) -> None:
             heartbeat_file=settings.worker_heartbeat_file,
         )
     finally:
+        if isinstance(chat, MattermostChat):
+            await chat.aclose()
         await pool.close()

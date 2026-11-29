@@ -76,6 +76,7 @@ PLANS: dict[str, list[Call] | None] = {
     "loop": None,  # never answers
     "broken": [],  # every model call fails, like a provider that's down
     "leaky": [],  # fails with a secret in its error message
+    "refuse": [],  # declines, as Anthropic's stop_reason "refusal"
 }
 LEAKED_SECRET = "fake-provider-token-7f3a9c2e"  # registered with the redactor by the test
 
@@ -94,6 +95,8 @@ def scripted_model(
             raise RuntimeError("provider down")
         if plan == "leaky":
             raise RuntimeError(f"provider refused token {LEAKED_SECRET}")
+        if plan == "refuse":
+            return ModelResponse(parts=[], finish_reason="content_filter")
         returns = [p for m in messages for p in m.parts if isinstance(p, ToolReturnPart)]
         if calls is None:
             return ModelResponse(

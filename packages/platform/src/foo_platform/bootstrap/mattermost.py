@@ -63,7 +63,7 @@ def _check(resp: httpx.Response, what: str) -> Any:
     return resp.json() if resp.content else None
 
 
-async def _admin_client(client: httpx.AsyncClient, settings: Settings) -> httpx.AsyncClient:
+async def _admin_token(client: httpx.AsyncClient, settings: Settings) -> str:
     if settings.mattermost_admin_password is None:
         raise MattermostSetupError("the Mattermost admin password is needed to set up the bots")
     login = await client.post(
@@ -76,8 +76,7 @@ async def _admin_client(client: httpx.AsyncClient, settings: Settings) -> httpx.
     if login.status_code == 401:
         raise MattermostSetupError("Mattermost refused the admin password")
     _check(login, "sign the admin in")
-    client.headers["Authorization"] = f"Bearer {login.headers['Token']}"
-    return client
+    return login.headers["Token"]
 
 
 async def _ensure_config(client: httpx.AsyncClient, settings: Settings) -> None:
@@ -159,6 +158,28 @@ async def _bot(client: httpx.AsyncClient, settings: Settings, loaded: LoadedSpec
     return created["user_id"]
 
 
+async def _token_on_file(conn: Any, store: SecretsStore, bot: str) -> str | None:
+    try:
+        return await store.get(conn, bot_secret(bot), kind="api_key")
+    except SecretsError:
+        log.warning("a bot token on file doesn't decrypt; replacing it", extra={"bot": bot})
+        return None
+
+
+async def _new_token(
+    client: httpx.AsyncClient, admin: httpx.AsyncClient, settings: Settings, loaded: LoadedSpec
+) -> str:
+    bot_id = await _bot(admin, settings, loaded)
+    made = _check(
+        await admin.post(f"/api/v4/users/{bot_id}/tokens", json={"description": "foo-platform"}),
+        "create a bot token",
+    )
+    token = made["token"]
+    if not await _token_works(client, token, loaded.bot):
+        raise MattermostSetupError(f"the new token for {loaded.bot} doesn't work")
+    return token
+
+
 async def ensure_mattermost_bots(
     settings: Settings, *, transport: httpx.AsyncBaseTransport | None = None
 ) -> None:
@@ -183,27 +204,34 @@ async def ensure_mattermost_bots(
         if await store.get(conn, ACTIONS_KEY_SECRET, kind="secret") is None:
             await store.put(conn, ACTIONS_KEY_SECRET, random.token_hex(32), kind="secret")
             log.info("made the key that signs approval buttons")
-        admin = await _admin_client(client, settings)
-        await _ensure_config(admin, settings)
+        missing = []
         for loaded in specs:
-            name = bot_secret(loaded.bot)
-            try:
-                token = await store.get(conn, name, kind="api_key")
-            except SecretsError:
-                log.warning("a bot token on file doesn't decrypt; replacing it")
-                token = None
+            token = await _token_on_file(conn, store, loaded.bot)
             if token is not None and await _token_works(client, token, loaded.bot):
                 log.info("bot token on file works", extra={"bot": loaded.bot})
-                continue
-            bot_id = await _bot(admin, settings, loaded)
-            made = _check(
-                await admin.post(
-                    f"/api/v4/users/{bot_id}/tokens", json={"description": "foo-platform"}
-                ),
-                "create a bot token",
+            else:
+                missing.append(loaded)
+        if settings.mattermost_admin_password is None and not missing:
+            log.info(
+                "every bot token works; no admin password, so Mattermost's settings aren't checked"
             )
-            token = made["token"]
-            if not await _token_works(client, token, loaded.bot):
-                raise MattermostSetupError(f"the new token for {loaded.bot} doesn't work")
-            await store.put(conn, name, token, kind="api_key")
-            log.info("stored a bot token", extra={"bot": loaded.bot})
+            return
+        async with httpx.AsyncClient(
+            base_url=settings.mattermost_url,
+            timeout=20,
+            transport=transport,
+            headers={"Authorization": f"Bearer {await _admin_token(client, settings)}"},
+        ) as admin:
+            await _ensure_config(admin, settings)
+            failed = []
+            for loaded in missing:  # one bot's trouble mustn't keep the others from working
+                try:
+                    token = await _new_token(client, admin, settings, loaded)
+                except MattermostSetupError, httpx.HTTPError:
+                    log.exception("couldn't set up a bot", extra={"bot": loaded.bot})
+                    failed.append(loaded.bot)
+                    continue
+                await store.put(conn, bot_secret(loaded.bot), token, kind="api_key")
+                log.info("stored a bot token", extra={"bot": loaded.bot})
+        if failed:
+            raise MattermostSetupError(f"these bots aren't set up: {', '.join(failed)}")

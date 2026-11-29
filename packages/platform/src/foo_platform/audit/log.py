@@ -108,10 +108,13 @@ async def for_run(conn: AsyncConnection, run_id: uuid.UUID) -> list[AuditRow]:
 
 async def read_restricted(conn: AsyncConnection, run_id: uuid.UUID) -> bool:
     """Whether the run read anything not everyone may see: a tool result its server didn't
-    mark public (M23). An answer built on it goes only to the requester (H8)."""
+    mark public, or a late result, which no server marks (M23). An answer built on it goes
+    only to the requester (H8)."""
     cur = await conn.execute(
-        "SELECT EXISTS (SELECT 1 FROM audit_log WHERE run_id = %s AND kind = 'tool_call'"
-        " AND body->>'outcome' = 'ok' AND coalesce(body->>'audience', '') <> 'public')",
+        "SELECT EXISTS (SELECT 1 FROM audit_log WHERE run_id = %s AND ("
+        "(kind = 'tool_call' AND body->>'outcome' = 'ok'"
+        " AND coalesce(body->>'audience', '') <> 'public')"
+        " OR kind = 'tool_result_delivered'))",
         (run_id,),
     )
     row = await cur.fetchone()

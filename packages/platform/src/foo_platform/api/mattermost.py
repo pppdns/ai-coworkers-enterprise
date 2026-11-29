@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+import httpx
 from psycopg_pool import AsyncConnectionPool
 
 from foo_platform.chat import EYES, Incoming, MattermostChat, listen, verify_action
@@ -99,7 +100,14 @@ class MattermostIntake:
         if action is None or action.bot not in self.agents:
             return {"ephemeral_text": BAD_BUTTON}
         loaded = self.agents[action.bot]
-        clicker = (await self.chat.user(action.bot, str(body.get("user_id"))))["username"]
+        user_id = body.get("user_id")
+        if not isinstance(user_id, str) or not user_id:
+            return {"ephemeral_text": BAD_BUTTON}
+        try:
+            clicker = (await self.chat.user(action.bot, user_id))["username"]
+        except httpx.HTTPError:
+            log.warning("couldn't look the clicker up", exc_info=True)
+            return {"ephemeral_text": "I couldn't take that answer; please try again."}
         event = Event(
             source="mattermost",
             kind="approval",
