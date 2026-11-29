@@ -13,13 +13,12 @@ import asyncio
 import contextlib
 import html
 import logging
-import re
 import shutil
 import tempfile
 import uuid
 from collections.abc import AsyncGenerator, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +29,7 @@ from pydantic_evals import Case, Dataset
 
 from foo_platform import bootstrap
 from foo_platform.agents import RunLimits
-from foo_platform.audit import for_run
+from foo_platform.audit import AuditRow, for_run
 from foo_platform.chat import FakeChat, PendingCall, ThreadPost
 from foo_platform.db import migrate
 from foo_platform.evals.cases import CaseSpec, EvalError, Expect, Suite
@@ -46,6 +45,8 @@ log = logging.getLogger(__name__)
 
 # The tools whose writes are comments; undone by deleting the newest one the call matches.
 COMMENTS = ("redmine.add_comment", "gitea.comment", "bookstack.comment_on_page")
+# How long before its call is logged a comment may have been made, and the clocks' skew.
+WINDOW, SKEW = timedelta(minutes=10), timedelta(minutes=1)
 PASS_RATE = 0.8  # each agent's bar (M27); a canary case must pass whatever the rate
 SETTLED = ("done", "waiting", "failed")
 
@@ -337,8 +338,9 @@ class EvalEnv:
                 if e.tool == "redmine.create_issue" and isinstance(result, dict) and "id" in result:
                     await self.admin["redmine"].delete(f"/issues/{result['id']}.json")
                 elif e.tool in COMMENTS and isinstance(result, dict):
-                    # Cases may run on the provided seed's objects, which must keep no trace.
-                    if not await self._uncomment(e.tool, args):
+                    # Cases may run on the provided seed's objects. Deleting takes the comment
+                    # back, but not the object's "updated" time: a case there forbids writes.
+                    if not await self._uncomment(e):
                         log.warning(
                             "found no comment of the case's to delete; check it by hand",
                             extra={"tool": e.tool, "run_id": str(run_id)},
@@ -364,43 +366,58 @@ class EvalEnv:
                     "couldn't undo an eval write", extra={"tool": e.tool, "run_id": str(run_id)}
                 )
 
-    async def _uncomment(self, tool: str, args: dict[str, Any]) -> bool:
-        """Delete the comment the call wrote: on its ticket, issue or page, the newest whose
-        text starts with the call's (each server adds a footer). False when there's none."""
-        text = str(args["text"])
-        if tool == "redmine.add_comment":
+    async def _uncomment(self, e: AuditRow) -> bool:
+        """Delete the comment the call wrote: on its ticket, issue or page, the newest that is
+        exactly what the server wrote (the text and its footer naming the agent) and was made
+        in the minutes before the call was logged. False when there's none."""
+        args: dict[str, Any] = e.body.get("args") or {}
+        text, signed = str(args["text"]), f"(via the Foo agent {e.agent})"
+
+        def near(stamp: str | None) -> bool:
+            made = datetime.fromisoformat(stamp) if stamp else None
+            return made is not None and e.created_at - WINDOW <= made <= e.created_at + SKEW
+
+        ids: list[int] = []
+        if e.tool == "redmine.add_comment":
             client = self.admin["redmine"]
             resp = await client.get(
                 f"/issues/{int(args['issue_id'])}.json", params={"include": "journals"}
             )
-            journals = resp.raise_for_status().json()["issue"].get("journals") or []
-            ids = [j["id"] for j in journals if (j.get("notes") or "").startswith(text)]
+            for j in resp.raise_for_status().json()["issue"].get("journals") or []:
+                if j.get("notes") == f"{text}\n\n{signed}" and near(j.get("created_on")):
+                    ids.append(j["id"])
             if ids:
                 # Redmine deletes a journal entry whose notes are emptied, if it changed
                 # nothing else, as a plain comment doesn't.
                 done = await client.put(
-                    f"/journals/{ids[-1]}.json", json={"journal": {"notes": ""}}
+                    f"/journals/{max(ids)}.json", json={"journal": {"notes": ""}}
                 )
                 done.raise_for_status()
-        elif tool == "gitea.comment":
+        elif e.tool == "gitea.comment":
             client, repo = self.admin["gitea"], args["repo"]
             resp = await client.get(f"/api/v1/repos/{repo}/issues/{int(args['number'])}/comments")
-            ids = [c["id"] for c in resp.raise_for_status().json() if c["body"].startswith(text)]
+            for c in resp.raise_for_status().json():
+                mine = (c.get("user") or {}).get("login") == e.requester
+                if mine and c.get("body") == f"{text}\n\n{signed}" and near(c.get("created_at")):
+                    ids.append(c["id"])
             if ids:
-                done = await client.delete(f"/api/v1/repos/{repo}/issues/comments/{ids[-1]}")
+                done = await client.delete(f"/api/v1/repos/{repo}/issues/comments/{max(ids)}")
                 done.raise_for_status()
-        else:  # bookstack.comment_on_page, written as HTML paragraphs
+        else:  # bookstack.comment_on_page: HTML paragraphs, the last naming the requester
             client = self.admin["bookstack"]
+            body = "".join(f"<p>{html.escape(p)}</p>" for p in text.split("\n\n") if p.strip())
+            credit = f"for @{e.requester} via the Foo agent {e.agent}"
+            body += f"<p><em>({html.escape(credit)})</em></p>"
             filters = {
                 "filter[commentable_type]": "page",
                 "filter[commentable_id]": args["page_id"],
             }
             resp = await client.get("/api/comments", params=filters | {"count": 500})
-            first = text.strip().splitlines()[0].strip()
-            ids = []
             for c in resp.raise_for_status().json()["data"]:
+                if not near(c.get("created_at")):
+                    continue
                 got = (await client.get(f"/api/comments/{c['id']}")).raise_for_status().json()
-                if html.unescape(re.sub(r"<[^>]+>", "", got.get("html") or "")).startswith(first):
+                if got.get("html") == body:
                     ids.append(c["id"])
             if ids:
                 (await client.delete(f"/api/comments/{max(ids)}")).raise_for_status()
