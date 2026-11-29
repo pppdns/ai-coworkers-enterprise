@@ -64,7 +64,7 @@ def readme_targets(repo: Path) -> list[str]:
     if not readme.exists():
         return ["README.md"]
     text = CODE.sub("", readme.read_text())
-    tracked = set(git("ls-files", cwd=repo).splitlines())
+    tracked = set(git("ls-files", "-z", cwd=repo).split("\0"))  # -z: paths unquoted
     missing = []
     for pattern in LINKS:
         for raw in pattern.findall(text):
