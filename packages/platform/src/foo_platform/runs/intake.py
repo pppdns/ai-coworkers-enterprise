@@ -45,6 +45,12 @@ async def _start(conn: AsyncConnection, event: Event, config_dir: Path) -> None:
         raise IntakeError(str(e)) from e
     principal = Principal(event.requester, event.agent, event.team)
     run_id = uuid.uuid7()
+    requester_team = None
+    if event.requester:
+        try:
+            requester_team = team_directory(config_dir).team_of(event.requester)
+        except SpecError:  # no team file: no team, not a failed intake
+            requester_team = None
     await store.insert(
         conn,
         run_id=run_id,
@@ -52,11 +58,7 @@ async def _start(conn: AsyncConnection, event: Event, config_dir: Path) -> None:
         principal=principal,
         spec_version=loaded.version,
         reply_to=event.reply_to,
-        # The requester's own team, apart from the run's (the owner's), for company-wide
-        # agents (M44). A missing team file means no team, not a failed intake.
-        requester_team=(
-            team_directory(config_dir).team_of(event.requester) if event.requester else None
-        ),
+        requester_team=requester_team,  # the requester's own, apart from the owner's (M44)
     )
     await jobs.enqueue(
         conn,

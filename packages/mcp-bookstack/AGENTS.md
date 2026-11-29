@@ -10,6 +10,7 @@ Instructions for coding agents working on the platform's BookStack MCP server. T
   - the requester is the BookStack user with email `<login>@foo.example`, and their roles;
   - for each role, the nearest level with an answer decides: the entity's permission for that role, else its "everyone else" permissions when they don't inherit, going page → chapter → book; else the role's own `page-<action>-all` (or `-own` for the owner);
   - the requester may act if any of their roles may. Search results they may not see are left out, unnamed.
+- **A comment needs the requester's own role permission** (`comment-create-all`); BookStack has none per page. In the seed only Admin has it, so the server refuses employees' comments.
 - **Writes go through `foo-agents`** and name the requester and agent: the revision's changelog (`… (for @lena.rossi via the Foo agent helpdesk)`), or a line at the end of a comment. A created page is then owned by the requester.
 - **Audience:** `public` when the Editor role, which every employee has, may view the page; else `restricted`.
 - **Stdio entry point:** `foo-mcp-bookstack`, read-only, as the token's own account (`BOOKSTACK_URL`, `BOOKSTACK_TOKEN`).
@@ -26,7 +27,7 @@ The Redmine server's rules apply. Also: **never return something before its perm
 | Layer | `scripts/test-layer mcp-bookstack` | `layer check passed: mcp-bookstack` (about 20 s) |
 
 - **The layer check** inserts an admin API token `layer-check` into BookStack's database (it has no API for tokens), makes the role `Platform testers` and gives it to `lena.rossi`, and makes the book `Platform tests` that only that role may see.
-- **The contract tests:** Lena creates, reads, edits and comments on a page there, and owns it; `ada.tanaka` can't read, comment on or add to it; Ada reads the public VPN page; Ada is refused a page of the People Ops – Confidential book (only the refusal is checked, nothing is read); an unknown login has no account.
+- **The contract tests:** Lena creates, reads and edits a page there, and owns it, but may not comment (no seed role but Admin may); `ada.tanaka` can't read, comment on or add to it; Ada reads the public VPN page; Ada is refused a page of the People Ops – Confidential book (only the refusal is checked, nothing is read); an unknown login has no account.
 - **What it leaves behind:** pages and comments in the `Platform tests` book, the `Platform testers` role on Lena, and the `layer-check` token.
 
 **Pitfalls**

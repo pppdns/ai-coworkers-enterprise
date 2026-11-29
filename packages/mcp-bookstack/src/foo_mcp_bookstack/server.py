@@ -148,6 +148,16 @@ class _BookStack:
                 return True
         return False
 
+    async def may_comment(self) -> bool:
+        """BookStack has no per-page comment permission: a role may comment, or not."""
+        user = await self.requester()
+        if user["roles"] is None:
+            return True
+        for role_id in user["roles"]:
+            if "comment-create-all" in await self._role_perms(role_id):
+                return True
+        return False
+
     async def audience(self, chain: list[tuple[str, int]], owner: int | None) -> Audience:
         """``public`` when the role every employee has may view it; else restricted."""
         if self._public_role_id is None:
@@ -172,6 +182,10 @@ async def _book_slug(b: _BookStack, page: dict[str, Any]) -> str:
         book = await b.call("GET", f"/books/{book_id}", what=f"book {book_id}")
         b._book_slugs[book_id] = book.get("slug") or str(book_id)
     return b._book_slugs[book_id]
+
+
+class _Hidden(ToolError):
+    """The requester may not see it: search leaves such a hit out; any other error fails."""
 
 
 def _chain(page: dict[str, Any]) -> list[tuple[str, int]]:
@@ -233,7 +247,7 @@ def build_server(
     async def visible_page(b: _BookStack, page_id: int) -> dict[str, Any]:
         page = await b.call("GET", f"/pages/{page_id}", what=f"page {page_id}")
         if page.get("draft") or not await b.may("view", _chain(page), page.get("owned_by")):
-            raise ToolError(f"page {page_id} wasn't found, or the requester can't see it")
+            raise _Hidden(f"page {page_id} wasn't found, or the requester can't see it")
         return page
 
     async def summary(b: _BookStack, page: dict[str, Any]) -> dict[str, Any]:
@@ -281,7 +295,7 @@ def build_server(
                     continue
                 try:
                     page = await visible_page(b, hit["id"])
-                except ToolError:
+                except _Hidden:
                     continue  # not the requester's to see: left out, not named
                 preview = (hit.get("preview_html") or {}).get("content") or ""
                 out.append(
@@ -317,6 +331,8 @@ def build_server(
         """Add a comment to a wiki page, for example to flag that it's out of date."""
         async with bookstack(ctx) as b:
             page = await visible_page(b, page_id)
+            if not await b.may_comment():
+                raise ToolError("the requester may not comment in the wiki")
             body = "".join(f"<p>{html.escape(p)}</p>" for p in text.split("\n\n") if p.strip())
             body += f"<p><em>({html.escape(credit(ctx, b.login))})</em></p>"
             await b.call(

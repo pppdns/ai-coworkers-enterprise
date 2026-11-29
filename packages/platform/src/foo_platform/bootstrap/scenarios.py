@@ -336,8 +336,11 @@ class _Systems:
         root_id: str | None = None
         for post in item.posts:
             uid = await self._user_id(post.by)
-            # An author outside a public channel joins it, as they would to post there.
+            # An author outside a public channel joins it, as they would to post there; never
+            # a private one, which would give them its history.
             member = await client.get(f"/api/v4/channels/{channel['id']}/members/{uid}")
+            if member.status_code == 404 and channel.get("type") != "O":
+                raise ScenarioError(f"{post.by} isn't in the private channel {item.channel}")
             if member.status_code == 404:
                 _ok(
                     await client.post(

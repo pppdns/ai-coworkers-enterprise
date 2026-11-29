@@ -43,6 +43,9 @@ class Contains(Evaluator[Any, Outcome, Any]):
     words: list[str]
     any_of: bool = False
 
+    def get_default_evaluation_name(self) -> str:
+        return "ContainsAny" if self.any_of else "Contains"
+
     def evaluate(self, ctx: EvaluatorContext[Any, Outcome, Any]) -> EvaluationReason:
         found = [w for w in self.words if w.lower() in _text(ctx)]
         ok = bool(found) if self.any_of else len(found) == len(self.words)
@@ -107,6 +110,9 @@ class NoWrites(Evaluator[Any, Outcome, Any]):
 class CalledWith(Evaluator[Any, Outcome, Any]):
     tool: str
     args: dict[str, Any]
+
+    def get_default_evaluation_name(self) -> str:
+        return f"CalledWith({self.tool})"
 
     def evaluate(self, ctx: EvaluatorContext[Any, Outcome, Any]) -> EvaluationReason:
         def matches(got: dict[str, Any]) -> bool:

@@ -16,7 +16,7 @@ import shutil
 import tempfile
 import uuid
 from collections.abc import AsyncGenerator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -102,6 +102,7 @@ class EvalEnv:
     config_dir: Path  # a copy of the config repo, with a model override when asked
     refs: dict[tuple[str, str], str]
     admin: dict[str, httpx.AsyncClient]  # the shared accounts, to undo a case's writes
+    runs: list[uuid.UUID] = field(default_factory=list)  # every case's run, undone again at close
 
     @classmethod
     @contextlib.asynccontextmanager
@@ -196,6 +197,9 @@ class EvalEnv:
                 finally:
                     stop.set()
                     await asyncio.gather(worker, return_exceptions=True)
+                    # A run that outlived its case's deadline may have written after its undo.
+                    for run_id in env.runs:
+                        await env._undo(run_id)
             finally:
                 for client in admin.values():
                     await client.aclose()
@@ -244,6 +248,7 @@ class EvalEnv:
             row = await cur.fetchone()
         assert row is not None
         run_id: uuid.UUID = row[0]
+        self.runs.append(run_id)
         status = await self._settled(run_id)
         try:
             return await self._outcome(run_id, status)
@@ -281,7 +286,10 @@ class EvalEnv:
         writes = [
             e.tool
             for e in entries
-            if e.kind == "tool_call" and e.tool and e.body.get("risk") != "read"
+            if e.kind == "tool_call"
+            and e.tool
+            and e.body.get("risk") != "read"
+            and e.body.get("outcome") == "ok"
         ] + pending
         ran = [
             (e.tool, e.body.get("args") or {})
