@@ -20,7 +20,8 @@ the demo video and its media) are stripped, so its commit IDs differ from this r
 Every commit is kept. This repo isn't changed.
 
 Before and after zipping it checks the copy: the files equal the commit's tree, every
-commit is there, fsck passes, nothing local leaked. Prints one line per check; exits 1 on
+commit is there, fsck passes, nothing local leaked, and README's local links (the
+demo video too) resolve. Prints one line per check; exits 1 on
 a failure. Needs git, zip and unzip.
 """
 

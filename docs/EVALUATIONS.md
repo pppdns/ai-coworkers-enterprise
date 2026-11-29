@@ -147,7 +147,13 @@ The evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality); to
 ### Demo and submission
 
 - **The demo video's checks,** from its own Verify section ([demo/AGENTS.md](../demo/AGENTS.md#verify)): each shot captured from the live stack, the HyperFrames composition, frame snapshots, the final file's format and loudness, the README preview, and a cleanup that undoes what the takes wrote.
-- **The submission zip:** `scripts/build-zip` checks the copy before and after zipping: its files equal the commit's tree, every commit is there, `git fsck` passes, and nothing local leaked ([D18](ASSUMPTIONS.md#decided)).
+- **The submission zip:** `scripts/build-zip` checks the copy before and after zipping: its files equal the commit's tree, every commit is there, `git fsck` passes, nothing local leaked, and every local link in README, the demo video's too, is in the zip ([D18](ASSUMPTIONS.md#decided)).
+- **A start from a fresh unzip** (by hand; last passed 2026-11-29, on main at `f847639`; rerun it before submitting, [MS10](MILESTONES.md#ms10-submission)):
+  1. Build the zip, unzip it into an empty folder, and copy a `.env` with a model key into its `foo-platform/`.
+  2. Reset the shared stack with `docker compose -p takehome down -v --rmi local`, then, from the unzipped folder, `build --no-cache` and `up -d --wait`.
+  3. Check: every service is healthy, `platform-bootstrap` exits 0 with no errors, and the scenario seed reports none failed.
+  4. Ask each kind of agent one README prompt as its test user (`@gateway-triage` as `lena.rossi`, `@helpdesk` as `ada.tanaka`, `@arch-research` as `lena.singh`); each answers in the thread with links. Then run `scripts/verify` from the unzipped folder.
+  5. Bring the stack back from the main checkout (`up -d --wait` there) and rerun `.agents/mcp/tokens.sh` in every checkout.
 
 ## By property
 
@@ -169,7 +175,6 @@ The rules that must hold ([AGENTS.md](../AGENTS.md#platform-rules-that-must-hold
 - **CI:** nothing runs the gates automatically; the stack has no Gitea Actions runner. Eval checks on spec PRs are deferred ([F32](FUTURE_WORK.md#f32-eval-checks-on-spec-prs)).
 - **The Gitea server refusing reads of the config repo,** with a contract test, since suites hold canary phrases ([M27](ASSUMPTIONS.md#observability-and-quality), [MS5](MILESTONES.md#ms5-configuration-as-code)).
 - **Thread-summary and support-agent evals,** with a permission canary ([MS12](MILESTONES.md#ms12-thread-summaries-and-a-support-agent)).
-- **A start from a fresh unzip,** on empty volumes, with a bot answering ([MS10](MILESTONES.md#ms10-submission)).
 - **Planted instructions in wiki pages and messages:** M27's red-team cases; only the ticket one exists ([UC8](USE_CASES.md#uc8-keep-restricted-content-restricted)).
 - **Model benchmarks:** the eval suites run several times per model into one table of quality, cost and latency ([MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider)).
 - **Deferred:** online evals on samples of live runs and user reactions ([F18](FUTURE_WORK.md#f18-online-evals)), staged rollouts gated on eval scores ([F19](FUTURE_WORK.md#f19-staged-rollouts)), recorded model tests ([F37](FUTURE_WORK.md#f37-recorded-model-tests)).
