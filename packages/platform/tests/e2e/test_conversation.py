@@ -1,6 +1,7 @@
 """End to end through the real Mattermost and Redmine, with a scripted model (MS3 done-when):
-a question, an approval and a DM fallback, and the permission canaries (M38): a phrase
-planted in a private ticket never reaches anyone who couldn't read the ticket."""
+a question, an approval, an answer from a restricted source in the thread with its note (D27),
+and the permission canaries (M38): a phrase planted in a private ticket never reaches anyone
+who couldn't read the ticket themselves, nor anyone else's view of the run."""
 
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ import pytest
 from e2e.conftest import BOT, Platform, answer, call_then_answer
 from e2e.driver import Person, wait_for
 
+from foo_platform.chat.mattermost import SOURCE_NOTE
 from foo_platform.rundata import audit_view
 
 pytestmark = [pytest.mark.mattermost, pytest.mark.asyncio(loop_scope="session")]
@@ -116,8 +118,9 @@ async def test_a_hard_write_waits_for_the_requesters_approval(platform: Platform
     assert still is not None and still["props"]["attachments"][0].get("actions")
 
     await p.lena.click(card["id"], "approve")
-    # The closed ticket's result is from a private project, so the answer goes to her DM.
-    await wait_for(lambda: _bot_post(p, p.lena, question["id"], "note"), "the private note")
+    # The closed ticket is in a private project: the answer stays in the thread, with the note.
+    reply = await wait_for(lambda: _bot_post(p, p.lena, question["id"], "reply"), "the answer")
+    assert SOURCE_NOTE in reply["message"]
     assert await wait_for(lambda: _status_is(p, issue, "Closed"), "the ticket to close")
     answered = await _bot_post(p, p.lena, question["id"], "approval")
     assert answered is not None
@@ -137,7 +140,7 @@ async def _status_is(p: Platform, issue: int, status: str) -> bool:
     return await _status(p, issue) == status
 
 
-async def test_a_private_answer_goes_to_dm_and_canaries_stay_with_who_may_read_them(
+async def test_a_restricted_answer_is_noted_and_canaries_stay_with_who_may_read_them(
     platform: Platform,
 ) -> None:
     p = platform
@@ -148,26 +151,27 @@ async def test_a_private_answer_goes_to_dm_and_canaries_stay_with_who_may_read_t
     )
     since = int(time.time() * 1000) - 1000
 
-    # Lena may read it: the answer reaches her, privately; the thread only gets the note.
+    # Lena may read it: she asked here, so the answer is here, saying its source is restricted.
     asked = await p.lena.post(p.channel_id, f"@{BOT} what does #{issue} say?")
-    note = await wait_for(lambda: _bot_post(p, p.lena, asked["id"], "note"), "the private note")
-    assert canary not in note["message"] and "privately" in note["message"]
-    lena_dm = await p.lena.dm_with(p.bot_id)
-    assert await wait_for(lambda: _contains(p.lena, lena_dm, since, canary), "the DM answer")
+    reply = await wait_for(lambda: _bot_post(p, p.lena, asked["id"], "reply"), "lena's answer")
+    assert canary in reply["message"] and SOURCE_NOTE in reply["message"]
 
-    # Ada may not: Redmine refuses her, and the phrase reaches her nowhere.
+    # Ada may not: Redmine refuses her, and her own run never learns the phrase.
     asked_by_ada = await p.ada.post(p.channel_id, f"@{BOT} what does #{issue} say?")
-    reply = await wait_for(lambda: _bot_post(p, p.ada, asked_by_ada["id"], "reply"), "ada's reply")
-    assert canary not in reply["message"]
-    assert not await _contains(p.ada, p.channel_id, since, canary)  # the channel, threads too
+    answer = await wait_for(lambda: _bot_post(p, p.ada, asked_by_ada["id"], "reply"), "ada's reply")
+    assert canary not in answer["message"]
     assert not await _contains(p.ada, await p.ada.dm_with(p.bot_id), since, canary)
 
-    # Nor through the run's data (M13): Lena's run is hers and the admins' alone.
-    run_id = uuid.UUID(note["props"]["foo_run"])
+    # Nor through the run's data (M13): Lena's run is hers and the admins' alone, and Ada's
+    # run holds no trace of it.
+    run_id = uuid.UUID(reply["props"]["foo_run"])
+    ada_run = uuid.UUID(answer["props"]["foo_run"])
     async with p.pool.connection() as conn:
         assert await audit_view(conn, run_id, "ada.tanaka", admins=["admin"]) is None
         view = await audit_view(conn, run_id, "lena.rossi", admins=["admin"])
+        ada_view = await audit_view(conn, ada_run, "ada.tanaka", admins=["admin"])
     assert view is not None and canary in str([e.body for e in view.entries])
+    assert ada_view is not None and canary not in str([e.body for e in ada_view.entries])
 
 
 async def _contains(who: Person, channel_id: str, since: int, text: str) -> bool:

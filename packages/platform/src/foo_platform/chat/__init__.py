@@ -11,10 +11,10 @@ from foo_platform.chat.mattermost import (
     Action,
     MattermostChat,
     bot_secret,
-    goes_to_dm,
     load_mattermost,
     sign_action,
     verify_action,
+    with_source_note,
 )
 
 __all__ = [
@@ -29,10 +29,10 @@ __all__ = [
     "ReplyTo",
     "ThreadPost",
     "bot_secret",
-    "goes_to_dm",
     "incoming",
     "listen",
     "load_mattermost",
     "sign_action",
     "verify_action",
+    "with_source_note",
 ]

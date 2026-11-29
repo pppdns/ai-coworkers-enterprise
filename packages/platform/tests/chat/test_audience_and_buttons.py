@@ -1,4 +1,4 @@
-"""Where an answer may go (M23, H8), and approval buttons nobody can forge (S13)."""
+"""Where an answer goes (D27, S22), and approval buttons nobody can forge (S13)."""
 
 import os
 import uuid
@@ -6,23 +6,25 @@ from collections.abc import Callable
 
 import pytest
 
-from foo_platform.chat import Action, goes_to_dm, sign_action, verify_action
+from foo_platform.chat import Action, sign_action, verify_action, with_source_note
+from foo_platform.chat.mattermost import SOURCE_NOTE
 
 
 @pytest.mark.parametrize(
-    ("channel_type", "private", "dm"),
+    ("channel_type", "restricted", "noted"),
     [
-        ("O", False, False),  # public channel, public sources: in the thread
-        ("O", True, True),  # public channel, a restricted source: to the requester's DM
-        ("P", True, True),  # private channels too: the coarse check (S22)
-        ("G", True, True),
-        ("D", True, False),  # already the requester's DM with the bot
+        ("O", False, False),  # public sources: just the answer
+        ("O", True, True),  # a restricted source: still in the thread (D27), with the note
+        ("P", True, True),
+        ("D", True, False),  # the requester's own DM with the bot: nobody else reads it
     ],
 )
-def test_an_answer_from_a_restricted_source_goes_to_the_dm(
-    channel_type: str, private: bool, dm: bool
+def test_an_answer_stays_where_it_was_asked_and_says_when_its_source_is_restricted(
+    channel_type: str, restricted: bool, noted: bool
 ) -> None:
-    assert goes_to_dm(channel_type, private) is dm
+    text = with_source_note("The answer.", channel_type, restricted)
+    assert text.startswith("The answer.")
+    assert (SOURCE_NOTE in text) is noted
 
 
 KEY = os.urandom(32).hex()

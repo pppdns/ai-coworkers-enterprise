@@ -31,11 +31,8 @@ log = logging.getLogger(__name__)
 
 ACTIONS_KEY_SECRET = "mattermost.actions_key"  # noqa: S105 - the name; the bootstrap makes it
 
-PRIVATE_NOTE = "I sent you this privately because it uses a private source."
-PRIVATE_CARD_NOTE = (
-    "I need your approval for a step. I sent you the details privately because they come "
-    "from a private source."
-)
+# The line an answer ends with when it drew on a restricted source (D27).
+SOURCE_NOTE = "_This answer uses a source that not everyone here may be able to read._"
 # Post props that mark the platform's own posts; the thread memory keeps only its replies.
 KIND, RUN = "foo_kind", "foo_run"
 EYES, WAITING, DONE, FAILED = "eyes", "hourglass", "white_check_mark", "x"
@@ -46,10 +43,12 @@ def bot_secret(username: str) -> str:
     return f"mattermost.bot.{username}"
 
 
-def goes_to_dm(channel_type: str | None, private: bool) -> bool:
-    """The audience check (M23), coarse for this build (S22): an answer built on a restricted
-    source goes only to the requester, unless it's already their DM with the bot."""
-    return private and channel_type != "D"
+def with_source_note(text: str, channel_type: str | None, restricted: bool) -> str:
+    """An answer goes where it was asked (D27); one built on a restricted source (S22) says so
+    at the end, except in the requester's own DM with the bot, where no one else reads it."""
+    if not restricted or channel_type == "D":
+        return text
+    return f"{text}\n\n{SOURCE_NOTE}"
 
 
 @dataclass(frozen=True)
@@ -217,29 +216,6 @@ class MattermostChat:
         created = await self._call(self._client(reply_to), "POST", "/posts", json=body)
         return created["id"]
 
-    async def _dm_channel(self, reply_to: ReplyTo) -> str:
-        assert reply_to is not None
-        bot_id = await self.bot_id(reply_to["bot"])
-        channel = await self._call(
-            self._client(reply_to), "POST", "/channels/direct", json=[bot_id, reply_to["user_id"]]
-        )
-        return channel["id"]
-
-    async def _deliver(
-        self, reply_to: ReplyTo, message: str, props: dict[str, Any], *, private: bool, note: str
-    ) -> None:
-        assert reply_to is not None
-        if not goes_to_dm(reply_to.get("channel_type"), private):
-            await self.post(reply_to, message, props=props)
-            return
-        dm = await self._dm_channel(reply_to)
-        about = f"About [your request]({self.permalink(reply_to['post_id'])}):\n\n"
-        await self.post(reply_to, about + message, props=props, channel_id=dm, root_id=None)
-        try:  # the answer is out; a lost note mustn't make a retry send it twice
-            await self.post(reply_to, note, props={KIND: "note", RUN: props.get(RUN)})
-        except httpx.HTTPError:
-            log.warning("couldn't post the private-answer note", exc_info=True)
-
     # The chat interface.
 
     async def thread(self, reply_to: ReplyTo) -> list[ThreadPost]:
@@ -308,7 +284,8 @@ class MattermostChat:
             log.info("a run with nowhere to reply", extra={"run_id": str(run_id)})
             return
         props = {KIND: "reply", RUN: str(run_id)}
-        await self._deliver(reply_to, text, props, private=private, note=PRIVATE_NOTE)
+        message = with_source_note(text, reply_to.get("channel_type"), private)
+        await self.post(reply_to, message, props=props)
         self._settled(run_id)
         await self._mark(reply_to, DONE, remove=WAITING)
 
@@ -319,7 +296,7 @@ class MattermostChat:
             return
         if not (self._actions_url and self._actions_key):
             raise LookupError("approval buttons need FOO_MATTERMOST_ACTIONS_URL and its key")
-        for i, call in enumerate(calls):
+        for call in calls:
             buttons = []
             for approved, name, style in (
                 (True, "Approve", "primary"),
@@ -345,12 +322,7 @@ class MattermostChat:
                 "actions": buttons,
             }
             props = {KIND: "approval", RUN: str(run_id), "attachments": [attachment]}
-            note = PRIVATE_CARD_NOTE if i == 0 else ""
-            if note or not goes_to_dm(reply_to.get("channel_type"), private):
-                await self._deliver(reply_to, "", props, private=private, note=note)
-            else:  # later cards of the same pause: one note in the thread is enough
-                dm = await self._dm_channel(reply_to)
-                await self.post(reply_to, "", props=props, channel_id=dm, root_id=None)
+            await self.post(reply_to, "", props=props)  # in the thread too (D27)
         await self._mark(reply_to, WAITING)
 
     async def post_failure(self, reply_to: ReplyTo, run_id: uuid.UUID, reason: str) -> None:

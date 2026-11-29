@@ -44,8 +44,8 @@ class ChatInterface(Protocol):
     async def post_reply(
         self, reply_to: ReplyTo, run_id: uuid.UUID, text: str, *, private: bool
     ) -> None:
-        """``private``: the answer used a source not everyone may read, so it goes only to the
-        requester (H8, M23)."""
+        """``private``: the answer used a source not everyone may read (S22). It still goes
+        where it was asked (D27), with a note saying so."""
         ...
 
     async def post_approval_request(

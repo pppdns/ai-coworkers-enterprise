@@ -8,7 +8,7 @@ A platform for "agentic coworkers" that any team at Foo Corp can set up and use.
 |---|---|
 | Foo Corp's internal systems, with seed data | Works: see [Install](#install) |
 | Design: decisions, assumptions, open questions | In progress: [docs/](docs/) |
-| The platform | The app, its database and Arize Phoenix start with the stack, with fast checks and redacted logs and traces ([MS0](docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks)). Its execution core is built and tested with fakes: runs that resume after a crash or a wait, a job queue, an audit log and run limits ([MS1](docs/MILESTONES.md#ms1-execution-core)). Every tool call is checked by layered policy, runs as the person who asked, and isn't repeated; hard-to-undo writes wait for their approval. The first real tools work against Redmine ([MS2](docs/MILESTONES.md#ms2-policy-identity-and-the-tool-gateway)). People ask an agent in Mattermost and a real model answers in the thread; approvals are buttons in the conversation, and answers from private sources go to a DM ([MS3](docs/MILESTONES.md#ms3-mattermost-and-the-first-real-conversation)). Next: agents across all four systems ([MS4](docs/MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases)) |
+| The platform | The app, its database and Arize Phoenix start with the stack, with fast checks and redacted logs and traces ([MS0](docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks)). Its execution core is built and tested with fakes: runs that resume after a crash or a wait, a job queue, an audit log and run limits ([MS1](docs/MILESTONES.md#ms1-execution-core)). Every tool call is checked by layered policy, runs as the person who asked, and isn't repeated; hard-to-undo writes wait for their approval. The first real tools work against Redmine ([MS2](docs/MILESTONES.md#ms2-policy-identity-and-the-tool-gateway)). People ask an agent in Mattermost and a real model answers in the thread; approvals are buttons in the conversation ([MS3](docs/MILESTONES.md#ms3-mattermost-and-the-first-real-conversation)). Next: agents across all four systems ([MS4](docs/MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases)) |
 
 ## What the platform will do
 
@@ -67,7 +67,7 @@ Sign in to Mattermost as an employee in the API Gateway team, for example `lena.
 
 - *@gateway-triage are there open tickets in the IT project about VPN?* It reacts 👀, searches Redmine as Lena, and answers in the thread with links; follow-ups in the thread keep the context.
 - *@gateway-triage close ticket #N* for one of her tickets: closing is hard to undo, so it asks first with Approve and Decline buttons that only Lena can use.
-- Ask about a ticket in a private project: the answer goes to Lena's DM with the bot, and the thread only says so.
+- Ask about a ticket in a private project: the answer stays in the thread and ends with a note that its source is restricted; whoever asks is responsible for where they ask ([D27](docs/ASSUMPTIONS.md#decided)).
 - DM the bot directly, or add it to another channel to use it there; removing it from a channel turns it off there.
 
 Every step is in the run's audit log, which the requester and platform admins can read (`docker compose -p takehome exec -T platform-api foo-platform runs show <run> --as lena.rossi`; run IDs are in the worker's logs), and in its trace in Phoenix.
