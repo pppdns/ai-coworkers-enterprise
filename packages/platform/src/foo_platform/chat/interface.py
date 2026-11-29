@@ -32,6 +32,11 @@ class ThreadPost:
 
 
 class ChatInterface(Protocol):
+    def link(self, reply_to: ReplyTo) -> str | None:
+        """A link people can open to the request's thread, for what the agent files about it
+        (UC6), or ``None``."""
+        ...
+
     async def thread(self, reply_to: ReplyTo) -> list[ThreadPost]:
         """The thread's posts before the request, oldest first, without the platform's own
         progress posts and cards."""
@@ -70,6 +75,10 @@ class FakeChat:
         if private:
             self.private.add(run_id)
         log.info("chat post", extra={"post_kind": kind, "run_id": str(run_id)})
+
+    def link(self, reply_to: ReplyTo) -> str | None:
+        root = (reply_to or {}).get("root_id")
+        return f"https://chat.example/pl/{root}" if root else None
 
     async def thread(self, reply_to: ReplyTo) -> list[ThreadPost]:
         return list(self.threads.get((reply_to or {}).get("root_id", ""), []))

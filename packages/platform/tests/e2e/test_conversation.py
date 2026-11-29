@@ -6,6 +6,7 @@ who couldn't read the ticket themselves, nor anyone else's view of the run."""
 from __future__ import annotations
 
 import asyncio
+import os
 import time
 import uuid
 from typing import Any
@@ -82,7 +83,8 @@ async def test_a_question_gets_a_threaded_answer_with_the_thread_as_memory(
     prompt = p.director.prompts[seen]
     assert "any open tickets in IT?" in prompt
     assert "Found these:" in prompt and "(you)" in prompt  # its own earlier answer
-    assert prompt.rstrip().endswith("and the second one?")
+    # The request comes last, then the thread's link, for what the agent files about it (UC6).
+    assert f"and the second one?\n\n(This conversation: {_link(question['id'])})" in prompt
 
     # A DM needs no mention, and the answer stays in the DM.
     p.director.script = answer("Hi Lena.")
@@ -172,6 +174,10 @@ async def test_a_restricted_answer_is_noted_and_canaries_stay_with_who_may_read_
         ada_view = await audit_view(conn, ada_run, "ada.tanaka", admins=["admin"])
     assert view is not None and canary in str([e.body for e in view.entries])
     assert ada_view is not None and canary not in str([e.body for e in ada_view.entries])
+
+
+def _link(post_id: str) -> str:
+    return f"{os.environ['FOO_TEST_MATTERMOST_URL']}/_redirect/pl/{post_id}"
 
 
 async def _contains(who: Person, channel_id: str, since: int, text: str) -> bool:

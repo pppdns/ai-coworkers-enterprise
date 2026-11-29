@@ -165,6 +165,10 @@ class MattermostChat:
     def permalink(self, post_id: str) -> str:
         return f"{self._public}/_redirect/pl/{post_id}"
 
+    def link(self, reply_to: ReplyTo) -> str | None:
+        root = (reply_to or {}).get("root_id")
+        return self.permalink(root) if root else None
+
     # Reactions (M35) on the request's post.
 
     async def react(self, reply_to: ReplyTo, emoji: str) -> None:
