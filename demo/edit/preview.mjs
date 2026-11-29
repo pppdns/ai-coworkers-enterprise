@@ -2,7 +2,7 @@
 // The README's preview: a short silent loop of the film's best moments with a play button over
 // it, as a GIF (GitHub plays GIFs in a README on its own). The README links it to the video.
 //
-//   node edit/preview.mjs        (after the final video is in place: demo/foo-platform-demo.mp4)
+//   node edit/preview.mjs        (after the final video is in place: DEMO.mp4 at the repo root)
 //
 // Moments are scenes from film/media/timeline.json and an offset into each, so they follow the
 // edit. Writes demo/preview.gif.
@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const DEMO = dirname(dirname(fileURLToPath(import.meta.url)));
-const VIDEO = join(DEMO, "foo-platform-demo.mp4");
+const VIDEO = join(DEMO, "..", "DEMO.mp4");
 const OUT = join(DEMO, "preview.gif");
 const WORK = join(DEMO, ".build", "preview");
 const W = 960, H = 540, FPS = 12, XFADE = 0.25;
@@ -43,7 +43,7 @@ const length = `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}
 // GIF loops them over the moments.
 mkdirSync(WORK, { recursive: true });
 const PULSE = FPS; // frames in one pulse (one second)
-const total = MOMENTS.reduce((a, m) => a + m[2], 0);
+const total = MOMENTS.reduce((a, m) => a + m[2], 0) + XFADE; // each crossfade overlaps two moments
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: W, height: H } });
 const cx = W / 2, cy = H / 2 - 30;

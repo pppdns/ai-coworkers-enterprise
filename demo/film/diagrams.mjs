@@ -42,7 +42,7 @@ export const DIAGRAMS = {
     ],
     beats: [
       { at: 2.4, focus: ["U", "MM", "P", "G", "R", "B", "U-MM", "MM-P", "P-G", "P-R", "P-B"],
-        caption: "People ask in Mattermost. Agents act in Gitea, Redmine and BookStack as them." },
+        caption: "People ask in Mattermost. Agents work in Gitea, Redmine and BookStack with their permissions." },
       { at: 6.9, focus: ["P", "L", "T", "P-L", "P-T"], caption: "Model calls go to the LLM provider; redacted traces go to Phoenix." },
       { at: 11.0, focus: ["G", "P", "PT", "G-P", "PT-G"], caption: "Dashed parts are planned: config changes by pull request, reloaded on merge." },
     ],

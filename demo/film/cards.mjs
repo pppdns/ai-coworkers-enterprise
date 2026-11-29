@@ -137,8 +137,13 @@ export function checkPlanned(futureWork, planned) {
     for (const id of ids) {
       if (!md.includes(`\n### ${id.slice(1, -1)}. `)) throw new Error(`planned lines for ${name} cite ${id}, which docs/FUTURE_WORK.md doesn't have`);
     }
-    // Every top-level line says so; indented lines continue the one above. "# Planned..." heads the group.
-    for (const l of p.lines) if (/^\S/.test(l) && !/^# Planned/.test(l) && !/not fully implemented yet/.test(l)) throw new Error(`planned line "${l}" doesn't say it's not fully implemented yet`);
+    // Every top-level line says so and cites its F item; indented lines continue the one above.
+    // "# Planned..." heads the group.
+    for (const l of p.lines) {
+      if (!/^\S/.test(l) || /^# Planned/.test(l)) continue;
+      if (!/not fully implemented yet/.test(l)) throw new Error(`planned line "${l}" doesn't say it's not fully implemented yet`);
+      if (!/\(F\d+\)/.test(l)) throw new Error(`planned line "${l}" cites no F item`);
+    }
   }
 }
 

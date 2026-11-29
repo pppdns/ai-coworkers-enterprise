@@ -15,7 +15,7 @@ For coding agents working on the demo. The human overview and the commands are i
 | `film/plan.mjs` | The film in order: the contents screen, shots, cards, diagrams, captions, camera framings, and the planned config lines (`PLANNED`) |
 | `film/diagrams.mjs`, `film/flow.mjs` | The docs' Mermaid diagrams as data (positions, sizes, focus beats), with `checkLabels`; `flow.mjs` server-renders them with React Flow (and draws the sequence diagram itself) to static markup GSAP animates |
 | `film/build.mjs`, `film/film.js`, `film/film.css`, `film/cards.mjs` | The composition generator and its runtime. Writes `film/index.html` (gitignored), `media/timeline.json` and `media/chapters.txt` (the MP4's chapter markers) |
-| `foo-platform-demo.mp4` | The rendered film |
+| `../DEMO.mp4` | The rendered film, at the repo root so it's found without the README |
 
 ## Rules
 
@@ -26,7 +26,7 @@ For coding agents working on the demo. The human overview and the commands are i
 - **UC5's ticket #342 must stay unwritten:** its evals check its untouched last update, which can't be put back. The `unstick` shot can't stop the agent from commenting (`@helpdesk` may comment without asking); it compares #342's last update before and after and fails loudly if it changed. Tell the user if that ever happens.
 - **Captions describe behaviour, never quote the model.** Answers change between takes.
 - **Plain copy for technical viewers.** Say what happens, not how good it is; no slogans; every claim literally true of this build.
-- **Diagrams use the docs' own labels.** `build.mjs` refuses a node, edge or message label that isn't in its doc's Mermaid block. Change the doc first, then the diagram. Parts the doc marks as later work are drawn dashed and tagged "planned".
+- **Diagrams use the docs' own labels.** `build.mjs` refuses a node, edge or message label that isn't in its doc's Mermaid block (a substring check, so it catches renames, not shortened labels). Change the doc first, then the diagram. Parts not built yet, per [MILESTONES.md](../docs/MILESTONES.md), are drawn dashed and tagged "planned".
 - **Planned config lines are marked.** Each top-level line in `PLANNED` says "not fully implemented yet" and cites an F item that `docs/FUTURE_WORK.md` has; `build.mjs` checks both. They stay out of `config-repo/`, whose loader rejects unknown fields.
 - **Frame with measured boxes.** Camera framings and highlights come from `events.json` boxes or boxes read off a take, never guesses.
 - **No em or en dashes in on-screen copy.** `build.mjs` refuses them in the plan's captions and titles; keep them out of copy written in `build.mjs` too.

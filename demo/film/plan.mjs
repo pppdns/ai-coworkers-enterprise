@@ -178,7 +178,7 @@ export const PLAN = [
     // minX past the avatars: the top-aligned framing below adds a margin on each side.
     kind: "shot", id: "research", scene: "research", tool: "mattermost", minX: THREAD.x + 40, chapter: 3,
     captions: [
-      { at: 0, text: "Teams bring their own tools. The Architecture team's agent can ask DeepWiki." },
+      { at: 0, text: "Teams can add remote tools by config. The Architecture team's agent can ask DeepWiki." },
       { at: "ask:reply", text: "It answers from DeepWiki's docs of the public Envoy project." },
     ],
     camera: [
@@ -191,7 +191,7 @@ export const PLAN = [
     kind: "shot", id: "research-foo", scene: "research-foo", tool: "mattermost", minX: THREAD.x, chapter: 3,
     captions: [
       { at: 0, text: "Then a question about Foo's own repo." },
-      { at: "foo:reply", text: "Answered from Gitea. Foo's names never go to DeepWiki." },
+      { at: "foo:reply", text: "Answered from Gitea, without calling DeepWiki." },
     ],
     camera: [
       { at: 0, box: THREAD },
@@ -397,7 +397,7 @@ export const PLAN = [
   {
     kind: "card", id: "evals", card: "eval", chapter: 5, hold: 3.2,
     captions: [
-      { at: 0, text: "Evals run each agent on a real model before changes merge." },
+      { at: 0, text: "Before merging, the platform team runs each agent's evals on a real model." },
       { at: 3.6, text: "Every permission canary must pass." },
     ],
   },

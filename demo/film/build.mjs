@@ -58,10 +58,14 @@ const total = t3(t + 0.4);
 
 // The chapters, as the contents screen, the MP4's chapter markers and the README list them.
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-const span = (s) => (s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${Math.round(s)} s`);
+const span = (s) => {
+  const whole = Math.round(s); // round first, so 119.6 s reads "2 min 0 s", not "1 min 60 s"
+  return whole >= 60 ? `${Math.floor(whole / 60)} min ${whole % 60} s` : `${whole} s`;
+};
 const endItem = items.find((i) => i.kind === "end");
 const chapters = Object.entries(CHAPTERS).map(([n, c]) => {
   const first = items.find((i) => String(i.chapter) === n);
+  if (!first) throw new Error(`chapter ${n} has nothing in the plan`);
   return { n, name: c.toc, start: first.start };
 });
 chapters.forEach((c, i) => (c.dur = (chapters[i + 1]?.start ?? endItem.start) - c.start));
@@ -80,7 +84,7 @@ for (const it of items) {
     <span class="chip"><span class="dot">T</span>@gateway-triage <span class="who">a team's own</span></span>
     <span class="chip"><span class="dot">D</span>@deal-desk <span class="who">a team's own</span></span>
   </div>
-  <div class="line tools" data-in="3.6">${wordy("They work across Gitea, Redmine and BookStack, as the person who asked.")}</div>
+  <div class="line tools" data-in="3.6">${wordy("They work across Gitea, Redmine and BookStack, with the permissions of the person who asked.")}</div>
 </section>`);
   } else if (it.kind === "chapter" || it.kind === "end") {
     if (it.kind === "chapter") {
@@ -225,7 +229,7 @@ writeFileSync(join(FILM, "media", "timeline.json"), JSON.stringify({ total, chap
 // Chapter markers for the encode step (ffmpeg's metadata format), the open as "Intro".
 const marks = [{ name: "Intro", start: 0, end: chapters[0].start }, ...chapters.map((c) => ({ name: `${c.n.padStart(2, "0")} ${c.name}`, start: c.start, end: c.start + c.dur }))];
 marks.at(-1).end = total;
-writeFileSync(join(FILM, "media", "chapters.txt"), ";FFMETADATA1\n" + marks.map((m) => `[CHAPTER]\nTIMEBASE=1/1000\nSTART=${Math.round(m.start * 1000)}\nEND=${Math.round(m.end * 1000)}\ntitle=${m.name}\n`).join(""));
+writeFileSync(join(FILM, "media", "chapters.txt"), ";FFMETADATA1\n" + marks.map((m) => `[CHAPTER]\nTIMEBASE=1/1000\nSTART=${Math.round(m.start * 1000)}\nEND=${Math.round(m.end * 1000)}\ntitle=${m.name.replace(/[=;#\\\n]/g, (c) => `\\${c}`)}\n`).join(""));
 console.log(`film/index.html: ${items.length} items, ${total} s`);
 for (const it of items) console.log(`  ${String(it.start).padStart(7)}  ${it.dur.toFixed(2).padStart(6)}  ${it.id}`);
 console.log("chapters:");

@@ -112,11 +112,23 @@ const sfxPeak = (() => {
   return Number(/max_volume:\s+(-?[\d.]+) dB/.exec(r.stderr)[1]);
 })();
 const sfxGain = SFX_PEAK_DB - sfxPeak;
+// synth.mjs gains each effect against the bed around it, so with the bed gone the same kind of
+// sound would come out louder in quiet bars than in busy ones. Undo that: bring every effect to
+// its type's median gain, over its own stretch of the stem (until just before the next one).
+const report = JSON.parse(readFileSync(join(PROJECT, "sound", "sound.json"), "utf8")).sfx.filter((x) => x.gainDb != null).sort((a, b) => a.t - b.t);
+const median = (v) => { const s = [...v].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+const byType = {};
+for (const x of report) (byType[x.type] ||= []).push(x.gainDb);
+const even = report.map((x, i) => {
+  const db = median(byType[x.type]) - x.gainDb;
+  const from = Math.max(0, x.t - 0.08), to = Math.min(i + 1 < report.length ? report[i + 1].t - 0.08 : x.t + 1.5, x.t + 1.5);
+  return Math.abs(db) < 0.1 ? null : `volume=${db.toFixed(2)}dB:enable='between(t,${from.toFixed(3)},${to.toFixed(3)})'`;
+}).filter(Boolean);
 mkdirSync(join(DEMO, "film", "assets"), { recursive: true });
 const out = join(DEMO, "film", "assets", "score.m4a");
 execFileSync("ffmpeg", [
   "-y", "-loglevel", "error", "-i", fx,
-  "-filter_complex", `[0:a]volume=${sfxGain.toFixed(2)}dB,alimiter=limit=0.89[a]`,
+  "-filter_complex", `[0:a]${[...even, `volume=${sfxGain.toFixed(2)}dB`].join(",")},alimiter=limit=0.89[a]`,
   "-map", "[a]", "-c:a", "aac", "-b:a", "160k", out,
 ], { stdio: "inherit" });
-console.log(`score: ${placed.length} UI sounds, no music; peak ${SFX_PEAK_DB} dB, ${measure(out)} LUFS -> ${out}`);
+console.log(`score: ${placed.length} UI sounds, no music, ${even.length} evened to their type's level; peak ${SFX_PEAK_DB} dB, ${measure(out)} LUFS -> ${out}`);
