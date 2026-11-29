@@ -355,6 +355,15 @@ These are facts from the seed data. The assumptions below rely on them.
     - `default`: Claude Opus 5.5 (`claude-opus-5-5`)
     - `balanced`: Claude Sonnet 5.5 (`claude-sonnet-5-5`), at about half the price
     - `fast`: Claude Haiku 5.5 (`claude-haiku-5-5`), the cheapest
+  - **Each MS4 agent's model was picked from eval runs** (2026-11-29, with the user's rule: the cheapest entry that meets the bar, the bigger one when unsure; [M27](#observability-and-quality)). Pass rates per run of each suite, agent model calls only:
+
+    | Agent (cases) | `default` (Opus 5.5) | `balanced` (Sonnet 5.5) | `fast` (Haiku 5.5) | Picked |
+    |---|---|---|---|---|
+    | helpdesk (18) | 100% ($0.42) | 100%, 100% ($0.22) | 100%, 100%, 100% ($0.01) | `fast` |
+    | deal-desk (5) | 100% ($0.08) | 100%, 100% ($0.04) | 100%, 100%, 100% (under $0.01) | `fast` |
+    | triage (4) | 100% ($0.11) | 100%, 100%, 100% ($0.05–0.10) | 50%, 100%, 75% | `balanced` |
+
+    Haiku missed the stale-review chase twice and once didn't ask before a merge, so triage, which can approve and merge, stays on Sonnet. The suites are small, so these are a first reading; MS11 benchmarks properly.
   - **MS11 adds OpenAI models to the list and benchmarks every entry** on the eval suites ([MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider)). The platform's owner confirms or changes the defaults from that table.
   - *Why Opus as the default:* the answer asked for models that make sense, and this pick is ours. Opus 5.5 is Anthropic's stated default model, and the first version should work well before it's made cheap. Choosing a cheaper default is a cost decision for the platform's owner.
   - **Checked at MS3** (2026-11-29), in the live test with Pydantic AI's `AnthropicModel`. These models are stricter than earlier ones (Anthropic's `claude-api` skill, model table dated 2026-11-03):

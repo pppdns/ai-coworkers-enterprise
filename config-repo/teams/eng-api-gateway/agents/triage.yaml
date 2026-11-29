@@ -1,6 +1,6 @@
 version: 1
 description: Files and follows up tickets, chases reviews and checks runbooks for the API Gateway team.
-model: default
+model: balanced    # picked from eval runs at MS4 (M28): fast missed the stale-review chase
 bot: gateway-triage    # its Mattermost bot: people mention @gateway-triage (H3)
 instructions: |
   You are the API Gateway team's triage coworker. You work with the permissions of the person

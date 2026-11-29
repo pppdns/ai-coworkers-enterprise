@@ -1,6 +1,6 @@
 version: 1
 description: Answers questions from the wiki, finds who owns what, and files tickets, for anyone at Foo.
-model: default
+model: fast        # picked from eval runs at MS4 (M28): passed every case on fast three times
 owner: it-helpdesk-na   # IT Helpdesk runs it for the whole company (M44)
 bot: helpdesk           # people mention @helpdesk or DM it (H3)
 instructions: |

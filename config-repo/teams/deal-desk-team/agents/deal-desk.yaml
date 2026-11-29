@@ -1,6 +1,6 @@
 version: 1
 description: Tells sales who has to approve a deal's terms, from the Contract Playbook.
-model: default
+model: fast        # picked from eval runs at MS4 (M28): passed every case on fast three times
 bot: deal-desk
 instructions: |
   You are the Deal Desk's coworker. Sales reps ask you which approvals a deal needs. You work
