@@ -22,7 +22,8 @@ Group entries by area. Keep each one to a few lines.
 
 - **When:** on a Mac running the Little Snitch firewall. It holds every connection to a new host until the user answers a prompt, so while they're away, a command or browser page that reaches a host not yet approved hangs, times out or fails to connect. It gets rarer as approvals are remembered.
 - **Do:** don't conclude the service is down and don't rewrite code around it. Note which host failed, carry on with what doesn't need it, and ask the user to approve the connection, then retry.
-- **Seen:** 2026-11-16, 1x (in another project)
+  - Approvals are per program: a host curl reaches can still hang from Python, which shows up as an MCP client's "Failed to initialize server session". Check with a raw connect from the same interpreter: `uv run python -I -c "import socket; socket.create_connection(('<host>', 443), 4)"`.
+- **Seen:** 2026-11-29, 2x (once in another project)
 
 ### `up` from another checkout recreates postgres and wiki-db
 
