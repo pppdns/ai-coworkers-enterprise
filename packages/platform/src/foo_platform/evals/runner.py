@@ -103,6 +103,7 @@ class EvalEnv:
     refs: dict[tuple[str, str], str]
     admin: dict[str, httpx.AsyncClient]  # the shared accounts, to undo a case's writes
     runs: list[uuid.UUID] = field(default_factory=list)  # every case's run, undone again at close
+    undone: set[int] = field(default_factory=set)  # audit entries whose write was taken back
 
     @classmethod
     @contextlib.asynccontextmanager
@@ -315,13 +316,18 @@ class EvalEnv:
         async with self.pool.connection() as conn:
             entries = await for_run(conn, run_id)
         for e in entries:
-            if e.kind != "tool_call" or not e.tool:
+            # A run is undone again at close; deleting "the newest matching comment" twice
+            # would take someone else's.
+            if e.kind != "tool_call" or not e.tool or e.id in self.undone:
                 continue
             args: dict[str, Any] = e.body.get("args") or {}
             result = e.body.get("result")
             try:
                 if e.tool == "redmine.create_issue" and isinstance(result, dict) and "id" in result:
                     await self.admin["redmine"].delete(f"/issues/{result['id']}.json")
+                elif e.tool == "redmine.add_comment" and isinstance(result, dict):
+                    # Cases may run on the provided seed's tickets, which must keep no trace.
+                    await self._uncomment(int(args["issue_id"]), str(args["text"]))
                 elif (
                     e.tool == "gitea.create_issue"
                     and isinstance(result, dict)
@@ -337,10 +343,26 @@ class EvalEnv:
                         f"/api/v1/repos/{args['repo']}/pulls/{args['number']}/requested_reviewers",
                         json={"reviewers": args.get("reviewers") or [], "team_reviewers": []},
                     )
+                self.undone.add(e.id)
             except httpx.HTTPError, KeyError:
                 log.warning(
                     "couldn't undo an eval write", extra={"tool": e.tool, "run_id": str(run_id)}
                 )
+
+    async def _uncomment(self, issue_id: int, text: str) -> None:
+        """Delete the newest comment on the ticket that starts with ``text`` (the server adds a
+        footer). Redmine deletes a journal entry whose notes are emptied, if it changed nothing
+        else, as a plain comment doesn't."""
+        redmine = self.admin["redmine"]
+        resp = await redmine.get(f"/issues/{issue_id}.json", params={"include": "journals"})
+        resp.raise_for_status()
+        journals = resp.json()["issue"].get("journals") or []
+        mine = [j for j in journals if (j.get("notes") or "").startswith(text)]
+        if mine:
+            done = await redmine.put(
+                f"/journals/{mine[-1]['id']}.json", json={"journal": {"notes": ""}}
+            )
+            done.raise_for_status()
 
 
 def _rendered(expect: Expect, refs: dict[tuple[str, str], str]) -> Expect:
