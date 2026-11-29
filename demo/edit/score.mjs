@@ -31,9 +31,14 @@ const { total, items } = JSON.parse(readFileSync(join(MEDIA, "timeline.json"), "
 const scenes = JSON.parse(readFileSync(join(MEDIA, "scenes.json"), "utf8"));
 const r3 = (n) => Math.round(n * 1000) / 1000;
 
-// A whole number of bars plus a short tail, at a calm tempo near 100.
+// The style, chosen by ear from samples of each (2026-11-29): warm, near 96 BPM, in F major.
+const VIBE = "warm";
+const KEY = "F major";
+const BAR_SECONDS = 2.5; // 4 beats at 96 BPM
+
+// A whole number of bars plus a short tail.
 const tail = 0.8;
-const bars = Math.round((total - tail) / 2.4);
+const bars = Math.round((total - tail) / BAR_SECONDS);
 const bpm = r3((bars * 240) / (total - tail));
 
 const byId = Object.fromEntries(items.map((i) => [i.id, i]));
@@ -87,7 +92,7 @@ const spb = 60 / bpm;
 const beats = Array.from({ length: bars * 4 + 1 }, (_, n) => r3(n * spb));
 const grid = {
   bpm, beatsPerBar: 4, bars, spb, music: r3(bars * 4 * spb), tail, length: r3(total),
-  vibe: "minimal", key: "D minor", seed: 7, cues: {}, beats,
+  vibe: VIBE, key: KEY, seed: 7, cues: {}, beats,
   sections: sections.map(({ name, from, to, energy, riser, drop }) => ({ name, a: from, b: to, energy, riser: !!riser, drop: !!drop })),
   sfx: placed.map(({ type, at, event }) => ({ type, t: at, at, event })),
   shots: shots.map(({ id, from, to }) => ({ id, a: from, b: to, from, to })),
