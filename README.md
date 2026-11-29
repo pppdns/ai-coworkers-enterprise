@@ -33,7 +33,7 @@ flowchart LR
 
 Needs Docker with Compose and about 2 GB of free memory. On Apple Silicon, Mattermost runs under amd64 emulation ([docker-compose.override.yml](docker-compose.override.yml)), so Docker's x86/amd64 emulation must be available.
 
-Unzip the submission (or clone the repo), then from its folder:
+Unzip the submission (or clone the repo), then from its folder (`foo-platform` in the zip):
 
 ```sh
 docker compose -p takehome up -d --wait
@@ -42,6 +42,8 @@ docker compose -p takehome up -d --wait
 Agents need an LLM key ([D20](docs/ASSUMPTIONS.md#decided)). Put a Vercel AI Gateway key in a `.env` file next to `docker-compose.yml` (`AI_GATEWAY_API_KEY=…`), or, with only an Anthropic key, set `FOO_LLM_ROUTE=anthropic` and `FOO_ANTHROPIC_API_KEY=…` there or in your shell. Without one, everything starts, and agents reply that no model is configured.
 
 The first start restores everything from `seed/` (under a minute), builds the platform's image and starts it beside the four systems: its database, generated secrets, Arize Phoenix for traces, the app, and a Mattermost bot for each default agent. Nothing needs configuring by hand.
+
+The zip includes the repo's history: `git log` shows how it was built, commit by commit. Old renders of large files, such as earlier cuts of the demo video, are left out of that history to keep the zip small, so its commit IDs differ from the original repo's.
 
 To reset everything to the seed data:
 
@@ -95,6 +97,7 @@ scripts/test-layer runs        # the database-backed tests, crash and resume inc
 scripts/test-layer mattermost  # end to end against the real Mattermost and Redmine, with a scripted model
 scripts/test-layer model       # the real model through each route (paid, cents)
 scripts/verify                 # all of the above, before merging (--live adds the paid model check)
+scripts/build-zip              # the submission zip of main, with its history, in dist/ (D18)
 ```
 
 ## Docs

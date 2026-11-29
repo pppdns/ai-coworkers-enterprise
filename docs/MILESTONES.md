@@ -168,4 +168,6 @@ Runs after `MS12`, so it covers every suite, and before `MS10`.
 
 - **Goal:** a reviewer can run it, follow it and judge the trade-offs.
 - **Scope:** finished design docs, trade-offs and what would differ in production ([H10](ASSUMPTIONS.md#high-confidence)); a demo script; the zip, built from tracked files only, with the one-command start checked from a fresh unzip ([D18](ASSUMPTIONS.md#decided), [H9](ASSUMPTIONS.md#high-confidence)).
-- **Started early:** the demo video ([demo/](../demo/README.md)), recorded from the live stack with a real model on 2026-11-29. Re-record it before submitting if the platform changes what it shows.
+- **Started early:**
+  - The demo video ([demo/](../demo/README.md)), recorded from the live stack with a real model on 2026-11-29. Re-record it before submitting if the platform changes what it shows.
+  - The zip: `scripts/build-zip` packages `main` with its history and checks the zip's files and history ([D18](ASSUMPTIONS.md#decided)). Still to do: the one-command start from a fresh unzip, on empty volumes, with a bot answering.

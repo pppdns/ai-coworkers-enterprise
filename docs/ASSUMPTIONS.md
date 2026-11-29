@@ -104,7 +104,8 @@ These are facts from the seed data. The assumptions below rely on them.
 - **D18. The submission is a zip of this repo.** Docker volumes don't travel with it, and a reset wipes them anyway.
   - **Everything a reviewer needs is in tracked files:** code, the default platform agents ([M41](#delivery)) and the seed data.
   - **State in the four systems is created on first start** by a bootstrap that only creates what's missing: the config repo and its reload webhook, bot accounts, tokens and the scenario seed ([M41](#delivery), [D19](#decided)).
-  - **The zip is built from tracked files only,** so local tokens and other state stay out.
+  - **The zip is built from tracked files only,** so local tokens and other state stay out. `scripts/build-zip` builds it from `main`.
+  - **It includes `main`'s history** (changed 2026-11-29 with the user), so reviewers can follow how the repo was built. It's a rewritten copy: one branch, no remotes or local config, and blobs of 1 MiB or more that aren't in the packaged commit are stripped. Without that, four old renders of the demo video would make the history about 190 MB instead of about 60. Every commit is kept, but the commit IDs differ from the original repo's.
   - **Nothing may depend on state made by hand.** Evals and the demo use the scenario seed ([D19](#decided)), and every platform and environment setting comes from the start automation. Data people add while using the systems may be lost on a reset. The rule for coding agents is in [AGENTS.md](../AGENTS.md#working-on-this-repo).
 - **D19. Evals and demos run on a scenario seed layered on the provided seed.**
   - **Why:** the provided seed's threads often point at missing or contradicting data. Evals graded on them would test the seed, not the agent.
