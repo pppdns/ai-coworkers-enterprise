@@ -34,7 +34,12 @@ async def run(settings: Settings) -> None:
     log.info("migrations applied", extra={"applied": applied})
     ensure_phoenix_key(settings)
     ensure_phoenix_admin_login(settings)
-    await ensure_redmine_account(settings)
+    try:
+        await ensure_redmine_account(settings)
+    except RedmineSetupError, httpx.HTTPError:
+        # Not a reason to keep the platform down: the worker starts without the Redmine server,
+        # and runs that need its tools fail with a clear reason until the next start fixes it.
+        log.exception("couldn't set up the Redmine credential; the worker runs without Redmine")
 
 
 def _wait_ready(client: httpx.Client, timeout: float = 120.0) -> None:

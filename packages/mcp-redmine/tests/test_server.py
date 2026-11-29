@@ -60,10 +60,20 @@ async def test_a_call_acts_as_the_requester_in_its_metadata() -> None:
     assert (params["v[any_searchable][]"], params["project_id"]) == ("vpn", "it")
 
 
-async def test_a_call_without_a_requester_never_reaches_redmine() -> None:
+@pytest.mark.parametrize(
+    "meta",
+    [
+        None,
+        {"agent": "triage"},
+        # Redmine ignores a blank Switch-User header and answers as the admin key's account.
+        {"act_as": "", "agent": "triage"},
+        {"act_as": "  ", "agent": "triage"},
+    ],
+)
+async def test_a_call_without_a_requester_never_reaches_redmine(meta: dict | None) -> None:
     server, seen = _server(lambda r: httpx.Response(200, json={"issues": []}))
     with pytest.raises(ToolError, match="only acts for a named requester"):
-        await _call(server, "search_issues", {"query": "vpn"}, meta=None)
+        await _call(server, "search_issues", {"query": "vpn"}, meta=meta)
     assert seen == []
 
 

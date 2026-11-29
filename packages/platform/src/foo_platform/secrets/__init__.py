@@ -41,6 +41,8 @@ class SecretsStore:
 
     def open(self, name: str, sealed: bytes) -> str:
         try:
+            if len(sealed) <= _NONCE:
+                raise InvalidTag
             plain = self._aead.decrypt(sealed[:_NONCE], sealed[_NONCE:], name.encode())
         except InvalidTag:
             raise SecretsError(f"secret {name!r} doesn't decrypt with this key") from None

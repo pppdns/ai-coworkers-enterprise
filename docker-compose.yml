@@ -15,7 +15,7 @@ x-platform-env: &platform-env
   FOO_LOG_LEVEL: INFO
   FOO_REDMINE_URL: http://redmine:3000
   FOO_REDMINE_PUBLIC_URL: http://localhost:3080
-  FOO_PLATFORM_ADMINS: '["admin"]'  # logins that may read any run (M13); each view is audited
+  FOO_PLATFORM_ADMINS: admin  # comma-separated logins that may read any run (M13); each view is audited
 
 x-platform: &platform
   build: .

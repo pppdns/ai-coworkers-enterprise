@@ -10,11 +10,11 @@ Secret files are written by the stack, never by a person (docs/decisions/tracing
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Self
+from typing import Annotated, Self
 from urllib.parse import urlsplit
 
-from pydantic import SecretStr, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 def _read(directory: Path | None, name: str) -> SecretStr | None:
@@ -45,7 +45,8 @@ class Settings(BaseSettings):
     redmine_url: str | None = None
     redmine_public_url: str | None = None
     # Platform admins (M13): logins that may read any run's data; each view is audit-logged.
-    platform_admins: list[str] = []
+    # Comma-separated in the environment: FOO_PLATFORM_ADMINS=admin,ops.lead
+    platform_admins: Annotated[list[str], NoDecode] = []
 
     # Platform-agent specs: config-repo/ until MS5 (M41). The image copies it to /app.
     config_dir: Path = Path("config-repo")
@@ -78,6 +79,13 @@ class Settings(BaseSettings):
     # The seed's Redmine admin password; only the bootstrap gets it, to create the shared agent
     # account (S12) and its API key, which goes to the secrets store (M12).
     redmine_admin_password: SecretStr | None = None
+
+    @field_validator("platform_admins", mode="before")
+    @classmethod
+    def _comma_list(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [login.strip() for login in value.split(",") if login.strip()]
+        return value
 
     @model_validator(mode="after")
     def _load_secret_files(self) -> Self:

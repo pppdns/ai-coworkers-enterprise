@@ -39,7 +39,7 @@ class Event(BaseModel):
     occurred_at: AwareDatetime
     agent: str
     team: str
-    requester: str | None = None
+    requester: str | None = Field(default=None, min_length=1)  # a login; None for schedules
     reply_to: dict[str, Any] | None = None
     payload: MessagePayload | ApprovalPayload
 

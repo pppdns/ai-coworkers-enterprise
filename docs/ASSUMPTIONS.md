@@ -246,7 +246,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **M13. Run data is read through one module that filters by the reader.** It builds on the audit log's single query module ([S3](#simplifications)).
   - **Every row of run data records its team and its requester, if there is one:** events, jobs, run state and the audit log.
   - **A run's content is visible to its requester and to platform admins.** Others see only what the run posted to them ([M23](#guardrails)). Runs with no requester, such as scheduled scans, are visible to platform admins only. Admin views are audit-logged.
-  - **Platform admins are a list of logins in the app's settings,** `FOO_PLATFORM_ADMINS` (decided 2026-11-29; Compose sets `["admin"]`). MS3 reuses it for Mattermost. *Alternative:* Mattermost's system-admin role, which would make chat admins platform admins too.
+  - **Platform admins are a list of logins in the app's settings,** `FOO_PLATFORM_ADMINS`, comma-separated (decided 2026-11-29; Compose sets `admin`). MS3 reuses it for Mattermost. *Alternative:* Mattermost's system-admin role, which would make chat admins platform admins too.
   - **Built in MS2:** `rundata.audit_view`, and `foo-platform runs show <run> --as <login>` on top of it ([M39](#verification)). An unknown run gets the same answer as someone else's.
   - **The boundary is the person, not the team** ([D4](#decided)). A run can read a private source its requester can reach, so a teammate or channel member mustn't see its tool results. A filter by team wouldn't stop that.
   - **A permission canary reads run data as the wrong person** ([M38](#verification)).

@@ -32,6 +32,12 @@ def test_loaded_secrets_are_listed_for_redaction(
     } <= values
 
 
+def test_platform_admins_are_a_comma_separated_list(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FOO_DATABASE_URL", "postgresql://app@db/app")
+    monkeypatch.setenv("FOO_PLATFORM_ADMINS", "admin, ops.lead,")
+    assert load_settings().platform_admins == ["admin", "ops.lead"]
+
+
 def test_missing_secret_files_are_fine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("FOO_DATABASE_URL", "postgresql://app@db/app")
     monkeypatch.setenv("FOO_SECRETS_DIR", str(tmp_path))

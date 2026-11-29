@@ -86,7 +86,7 @@ layer_runs() {
 
 layer_mcp_redmine() {
   local url=http://localhost:3080 admin=(-sf -u "admin:Foo-Admin-2026!")  # README's dev login
-  local key lena project=platform-tests
+  local key lena members project=platform-tests
   key=$(curl "${admin[@]}" "$url/users/current.json" | jq -r .user.api_key) ||
     fail "Redmine isn't answering at $url"
   if ! curl "${admin[@]}" -o /dev/null "$url/projects/$project.json"; then
@@ -95,14 +95,18 @@ layer_mcp_redmine() {
            \"description\": \"Throwaway tickets from the platform's contract tests (scripts/test-layer).\",
            \"tracker_ids\": [1, 2, 3], \"enabled_module_names\": [\"issue_tracking\"]}}" ||
       fail "couldn't create the $project project"
+    ok "created the private project $project"
+  fi
+  # Every run, not only on creation: a membership lost by hand or a half-done first run.
+  members=$(curl "${admin[@]}" "$url/projects/$project/memberships.json?limit=100" |
+    jq -r '[.memberships[].user.name] | join(",")') || fail "couldn't read $project's members"
+  if [[ ",$members," != *",Lena Rossi,"* ]]; then
     lena=$(curl "${admin[@]}" "$url/users.json?name=lena.rossi" | jq '.users[0].id')
     curl "${admin[@]}" -o /dev/null -H 'Content-Type: application/json' -X POST \
       "$url/projects/$project/memberships.json" -d "{\"membership\": {\"user_id\": $lena, \"role_ids\": [4]}}" ||
       fail "couldn't add lena.rossi to $project"
-    ok "created the private project $project, with lena.rossi as a Developer"
-  else
-    ok "the private project $project is there"
   fi
+  ok "the private project $project has lena.rossi as a Developer"
   db_port
   FOO_TEST_REDMINE_URL=$url FOO_TEST_REDMINE_API_KEY=$key \
     uv run --no-sync pytest -m redmine packages/mcp-redmine/tests packages/platform/tests "$@" ||

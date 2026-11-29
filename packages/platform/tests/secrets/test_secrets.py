@@ -20,6 +20,8 @@ def test_a_sealed_value_opens_only_with_its_key_and_name() -> None:
         SecretsStore(OTHER_KEY).open("redmine.api_key", sealed)
     with pytest.raises(SecretsError):
         store.open("gitea.token", sealed)  # a row copied under another name
+    with pytest.raises(SecretsError):
+        store.open("redmine.api_key", sealed[:5])  # a truncated row
 
 
 @pytest.mark.parametrize("key", ["not hex", os.urandom(16).hex()])

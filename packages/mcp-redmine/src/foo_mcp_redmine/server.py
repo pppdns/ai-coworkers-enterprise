@@ -57,7 +57,10 @@ class _Redmine:
             case 412:
                 raise ToolError("the requester has no active Redmine account")
             case 422:
-                errors = (resp.json() or {}).get("errors") or ["invalid request"]
+                try:
+                    errors = (resp.json() or {}).get("errors") or ["invalid request"]
+                except ValueError:  # not JSON, e.g. a proxy's error page
+                    errors = ["invalid request"]
                 raise ToolError("Redmine refused it: " + "; ".join(map(str, errors)))
             case 401:
                 raise ToolError("Redmine refused the platform's credential")
@@ -94,6 +97,10 @@ def build_server(
     def redmine(ctx: Context) -> _Redmine:
         meta = dict(ctx.request_context.meta or {}) if ctx.request_context else {}
         act_as = meta.get("act_as")
+        # Redmine ignores a blank X-Redmine-Switch-User and answers as the key's own account,
+        # an admin: anything but a real login is "no requester".
+        if not (isinstance(act_as, str) and act_as.strip()):
+            act_as = None
         if act_as is None and not own_account:
             raise ToolError("this server only acts for a named requester")
         return _Redmine(base_url, api_key, act_as, transport)
@@ -150,7 +157,8 @@ def build_server(
         if project:
             params.append(("project_id", project))
         async with redmine(ctx) as r:
-            found = await r.call("GET", "/issues.json", params=params, what=f"project {project}")
+            what = f"project {project}" if project else "the search"
+            found = await r.call("GET", "/issues.json", params=params, what=what)
         return [summary(issue) for issue in found["issues"]]
 
     @tool("get_issue", title="Read a ticket")
@@ -196,8 +204,10 @@ def build_server(
         async with redmine(ctx) as r:
             if tracker is not None:
                 trackers = await r.call("GET", "/trackers.json", what="the trackers")
-                [tracker_id] = [t["id"] for t in trackers["trackers"] if t["name"] == tracker]
-                body["tracker_id"] = tracker_id
+                ids = [t["id"] for t in trackers["trackers"] if t["name"] == tracker]
+                if not ids:
+                    raise ToolError(f"Redmine has no tracker {tracker}; leave it out")
+                body["tracker_id"] = ids[0]
             created = await r.call(
                 "POST", "/issues.json", json={"issue": body}, what=f"project {project}"
             )
