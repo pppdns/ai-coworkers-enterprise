@@ -12,8 +12,9 @@
 # Node dependencies of scripts/ (installed by scripts/check-docs)
 node_modules/
 
-# Python: the workspace venv and tool caches
+# Python: the workspace venv, the MCP servers' own ones (scripts/check), and tool caches
 .venv/
+.venv-*/
 __pycache__/
 .pytest_cache/
 .ruff_cache/

@@ -49,7 +49,7 @@ markers = [
 # between modules of one layer. "(x)" marks a module that doesn't exist yet; drop the
 # parentheses when it's created. exhaustive: a new module fails until it's listed here.
 [tool.importlinter]
-root_packages = ["foo_platform"]
+root_packages = ["foo_platform", "foo_mcp_redmine"]
 
 [[tool.importlinter.contracts]]
 name = "Core module layers (M43)"
@@ -64,3 +64,11 @@ layers = [
     "policy : identity : audit : secrets : events : jobs : management",
     "db : telemetry : settings",
 ]
+
+# M40: an MCP server talks to the platform only through MCP, never by importing it. scripts/check
+# also runs each server's tests with only that package installed.
+[[tool.importlinter.contracts]]
+name = "MCP servers never import the core (M40)"
+type = "forbidden"
+source_modules = ["foo_mcp_redmine"]
+forbidden_modules = ["foo_platform"]

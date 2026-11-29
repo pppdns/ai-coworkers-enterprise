@@ -1,0 +1,240 @@
+"""``build_server``: the FastMCP server with the five Redmine tools and their risk classes."""
+
+from __future__ import annotations
+
+from typing import Annotated, Any, Literal, Self
+
+import httpx
+from fastmcp import Context, FastMCP
+from fastmcp.exceptions import ToolError
+from pydantic import Field
+
+# The risk class each tool declares in its MCP metadata (M10). The platform denies a tool that
+# declares none.
+RISKS = {
+    "search_issues": "read",
+    "get_issue": "read",
+    "create_issue": "write",
+    "add_comment": "write",
+    "close_issue": "hard_write",
+}
+Tracker = Literal["Bug", "Feature", "Support"]
+
+
+class _Redmine:
+    """One call's view of Redmine, as the requester (or as the key's own account)."""
+
+    def __init__(
+        self,
+        base_url: str,
+        api_key: str,
+        act_as: str | None,
+        transport: httpx.AsyncBaseTransport | None,
+    ) -> None:
+        headers = {"X-Redmine-API-Key": api_key}
+        if act_as is not None:
+            headers["X-Redmine-Switch-User"] = act_as
+        self._client = httpx.AsyncClient(
+            base_url=base_url, headers=headers, transport=transport, timeout=20.0
+        )
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(self, *exc: object) -> None:
+        await self._client.aclose()
+
+    async def call(self, method: str, path: str, *, what: str, **kwargs: Any) -> Any:
+        try:
+            resp = await self._client.request(method, path, **kwargs)
+        except httpx.HTTPError:
+            raise ToolError("Redmine didn't answer; try again later") from None
+        if resp.status_code < 300:
+            return resp.json() if resp.content else None
+        match resp.status_code:
+            case 403 | 404:  # one answer for both, so a reply doesn't reveal what exists
+                raise ToolError(f"{what} wasn't found, or the requester can't see it")
+            case 412:
+                raise ToolError("the requester has no active Redmine account")
+            case 422:
+                errors = (resp.json() or {}).get("errors") or ["invalid request"]
+                raise ToolError("Redmine refused it: " + "; ".join(map(str, errors)))
+            case 401:
+                raise ToolError("Redmine refused the platform's credential")
+            case code:
+                raise ToolError(f"Redmine answered with HTTP {code}")
+
+
+def _name(ref: dict[str, Any] | None) -> str | None:
+    return ref.get("name") if ref else None
+
+
+def build_server(
+    base_url: str,
+    api_key: str,
+    *,
+    public_url: str | None = None,
+    read_only: bool = False,
+    own_account: bool = False,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> FastMCP:
+    """The Redmine MCP server.
+
+    - ``base_url`` is where the server reaches Redmine; ``public_url`` is where people do, for
+      the links in results (defaults to ``base_url``).
+    - ``read_only`` registers only the read tools.
+    - Without ``own_account``, a call that names no requester is refused, so the admin key never
+      acts as itself. With it (the coding-agent stdio mode), such a call acts as the key's own
+      account.
+    - ``transport`` replaces the HTTP transport, for tests.
+    """
+    links = (public_url or base_url).rstrip("/")
+    server = FastMCP("redmine", mask_error_details=True)
+
+    def redmine(ctx: Context) -> _Redmine:
+        meta = dict(ctx.request_context.meta or {}) if ctx.request_context else {}
+        act_as = meta.get("act_as")
+        if act_as is None and not own_account:
+            raise ToolError("this server only acts for a named requester")
+        return _Redmine(base_url, api_key, act_as, transport)
+
+    def footer(ctx: Context) -> str:
+        """Names the acting agent in what it writes (S12)."""
+        meta = dict(ctx.request_context.meta or {}) if ctx.request_context else {}
+        agent = meta.get("agent")
+        return f"\n\n(via the Foo agent {agent})" if agent else ""
+
+    def url(issue_id: int) -> str:
+        return f"{links}/issues/{issue_id}"
+
+    def summary(issue: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "id": issue["id"],
+            "url": url(issue["id"]),
+            "project": _name(issue.get("project")),
+            "tracker": _name(issue.get("tracker")),
+            "status": _name(issue.get("status")),
+            "subject": issue.get("subject"),
+            "assigned_to": _name(issue.get("assigned_to")),
+            "updated_on": issue.get("updated_on"),
+        }
+
+    def tool(name: str, *, title: str) -> Any:
+        risk = RISKS[name]
+        return server.tool(
+            name=name,
+            meta={"risk": risk},
+            annotations={"title": title, "readOnlyHint": risk == "read"},
+        )
+
+    @tool("search_issues", title="Search tickets")
+    async def search_issues(
+        query: Annotated[
+            str, Field(min_length=1, description="Words in the subject, text or notes")
+        ],
+        ctx: Context,
+        project: Annotated[str | None, Field(description="A project identifier, e.g. it")] = None,
+        open_only: bool = True,
+        limit: Annotated[int, Field(ge=1, le=100)] = 20,
+    ) -> list[dict[str, Any]]:
+        """Search the tickets the requester can see, newest first."""
+        params: list[tuple[str, str | int]] = [
+            ("f[]", "any_searchable"),
+            ("op[any_searchable]", "~"),
+            ("v[any_searchable][]", query),
+            ("f[]", "status_id"),
+            ("op[status_id]", "o" if open_only else "*"),
+            ("sort", "updated_on:desc"),
+            ("limit", limit),
+        ]
+        if project:
+            params.append(("project_id", project))
+        async with redmine(ctx) as r:
+            found = await r.call("GET", "/issues.json", params=params, what=f"project {project}")
+        return [summary(issue) for issue in found["issues"]]
+
+    @tool("get_issue", title="Read a ticket")
+    async def get_issue(issue_id: int, ctx: Context) -> dict[str, Any]:
+        """One ticket with its description and comments."""
+        async with redmine(ctx) as r:
+            found = await r.call(
+                "GET",
+                f"/issues/{issue_id}.json",
+                params={"include": "journals"},
+                what=f"ticket #{issue_id}",
+            )
+        issue = found["issue"]
+        return summary(issue) | {
+            "priority": _name(issue.get("priority")),
+            "author": _name(issue.get("author")),
+            "created_on": issue.get("created_on"),
+            "description": issue.get("description") or "",
+            "comments": [
+                {"by": _name(j.get("user")), "on": j.get("created_on"), "text": j["notes"]}
+                for j in issue.get("journals", [])
+                if j.get("notes")
+            ],
+        }
+
+    if read_only:
+        return server
+
+    @tool("create_issue", title="File a ticket")
+    async def create_issue(
+        project: Annotated[str, Field(description="The project identifier, e.g. it")],
+        subject: Annotated[str, Field(min_length=1, max_length=255)],
+        description: str,
+        ctx: Context,
+        tracker: Tracker | None = None,
+    ) -> dict[str, Any]:
+        """File a ticket as the requester. Easy to undo: it can be closed."""
+        body: dict[str, Any] = {
+            "project_id": project,
+            "subject": subject,
+            "description": description + footer(ctx),
+        }
+        async with redmine(ctx) as r:
+            if tracker is not None:
+                trackers = await r.call("GET", "/trackers.json", what="the trackers")
+                [tracker_id] = [t["id"] for t in trackers["trackers"] if t["name"] == tracker]
+                body["tracker_id"] = tracker_id
+            created = await r.call(
+                "POST", "/issues.json", json={"issue": body}, what=f"project {project}"
+            )
+        return summary(created["issue"])
+
+    @tool("add_comment", title="Comment on a ticket")
+    async def add_comment(
+        issue_id: int, text: Annotated[str, Field(min_length=1)], ctx: Context
+    ) -> dict[str, Any]:
+        """Add a comment to a ticket as the requester."""
+        async with redmine(ctx) as r:
+            await r.call(
+                "PUT",
+                f"/issues/{issue_id}.json",
+                json={"issue": {"notes": text + footer(ctx)}},
+                what=f"ticket #{issue_id}",
+            )
+        return {"id": issue_id, "url": url(issue_id), "commented": True}
+
+    @tool("close_issue", title="Close a ticket")
+    async def close_issue(issue_id: int, ctx: Context, comment: str = "") -> dict[str, Any]:
+        """Close a ticket as the requester, with an optional closing comment."""
+        what = f"ticket #{issue_id}"
+        async with redmine(ctx) as r:
+            statuses = await r.call("GET", "/issue_statuses.json", what="the statuses")
+            closed = [s for s in statuses["issue_statuses"] if s.get("is_closed")]
+            if not closed:
+                raise ToolError("Redmine has no closed status")
+            status = next((s for s in closed if s["name"] == "Closed"), closed[0])
+            notes = (comment or "Closed.") + footer(ctx)
+            update = {"issue": {"status_id": status["id"], "notes": notes}}
+            await r.call("PUT", f"/issues/{issue_id}.json", json=update, what=what)
+            # Redmine ignores a status change its workflow doesn't allow, without an error.
+            after = await r.call("GET", f"/issues/{issue_id}.json", what=what)
+        issue = after["issue"]
+        if (issue.get("status") or {}).get("id") not in {s["id"] for s in closed}:
+            raise ToolError(f"Redmine didn't close {what}: the requester may not close it")
+        return summary(issue)
+
+    return server

@@ -12,6 +12,7 @@ WORKDIR /src
 # Dependencies first, so code changes don't reinstall them.
 COPY pyproject.toml uv.lock .python-version ./
 COPY packages/platform/pyproject.toml packages/platform/
+COPY packages/mcp-redmine/pyproject.toml packages/mcp-redmine/
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --package foo-platform --no-install-workspace
 COPY packages/ packages/

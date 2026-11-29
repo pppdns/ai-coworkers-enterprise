@@ -6,6 +6,7 @@ requires-python = ">=3.14"
 dependencies = [
     "cryptography==50.0.2",
     "fastapi==0.165.0",
+    "foo-mcp-redmine",
     "httpx==0.28.1",
     "openinference-instrumentation-pydantic-ai==0.1.40",
     "opentelemetry-exporter-otlp-proto-http==1.45.2",
@@ -24,3 +25,6 @@ foo-platform = "foo_platform.cli:main"
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]
 build-backend = "uv_build"
+
+[tool.uv.sources]
+foo-mcp-redmine = { workspace = true }

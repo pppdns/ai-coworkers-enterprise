@@ -4,6 +4,7 @@
 # Usage:
 #   scripts/check                  everything
 #   scripts/check telemetry db     only these core modules (packages/platform/src/foo_platform/<m>)
+#   scripts/check mcp-redmine      only this MCP server package (packages/mcp-redmine)
 #   scripts/check --staged         only staged files, no tests (the pre-commit hook)
 #
 # Needs uv; the docs check also needs Node. Prints one line per step and the output of
@@ -17,11 +18,15 @@ TESTS=packages/platform/tests
 
 staged=0
 modules=()
+servers=()
 for arg in "$@"; do
   case $arg in
     --staged) staged=1 ;;
     -h | --help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "unknown option: $arg" >&2; exit 2 ;;
+    mcp-*)
+      [ -d "packages/$arg" ] || { echo "no such package: packages/$arg" >&2; exit 2; }
+      servers+=("$arg") ;;
     *)
       if [ ! -d "$SRC/$arg" ]; then
         echo "no such module: $arg (modules: $(ls "$SRC" | grep -v '\.' | tr '\n' ' '))" >&2
@@ -56,6 +61,14 @@ run_pytest() {
   return $rc
 }
 
+# alone PACKAGE: its tests in an environment with only that package installed, so an import of
+# the core fails there (M40). Its own environment, so the workspace's .venv stays as it is.
+alone() {
+  local env=".venv-$1"
+  UV_PROJECT_ENVIRONMENT=$env uv sync --frozen --package "foo-$1" --group dev --quiet &&
+    UV_PROJECT_ENVIRONMENT=$env run_pytest "packages/$1/tests"
+}
+
 uv sync --frozen --all-packages --quiet || { echo "uv sync failed" >&2; exit 1; }
 
 if [ $staged -eq 1 ]; then
@@ -76,21 +89,23 @@ if [ $staged -eq 1 ]; then
     step "import layers" uv run --no-sync lint-imports
   fi
   [ ${#md[@]} -gt 0 ] && step "docs" scripts/check-docs "${md[@]}"
-elif [ ${#modules[@]} -gt 0 ]; then
+elif [ ${#modules[@]} -gt 0 ] || [ ${#servers[@]} -gt 0 ]; then
   paths=() tests=()
-  for m in "${modules[@]}"; do
+  for m in ${modules[@]+"${modules[@]}"}; do
     paths+=("$SRC/$m")
     [ -d "$TESTS/$m" ] && { paths+=("$TESTS/$m"); tests+=("$TESTS/$m"); }
   done
+  for pkg in ${servers[@]+"${servers[@]}"}; do paths+=("packages/$pkg"); done
   step "ruff check" uv run --no-sync ruff check "${paths[@]}"
   step "ruff format" uv run --no-sync ruff format --check "${paths[@]}"
   step "ty" uv run --no-sync ty check "${paths[@]}"
   step "import layers" uv run --no-sync lint-imports
   if [ ${#tests[@]} -gt 0 ]; then
     step "tests" run_pytest "${tests[@]}"
-  else
+  elif [ ${#modules[@]} -gt 0 ]; then
     printf 'skip  %-22s no tests folder\n' "tests"
   fi
+  for pkg in ${servers[@]+"${servers[@]}"}; do step "$pkg alone" alone "$pkg"; done
   step "docs" scripts/check-docs
 else
   step "ruff check" uv run --no-sync ruff check .
@@ -98,6 +113,10 @@ else
   step "ty" uv run --no-sync ty check packages
   step "import layers" uv run --no-sync lint-imports
   step "tests" run_pytest packages
+  for dir in packages/mcp-*/; do
+    pkg=$(basename "$dir")
+    step "$pkg alone" alone "$pkg"
+  done
   step "docs" scripts/check-docs
 fi
 

@@ -1,0 +1,124 @@
+"""The Redmine server with Redmine's HTTP stubbed: it acts as the named requester, refuses to
+act as itself, maps Redmine's errors without revealing what exists, and notices a close that
+Redmine ignored (M4, S4)."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from typing import Any
+
+import httpx
+import pytest
+from fastmcp import Client
+from fastmcp.exceptions import ToolError
+from foo_mcp_redmine import build_server
+
+LENA = {"act_as": "lena.rossi", "agent": "triage", "run_id": "r1"}
+ISSUE = {
+    "id": 7,
+    "project": {"name": "Platform tests"},
+    "status": {"id": 1, "name": "New"},
+    "subject": "VPN fails",
+}
+
+Handler = Callable[[httpx.Request], httpx.Response]
+
+
+def _server(handler: Handler, **kwargs: Any) -> tuple[Any, list[httpx.Request]]:
+    seen: list[httpx.Request] = []
+
+    def record(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return handler(request)
+
+    server = build_server(
+        "http://redmine:3000",
+        "admin-key",
+        public_url="http://localhost:3080",
+        transport=httpx.MockTransport(record),
+        **kwargs,
+    )
+    return server, seen
+
+
+async def _call(server: Any, tool: str, args: dict[str, Any], meta: dict | None = LENA) -> Any:
+    async with Client(server) as client:
+        result = await client.call_tool(tool, args, meta=meta)
+    return result.structured_content
+
+
+async def test_a_call_acts_as_the_requester_in_its_metadata() -> None:
+    server, seen = _server(lambda r: httpx.Response(200, json={"issues": [ISSUE]}))
+    found = await _call(server, "search_issues", {"query": "vpn", "project": "it"})
+    assert found["result"][0]["url"] == "http://localhost:3080/issues/7"
+    [request] = seen
+    assert request.headers["X-Redmine-Switch-User"] == "lena.rossi"
+    assert request.headers["X-Redmine-API-Key"] == "admin-key"
+    params = request.url.params
+    assert params.get_list("f[]") == ["any_searchable", "status_id"]
+    assert (params["v[any_searchable][]"], params["project_id"]) == ("vpn", "it")
+
+
+async def test_a_call_without_a_requester_never_reaches_redmine() -> None:
+    server, seen = _server(lambda r: httpx.Response(200, json={"issues": []}))
+    with pytest.raises(ToolError, match="only acts for a named requester"):
+        await _call(server, "search_issues", {"query": "vpn"}, meta=None)
+    assert seen == []
+
+
+async def test_own_account_mode_is_read_only_and_switches_to_nobody() -> None:
+    server, seen = _server(
+        lambda r: httpx.Response(200, json={"issues": []}), read_only=True, own_account=True
+    )
+    async with Client(server) as client:
+        assert {t.name for t in await client.list_tools()} == {"search_issues", "get_issue"}
+    await _call(server, "search_issues", {"query": "vpn"}, meta=None)
+    assert "X-Redmine-Switch-User" not in seen[0].headers
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "message"),
+    [
+        (403, {}, "wasn't found, or the requester can't see it"),
+        (404, {}, "wasn't found, or the requester can't see it"),
+        (412, {}, "no active Redmine account"),
+        (422, {"errors": ["Subject cannot be blank"]}, "Subject cannot be blank"),
+        (401, {}, "refused the platform's credential"),
+        (500, {}, "HTTP 500"),
+    ],
+)
+async def test_redmine_errors_reach_the_model_as_plain_reasons(
+    status: int, body: dict, message: str
+) -> None:
+    server, _ = _server(lambda r: httpx.Response(status, json=body))
+    with pytest.raises(ToolError, match=message):
+        await _call(server, "get_issue", {"issue_id": 7})
+
+
+async def test_a_write_names_the_agent_that_made_it() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(201, json={"issue": ISSUE | json.loads(request.content)["issue"]})
+
+    server, seen = _server(handler)
+    await _call(server, "create_issue", {"project": "it", "subject": "s", "description": "d"})
+    sent = json.loads(seen[0].content)["issue"]
+    assert sent["description"] == "d\n\n(via the Foo agent triage)"
+
+
+async def test_a_close_that_redmine_ignored_is_an_error() -> None:
+    statuses = {
+        "issue_statuses": [{"id": 1, "name": "New"}, {"id": 5, "name": "Closed", "is_closed": True}]
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/issue_statuses.json":
+            return httpx.Response(200, json=statuses)
+        if request.method == "PUT":
+            assert json.loads(request.content)["issue"]["status_id"] == 5
+            return httpx.Response(204)
+        return httpx.Response(200, json={"issue": ISSUE})  # still New: the workflow said no
+
+    server, _ = _server(handler)
+    with pytest.raises(ToolError, match="may not close it"):
+        await _call(server, "close_issue", {"issue_id": 7})
