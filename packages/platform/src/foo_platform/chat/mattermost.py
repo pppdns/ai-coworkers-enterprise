@@ -165,8 +165,11 @@ class MattermostChat:
     def permalink(self, post_id: str) -> str:
         return f"{self._public}/_redirect/pl/{post_id}"
 
+    def thread_id(self, reply_to: ReplyTo) -> str | None:
+        return (reply_to or {}).get("root_id") or None
+
     def link(self, reply_to: ReplyTo) -> str | None:
-        root = (reply_to or {}).get("root_id")
+        root = self.thread_id(reply_to)
         return self.permalink(root) if root else None
 
     # Reactions (M35) on the request's post.

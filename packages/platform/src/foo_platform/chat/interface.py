@@ -37,6 +37,11 @@ class ChatInterface(Protocol):
         (UC6), or ``None``."""
         ...
 
+    def thread_id(self, reply_to: ReplyTo) -> str | None:
+        """The request's thread, the same for every run asked in it, or ``None``. Traces group
+        a thread's runs by it, as one session in Phoenix (M25)."""
+        ...
+
     async def thread(self, reply_to: ReplyTo) -> list[ThreadPost]:
         """The thread's posts before the request, oldest first, without the platform's own
         progress posts and cards."""
@@ -79,6 +84,9 @@ class FakeChat:
     def link(self, reply_to: ReplyTo) -> str | None:
         root = (reply_to or {}).get("root_id")
         return f"https://chat.example/pl/{root}" if root else None
+
+    def thread_id(self, reply_to: ReplyTo) -> str | None:
+        return (reply_to or {}).get("root_id") or None
 
     async def thread(self, reply_to: ReplyTo) -> list[ThreadPost]:
         return list(self.threads.get((reply_to or {}).get("root_id", ""), []))

@@ -239,7 +239,13 @@ async def _run(rt: Runtime, run: store.RunRow, job: Job, owner: str) -> None:
     try:
         async with timer:
             if conversation is None:
-                result = await agent.run(prompt, usage_limits=usage_limits)
+                # The thread is the conversation (M20), so traces show a thread's runs as one
+                # session. A resumed run keeps the ID its saved conversation carries.
+                result = await agent.run(
+                    prompt,
+                    usage_limits=usage_limits,
+                    conversation_id=rt.chat.thread_id(run.reply_to),
+                )
             else:
                 pending = conversation.deferred_tool_requests
                 answered = _results(pending, run.answers) if pending else None

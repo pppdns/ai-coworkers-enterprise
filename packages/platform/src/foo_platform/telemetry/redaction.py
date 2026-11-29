@@ -1,7 +1,8 @@
 """Masks secrets in logs and spans before anything leaves the process (D13).
 
 Three detectors:
-- by field name: a value under a key such as ``password`` or ``authorization`` is masked whole;
+- by field name: a value under a key such as ``password`` or ``authorization`` is masked whole
+  (except OpenInference's ``session.id``, a chat thread's ID);
 - by format: known secret shapes inside any string (API key prefixes, auth headers, JWTs,
   private keys, passwords in URLs, payment card numbers, IBANs, US social security numbers);
 - by exact value: every value registered with :meth:`Redactor.register`, such as the secrets
@@ -41,9 +42,16 @@ _KEY_SUFFIXES = (
     "sessionid",
 )
 _KEY_NORMALIZE = re.compile(r"[^a-z0-9]")
+# Exact names that look sensitive but aren't, compared as written. OpenInference's
+# ``session.id`` holds the chat thread a run answers in, which Phoenix groups runs by: an ID
+# people see in the thread's link, not a credential. Its value still goes through the format
+# and registered-value detectors.
+_KEY_KEPT = {"session.id"}
 
 
 def is_sensitive_key(key: str) -> bool:
+    if key in _KEY_KEPT:
+        return False
     k = _KEY_NORMALIZE.sub("", key.lower())
     return k in _KEY_EXACT or k.endswith(_KEY_SUFFIXES)
 

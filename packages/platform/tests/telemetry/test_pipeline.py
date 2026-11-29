@@ -65,6 +65,30 @@ async def test_a_secret_in_a_run_never_reaches_the_exporter() -> None:
     assert "[REDACTED:api_key:" in text  # the secret reached the spans and was replaced
 
 
+async def test_a_runs_conversation_id_reaches_phoenix_as_its_session() -> None:
+    # Phoenix groups a Mattermost thread's runs as one session by `session.id`, which
+    # OpenInference maps from Pydantic AI's conversation ID. The redactor must let it through.
+    exporter = InMemorySpanExporter()
+    provider = build_tracer_provider(
+        service_name="test", project="test", exporter=exporter, batch=False
+    )
+    agent = Agent(
+        FunctionModel(lambda _m, _i: ModelResponse(parts=[TextPart("hi")])),
+        capabilities=[instrumentation(provider)],
+    )
+    await agent.run("hello", conversation_id="q8rjz3k1ifbu7m6tnc5ex4wo9h")
+    provider.force_flush()
+    spans = exporter.get_finished_spans()
+    agent_span = next(
+        s for s in spans if (s.attributes or {}).get("openinference.span.kind") == "AGENT"
+    )
+    assert (agent_span.attributes or {}).get("session.id") == "q8rjz3k1ifbu7m6tnc5ex4wo9h"
+    assert all(
+        (s.attributes or {}).get("session.id") in (None, "q8rjz3k1ifbu7m6tnc5ex4wo9h")
+        for s in spans
+    )
+
+
 def test_a_secret_in_a_log_line_is_masked() -> None:
     get_redactor().register(REGISTERED, "secret")
     stream = io.StringIO()

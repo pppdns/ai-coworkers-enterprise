@@ -85,6 +85,32 @@ def test_sensitive_field_names_mask_the_whole_value() -> None:
     assert out["usage"] == data["usage"]
 
 
+@pytest.mark.parametrize(
+    ("key", "kept"),
+    [
+        ("session.id", True),  # OpenInference's: a thread's ID, Phoenix groups by it
+        ("session_id", False),  # a web session's cookie
+        ("sessionId", False),
+        ("Session.ID", False),  # only the exact OpenInference key is let through
+        ("mcp.session.id", False),  # an MCP server's own session
+        ("http.session.id", False),
+    ],
+)
+def test_only_openinferences_session_id_is_kept_by_name(key: str, kept: bool) -> None:
+    out = Redactor(KEY).redact({key: "q8rjz3k1ifbu7m6tnc5ex4wo9h"})[key]
+    assert (out == "q8rjz3k1ifbu7m6tnc5ex4wo9h") is kept
+    if not kept:
+        assert out.startswith("[REDACTED:cookie:")
+
+
+def test_a_kept_session_id_still_goes_through_the_value_detectors() -> None:
+    r = Redactor(KEY)
+    r.register("plain-looking-thread-secret-0042", "secret")
+    assert r.redact({"session.id": ANTHROPIC})["session.id"].startswith("[REDACTED:api_key:")
+    out = r.redact({"session.id": "plain-looking-thread-secret-0042"})["session.id"]
+    assert out.startswith("[REDACTED:secret:")
+
+
 def test_registered_values_are_masked_anywhere() -> None:
     r = Redactor(KEY)
     r.register("plain-looking-redmine-key-0042", "api_key")
