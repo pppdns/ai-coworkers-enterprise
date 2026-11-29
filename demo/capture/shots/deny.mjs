@@ -10,7 +10,7 @@ import { ledger } from "../lib/ledger.mjs";
 import { botId, sleep } from "../lib/ui.mjs";
 import { openDm, askDm, dmChannel } from "../lib/thread.mjs";
 import { fileTicketAs, redmine } from "../lib/redmine.mjs";
-import { runsSince } from "../lib/db.mjs";
+import { runForPost } from "../lib/db.mjs";
 import { REPO } from "../lib/paths.mjs";
 import { FRAME } from "../lib/shotkit.mjs";
 
@@ -36,7 +36,8 @@ export default async function deny({ dir }) {
   await rec.stop();
   await ctx.close();
 
-  const run = runsSince("ada.tanaka", started).find((x) => x.agent === "triage");
+  const run = runForPost(r.requestPostId);
+  if (!run) throw new Error("no @gateway-triage run for Ada's request post; was the worker running?");
   const show = spawnSync("docker", ["compose", "-p", "takehome", "exec", "-T", "platform-api", "foo-platform", "runs", "show", run.id, "--as", "ada.tanaka"], { cwd: REPO, encoding: "utf8" });
   writeFileSync(join(dir, "audit.txt"), show.stdout);
   const status = (await redmine("GET", `/issues/${ticket}.json`))?.issue?.status?.name;

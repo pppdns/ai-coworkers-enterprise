@@ -12,7 +12,7 @@ import asyncio, json, sys, httpx, psycopg
 from foo_platform.settings import Settings
 from foo_platform.secrets import SecretsStore
 
-async def main(page_id, credit, since):
+async def main(page_id, credit, since, thread):
     s = Settings()
     store = SecretsStore(s.secrets_key.get_secret_value())
     async with await psycopg.AsyncConnection.connect(s.database_url.get_secret_value()) as conn:
@@ -24,20 +24,22 @@ async def main(page_id, credit, since):
             if (item.get("created_at") or "") < since:
                 continue
             got = (await c.get(f"/api/comments/{item['id']}")).raise_for_status().json()
-            if credit in (got.get("html") or ""):
+            html = got.get("html") or ""
+            if credit in html and (not thread or thread in html):
                 (await c.delete(f"/api/comments/{item['id']}")).raise_for_status()
                 deleted.append(item["id"])
     print(json.dumps(deleted))
 
-asyncio.run(main(int(sys.argv[1]), sys.argv[2], sys.argv[3]))
+asyncio.run(main(int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else ""))
 `;
 
 // Deletes the comments on `pageId` made since `sinceIso` whose text credits `login` (the
-// platform's footer: "for @<login> via the Foo agent <agent>"). Returns their IDs.
-export function deleteAgentComments(pageId, login, sinceIso) {
+// platform's footer: "for @<login> via the Foo agent <agent>") and, when given, mentions
+// `thread` (the take's root post ID, which the agent links in its note). Returns their IDs.
+export function deleteAgentComments(pageId, login, sinceIso, thread = "") {
   const out = execFileSync(
     "docker",
-    ["compose", "-p", "takehome", "exec", "-T", "platform-api", "python", "-c", SCRIPT, String(pageId), `for @${login} via the Foo agent`, sinceIso],
+    ["compose", "-p", "takehome", "exec", "-T", "platform-api", "python", "-c", SCRIPT, String(pageId), `for @${login} via the Foo agent`, sinceIso, thread],
     { cwd: REPO, encoding: "utf8" },
   );
   return JSON.parse(out.trim().split("\n").at(-1));

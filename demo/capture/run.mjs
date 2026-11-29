@@ -94,7 +94,7 @@ async function cleanup() {
     console.log(`deleted ticket #${id}`);
   }
   for (const c of l.comments) {
-    const gone = deleteAgentComments(c.pageId, c.login, c.since);
+    const gone = deleteAgentComments(c.pageId, c.login, c.since, c.thread);
     console.log(`deleted BookStack comments ${gone.join(", ") || "(none)"} on page ${c.pageId}`);
   }
   for (const id of [...l.posts].reverse()) {

@@ -32,7 +32,7 @@ export default async function stale({ dir }) {
   const pageId = rows[0]?.[0];
   const take = { root: r.rootId, reply: r.reply, pageId: pageId ? Number(pageId) : null };
   if (pageId) {
-    ledger.add("comments", { pageId: Number(pageId), login: REQUESTER, since: started.toISOString() });
+    ledger.add("comments", { pageId: Number(pageId), login: REQUESTER, since: started.toISOString(), thread: r.rootId });
     // The page as Alex sees it: the stale steps, then the agent's note at the bottom.
     const link = r.reply.match(/https?:\/\/localhost:6875\/books\/[^\s)\]]+\/page\/[^\s)\]#]+/)?.[0];
     const page = await r.ctx.newPage();

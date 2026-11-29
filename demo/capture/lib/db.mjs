@@ -20,3 +20,12 @@ export function runsSince(requester, sinceMs) {
        from runs r where r.requester = '${requester.replace(/'/g, "")}' and r.created_at >= '${since}' order by r.created_at`,
   ).map(([id, agent, status, trace]) => ({ id, agent, status, trace }));
 }
+
+// The run a request post started: the event that made it records the post it answers.
+export function runForPost(postId) {
+  const id = postId.replace(/[^a-z0-9]/g, "");
+  const row = query(
+    `select r.id, r.agent, r.status from runs r join events e on e.id = r.event_id where e.reply_to->>'post_id' = '${id}' order by r.created_at limit 1`,
+  )[0];
+  return row ? { id: row[0], agent: row[1], status: row[2] } : null;
+}

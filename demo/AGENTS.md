@@ -18,7 +18,8 @@ For coding agents working on the demo. The human overview and the commands are i
 ## Rules
 
 - **Writes are real and shared.** Every take writes to the shared stack. Run `cleanup` when you're done with takes, and never leave extra review requests on `foo/api-gateway#1`: the UC4 evals need its seeded state (only the CODEOWNERS team requested). Cleanup deletes the takes' posts and the tickets filed from their threads, and restores the PR's reviewers; Gitea keeps the PR's timeline entries ("requested review", "removed review request"), which can't be deleted.
-- **Restart the shared worker only through the `crash` shot,** which refuses while another session's run holds a job (`otherActiveJobs`). Never restart it by hand during takes.
+- **Restart the shared worker only through the `crash` shot,** which refuses while another session's run holds a job (`otherActiveJobs`, checked twice, the take's own run found by its request post). A job claimed in the moment between the check and the restart can still be cut; it resumes when its lease runs out. Never restart the worker by hand during takes.
+- **The crash cut uses plain times** for take `crash/1` (10.2 s and 36.9 s), which predates the shot's `ask:restart` and `ask:resumed` marks. Anchor the cut on those marks after a re-take.
 - **UC5's ticket #342 must stay unwritten:** the `unstick` shot is read only and fails if the agent wrote; its evals check #342's untouched last update.
 - **Captions describe behaviour, never quote the model.** Answers change between takes.
 - **Frame with measured boxes.** Camera framings and highlights come from `events.json` boxes or boxes read off a take, never guesses.

@@ -61,7 +61,7 @@ export async function ask(page, rec, { rootId, text, label, botUserId, dir, onRe
       const loc = page.locator(`#rhsPost_${target}`);
       await loc.waitFor({ timeout: 10_000 }).catch(() => {});
       rec.mark(`${label}:${kind}`, { post: p.id, box: await box(loc) });
-      if (onStep) await onStep(kind, p);
+      if (onStep) await onStep(kind, p, { requestPostId, rec });
     },
   });
   await sleep(600);

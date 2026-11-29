@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 import { Recorder } from "../lib/record.mjs";
 import { sleep, textBoxes } from "../lib/ui.mjs";
 import { threadAsk, FRAME } from "../lib/shotkit.mjs";
-import { runsSince } from "../lib/db.mjs";
+import { runsSince, runForPost } from "../lib/db.mjs";
 import { otherActiveJobs, restartWorker, workerLog } from "../lib/worker.mjs";
 import { issuesSince } from "../lib/redmine.mjs";
 import { ledger } from "../lib/ledger.mjs";
@@ -27,15 +27,25 @@ export default async function crash({ dir }) {
       text: "Customer escalation: Cyberdyne Analytics can't download their October usage report, the export button spins forever. Their CFO needs it for a board meeting on Thursday.",
     },
     text: "@helpdesk can you file a ticket for this?",
-    onStep: async (kind, p) => {
+    onStep: async (kind, p, { requestPostId, rec }) => {
+      if (restart && !restart.resumedMarked && kind !== "progress-step") {
+        restart.resumedMarked = true;
+        rec.mark("ask:resumed"); // the first sign of the run after the restart
+      }
       if (restart || refused || kind !== "progress-step" || !p.message.includes("redmine.create_issue")) return;
       await sleep(600);
-      const mine = runsSince("ada.tanaka", started).find((x) => x.agent === "helpdesk");
-      const others = otherActiveJobs(mine?.id);
-      if (others.length) {
-        refused = `other sessions' runs hold jobs: ${others.map((o) => o[1]).join(", ")}`;
-        return;
+      // This take's own run, found by its request post (not by requester: other sessions ask as
+      // the same seeded people). Checked twice: once now, once just before the restart.
+      const mine = runForPost(requestPostId);
+      for (const check of [1, 2]) {
+        const others = otherActiveJobs(mine?.id);
+        if (others.length) {
+          refused = `other sessions' runs hold jobs: ${others.map((o) => o[1]).join(", ")}`;
+          return;
+        }
+        if (check === 1) await sleep(200);
       }
+      rec.mark("ask:restart");
       restart = { at: new Date() };
       restart.done = (await restartWorker()) && new Date();
     },
