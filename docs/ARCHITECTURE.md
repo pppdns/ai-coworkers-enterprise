@@ -63,7 +63,7 @@ flowchart TB
 
 | Component | Does | Status | Refs |
 |---|---|---|---|
-| Chat adapter | Mattermost intake, reactions, progress, approval cards, replies, audience check; built in MS3 | Outline | [H1](ASSUMPTIONS.md#high-confidence), [M23](ASSUMPTIONS.md#guardrails), [M35](ASSUMPTIONS.md#triggers), [S22](ASSUMPTIONS.md#simplifications) |
+| Chat adapter | Mattermost intake, reactions, progress, approval cards, replies, the restricted-source note; built in MS3 | Outline | [H1](ASSUMPTIONS.md#high-confidence), [M23](ASSUMPTIONS.md#guardrails), [M35](ASSUMPTIONS.md#triggers), [S22](ASSUMPTIONS.md#simplifications) |
 | Trigger adapter | Schedules, including scheduled scans | Outline | [M19](ASSUMPTIONS.md#triggers) |
 | Events and jobs | One event format, duplicate check, one queue | Outline | [S2](ASSUMPTIONS.md#simplifications), [M18](ASSUMPTIONS.md#execution) |
 | Execution | Pydantic AI's agent loop, runs that resume, waits, budgets | Outline | [M14](ASSUMPTIONS.md#execution), [M17](ASSUMPTIONS.md#execution), [M32](ASSUMPTIONS.md#delivery) |
@@ -106,7 +106,7 @@ sequenceDiagram
         S-->>TG: result
         TG-->>EX: result, marked untrusted
     end
-    EX->>CA: reply after the audience check
+    EX->>CA: reply, noting a restricted source
     CA->>MM: reply in thread, check mark reaction
 ```
 

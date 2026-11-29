@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Platform-agent evals (M27): each agent's suite in config-repo/**/evals/, with a real model,
-# against the running stack and the scenario seed (D19). Paid: a full run costs a few dollars.
+# against the running stack and the scenario seed (D19). Paid: a full run costs under a dollar
+# on the agents' models, a few dollars with --model default.
 #
 # Usage:
 #   scripts/eval                       every suite
@@ -22,7 +23,7 @@ DC=(docker compose -p takehome)
 agent="" case="" model="" out=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    -h | --help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     --case) case=$2; shift 2 ;;
     --model) model=$2; shift 2 ;;
     --out) out=$2; shift 2 ;;

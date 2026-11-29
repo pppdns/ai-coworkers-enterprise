@@ -161,7 +161,7 @@ Each entry covers:
 
 ### F25. Prompt-injection detector
 
-- **Replaces:** nothing. Today's protection is structural ([M22](ASSUMPTIONS.md#guardrails)): the requester's permissions, approval after untrusted reads, the audience check, and no tool that sends data outside Foo.
+- **Replaces:** nothing. Today's protection is structural ([M22](ASSUMPTIONS.md#guardrails)): the requester's permissions, approval after untrusted reads, the restricted-source note, and no tool that sends data outside Foo.
 - **Why not now:** a detector can't be the control, because it misses rephrased or translated attacks, and every external read already raises the approval bar. It would add a dependency for little gain.
 - **Adopt when:**
   - agents get tools that send data outside Foo, such as web requests or email

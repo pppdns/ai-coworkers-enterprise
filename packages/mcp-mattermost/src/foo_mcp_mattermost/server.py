@@ -253,7 +253,9 @@ def build_server(
 
     @tool("get_user", title="Look a person up")
     async def get_user(
-        login: Annotated[str, Field(min_length=1, description="Their username, e.g. lena.rossi")],
+        login: Annotated[
+            str, Field(pattern=r"^[a-z0-9._-]+$", description="Their username, e.g. lena.rossi")
+        ],
         ctx: Context,
     ) -> dict[str, Any]:
         """A person's name, job title, and whether they're online, away or out of office."""
@@ -275,10 +277,16 @@ def build_server(
     @tool("channel_members", title="List a channel's members")
     async def channel_members(
         channel: Annotated[
-            str, Field(min_length=1, description="The channel's name, e.g. team-eng-api-gateway")
+            str,
+            Field(
+                pattern=r"^[a-z0-9_-]+$",
+                description="The channel's name, e.g. team-eng-api-gateway",
+            ),
         ],
         ctx: Context,
-        team: Annotated[str, Field(description="The Mattermost team, e.g. foo")] = "foo",
+        team: Annotated[
+            str, Field(pattern=r"^[a-z0-9_-]+$", description="The Mattermost team, e.g. foo")
+        ] = "foo",
     ) -> dict[str, Any]:
         """Who is in a channel the requester may read, such as a team's own channel."""
         async with mattermost(ctx) as m:

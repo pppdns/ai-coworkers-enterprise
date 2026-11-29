@@ -107,7 +107,7 @@ flowchart LR
   - **Not built here:** UC3 and UC5 (stretch); the coding agents' Gitea and BookStack MCP servers are still the community ones ([.agents/AGENTS.md](../.agents/AGENTS.md#add-later)).
 - **Goal:** agents do useful work across all four systems.
 - **Scope:** MCP servers for the remaining systems; retrieval through search APIs with citations ([M21](ASSUMPTIONS.md#memory-and-knowledge)); easy-to-undo write tools for the remaining systems; the untrusted-content rule ([M22](ASSUMPTIONS.md#guardrails)); the Core seed-data use cases ([H7](ASSUMPTIONS.md#high-confidence), [USE_CASES.md](USE_CASES.md#core)); the scenario seed, as a bootstrap part ([D19](ASSUMPTIONS.md#decided), [what it needs](USE_CASES.md#scenario-seed)); agent evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality)).
-- **Done when:** each Core use case has at least one seeded scenario with its expected result, and its eval passes its threshold.
+- **Done when:** each Core use case in the demo set (UC1, UC2, UC4, UC6, UC7, UC8; UC3 and UC5 if time allows, decided with the user) has at least one seeded scenario with its expected result, and its eval passes its threshold.
 - **Decide first:** nothing open. Answered on 2026-11-29 with the user:
   - the demo set ([USE_CASES.md](USE_CASES.md#questions-this-raises)); the scenario data and its ledger ([D19](ASSUMPTIONS.md#decided)); the eval bar and runner ([M27](ASSUMPTIONS.md#observability-and-quality)), with up to $50 of model calls for MS4 and each agent's model picked from eval runs on smaller entries;
   - company-wide agents, pulled in from F14 ([M44](ASSUMPTIONS.md#composition)); answers where they were asked ([D27](ASSUMPTIONS.md#decided)); PR approvals and merges, asking first ([D28](ASSUMPTIONS.md#decided));
@@ -117,7 +117,7 @@ flowchart LR
 
 - **Goal:** teams change their agents through reviewed PRs, without a restart.
 - **Scope:** the bootstrap pushes `config-repo/` to Gitea, which replaces the local directory as the source ([S7](ASSUMPTIONS.md#simplifications), [M41](ASSUMPTIONS.md#delivery)); reload on merge; code owners for policies and grants ([M7](ASSUMPTIONS.md#composition)); skills ([M5](ASSUMPTIONS.md#composition)); spec versions recorded per run; `/agent help` and `/agent runs` ([H1](ASSUMPTIONS.md#high-confidence)).
-- **Decide first:** [AQ12](ARCHITECTURE.md#open-design-questions) config repo layout.
+- **Decide first:** [AQ12](ARCHITECTURE.md#open-design-questions) config repo layout, including where the eval suites go: they hold the canary phrases and expected answers, which agents with `gitea.get_file` could read once the config repo is in Gitea ([D19](ASSUMPTIONS.md#decided): eval tooling only).
 
 ## MS6. Scheduled work
 

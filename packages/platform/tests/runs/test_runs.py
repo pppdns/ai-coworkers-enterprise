@@ -96,10 +96,10 @@ async def test_a_run_stops_at_its_limits(
     ("audience", "private"), [("public", False), ("restricted", True), (None, True)]
 )
 @pytest.mark.parametrize(("plan", "post"), [("read", "reply"), ("approval", "approval_request")])
-async def test_an_answer_from_a_restricted_source_goes_only_to_the_requester(
+async def test_an_answer_from_a_restricted_source_is_flagged_restricted(
     db_url: str, tmp_path: Path, audience: str | None, private: bool, plan: str, post: str
 ) -> None:
-    # The audience check (M23), for answers and approval cards: an unmarked result counts as
+    # The restricted flag (S22) for answers and approval cards: an unmarked result counts as
     # restricted.
     write_spec(tmp_path)
     async with AsyncConnectionPool(db_url, open=False) as pool:

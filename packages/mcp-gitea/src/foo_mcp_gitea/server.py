@@ -225,6 +225,8 @@ def build_server(
             ]
 
     async def contents(g: _Gitea, repo: str, path: str, ref: str | None) -> Any:
+        if ".." in path.split("/") or "?" in path or "#" in path:
+            raise ToolError("give a path inside the repo, e.g. docs/runbook.md")
         params = {"ref": ref} if ref else None
         return await g.call(
             "GET",
