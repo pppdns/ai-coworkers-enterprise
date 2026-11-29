@@ -49,7 +49,7 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
 - **Verify honestly.** A check that couldn't run is reported as outstanding, never as passed. Claim a live integration works only if it was exercised live. Check library, SDK and framework APIs against current docs (MCP `context7`, official docs) before writing code; APIs remembered from training are often outdated.
 - **Use subagents** for exploration, test runs and fixes, not for the main implementation, and give them all the context they need. Claude Code: the `verifier` and `test-runner` agents in [.claude/agents/](.claude/agents/).
 - **Share the environment carefully.** Every worktree and session uses the same `takehome` stack and the same machine.
-  - Destroy and recreate the stack without asking when the work needs it: to run new seeders or setup scripts that can't run otherwise, or to test that state meant to persist does persist. Not for convenience: it wipes every session's state and the MCP tokens. Rerun `.agents/mcp/tokens.sh` afterwards.
+  - Destroy and recreate the stack without asking when the work needs it: to run new seeders or setup scripts that can't run otherwise, or to test that state meant to persist does persist. Not for convenience: it wipes every session's state, the platform's runs and traces included, and the MCP tokens in every checkout. Rerun `.agents/mcp/tokens.sh` afterwards.
   - Writes to the seeded systems are visible to every session. Write as a test user in a throwaway place.
   - Check the load (`uptime`) before a heavy command and run heavy commands one at a time. A timeout under high load isn't a code failure: re-run it alone once the machine is quiet.
   - Stop the servers and background processes you started when you're done. Never stop ones you didn't start.
@@ -183,7 +183,7 @@ A coding agent's task is done only when a check it ran shows the work does what 
 | Mattermost adapter and UI | Unit tests with the fake chat interface | The Mattermost test driver ([M37](docs/ASSUMPTIONS.md#verification)) in a throwaway channel; buttons and dialogs in a real browser (MCP `playwright`) |
 | Database migrations | `scripts/check db`, then `scripts/test-layer db`: a throwaway database on the shared server, applied, rerun (nothing applies), an edited file refused, dropped | Inspect the schema; check existing rows survive |
 | Logs, traces and redaction | `scripts/check telemetry` (redaction table and pipeline tests) | Find the run's spans in Phoenix: the expected attributes are there, no secret is (`foo-platform trace-check`; [how](packages/platform/AGENTS.md#verify)) |
-| Compose and start automation | Run the start step you changed twice: the second run changes nothing | The stack comes up healthy. Ask first if that recreates shared services, and before the reset a from-scratch start needs |
+| Compose and start automation | Run the start step you changed twice: the second run changes nothing | The stack comes up healthy, and again after the reset a from-scratch start needs ([when to reset](#coding-agent-workflow)) |
 | Platform-agent specs and prompts | `FunctionModel` tests show the spec loads and its tools are wired; they ignore the prompt. Then one eval case with a real model | The full evals ([M27](docs/ASSUMPTIONS.md#observability-and-quality)); read failing traces, not just the score |
 | Coding-agent tooling | Run the script or hook with sample input | Use the skill or subagent on a real task, in a fresh session or subagent |
 
