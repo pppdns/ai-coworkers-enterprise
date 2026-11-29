@@ -161,10 +161,10 @@ Each entry covers:
 
 ### F25. Prompt-injection detector
 
-- **Replaces:** nothing. Today's protection is structural ([M22](ASSUMPTIONS.md#guardrails)): the requester's permissions, approval after untrusted reads, the restricted-source note, and no tool that sends data outside Foo.
+- **Replaces:** nothing. Today's protection is structural ([M22](ASSUMPTIONS.md#guardrails)): the requester's permissions, approval after untrusted reads, the restricted-source note, and, since MS5, data leaves Foo only through teams' remote MCP servers, each reviewed, given no requester identity and asking first unless review sets a tool lower ([M45](ASSUMPTIONS.md#composition)).
 - **Why not now:** a detector can't be the control, because it misses rephrased or translated attacks, and every external read already raises the approval bar. It would add a dependency for little gain.
 - **Adopt when:**
-  - agents get tools that send data outside Foo, such as web requests or email
+  - agents get tools that send data outside Foo without review per server, such as open web requests or email; the reviewed remote servers of [M45](ASSUMPTIONS.md#composition) don't count, since their writes ask first and their reads go only to public services
   - security wants alerts on suspected attacks
 - **How it fits:** one more capability around tool results ([M32](ASSUMPTIONS.md#delivery)), such as Pydantic AI Harness's `PromptInjectionDefender`: local pattern matching with an optional local classifier, and no model call.
   - **Report-only first:** flagged results go to the audit log and an alert. Blocking is turned on per tool once the false-positive rate is known.

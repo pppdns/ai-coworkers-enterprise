@@ -4,7 +4,7 @@ and a server that can't be reached leaves the run without its tools instead of f
 
 import uuid
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, cast
 
 from fastmcp import Context, FastMCP
 from pydantic_ai import Agent
@@ -87,3 +87,31 @@ async def test_an_unreachable_server_leaves_the_run_without_its_tools() -> None:
     defs: dict[str, ToolDefinition] = {}
     result = await Agent(_model(defs), toolsets=toolsets).run("hi")
     assert (defs, result.output) == ({}, "done")
+
+
+async def test_a_failed_listing_after_connecting_costs_only_that_step() -> None:
+    fake, _ = _fake()
+    failing = {"next": True}
+    gateway = ToolGateway({}, connect=lambda _n, _c: fake)
+    (toolset,) = gateway.toolsets(
+        ["docs.lookup"], principal=CAROL, run_id=uuid.uuid7(), remote={"docs": CONFIG}
+    )
+    guard: Any = cast(Any, toolset).wrapped.wrapped  # prefixed → prepared → Unreachable
+    real = guard.wrapped.get_tools
+
+    async def flaky(ctx):
+        if failing.pop("next", False):
+            raise TimeoutError("slow listing")
+        return await real(ctx)
+
+    guard.wrapped.get_tools = flaky
+    seen: list[list[str]] = []
+
+    def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        seen.append(sorted(td.name for td in info.function_tools))
+        if len(seen) == 1:  # a step without tools, so the run asks for another
+            return ModelResponse(parts=[ToolCallPart("nothing", {})])
+        return ModelResponse(parts=[TextPart("done")])
+
+    await Agent(FunctionModel(respond), toolsets=[toolset]).run("hi")
+    assert seen[0] == [] and seen[-1] == ["docs_lookup"]

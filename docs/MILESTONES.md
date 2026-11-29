@@ -42,7 +42,7 @@ Re-planned with the user on 2026-11-29: the build is close to the task, and revi
 | MS2 | Policy, identity and the tool gateway | Done |
 | MS3 | Mattermost and the first real conversation | Done |
 | MS4 | Knowledge and the seed-data use cases | Done |
-| MS5 | Configuration as code | Not started |
+| MS5 | Configuration as code | In progress: [M45](ASSUMPTIONS.md#composition) built |
 | MS6 | Scheduled work | Cut: [F41](FUTURE_WORK.md#f41-scheduled-work) |
 | MS7 | Agents working together | Cut: [F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot) |
 | MS8 | Coding-agent handoff | Cut: [F21](FUTURE_WORK.md#f21-coding-agent-backends) |

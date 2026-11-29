@@ -60,7 +60,8 @@ def stamped(name: str, server: RemoteServer, allowed: set[str]) -> Any:
 
     async def prepare(_ctx: RunContext[Any], defs: list[ToolDefinition]) -> list[ToolDefinition]:
         meta = {"audience": server.audience}
-        if missing := allowed - {td.name for td in defs}:
+        # No tools at all means the server wasn't reached, which Unreachable already logs.
+        if defs and (missing := allowed - {td.name for td in defs}):
             log.warning(
                 "remote MCP server no longer offers listed tools",
                 extra={"server": name, "tools": sorted(missing)},
