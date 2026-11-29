@@ -50,7 +50,7 @@ class RedactingSpanExporter(SpanExporter):
 
     def _value(self, key: str, value: Any) -> Any:
         # OTel attribute values are scalars or sequences of scalars; keep them that shape.
-        cleaned = self._redactor.redact(value, key)
+        cleaned = self._redactor.redact_attribute(key, value)
         return tuple(cleaned) if isinstance(cleaned, list) else cleaned
 
     def _redact_span(self, span: ReadableSpan) -> ReadableSpan:

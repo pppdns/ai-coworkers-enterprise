@@ -97,18 +97,25 @@ def test_sensitive_field_names_mask_the_whole_value() -> None:
     ],
 )
 def test_only_openinferences_session_id_is_kept_by_name(key: str, kept: bool) -> None:
-    out = Redactor(KEY).redact({key: "q8rjz3k1ifbu7m6tnc5ex4wo9h"})[key]
+    out = Redactor(KEY).redact_attribute(key, "q8rjz3k1ifbu7m6tnc5ex4wo9h")
     assert (out == "q8rjz3k1ifbu7m6tnc5ex4wo9h") is kept
     if not kept:
         assert out.startswith("[REDACTED:cookie:")
 
 
-def test_a_kept_session_id_still_goes_through_the_value_detectors() -> None:
+def test_a_kept_session_id_is_kept_only_as_a_span_attribute() -> None:
     r = Redactor(KEY)
     r.register("plain-looking-thread-secret-0042", "secret")
-    assert r.redact({"session.id": ANTHROPIC})["session.id"].startswith("[REDACTED:api_key:")
-    out = r.redact({"session.id": "plain-looking-thread-secret-0042"})["session.id"]
+    # Its value still goes through the value detectors.
+    assert r.redact_attribute("session.id", ANTHROPIC).startswith("[REDACTED:api_key:")
+    out = r.redact_attribute("session.id", "plain-looking-thread-secret-0042")
     assert out.startswith("[REDACTED:secret:")
+    # The same name inside a value, such as a tool result's JSON or a log entry, is masked.
+    nested = r.redact_attribute("tool.result", '{"session.id": "q8rjz3k1ifbu7m6tnc5ex4wo9h"}')
+    assert "q8rjz3k1ifbu7m6tnc5ex4wo9h" not in nested
+    assert r.redact({"session.id": "q8rjz3k1ifbu7m6tnc5ex4wo9h"})["session.id"].startswith(
+        "[REDACTED:cookie:"
+    )
 
 
 def test_registered_values_are_masked_anywhere() -> None:

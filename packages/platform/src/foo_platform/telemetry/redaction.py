@@ -2,7 +2,7 @@
 
 Three detectors:
 - by field name: a value under a key such as ``password`` or ``authorization`` is masked whole
-  (except OpenInference's ``session.id``, a chat thread's ID);
+  (except the span attribute ``session.id``, a chat thread's ID);
 - by format: known secret shapes inside any string (API key prefixes, auth headers, JWTs,
   private keys, passwords in URLs, payment card numbers, IBANs, US social security numbers);
 - by exact value: every value registered with :meth:`Redactor.register`, such as the secrets
@@ -42,16 +42,15 @@ _KEY_SUFFIXES = (
     "sessionid",
 )
 _KEY_NORMALIZE = re.compile(r"[^a-z0-9]")
-# Exact names that look sensitive but aren't, compared as written. OpenInference's
+# Span attributes that look sensitive by name but aren't, compared as written, at the top
+# level only: the same name inside a tool result or a log entry is still masked. OpenInference's
 # ``session.id`` holds the chat thread a run answers in, which Phoenix groups runs by: an ID
 # people see in the thread's link, not a credential. Its value still goes through the format
 # and registered-value detectors.
-_KEY_KEPT = {"session.id"}
+_SPAN_KEYS_KEPT = {"session.id"}
 
 
 def is_sensitive_key(key: str) -> bool:
-    if key in _KEY_KEPT:
-        return False
     k = _KEY_NORMALIZE.sub("", key.lower())
     return k in _KEY_EXACT or k.endswith(_KEY_SUFFIXES)
 
@@ -208,6 +207,11 @@ class Redactor:
         if isinstance(value, (list, tuple)):
             return type(value)(self.redact(v) for v in value)
         return value
+
+    def redact_attribute(self, key: str, value: Any) -> Any:
+        """Redact a span attribute: like :meth:`redact`, except that a kept name such as
+        ``session.id`` isn't masked for its name alone."""
+        return self.redact(value, None if key in _SPAN_KEYS_KEPT else key)
 
     def _mask_all(self, value: Any, kind: str) -> Any:
         if value is None or isinstance(value, bool):

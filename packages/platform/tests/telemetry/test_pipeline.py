@@ -83,10 +83,10 @@ async def test_a_runs_conversation_id_reaches_phoenix_as_its_session() -> None:
         s for s in spans if (s.attributes or {}).get("openinference.span.kind") == "AGENT"
     )
     assert (agent_span.attributes or {}).get("session.id") == "q8rjz3k1ifbu7m6tnc5ex4wo9h"
-    assert all(
-        (s.attributes or {}).get("session.id") in (None, "q8rjz3k1ifbu7m6tnc5ex4wo9h")
-        for s in spans
+    llm_span = next(
+        s for s in spans if (s.attributes or {}).get("openinference.span.kind") == "LLM"
     )
+    assert (llm_span.attributes or {}).get("session.id") == "q8rjz3k1ifbu7m6tnc5ex4wo9h"
 
 
 def test_a_secret_in_a_log_line_is_masked() -> None:
