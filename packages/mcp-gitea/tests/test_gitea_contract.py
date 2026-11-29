@@ -1,0 +1,125 @@
+"""Contract tests against the seeded Gitea (M36 layer check): what the server does is what Gitea
+does, as the requester, with Gitea's own permissions (S4, D4, D28).
+
+Writes go only to the private repo ``foo/platform-tests``, where ``lena.rossi`` and
+``taylor.patel`` are writers. ``ada.tanaka`` (Sales) has no Gitea account; ``mei.wojcik`` reads
+every repo through ``engineering-all`` but can't write to this one.
+"""
+
+from __future__ import annotations
+
+import base64
+import os
+import uuid
+from typing import Any
+
+import httpx
+import pytest
+from fastmcp import Client
+from fastmcp.exceptions import ToolError
+from foo_mcp_gitea import build_server
+
+pytestmark = pytest.mark.gitea
+
+REPO = "foo/platform-tests"
+
+
+def _as(login: str) -> dict[str, Any]:
+    return {"act_as": login, "agent": "contract-test", "run_id": "t"}
+
+
+async def _call(tool: str, args: dict[str, Any], login: str) -> Any:
+    server = build_server(os.environ["FOO_TEST_GITEA_URL"], os.environ["FOO_TEST_GITEA_TOKEN"])
+    async with Client(server) as client:
+        result = await client.call_tool(tool, args, meta=_as(login))
+    content = result.structured_content or {}
+    return content.get("result", content)
+
+
+def _open_pr_as(author: str) -> int:
+    """A throwaway branch with one file and its pull request, made directly as ``author``."""
+    token = uuid.uuid4().hex[:10]
+    headers = {
+        "Authorization": f"token {os.environ['FOO_TEST_GITEA_TOKEN']}",
+        "Sudo": author,
+    }
+    api = os.environ["FOO_TEST_GITEA_URL"] + "/api/v1/repos/" + REPO
+    with httpx.Client(headers=headers, timeout=20) as http:
+        http.post(
+            f"{api}/contents/notes/{token}.md",
+            json={
+                "content": base64.b64encode(f"note {token}\n".encode()).decode(),
+                "message": f"Add note {token}",
+                "branch": "main",
+                "new_branch": f"test-{token}",
+            },
+        ).raise_for_status()
+        pr = http.post(
+            f"{api}/pulls",
+            json={"title": f"Contract test {token}", "head": f"test-{token}", "base": "main"},
+        )
+        pr.raise_for_status()
+        return pr.json()["number"]
+
+
+async def test_a_pull_request_reviewed_approved_and_merged_as_the_requester() -> None:
+    number = _open_pr_as("taylor.patel")
+    asked = await _call(
+        "request_review",
+        {"repo": REPO, "number": number, "reviewers": ["lena.rossi"]},
+        "taylor.patel",
+    )
+    assert asked["requested_reviewers"] == ["lena.rossi"]
+    assert asked["audience"] == "restricted"  # a private repo
+
+    # Gitea, not the server, refuses an author's approval of their own pull request.
+    with pytest.raises(ToolError, match="refused"):
+        await _call("approve_pr", {"repo": REPO, "number": number}, "taylor.patel")
+
+    approved = await _call("approve_pr", {"repo": REPO, "number": number}, "lena.rossi")
+    assert approved["approved_by"] == "lena.rossi"
+    await _call("comment", {"repo": REPO, "number": number, "text": "Looks fine."}, "lena.rossi")
+    merged = await _call("merge_pr", {"repo": REPO, "number": number}, "lena.rossi")
+    assert merged["state"] == "merged"
+
+    got = await _call("get_pull_request", {"repo": REPO, "number": number}, "lena.rossi")
+    assert any(r["by"] == "lena.rossi" and r["state"] == "APPROVED" for r in got["reviews"])
+    assert got["age_days"] == 0
+
+
+async def test_an_issue_opened_and_closed_as_the_requester() -> None:
+    token = uuid.uuid4().hex[:10]
+    created = await _call(
+        "create_issue",
+        {"repo": REPO, "title": f"Contract {token}", "body": "From a test."},
+        "lena.rossi",
+    )
+    closed = await _call(
+        "close_issue", {"repo": REPO, "number": created["number"], "comment": "Done."}, "lena.rossi"
+    )
+    assert closed["state"] == "closed"
+
+
+async def test_reads_as_an_engineer() -> None:
+    owners = await _call(
+        "get_file", {"repo": "foo/api-gateway", "path": "CODEOWNERS"}, "lena.rossi"
+    )
+    assert "@foo/team-eng-api-gateway" in owners["text"]
+    # Gitea shows a team's members only to the team (and the org's owners).
+    team = await _call(
+        "team_members", {"org": "foo", "team": "team-eng-api-gateway"}, "harper.petrov"
+    )
+    assert "harper.petrov" in [m["login"] for m in team["members"]]
+    with pytest.raises(ToolError, match="can't see it"):
+        await _call("team_members", {"org": "foo", "team": "team-eng-api-gateway"}, "lena.rossi")
+    found = await _call("search_repos", {"query": "api-gateway"}, "lena.rossi")
+    assert "foo/api-gateway" in [r["repo"] for r in found]
+
+
+async def test_a_reader_cant_merge_and_a_stranger_cant_read() -> None:
+    number = _open_pr_as("taylor.patel")
+    with pytest.raises(ToolError, match=r"refused|can't see it"):
+        await _call("merge_pr", {"repo": REPO, "number": number}, "mei.wojcik")
+    with pytest.raises(ToolError, match="no Gitea account"):
+        await _call("get_pull_request", {"repo": REPO, "number": number}, "ada.tanaka")
+    await _call("close_issue", {"repo": REPO, "number": number}, "taylor.patel")

@@ -1,0 +1,21 @@
+"""Tests marked ``gitea`` run against the seeded Gitea, from ``scripts/test-layer mcp-gitea``,
+which sets ``FOO_TEST_GITEA_URL`` and ``FOO_TEST_GITEA_TOKEN`` (an admin's token) and creates the
+private ``foo/platform-tests`` repo. Without them they're skipped."""
+
+from __future__ import annotations
+
+import os
+
+import pytest
+
+URL = os.environ.get("FOO_TEST_GITEA_URL")
+TOKEN = os.environ.get("FOO_TEST_GITEA_TOKEN")
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    if URL and TOKEN:
+        return
+    skip = pytest.mark.skip(reason="needs Gitea: run scripts/test-layer mcp-gitea")
+    for item in items:
+        if "gitea" in item.keywords:
+            item.add_marker(skip)

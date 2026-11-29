@@ -12,6 +12,11 @@
 #                             and the repeat check proven there (also needs db-port). Writes only
 #                             to the private project platform-tests, created here if missing,
 #                             as lena.rossi (a member) and ada.tanaka (not one).
+#   scripts/test-layer mcp-gitea
+#                             the Gitea MCP server's contract tests against the seeded Gitea.
+#                             Writes only to the private repo foo/platform-tests, created here
+#                             if missing, with lena.rossi and taylor.patel as collaborators;
+#                             each run opens and merges one throwaway pull request.
 #   scripts/test-layer mattermost
 #                             end to end (a full gate, M36): the tests' own api and worker, on a
 #                             throwaway database with a scripted model, against the real
@@ -134,6 +139,39 @@ layer_mcp_redmine() {
   ok "contract tests and the repeat proof passed"
 }
 
+# The private Gitea repo the tests write to, with lena.rossi and taylor.patel as writers;
+# exports an admin token (made again each run) as GITEA_TOKEN.
+gitea_test_repo() {
+  local url=$1 admin=(-sf -u "foo-admin:Foo-Admin-2026!")  # README's dev login
+  local api="$url/api/v1" repo=platform-tests user
+  curl "${admin[@]}" -o /dev/null "$api/version" || fail "Gitea isn't answering at $url"
+  curl "${admin[@]}" -o /dev/null -X DELETE "$api/users/foo-admin/tokens/layer-check" 2>/dev/null || true
+  GITEA_TOKEN=$(curl "${admin[@]}" -H 'Content-Type: application/json' -X POST "$api/users/foo-admin/tokens" \
+    -d '{"name": "layer-check", "scopes": ["write:repository", "write:issue", "write:organization", "write:user", "write:admin"]}' |
+    jq -r .sha1) || fail "couldn't make a Gitea admin token"
+  if ! curl "${admin[@]}" -o /dev/null "$api/repos/foo/$repo"; then
+    curl "${admin[@]}" -o /dev/null -H 'Content-Type: application/json' -X POST "$api/orgs/foo/repos" \
+      -d "{\"name\": \"$repo\", \"private\": true, \"auto_init\": true, \"default_branch\": \"main\",
+           \"description\": \"Throwaway issues and PRs from the platform's contract tests (scripts/test-layer).\"}" ||
+      fail "couldn't create foo/$repo"
+    ok "created the private repo foo/$repo"
+  fi
+  for user in lena.rossi taylor.patel; do
+    curl "${admin[@]}" -o /dev/null -H 'Content-Type: application/json' -X PUT \
+      "$api/repos/foo/$repo/collaborators/$user" -d '{"permission": "write"}' ||
+      fail "couldn't add $user to foo/$repo"
+  done
+  ok "the private repo foo/$repo has lena.rossi and taylor.patel as writers"
+}
+
+layer_mcp_gitea() {
+  local url=http://localhost:3000
+  gitea_test_repo "$url"
+  FOO_TEST_GITEA_URL=$url FOO_TEST_GITEA_TOKEN=$GITEA_TOKEN \
+    uv run --no-sync pytest -m gitea packages/mcp-gitea/tests "$@" || fail "gitea tests failed"
+  ok "contract tests passed"
+}
+
 layer_mattermost() {
   local url=http://localhost:3080 mm=http://localhost:8065
   curl -sf -o /dev/null "$mm/api/v4/system/ping" || fail "Mattermost isn't answering at $mm"
@@ -161,8 +199,9 @@ case "${1:-}" in
   db) layer_db ;;
   runs) shift; layer_runs "$@"; set -- runs ;;
   mcp-redmine) shift; layer_mcp_redmine "$@"; set -- mcp-redmine ;;
+  mcp-gitea) shift; layer_mcp_gitea "$@"; set -- mcp-gitea ;;
   model) shift; layer_model "$@"; set -- model ;;
   mattermost) shift; layer_mattermost "$@"; set -- mattermost ;;
-  *) sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
 echo "layer check passed: $1"

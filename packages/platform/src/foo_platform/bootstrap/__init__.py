@@ -5,6 +5,7 @@ milestones. MS0's: apply migrations, give the app a Phoenix API key, and let peo
 to Phoenix with the documented password without a forced change. MS2's: the shared Redmine
 agent account and its API key in the secrets store (``redmine``). MS3's: each agent's
 Mattermost bot and its token, and the key that signs approval buttons (``mattermost``).
+MS4's: the shared Gitea agent account and its token (``gitea``).
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from pathlib import Path
 
 import httpx
 
+from foo_platform.bootstrap.gitea import GiteaSetupError, ensure_gitea_account
 from foo_platform.bootstrap.mattermost import MattermostSetupError, ensure_mattermost_bots
 from foo_platform.bootstrap.redmine import RedmineSetupError, ensure_redmine_account
 from foo_platform.db import migrate
@@ -42,6 +44,10 @@ async def run(settings: Settings) -> None:
         # Not a reason to keep the platform down: the worker starts without the Redmine server,
         # and runs that need its tools fail with a clear reason until the next start fixes it.
         log.exception("couldn't set up the Redmine credential; the worker runs without Redmine")
+    try:
+        await ensure_gitea_account(settings)
+    except GiteaSetupError, httpx.HTTPError:
+        log.exception("couldn't set up the Gitea credential; the worker runs without Gitea")
     try:
         await ensure_mattermost_bots(settings)
     except MattermostSetupError, httpx.HTTPError:
@@ -147,8 +153,10 @@ def _write_secret(path: Path, value: str) -> None:
 
 __all__ = [
     "BootstrapError",
+    "GiteaSetupError",
     "MattermostSetupError",
     "RedmineSetupError",
+    "ensure_gitea_account",
     "ensure_mattermost_bots",
     "ensure_phoenix_admin_login",
     "ensure_phoenix_key",

@@ -1,0 +1,93 @@
+"""The bootstrap's Gitea part, against a stubbed Gitea: it creates the agent account once, keeps
+a token that works, and replaces one Gitea no longer accepts without making the account again
+(M12, M41)."""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+from dataclasses import dataclass, field
+
+import httpx
+import pytest
+from psycopg_pool import AsyncConnectionPool
+from pydantic import SecretStr
+
+from foo_platform.bootstrap import ensure_gitea_account
+from foo_platform.secrets import SecretsStore
+from foo_platform.settings import Settings
+
+pytestmark = pytest.mark.db
+
+
+@dataclass
+class StubGitea:
+    exists: bool = False
+    admin: bool = False
+    password: str | None = None
+    tokens: set[str] = field(default_factory=set)
+    requests: list[str] = field(default_factory=list)
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        path, method = request.url.path, request.method
+        self.requests.append(f"{method} {path}")
+        auth = request.headers.get("Authorization", "")
+        if path == "/api/healthz":
+            return httpx.Response(200, json={"version": "1.24.7"})
+        if path == "/api/v1/user":
+            token = auth.removeprefix("token ")
+            if token in self.tokens:
+                return httpx.Response(200, json={"login": "foo-agents", "is_admin": self.admin})
+            return httpx.Response(401)
+        if path == "/api/v1/users/foo-agents" and method == "GET":
+            return httpx.Response(200 if self.exists else 404, json={})
+        if path == "/api/v1/admin/users" and method == "POST":
+            self.exists = True
+            return httpx.Response(201, json={})
+        if path == "/api/v1/admin/users/foo-agents":
+            body = json.loads(request.content)
+            self.admin, self.password = body["admin"], body["password"]
+            return httpx.Response(200, json={})
+        if path.startswith("/api/v1/users/foo-agents/tokens"):
+            user, _, password = (
+                base64.b64decode(auth.removeprefix("Basic ")).decode().partition(":")
+            )
+            if (user, password) != ("foo-agents", self.password):
+                return httpx.Response(401)
+            if method == "DELETE":
+                return httpx.Response(204)
+            token = os.urandom(20).hex()
+            self.tokens.add(token)
+            return httpx.Response(201, json={"sha1": token})
+        return httpx.Response(404)
+
+
+async def test_the_agent_account_is_made_once_and_its_token_kept(db_url: str) -> None:
+    secrets_key = os.urandom(32).hex()
+    settings = Settings(
+        database_url=SecretStr(db_url),
+        gitea_url="http://gitea",
+        secrets_key=SecretStr(secrets_key),
+        gitea_admin_password=SecretStr("admin-pass"),
+    )
+    gitea = StubGitea()
+    transport = httpx.MockTransport(gitea.handle)
+
+    async def stored() -> str | None:
+        async with AsyncConnectionPool(db_url, open=False) as pool, pool.connection() as conn:
+            return await SecretsStore(secrets_key).get(conn, "gitea.token", kind="api_key")
+
+    await ensure_gitea_account(settings, transport=transport)  # first start: creates it
+    assert "POST /api/v1/admin/users" in gitea.requests and gitea.admin
+    assert await stored() in gitea.tokens
+
+    gitea.requests.clear()
+    await ensure_gitea_account(settings, transport=transport)  # next start: nothing to do
+    assert gitea.requests == ["GET /api/healthz", "GET /api/v1/user"]
+
+    gitea.tokens.clear()  # Gitea no longer accepts the token on file
+    gitea.requests.clear()
+    await ensure_gitea_account(settings, transport=transport)
+    assert "POST /api/v1/admin/users" not in gitea.requests  # found, not made again
+    assert await stored() in gitea.tokens

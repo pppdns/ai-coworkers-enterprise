@@ -6,6 +6,7 @@ requires-python = ">=3.14"
 dependencies = [
     "cryptography==50.0.2",
     "fastapi==0.165.0",
+    "foo-mcp-gitea",
     "foo-mcp-redmine",
     "genai-prices==0.2.5",
     "httpx==0.28.1",
@@ -29,4 +30,5 @@ requires = ["uv_build>=0.13.9,<0.14.0"]
 build-backend = "uv_build"
 
 [tool.uv.sources]
+foo-mcp-gitea = { workspace = true }
 foo-mcp-redmine = { workspace = true }

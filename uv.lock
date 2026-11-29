@@ -12,6 +12,7 @@ exclude-newer-span = "P7D"
 
 [manifest]
 members = [
+    "foo-mcp-gitea",
     "foo-mcp-redmine",
     "foo-platform",
 ]
@@ -530,6 +531,21 @@ server = [
 ]
 
 [[package]]
+name = "foo-mcp-gitea"
+version = "0.1.0"
+source = { editable = "packages/mcp-gitea" }
+dependencies = [
+    { name = "fastmcp-slim", extra = ["server"] },
+    { name = "httpx" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp-slim", extras = ["server"], specifier = "==4.2.4" },
+    { name = "httpx", specifier = "==0.28.1" },
+]
+
+[[package]]
 name = "foo-mcp-redmine"
 version = "0.1.0"
 source = { editable = "packages/mcp-redmine" }
@@ -551,6 +567,7 @@ source = { editable = "packages/platform" }
 dependencies = [
     { name = "cryptography" },
     { name = "fastapi" },
+    { name = "foo-mcp-gitea" },
     { name = "foo-mcp-redmine" },
     { name = "genai-prices" },
     { name = "httpx" },
@@ -570,6 +587,7 @@ dependencies = [
 requires-dist = [
     { name = "cryptography", specifier = "==50.0.2" },
     { name = "fastapi", specifier = "==0.165.0" },
+    { name = "foo-mcp-gitea", editable = "packages/mcp-gitea" },
     { name = "foo-mcp-redmine", editable = "packages/mcp-redmine" },
     { name = "genai-prices", specifier = "==0.2.5" },
     { name = "httpx", specifier = "==0.28.1" },

@@ -6,6 +6,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from foo_mcp_gitea import build_server as build_gitea
 from foo_mcp_redmine import build_server as build_redmine
 from psycopg import AsyncConnection
 
@@ -15,6 +16,7 @@ from foo_platform.settings import Settings
 log = logging.getLogger(__name__)
 
 REDMINE_SECRET = "redmine.api_key"  # noqa: S105 - the name; the bootstrap writes the value
+GITEA_SECRET = "gitea.token"  # noqa: S105 - the name
 
 
 async def build_servers(
@@ -30,6 +32,14 @@ async def build_servers(
         else:
             servers["redmine"] = build_redmine(
                 settings.redmine_url, key, public_url=settings.redmine_public_url
+            )
+    if settings.gitea_url:
+        token = await store.get(conn, GITEA_SECRET, kind="api_key")
+        if token is None:
+            log.warning("no Gitea credential in the secrets store; the bootstrap makes it")
+        else:
+            servers["gitea"] = build_gitea(
+                settings.gitea_url, token, public_url=settings.gitea_public_url
             )
     log.info("MCP servers ready", extra={"servers": sorted(servers)})
     return servers

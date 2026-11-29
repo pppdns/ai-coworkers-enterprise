@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     # Redmine (M4, S4): where the worker's MCP server reaches it, and where people do, for links.
     redmine_url: str | None = None
     redmine_public_url: str | None = None
+    # Gitea and BookStack (MS4): the same pair each.
+    gitea_url: str | None = None
+    gitea_public_url: str | None = None
+    bookstack_url: str | None = None
+    bookstack_public_url: str | None = None
     # Mattermost (MS3): where the app reaches it, where people do (for links), the URL Mattermost
     # calls when someone clicks an approval button, and the team bots join (H3).
     mattermost_url: str | None = None
@@ -91,6 +96,10 @@ class Settings(BaseSettings):
     # The seed's Mattermost admin password; only the bootstrap gets it, to create the agents'
     # bots (H3) and their tokens, which go to the secrets store (M12).
     mattermost_admin_password: SecretStr | None = None
+    # The seed's Gitea and BookStack admin passwords; only the bootstrap gets them, for their
+    # shared agent accounts (S12) and tokens, which go to the secrets store (M12).
+    gitea_admin_password: SecretStr | None = None
+    bookstack_admin_password: SecretStr | None = None
     # The platform's LLM key for its route (S20), from the root .env through Compose.
     ai_gateway_api_key: SecretStr | None = None
     anthropic_api_key: SecretStr | None = None
@@ -137,6 +146,8 @@ class Settings(BaseSettings):
             (self.phoenix_admin_password, "password"),
             (self.redmine_admin_password, "password"),
             (self.mattermost_admin_password, "password"),
+            (self.gitea_admin_password, "password"),
+            (self.bookstack_admin_password, "password"),
             (self.ai_gateway_api_key, "api_key"),
             (self.anthropic_api_key, "api_key"),
         ):

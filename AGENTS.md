@@ -83,6 +83,7 @@ Read a doc when the task needs it, not up front.
 | [.agents/AGENTS.md](.agents/AGENTS.md) | Coding-agent tooling: what goes in `.agents/`, installed and planned skills and MCP servers, setup. |
 | [packages/platform/AGENTS.md](packages/platform/AGENTS.md) | The core package: modules and layers, its rules, and its Verify section (module, layer and live checks). |
 | [packages/mcp-redmine/AGENTS.md](packages/mcp-redmine/AGENTS.md) | The Redmine MCP server: its tools, acting as the requester, its rules, and its Verify section (contract tests). |
+| [packages/mcp-gitea/AGENTS.md](packages/mcp-gitea/AGENTS.md) | The Gitea MCP server: the same, for Gitea. |
 
 ## Environment
 
@@ -202,6 +203,7 @@ Three tiers ([M36](docs/ASSUMPTIONS.md#verification), [M39](docs/ASSUMPTIONS.md#
   - `db`.
   - `runs`, which runs every test marked `db` from the host on throwaway databases (seconds each; the crash tests take about half a minute).
   - `mcp-redmine`, the Redmine server's contract tests against the seeded Redmine.
+  - `mcp-gitea`, the Gitea server's, against the seeded Gitea.
   - `mattermost`, end to end: the tests' own api and worker, with a scripted model, against the real Mattermost and Redmine; the permission canaries included.
   - `model`, the real model through each route (paid, cents; needs no stack).
 - **When the work is done, before merging:** the full gates, `scripts/verify`: every module check, then every layer check one at a time (about two minutes); `scripts/verify --live` adds `model`. Then the live checks in the changed part's `AGENTS.md`.

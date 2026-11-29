@@ -4,9 +4,10 @@ again (M15). The policy check, in ``policy``, runs outside both (M43)."""
 
 from foo_platform.tool_gateway.gateway import ToolGateway, ToolGatewayError, audience_of
 from foo_platform.tool_gateway.repeat import RepeatCheck, write_key
-from foo_platform.tool_gateway.servers import REDMINE_SECRET, build_servers
+from foo_platform.tool_gateway.servers import GITEA_SECRET, REDMINE_SECRET, build_servers
 
 __all__ = [
+    "GITEA_SECRET",
     "REDMINE_SECRET",
     "RepeatCheck",
     "ToolGateway",
