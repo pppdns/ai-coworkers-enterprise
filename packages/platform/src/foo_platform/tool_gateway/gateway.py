@@ -53,13 +53,18 @@ def model_name(spec_name: str) -> str:
     return f"{server}_{tool}"
 
 
-def stamped(server: RemoteServer, allowed: set[str]) -> Any:
+def stamped(name: str, server: RemoteServer, allowed: set[str]) -> Any:
     """A prepare function: only the tools the config lists and the spec names, each with the
     config's risk class and audience in place of any ``meta`` the server sent. Other metadata,
     such as ``task``, is kept for the MCP client."""
 
     async def prepare(_ctx: RunContext[Any], defs: list[ToolDefinition]) -> list[ToolDefinition]:
         meta = {"audience": server.audience}
+        if missing := allowed - {td.name for td in defs}:
+            log.warning(
+                "remote MCP server no longer offers listed tools",
+                extra={"server": name, "tools": sorted(missing)},
+            )
         return [
             replace(
                 td, metadata={**(td.metadata or {}), "meta": meta | {"risk": server.risk(td.name)}}
@@ -108,7 +113,13 @@ class Unreachable(WrapperToolset[Any]):
         try:
             return await self.wrapped.get_tools(ctx)
         except Exception as e:  # noqa: BLE001
-            self._drop(e)
+            if not self._entered:
+                self._drop(e)  # it never connected: leave it out for the run
+            else:  # once connected, a failed listing costs only this step
+                log.warning(
+                    "remote MCP server didn't list its tools; this step goes on without them",
+                    extra={"server": self.server, "error": repr(e)},
+                )
             return {}
 
 
@@ -160,7 +171,7 @@ class ToolGateway:
                     init_timeout=REMOTE_INIT_TIMEOUT,
                 )
                 guarded = Unreachable(client, server=server)
-                out.append(guarded.prepared(stamped(config, allowed)).prefixed(server))
+                out.append(guarded.prepared(stamped(server, config, allowed)).prefixed(server))
                 continue
             # A server's error (Redmine said no) is a failed call the model sees, not a retry.
             toolset = MCPToolset(

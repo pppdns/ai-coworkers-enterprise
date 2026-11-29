@@ -9,6 +9,7 @@ in v1; a credential from the secrets store is the next variant (F16)."""
 from __future__ import annotations
 
 import ipaddress
+import socket
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Literal
@@ -22,6 +23,21 @@ from foo_platform.management.specs import NAME, TOOL_PART, SpecError
 
 # The servers the platform builds itself (tool_gateway.build_servers); a team can't shadow one.
 PLATFORM_SERVERS: frozenset[str] = frozenset({"redmine", "gitea", "bookstack", "mattermost"})
+
+
+def _is_address(host: str) -> bool:
+    """An IP address in any form the resolver takes, ``127.1`` and ``0x7f.1`` included."""
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
+        return True
+    try:
+        socket.inet_aton(host)
+    except OSError:
+        return False
+    return True
 
 
 class RemoteServer(BaseModel):
@@ -41,16 +57,12 @@ class RemoteServer(BaseModel):
         """HTTPS to a dotted host name: no IP literals, ``localhost`` or single-label names,
         which keeps a config off the stack's own services (``http://redmine:3000``)."""
         parts = urlsplit(url)
-        host = (parts.hostname or "").lower()
+        host = (parts.hostname or "").lower().rstrip(".")
         if parts.scheme != "https" or not host:
             raise ValueError(f"url {url!r} isn't https://<host>/…")
-        if parts.username or parts.password:
-            raise ValueError("url carries credentials; auth: none only in v1")
-        try:
-            ipaddress.ip_address(host)
-        except ValueError:
-            pass
-        else:
+        if parts.username or parts.password or parts.query or parts.fragment:
+            raise ValueError("url carries credentials or a query; auth: none only in v1")
+        if _is_address(host):
             raise ValueError(f"url {url!r} names an IP address; use a host name")
         if "." not in host or host == "localhost" or host.endswith((".localhost", ".internal")):
             raise ValueError(f"url {url!r} isn't a public host name")

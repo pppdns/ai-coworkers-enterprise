@@ -38,6 +38,10 @@ def test_a_server_loads_with_its_defaults(tmp_path: Path) -> None:
         (GOOD | {"url": "https://localhost/mcp"}, "docs"),
         (GOOD | {"url": "https://10.0.0.5/mcp"}, "docs"),
         (GOOD | {"url": "https://[::1]/mcp"}, "docs"),
+        (GOOD | {"url": "https://127.1/mcp"}, "docs"),  # shorthand the resolver accepts
+        (GOOD | {"url": "https://0x7f.1/mcp"}, "docs"),
+        (GOOD | {"url": "https://localhost./mcp"}, "docs"),
+        (GOOD | {"url": "https://mcp.example.com/mcp?api_key=x"}, "docs"),  # a key in git
         (GOOD | {"url": "https://u:p@mcp.example.com/mcp"}, "docs"),
         (GOOD | {"auth": {"bearer": "x"}}, "docs"),  # not in v1
         (GOOD | {"tools": {}}, "docs"),
