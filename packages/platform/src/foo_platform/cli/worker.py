@@ -1,8 +1,9 @@
 """The worker role: runs jobs from the queue through ``runs`` (M14, M18).
 
-Until MS3 there's no model provider and no Mattermost: a run the worker picks up fails with a
-clear reason, and posts go to the logging fake chat. The MCP servers (MS2: Redmine) are built
-at start with their credentials from the secrets store.
+Model calls go through the model gateway on the configured route (D20); without a key, a run
+fails saying what to set. Until the Mattermost adapter arrives (MS3), posts go to the logging
+fake chat. The MCP servers (MS2: Redmine) are built at start with their credentials from the
+secrets store.
 """
 
 from __future__ import annotations
@@ -60,7 +61,7 @@ async def main(settings: Settings) -> None:
     rt = Runtime(
         pool=pool,
         config_dir=settings.config_dir,
-        models=ModelGateway(settings.models),
+        models=ModelGateway.for_route(settings.models, settings.llm_route, settings.llm_api_key()),
         tools=ToolGateway(servers),
         chat=FakeChat(),
         limits=limits(settings),

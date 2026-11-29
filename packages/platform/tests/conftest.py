@@ -5,7 +5,8 @@ The migrations are applied once into a template database; each test gets its own
 by the platform's role, and it's dropped afterwards. Without ``FOO_TEST_ADMIN_DATABASE_URL``
 (an admin on the shared server) and ``FOO_TEST_DATABASE_URL`` (the platform's role), the
 ``db`` tests are skipped, so the module checks stay offline (M36); without
-``FOO_TEST_REDMINE_URL`` and ``FOO_TEST_REDMINE_API_KEY`` (an admin's), the ``redmine`` ones.
+``FOO_TEST_REDMINE_URL`` and ``FOO_TEST_REDMINE_API_KEY`` (an admin's), the ``redmine`` ones;
+without ``FOO_TEST_LIVE_MODELS=1``, the ``live`` ones, which call a real model and cost money.
 """
 
 from __future__ import annotations
@@ -23,16 +24,20 @@ ADMIN_URL = os.environ.get("FOO_TEST_ADMIN_DATABASE_URL")
 APP_URL = os.environ.get("FOO_TEST_DATABASE_URL")
 REDMINE_URL = os.environ.get("FOO_TEST_REDMINE_URL")
 REDMINE_KEY = os.environ.get("FOO_TEST_REDMINE_API_KEY")
+LIVE_MODELS = os.environ.get("FOO_TEST_LIVE_MODELS") == "1"
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     no_db = pytest.mark.skip(reason="needs a database: run scripts/test-layer runs")
     no_redmine = pytest.mark.skip(reason="needs Redmine: run scripts/test-layer mcp-redmine")
+    no_live = pytest.mark.skip(reason="calls a real model, paid: run scripts/test-layer model")
     for item in items:
         if "db" in item.keywords and not (ADMIN_URL and APP_URL):
             item.add_marker(no_db)
         if "redmine" in item.keywords and not (REDMINE_URL and REDMINE_KEY):
             item.add_marker(no_redmine)
+        if "live" in item.keywords and not LIVE_MODELS:
+            item.add_marker(no_live)
 
 
 def _with_db(url: str, name: str) -> str:

@@ -56,7 +56,7 @@
 
 ### Switching per machine
 
-A plan, to build when the model gateway is built ([MS3](../../MILESTONES.md#ms3-mattermost-and-the-first-real-conversation)); the variable names are placeholders until then.
+A plan, built in [MS3](../../MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) with the names in [D20](../../ASSUMPTIONS.md#decided): `FOO_LLM_ROUTE` and `FOO_ANTHROPIC_API_KEY`.
 
 - **Use project-prefixed variables, such as `FOO_LLM_ROUTE=anthropic` and `FOO_ANTHROPIC_API_KEY`, and pass keys to the client explicitly.**
 - **Never set `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_BASE_URL` machine-wide:**
@@ -70,7 +70,7 @@ A plan, to build when the model gateway is built ([MS3](../../MILESTONES.md#ms3-
 
 ## Not verified
 
-- Whether Vercel's `/v1/messages` passes thinking blocks and prompt caching through unchanged across turns. One live multi-turn test call with tools would settle it before the submission relies on it.
+- ~~Whether Vercel's `/v1/messages` passes thinking blocks and prompt caching through unchanged across turns.~~ It does: checked live on 2026-11-29 ([D20](../../ASSUMPTIONS.md#decided)).
 - Whether the monthly API credits still apply when the Console key is used inside Vercel as your own key. They do when calling Anthropic directly.
 - Whether calls with a Console personal key (`sk-ant-usr-…`) draw on the plan's monthly API credits. The docs say any key in the linked organization does. One small `POST /v1/messages` call, then the Console's Billing page, would settle it.
 

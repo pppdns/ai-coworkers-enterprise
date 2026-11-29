@@ -250,9 +250,10 @@ limits:                   # optional; can only lower the platform's defaults (M1
 ## Model access
 
 **Outline.** All model calls go through the model gateway ([M28](ASSUMPTIONS.md#observability-and-quality)), a thin module over Pydantic AI's model layer.
-- **Decided:** upstream calls go through Vercel AI Gateway's Anthropic Messages endpoint; a per-machine switch calls Anthropic directly, for local evals and for anyone with only an Anthropic key ([D20](ASSUMPTIONS.md#decided)). Until a live multi-turn test shows Vercel passes thinking blocks and caching through, the switch is the fallback.
+- **Decided:** upstream calls go through Vercel AI Gateway's Anthropic Messages endpoint; a per-machine switch calls Anthropic directly, for local evals and for anyone with only an Anthropic key ([D20](ASSUMPTIONS.md#decided)). A live multi-turn test with tools showed Vercel passes thinking blocks and caching through (MS3).
+- **Decided (MS3):** the switch is `FOO_LLM_ROUTE` (`vercel` or `anthropic`) with `FOO_AI_GATEWAY_API_KEY` or `FOO_ANTHROPIC_API_KEY`; only the worker gets them. Caching uses per-block breakpoints on the instructions, the tool definitions and the last message.
 - **Decided:** Anthropic models first. Our pick for the model list is Claude Opus 5.5 as the default, with two cheaper entries ([M28](ASSUMPTIONS.md#observability-and-quality)). OpenAI models join the list in [MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider), which benchmarks every entry.
-- **Not designed:** the switch's variable names; how OpenAI models are reached ([AQ17](#open-design-questions)).
+- **Not designed:** how OpenAI models are reached ([AQ17](#open-design-questions)).
 
 ## Interfaces
 

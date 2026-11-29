@@ -307,6 +307,13 @@ services:
     <<: *platform
     command: ["worker"]
     depends_on: *after-bootstrap
+    environment:
+      <<: *platform-env
+      # The platform's LLM key (S20, D20), from the root .env or the shell; empty means none,
+      # and runs then fail saying what to set. FOO_LLM_ROUTE=anthropic is the per-machine switch.
+      FOO_LLM_ROUTE: ${FOO_LLM_ROUTE:-vercel}
+      FOO_AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-}
+      FOO_ANTHROPIC_API_KEY: ${FOO_ANTHROPIC_API_KEY:-}
     healthcheck:
       test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/foo-platform-worker.heartbeat') > 30)"]
       interval: 5s

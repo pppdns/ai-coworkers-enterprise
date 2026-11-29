@@ -118,7 +118,8 @@ These are facts from the seed data. The assumptions below rely on them.
   - **How:** the model gateway ([M28](#observability-and-quality)) calls Vercel's Anthropic Messages endpoint with Pydantic AI's `AnthropicModel`, not its `vercel:` provider, which goes through the OpenAI format and can lose prompt caching and thinking blocks.
   - **Why:** it was already set up, it adds no markup to token prices, and it's config, not a dependency: keys and accounting stay in our module.
   - **The switch** is for local evals and for anyone with only an Anthropic key. A developer's local evals use it, paid from the Console API credits of their Claude plan. Without it, everything goes through Vercel, including CI and a reviewer's evals.
-  - **Not verified yet:** whether Vercel passes thinking blocks and prompt caching through unchanged across turns. Until a live multi-turn test with tools passes ([MS3](MILESTONES.md#ms3-mattermost-and-the-first-real-conversation)), the switch is the fallback.
+  - **Verified on 2026-11-29** (`scripts/test-layer model`, a two-turn run with tool calls through each route, about $0.014 a route): Vercel sends signed thinking blocks back unchanged, later requests read the prompt cache, and the run is priced like a direct one. Caching uses per-block breakpoints (instructions, tool definitions, the last message), which both routes accept.
+  - **The switch** (MS3): `FOO_LLM_ROUTE` is `vercel` (the default) or `anthropic`; the keys are `AI_GATEWAY_API_KEY` in the root `.env`, which Compose hands to the worker as `FOO_AI_GATEWAY_API_KEY`, and `FOO_ANTHROPIC_API_KEY`. Without a key the stack still starts, and runs fail saying what to set. The model list keeps Anthropic's IDs; the gateway turns them into Vercel's (`anthropic/claude-opus-5.5`) and prices Vercel's answers under Anthropic's ID, which genai-prices doesn't otherwise match.
   - *Alternatives:* Pydantic AI Gateway, which fits Pydantic AI best but logs only to Logfire, and we chose Phoenix ([M25](#observability-and-quality)); calling the provider directly by default; LiteLLM, ruled out after its supply-chain compromises. Details: [research](research/model-gateway/README.md).
 - **D21. The platform may change the environment** (answered 2026-11-28; was L4, for open question Q4). It may add services to `docker-compose.yml`, such as the app and Arize Phoenix ([M30](#delivery)), install Mattermost plugins, and create bot accounts and tokens with the admin logins ([M41](#delivery)).
   - **Still ruled out by design, not by permission:** Mattermost's Agents plugin ([D15](#decided)).
@@ -336,13 +337,13 @@ These are facts from the seed data. The assumptions below rely on them.
     - `fast`: Claude Haiku 5.5 (`claude-haiku-5-5`), the cheapest
   - **MS11 adds OpenAI models to the list and benchmarks every entry** on the eval suites ([MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider)). The platform's owner confirms or changes the defaults from that table.
   - *Why Opus as the default:* the answer asked for models that make sense, and this pick is ours. Opus 5.5 is Anthropic's stated default model, and the first version should work well before it's made cheap. Choosing a cheaper default is a cost decision for the platform's owner.
-  - **To check at MS3,** in the live test with Pydantic AI's `AnthropicModel`. These models are stricter than earlier ones (Anthropic's `claude-api` skill, model table dated 2026-11-03):
-    - Thinking can't be turned off on Opus 5.5, and its effort defaults to `medium`.
-    - Sampling settings such as `temperature` are rejected on Opus 5.5, and must stay at their defaults on the other two.
-    - Forcing a tool with `tool_choice` is rejected on Opus 5.5 and Sonnet 5.5.
-    - Thinking blocks must go back unchanged on the next request, which is also the open Vercel check in [D20](#decided).
-    - A refusal arrives as a normal response with `stop_reason: "refusal"`, so the run has to report it.
-    - The model ID string each route expects, Vercel's and Anthropic's.
+  - **Checked at MS3** (2026-11-29), in the live test with Pydantic AI's `AnthropicModel`. These models are stricter than earlier ones (Anthropic's `claude-api` skill, model table dated 2026-11-03):
+    - Thinking can't be turned off on Opus 5.5, and its effort defaults to `medium`. Seen live: it's adaptive, so a trivial step comes back with no thinking block; a step that takes reasoning gets a signed block with its text left out.
+    - Sampling settings such as `temperature` are rejected on Opus 5.5, and must stay at their defaults on the other two. The gateway sets none.
+    - Forcing a tool with `tool_choice` is rejected on Opus 5.5 and Sonnet 5.5. Specs can't set it.
+    - Thinking blocks must go back unchanged on the next request: they do, on both routes ([D20](#decided)).
+    - A refusal arrives as a normal response with `stop_reason: "refusal"`, so the run reports it rather than posting an empty reply.
+    - The model IDs: Anthropic's `claude-opus-5-5`, Vercel's `anthropic/claude-opus-5.5`.
 
 ### Verification
 

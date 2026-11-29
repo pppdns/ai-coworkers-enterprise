@@ -36,6 +36,8 @@ Unzip the submission (or clone the repo), then from its folder:
 docker compose -p takehome up -d --wait
 ```
 
+Agents need an LLM key ([D20](docs/ASSUMPTIONS.md#decided)). Put a Vercel AI Gateway key in a `.env` file next to `docker-compose.yml` (`AI_GATEWAY_API_KEY=…`), or, with only an Anthropic key, set `FOO_LLM_ROUTE=anthropic` and `FOO_ANTHROPIC_API_KEY=…` there or in your shell. Without one, everything starts, and agents reply that no model is configured.
+
 The first start restores everything from `seed/` (under a minute), builds the platform's image and starts it beside the four systems: its database, generated secrets, Arize Phoenix for traces, and the app. Nothing needs configuring by hand. Later milestones add the default agents to the same start.
 
 To reset everything to the seed data:

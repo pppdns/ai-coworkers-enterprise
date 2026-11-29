@@ -14,7 +14,7 @@ One package, import name `foo_platform`, code in `src/` ([M43](../../docs/ASSUMP
 | `runs` | 2 | Intake (`submit`: an event and its run or answer, in one transaction), `execute` (one job: continue from the saved conversation, pause, finish or fail), the worker (cap, leases, `LISTEN foo_jobs`), and the `runs` table. Approvals and late results share one wait: answers collect on the run row until every pending call has one ([M14](../../docs/ASSUMPTIONS.md#execution)). A worker settles a run only while it holds the job's lease, checked in the settling transaction | MS1 |
 | `agents` | 3 | `build`: a spec into a Pydantic AI agent, with the checks in one fixed order, outermost first: the outer slot (tracing), `PolicyCheck`, audit, repeat check, `SaveState`. Run limits ([M17](../../docs/ASSUMPTIONS.md#execution)) | MS1 |
 | `tool_gateway` | 4 | MCP toolsets per spec, the requester and run in each call's `_meta`, server errors as failed calls; `build_servers`, the one list of MCP servers, each built with its credential from `secrets` ([M4](../../docs/ASSUMPTIONS.md#composition)); `RepeatCheck`: a write already logged in this run → the logged result ([M15](../../docs/ASSUMPTIONS.md#execution)) | MS1 |
-| `model_gateway` | 4 | Resolves a spec's `model` through the model list. No provider until MS3; tests pass `FunctionModel` | MS1 |
+| `model_gateway` | 4 | Resolves a spec's `model` through the model list to an `AnthropicModel` on the configured route: Vercel AI Gateway or Anthropic directly (`FOO_LLM_ROUTE`, D20), with per-block prompt caching; prices Vercel's answers under Anthropic's ID. Tests pass `FunctionModel` through `build` | MS1 |
 | `chat` | 4 | The chat interface and `FakeChat`, which records and logs posts | MS1 |
 | `rundata` | 4 | `audit_view`: a run's audit entries for its requester and the platform admins (`FOO_PLATFORM_ADMINS`) only; an admin view is logged as `run_viewed` ([M13](../../docs/ASSUMPTIONS.md#identity-and-policy)) | MS2 |
 | `policy` | 5 | `decide`, the layered default-deny engine ([M9](../../docs/ASSUMPTIONS.md#identity-and-policy)), the risk classes, and `PolicyCheck`, which audits every decision and turns *deny* into a failed call and *ask* into a wait ([M10](../../docs/ASSUMPTIONS.md#identity-and-policy)) | MS2 |
@@ -60,7 +60,10 @@ scripts/test-layer db          # migrations on a throwaway database: apply, reru
 scripts/test-layer runs        # every test marked db, from the host; about 35 s
 scripts/test-layer runs -k crash   # narrow it; arguments after the layer go to pytest
 scripts/test-layer mcp-redmine # the Redmine server against the seeded Redmine, and the repeat proof; seconds
+scripts/test-layer model       # the real model through each route (paid, about $0.03): thinking, caching, cost
 ```
+
+`model` needs no stack. It reads `AI_GATEWAY_API_KEY` from the root `.env` and `FOO_ANTHROPIC_API_KEY` from the environment, and skips a route without its key. A pass prints each route's requests with their cache reads and the run's cost.
 
 `runs` starts the dev-only `db-port` forwarder (`127.0.0.1:55432` → `postgres:5432`, Compose profile `dev`) with `--no-deps` if it's down, and stops nothing. Each test copies a migrated template database and drops it after. The crash-and-resume tests ([tests/runs/test_crash_and_resume.py](tests/runs/test_crash_and_resume.py)) start real worker processes (`tests/runs/worker_proc.py`) that `os._exit` at a chosen point; the next process takes the job over when its 1 s lease runs out. A pass prints `layer check passed: runs`.
 

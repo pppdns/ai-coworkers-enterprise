@@ -7,6 +7,7 @@ dependencies = [
     "cryptography==50.0.2",
     "fastapi==0.165.0",
     "foo-mcp-redmine",
+    "genai-prices==0.2.5",
     "httpx==0.28.1",
     "openinference-instrumentation-pydantic-ai==0.1.40",
     "opentelemetry-exporter-otlp-proto-http==1.45.2",

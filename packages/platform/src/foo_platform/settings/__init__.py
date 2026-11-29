@@ -10,7 +10,7 @@ Secret files are written by the stack, never by a person (docs/decisions/tracing
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
 
 from pydantic import SecretStr, field_validator, model_validator
@@ -50,7 +50,8 @@ class Settings(BaseSettings):
 
     # Platform-agent specs: config-repo/ until MS5 (M41). The image copies it to /app.
     config_dir: Path = Path("config-repo")
-    # The model list (M28): a spec names an entry, never a provider. No provider until MS3.
+    # The model list (M28): a spec names an entry, never a provider. IDs are Anthropic's; the
+    # gateway turns them into each route's own.
     models: dict[str, str] = {
         "default": "claude-opus-5-5",
         "balanced": "claude-sonnet-5-5",
@@ -62,6 +63,8 @@ class Settings(BaseSettings):
     job_lease_seconds: float = 30.0
     job_max_attempts: int = 3
     job_poll_seconds: float = 5.0
+    # The upstream route (D20): Vercel AI Gateway, or Anthropic directly (the per-machine switch).
+    llm_route: Literal["vercel", "anthropic"] = "vercel"
     # Run limits (M17): the platform's defaults, which a spec can only lower.
     run_max_steps: int = 30
     run_max_tokens: int = 400_000
@@ -79,6 +82,9 @@ class Settings(BaseSettings):
     # The seed's Redmine admin password; only the bootstrap gets it, to create the shared agent
     # account (S12) and its API key, which goes to the secrets store (M12).
     redmine_admin_password: SecretStr | None = None
+    # The platform's LLM key for its route (S20), from the root .env through Compose.
+    ai_gateway_api_key: SecretStr | None = None
+    anthropic_api_key: SecretStr | None = None
 
     @field_validator("platform_admins", mode="before")
     @classmethod
@@ -86,6 +92,12 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [login.strip() for login in value.split(",") if login.strip()]
         return value
+
+    @field_validator("ai_gateway_api_key", "anthropic_api_key", mode="before")
+    @classmethod
+    def _empty_is_unset(cls, value: object) -> object:
+        # Compose passes an unset key as "": that means no key, not an empty one.
+        return None if value == "" else value
 
     @model_validator(mode="after")
     def _load_secret_files(self) -> Self:
@@ -96,6 +108,10 @@ class Settings(BaseSettings):
             _read(self.phoenix_secrets_dir, "admin_secret") or self.phoenix_admin_secret
         )
         return self
+
+    def llm_api_key(self) -> str | None:
+        key = self.ai_gateway_api_key if self.llm_route == "vercel" else self.anthropic_api_key
+        return key.get_secret_value() if key is not None else None
 
     def secret_values(self) -> list[tuple[str, str]]:
         """``(value, kind)`` for every secret loaded, for the redactor (D13)."""
@@ -111,6 +127,8 @@ class Settings(BaseSettings):
             (self.secrets_key, "secret"),
             (self.phoenix_admin_password, "password"),
             (self.redmine_admin_password, "password"),
+            (self.ai_gateway_api_key, "api_key"),
+            (self.anthropic_api_key, "api_key"),
         ):
             if value is not None:
                 out.append((value.get_secret_value(), kind))

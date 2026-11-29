@@ -12,7 +12,13 @@
 #                             and the repeat check proven there (also needs db-port). Writes only
 #                             to the private project platform-tests, created here if missing,
 #                             as lena.rossi (a member) and ada.tanaka (not one).
-#   Extra arguments after the layer go to pytest (runs, mcp-redmine), e.g. -k crash.
+#   scripts/test-layer model
+#                             the model gateway against the real upstreams (paid, cents): a
+#                             multi-turn run with tools through Vercel (AI_GATEWAY_API_KEY in the
+#                             root .env) and Anthropic directly (FOO_ANTHROPIC_API_KEY), checking
+#                             thinking blocks, prompt caching and pricing (D20, M28). A route
+#                             without a key is skipped. Needs no stack.
+#   Extra arguments after the layer go to pytest (runs, mcp-redmine, model), e.g. -k crash.
 #
 # Needs the stack up with the platform image built (docker compose -p takehome up -d --wait).
 # Cleans up after itself, also on failure (mcp-redmine leaves its closed test tickets in
@@ -114,10 +120,23 @@ layer_mcp_redmine() {
   ok "contract tests and the repeat proof passed"
 }
 
+layer_model() {
+  # The root .env holds personal keys (D20); a key already in the environment wins.
+  if [ -f .env ]; then
+    while IFS='=' read -r name value; do
+      [[ $name =~ ^[A-Z_][A-Z0-9_]*$ ]] && [ -z "${!name:-}" ] && export "$name=$value"
+    done < .env
+  fi
+  FOO_TEST_LIVE_MODELS=1 uv run --no-sync pytest -m live -rs -s packages/platform/tests "$@" ||
+    fail "live model tests failed"
+  ok "live model tests passed"
+}
+
 case "${1:-}" in
   db) layer_db ;;
   runs) shift; layer_runs "$@"; set -- runs ;;
   mcp-redmine) shift; layer_mcp_redmine "$@"; set -- mcp-redmine ;;
-  *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  model) shift; layer_model "$@"; set -- model ;;
+  *) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
 echo "layer check passed: $1"
