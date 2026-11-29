@@ -78,7 +78,7 @@ Four throwaway scripts on Pydantic AI 2.77.0 and Harness 0.77.0, with a scripted
 - **Added for MS1 and MS2** (spike 6, same versions): our own capability saved the messages after every step, and a killed run restarted with no repeated model call; an MCP server ran in-process and got the requester in each call's metadata. Details: [M14](../ASSUMPTIONS.md#execution), [M4](../ASSUMPTIONS.md#composition).
 - **Consequence of the last row:** no option prevents a repeated write by itself, hence [M15](../ASSUMPTIONS.md#execution) and [F24](../FUTURE_WORK.md#f24-exactly-once-writes).
 - **Not tested:** a real provider, streaming progress, the Harness stores for memory and budgets, delegation, Temporal and DBOS.
-- **These checks become real tests** in MS1 (resume) and MS2 (policy, approvals, repeated writes).
+- **These checks became real tests** in MS1: resume, approvals that resume in another process, and repeated writes. MS2 adds policy and approval decisions.
 
 ## Risks
 

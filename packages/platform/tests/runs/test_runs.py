@@ -8,11 +8,22 @@ from typing import Any
 
 import pytest
 from fakes.redmine import FakeRedmine
-from fakes.runtime import Gate, Harness, approval, message, pending_call_id, write_spec
+from fakes.runtime import (
+    LEAKED_SECRET,
+    Gate,
+    Harness,
+    approval,
+    message,
+    pending_call_id,
+    write_spec,
+)
 from psycopg_pool import AsyncConnectionPool
 
+from foo_platform import jobs
 from foo_platform.audit import for_run
-from foo_platform.runs import load_run, run_worker, submit
+from foo_platform.chat import FakeChat
+from foo_platform.runs import execute, load_run, run_worker, submit
+from foo_platform.telemetry import register_secrets
 
 pytestmark = pytest.mark.db
 
@@ -103,6 +114,72 @@ async def test_a_job_that_keeps_failing_fails_its_run(db_url: str, tmp_path: Pat
         assert "provider down" in run.error["reason"]
         assert kinds[-1] == "run_failed"
         assert [p[0] for p in h.chat.posts] == ["failure"]
+
+
+async def test_a_secret_in_an_error_reaches_no_record_or_post(db_url: str, tmp_path: Path) -> None:
+    register_secrets([(LEAKED_SECRET, "api_key")])
+    write_spec(tmp_path)
+    async with AsyncConnectionPool(db_url, open=False) as pool:
+        await submit(pool, message(), config_dir=tmp_path)
+        h = Harness(pool, tmp_path, "leaky", max_attempts=2)
+        await h.drain(skip_backoff=True)
+        run_id = await _single_run(pool)
+        async with pool.connection() as conn:
+            cur = await conn.execute(
+                "SELECT (SELECT error::text FROM runs), (SELECT string_agg(last_error, ' ') FROM jobs),"
+                " (SELECT string_agg(body::text, ' ') FROM audit_log)"
+            )
+            stored = await cur.fetchone()
+        run, _ = await _state(pool, run_id)
+        assert run.status == "failed"
+        everything = " ".join(map(str, [*(stored or ()), h.chat.posts]))
+        assert "provider refused token" in everything
+        assert LEAKED_SECRET not in everything
+        assert "[REDACTED:api_key" in everything
+
+
+class FlakyChat(FakeChat):
+    """Its first reply fails, like Mattermost being down for a moment."""
+
+    async def post_reply(self, reply_to: Any, run_id: uuid.UUID, text: str) -> None:
+        if not any(kind == "reply_failed" for kind, _, _ in self.posts):
+            self.posts.append(("reply_failed", run_id, text))
+            raise ConnectionError("chat down")
+        await super().post_reply(reply_to, run_id, text)
+
+
+async def test_a_failed_post_is_retried_without_rerunning_the_run(
+    db_url: str, tmp_path: Path
+) -> None:
+    write_spec(tmp_path)
+    async with AsyncConnectionPool(db_url, open=False) as pool:
+        await submit(pool, message(), config_dir=tmp_path)
+        h = Harness(pool, tmp_path, "file", chat=FlakyChat())
+        assert await h.drain(skip_backoff=True) == 2
+        run, kinds = await _state(pool, await _single_run(pool))
+        assert run.status == "done"
+        assert kinds.count("model_call") == 3  # the second attempt only posted
+        assert [p[0] for p in h.chat.posts] == ["reply_failed", "reply"]
+
+
+async def test_a_worker_that_lost_its_lease_leaves_the_run_alone(
+    db_url: str, tmp_path: Path
+) -> None:
+    write_spec(tmp_path)
+    async with AsyncConnectionPool(db_url, open=False) as pool:
+        await submit(pool, message(), config_dir=tmp_path)
+        async with pool.connection() as conn:
+            stale = await jobs.claim(conn, "stalled", 0.1)
+        await asyncio.sleep(0.2)  # one transaction per claim: now() doesn't move inside one
+        async with pool.connection() as conn:
+            assert await jobs.claim(conn, "new-owner", 30)  # takes the job over
+        assert stale is not None
+        h = Harness(pool, tmp_path, "file")
+        await execute(h.runtime(), stale, "stalled")
+        run, kinds = await _state(pool, stale.run_id)
+        assert run.status == "running"  # not settled by the stalled worker
+        assert "run_finished" not in kinds
+        assert h.chat.posts == []
 
 
 async def test_a_worker_runs_at_most_its_cap_at_once(db_url: str, tmp_path: Path) -> None:

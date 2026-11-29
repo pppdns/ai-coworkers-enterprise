@@ -71,7 +71,9 @@ PLANS: dict[str, list[Call] | None] = {
     "slow": [("redmine_slow_lookup", {})],
     "loop": None,  # never answers
     "broken": [],  # every model call fails, like a provider that's down
+    "leaky": [],  # fails with a secret in its error message
 }
+LEAKED_SECRET = "fake-provider-token-7f3a9c2e"  # registered with the redactor by the test
 
 
 def scripted_model(plan: str, count_file: Path | None = None) -> FunctionModel:
@@ -83,6 +85,8 @@ def scripted_model(plan: str, count_file: Path | None = None) -> FunctionModel:
                 f.write("x")
         if plan == "broken":
             raise RuntimeError("provider down")
+        if plan == "leaky":
+            raise RuntimeError(f"provider refused token {LEAKED_SECRET}")
         returns = [p for m in messages for p in m.parts if isinstance(p, ToolReturnPart)]
         if calls is None:
             return ModelResponse(
@@ -109,6 +113,8 @@ class Gate(AbstractCapability[Any]):
     defer: frozenset[str] = frozenset()
     # "before_request:N": exit as model request N is about to start (step N-1 saved).
     # "after_write": exit right after a create_issue call returned and was audited.
+    # "before_approved_close": exit as an approved close_issue is about to run, after the
+    # continuation's first save.
     crash: str | None = None
 
     async def wrap_tool_execute(
@@ -116,6 +122,8 @@ class Gate(AbstractCapability[Any]):
     ) -> Any:
         if call.tool_name in self.ask and not ctx.tool_call_approved:
             raise ApprovalRequired()
+        if self.crash == "before_approved_close" and call.tool_name == "redmine_close_issue":
+            os._exit(9)
         if call.tool_name in self.defer:
             raise CallDeferred()
         result = await handler(args)
@@ -191,6 +199,7 @@ class Harness:
     model_count: Path | None = None
     limits: RunLimits = DEFAULTS
     max_attempts: int = 3
+    lease: float = 30.0
 
     def runtime(self) -> Runtime:
         model = scripted_model(self.plan, self.model_count)
@@ -203,6 +212,7 @@ class Harness:
             limits=self.limits,
             max_attempts=self.max_attempts,
             outer=[self.gate],
+            lease_seconds=self.lease,
         )
 
     async def drain(
@@ -211,6 +221,7 @@ class Harness:
         """Run jobs one at a time until none is left, as the worker does (errors are retried
         later); return how many ran. With ``wait_for_leases``, also wait that long for jobs a
         dead worker still holds. ``skip_backoff`` makes a retried job ready at once."""
+        self.lease = lease
         rt, ran = self.runtime(), 0
         deadline = time.monotonic() + wait_for_leases
         while True:

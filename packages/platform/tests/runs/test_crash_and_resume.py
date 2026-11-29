@@ -94,8 +94,9 @@ async def test_a_crashed_run_resumes_without_repeating_finished_work(
         assert kinds[-1] == "run_finished"
 
 
+@pytest.mark.parametrize("crash", [None, "before_approved_close"])
 async def test_a_run_paused_for_approval_resumes_in_another_process(
-    db_url: str, tmp_path: Path
+    db_url: str, tmp_path: Path, crash: str | None
 ) -> None:
     config, work = tmp_path / "config", tmp_path / "work"
     work.mkdir()
@@ -115,9 +116,14 @@ async def test_a_run_paused_for_approval_resumes_in_another_process(
         assert await submit(pool, approval(run_id, call_id), config_dir=config) == "answered"
         assert await submit(pool, approval(run_id, call_id), config_dir=config) == "duplicate"
 
+        if crash:
+            # Killed after the continuation's first save, before the approved call ran: the
+            # answer must survive, or the restart would ask for the approval again.
+            assert worker(db_url, config, work, "approval", crash) == 9
         worker(db_url, config, work, "approval")
         run, kinds = await _run(pool, run_id)
         assert run.status == "done"
+        assert kinds.count("approval_asked") == 1
         assert _tools(work) == ["search_issues", "close_issue"]
         assert kinds.count("approval_answered") == 1
 

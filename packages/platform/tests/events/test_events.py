@@ -1,13 +1,12 @@
-"""The event envelope: the kind picks the payload, and a duplicate source event is dropped."""
+"""The event envelope: the kind picks the payload. Dropping duplicates is tested in runs."""
 
 from datetime import UTC, datetime
 from typing import Any
 
-import psycopg
 import pytest
 from pydantic import ValidationError
 
-from foo_platform.events import ApprovalPayload, Event, MessagePayload, accept
+from foo_platform.events import ApprovalPayload, Event, MessagePayload
 
 
 def _event(**overrides: Any) -> dict[str, Any]:
@@ -52,12 +51,3 @@ def test_the_kind_picks_the_payload(overrides: dict[str, Any], payload_type: typ
 def test_a_malformed_event_is_refused(overrides: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
         Event.model_validate(_event(**overrides))
-
-
-@pytest.mark.db
-async def test_a_duplicate_event_is_dropped(db_url: str) -> None:
-    async with await psycopg.AsyncConnection.connect(db_url, autocommit=True) as conn:
-        assert await accept(conn, Event.model_validate(_event()))
-        assert not await accept(conn, Event.model_validate(_event()))  # new id, same dedup_key
-        cur = await conn.execute("SELECT count(*) FROM events")
-        assert await cur.fetchone() == (1,)

@@ -54,6 +54,7 @@ async def main(settings: Settings) -> None:
         limits=limits(settings),
         max_attempts=settings.job_max_attempts,
         outer=outer,
+        lease_seconds=settings.job_lease_seconds,
     )
     try:
         await run_worker(

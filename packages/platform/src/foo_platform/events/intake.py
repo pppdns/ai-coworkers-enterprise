@@ -2,10 +2,37 @@
 
 from __future__ import annotations
 
+import uuid
+
 from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 
 from foo_platform.events.model import Event
+
+
+async def get(conn: AsyncConnection, event_id: uuid.UUID) -> Event | None:
+    cur = await conn.execute(
+        "SELECT version, id, source, kind, dedup_key, occurred_at, agent, team, requester,"
+        " reply_to, payload FROM events WHERE id = %s",
+        (event_id,),
+    )
+    row = await cur.fetchone()
+    if row is None:
+        return None
+    names = (
+        "version",
+        "id",
+        "source",
+        "kind",
+        "dedup_key",
+        "occurred_at",
+        "agent",
+        "team",
+        "requester",
+        "reply_to",
+        "payload",
+    )
+    return Event.model_validate(dict(zip(names, row, strict=True)))
 
 
 async def accept(conn: AsyncConnection, event: Event) -> bool:

@@ -87,8 +87,13 @@ async def run_worker(
                 await asyncio.to_thread(heartbeat_file.touch)
             wake.clear()
             while len(running) < concurrency:
-                async with rt.pool.connection() as conn:
-                    job = await jobs.claim(conn, owner, lease_seconds)
+                try:
+                    async with rt.pool.connection() as conn:
+                        job = await jobs.claim(conn, owner, lease_seconds)
+                except psycopg.Error:
+                    # A database blip: keep the heartbeat and the running jobs, look again.
+                    log.warning("couldn't claim a job; database unreachable?", exc_info=True)
+                    break
                 if job is None:
                     break
                 task = asyncio.create_task(_handle(rt, job, owner, lease_seconds))

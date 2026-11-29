@@ -30,7 +30,8 @@ from foo_platform.tool_gateway.gateway import RISKS, WRITE_RISKS
 
 
 def write_key(run_id: uuid.UUID, tool: str, args: Mapping[str, Any]) -> str:
-    canonical = json.dumps([str(run_id), tool, args], sort_keys=True, separators=(",", ":"))
+    plain = to_jsonable_python([str(run_id), tool, args], fallback=str)
+    canonical = json.dumps(plain, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 

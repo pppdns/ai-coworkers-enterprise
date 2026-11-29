@@ -8,6 +8,7 @@ run in memory: its state is saved, and the answer starts it again later, in any 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import random
 import time
@@ -26,15 +27,17 @@ from pydantic_ai import (
     UsageLimitExceeded,
 )
 from pydantic_ai.capabilities import AbstractCapability
-from pydantic_ai.messages import ModelResponse, TextPart
+from pydantic_ai.messages import ModelResponse, TextPart, ToolReturnPart
 
-from foo_platform import audit, jobs
+from foo_platform import audit, events, jobs
 from foo_platform.agents import CompileError, RunLimits, build
 from foo_platform.chat import ChatInterface, PendingCall
+from foo_platform.events import MessagePayload
 from foo_platform.jobs import Job
 from foo_platform.management import SpecError, load_spec
 from foo_platform.model_gateway import ModelGateway, ModelGatewayError
 from foo_platform.runs import store
+from foo_platform.telemetry import get_redactor
 from foo_platform.tool_gateway import ToolGateway, ToolGatewayError
 
 log = logging.getLogger(__name__)
@@ -52,10 +55,25 @@ class Runtime:
     limits: RunLimits
     max_attempts: int
     outer: Sequence[AbstractCapability[Any]] = ()
+    lease_seconds: float = 30.0
 
 
 class RunFailed(Exception):
     """A failure that retrying can't fix: the run fails at once."""
+
+
+class LeaseLost(Exception):
+    """Another worker took the job over: this one must not settle the run."""
+
+
+SETTLED = ("done", "waiting", "failed")
+
+
+async def _hold(conn: AsyncConnection, rt: Runtime, job: Job, owner: str) -> None:
+    """Check, inside the settling transaction, that the job is still this worker's. The
+    renewal locks the job's row until commit, so no other worker can claim it meanwhile."""
+    if not await jobs.renew(conn, job.id, owner, rt.lease_seconds):
+        raise LeaseLost(job.id)
 
 
 def _results(pending: DeferredToolRequests, answers: dict[str, Any]) -> DeferredToolResults:
@@ -89,9 +107,8 @@ def _last_text(conversation: Conversation | None) -> str:
 
 
 async def _first_prompt(conn: AsyncConnection, run: store.RunRow) -> str:
-    cur = await conn.execute("SELECT payload->>'text' FROM events WHERE id = %s", (run.event_id,))
-    row = await cur.fetchone()
-    return row[0] if row and row[0] else ""
+    event = await events.get(conn, run.event_id)
+    return event.payload.text if event and isinstance(event.payload, MessagePayload) else ""
 
 
 async def execute(rt: Runtime, job: Job, owner: str) -> None:
@@ -101,7 +118,7 @@ async def execute(rt: Runtime, job: Job, owner: str) -> None:
         async with rt.pool.connection() as conn:
             await jobs.fail(conn, job.id, owner, "run not found")
         return
-    if run.status in ("done", "waiting", "failed"):
+    if run.status in SETTLED:
         # The run settled but the worker stopped before its post or the job's end: finish
         # those. The post can repeat; a lost one can't happen (accepted, M14).
         await _notify(rt, run)
@@ -112,9 +129,15 @@ async def execute(rt: Runtime, job: Job, owner: str) -> None:
         await _fail(rt, run, job, owner, f"gave up after {rt.max_attempts} attempts")
         return
     try:
-        await _run(rt, run, job, owner)
-    except RunFailed as e:
-        await _fail(rt, run, job, owner, str(e))
+        try:
+            await _run(rt, run, job, owner)
+        except RunFailed as e:
+            await _fail(rt, run, job, owner, str(e))
+    except LeaseLost:
+        log.warning(
+            "lost the job's lease; leaving the run to its new worker",
+            extra={"job_id": job.id, "run_id": str(run.id)},
+        )
 
 
 async def _run(rt: Runtime, run: store.RunRow, job: Job, owner: str) -> None:
@@ -125,7 +148,13 @@ async def _run(rt: Runtime, run: store.RunRow, job: Job, owner: str) -> None:
     principal = run.principal
     conversation = run.loaded_conversation()
 
+    pending_at_start = conversation.deferred_tool_requests if conversation else None
+
     async def save(state: Conversation) -> None:
+        # Until the calls the run waited on have their results in the messages, the saved
+        # state keeps them pending, so a crash here resumes with the answers, not without.
+        if pending_at_start is not None and not _all_returned(state, pending_at_start):
+            state.deferred_tool_requests = pending_at_start
         async with rt.pool.connection() as conn:
             await store.save_conversation(conn, run.id, state)
 
@@ -166,8 +195,9 @@ async def _run(rt: Runtime, run: store.RunRow, job: Job, owner: str) -> None:
 
     agent, usage_limits = compiled.agent, compiled.limits.usage_limits()
     started = time.monotonic()
+    timer = asyncio.timeout(remaining)
     try:
-        async with asyncio.timeout(remaining):
+        async with timer:
             if conversation is None:
                 result = await agent.run(prompt, usage_limits=usage_limits)
             else:
@@ -181,6 +211,8 @@ async def _run(rt: Runtime, run: store.RunRow, job: Job, owner: str) -> None:
     except UsageLimitExceeded as e:
         raise RunFailed(f"run limit reached: {e}") from e
     except TimeoutError as e:
+        if not timer.expired():
+            raise  # a tool's or the provider's own timeout: retrying may fix it
         raise RunFailed(f"time limit of {compiled.limits.seconds:g} s reached") from e
     finally:
         async with rt.pool.connection() as conn:
@@ -188,6 +220,7 @@ async def _run(rt: Runtime, run: store.RunRow, job: Job, owner: str) -> None:
 
     output = result.output
     async with rt.pool.connection() as conn, conn.transaction():
+        await _hold(conn, rt, job, owner)
         await store.save_conversation(conn, run.id, result.conversation)
         if isinstance(output, DeferredToolRequests):
             await store.set_status(conn, run.id, "waiting", clear_answers=True)
@@ -218,13 +251,16 @@ async def _run(rt: Runtime, run: store.RunRow, job: Job, owner: str) -> None:
 
 
 async def _fail(rt: Runtime, run: store.RunRow, job: Job, owner: str, reason: str) -> None:
+    # The reason goes to the run row, the job and the requester's chat: mask secrets (D13).
+    reason = get_redactor().redact_text(reason)
     log.warning("run failed", extra={"run_id": str(run.id), "reason": reason})
     async with rt.pool.connection() as conn, conn.transaction():
+        if not await jobs.fail(conn, job.id, owner, reason):
+            raise LeaseLost(job.id)
         await store.set_status(conn, run.id, "failed", error={"reason": reason})
         await audit.record(
             conn, run_id=run.id, principal=run.principal, kind="run_failed", body={"reason": reason}
         )
-        await jobs.fail(conn, job.id, owner, reason)
         failed = await store.load(conn, run.id)
     assert failed is not None
     await _notify(rt, failed)
@@ -247,16 +283,30 @@ async def _notify(rt: Runtime, run: store.RunRow) -> None:
 
 async def give_up_or_retry(rt: Runtime, job: Job, owner: str, error: BaseException) -> None:
     """After an error that retrying may fix: try again later, with a growing delay, until
-    the attempts are used up (M16)."""
-    message = f"{type(error).__name__}: {error}"
+    the attempts are used up (M16). A run that already settled keeps its status: only its
+    post or the job's end is retried, through ``execute``'s settled branch."""
+    message = get_redactor().redact_text(f"{type(error).__name__}: {error}")
     async with rt.pool.connection() as conn:
         run = await store.load(conn, job.run_id)
     if run is None:
         return
+    settled = run.status in SETTLED
     if job.attempts >= rt.max_attempts:
-        await _fail(rt, run, job, owner, f"gave up after {job.attempts} attempts: {message}")
+        if settled:
+            async with rt.pool.connection() as conn:
+                await jobs.fail(conn, job.id, owner, f"gave up posting: {message}")
+            return
+        with contextlib.suppress(LeaseLost):  # another worker has it now
+            await _fail(rt, run, job, owner, f"gave up after {job.attempts} attempts: {message}")
         return
     delay = min(60.0, 2.0**job.attempts) * random.uniform(0.5, 1.5)  # noqa: S311 - not crypto
     async with rt.pool.connection() as conn, conn.transaction():
-        await store.set_status(conn, run.id, "queued")
-        await jobs.retry_later(conn, job.id, owner, delay, message)
+        if await jobs.retry_later(conn, job.id, owner, delay, message) and not settled:
+            await store.set_status(conn, run.id, "queued")
+
+
+def _all_returned(state: Conversation, pending: DeferredToolRequests) -> bool:
+    returned = {
+        p.tool_call_id for m in state.messages for p in m.parts if isinstance(p, ToolReturnPart)
+    }
+    return all(c.tool_call_id in returned for c in [*pending.approvals, *pending.calls])

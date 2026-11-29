@@ -314,7 +314,7 @@ services:
   db-port:
     image: alpine/socat:1.8.1.1
     profiles: ["dev"]
-    restart: unless-stopped
+    restart: "no"  # gone after a reboot or `stop`; test-layer runs starts it again
     command: ["TCP-LISTEN:5432,fork,reuseaddr", "TCP:postgres:5432"]
     ports:
       - "127.0.0.1:55432:5432"
