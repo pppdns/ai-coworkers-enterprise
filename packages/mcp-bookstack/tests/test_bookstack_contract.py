@@ -63,9 +63,12 @@ async def test_a_page_in_a_restricted_book_as_a_member_and_as_an_outsider() -> N
         "lena.rossi",
     )
     assert updated["id"] == page
-    # No seed role but Admin may comment in BookStack, so neither may the agent for Lena (D4).
-    with pytest.raises(ToolError, match="may not comment"):
-        await _call("comment_on_page", {"page_id": page, "text": "Checked."}, "lena.rossi")
+    # Editors may comment once the bootstrap has run; the account comments for Lena (D4).
+    await _call("comment_on_page", {"page_id": page, "text": f"Checked {token}."}, "lena.rossi")
+    [comment] = _admin(f"/comments?filter[commentable_type]=page&filter[commentable_id]={page}")[
+        "data"
+    ]
+    assert f"Checked {token}." in _admin(f"/comments/{comment['id']}")["html"]
 
     with pytest.raises(ToolError, match="can't see it"):
         await _call("get_page", {"page_id": page}, "ada.tanaka")
