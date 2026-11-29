@@ -12,7 +12,7 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 # "<server>.<tool>", the name the policy layer and the tool gateway use (M9, M4).
 _TOOL = re.compile(r"^[a-z0-9_-]+\.[a-z0-9_]+$")
 
@@ -59,7 +59,7 @@ class LoadedSpec:
 
 
 def load_spec(config_dir: Path, team: str, agent: str) -> LoadedSpec:
-    if not (_NAME.match(team) and _NAME.match(agent)):
+    if not (NAME.match(team) and NAME.match(agent)):
         raise SpecError(f"bad team or agent name: {team!r}, {agent!r}")
     path = config_dir / "teams" / team / "agents" / f"{agent}.yaml"
     try:

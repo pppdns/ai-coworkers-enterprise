@@ -1,6 +1,17 @@
-"""Platform-agent specs from the config repo (M2, S7). Before MS5 it reads ``config-repo/``
-directly (M41); the loader takes a directory, so the Gitea checkout drops in later."""
+"""Platform-agent config from the config repo (M2, S7, M41): specs, policy files and the team
+file. Before MS5 it reads ``config-repo/`` directly; the loader takes a directory, so the Gitea
+checkout drops in later."""
 
 from foo_platform.management.specs import Limits, LoadedSpec, Spec, SpecError, load_spec
+from foo_platform.management.teams import Team, TeamFile, load_teams
 
-__all__ = ["Limits", "LoadedSpec", "Spec", "SpecError", "load_spec"]
+__all__ = [
+    "Limits",
+    "LoadedSpec",
+    "Spec",
+    "SpecError",
+    "Team",
+    "TeamFile",
+    "load_spec",
+    "load_teams",
+]
