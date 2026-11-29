@@ -5,7 +5,8 @@ milestones. MS0's: apply migrations, give the app a Phoenix API key, and let peo
 to Phoenix with the documented password without a forced change. MS2's: the shared Redmine
 agent account and its API key in the secrets store (``redmine``). MS3's: each agent's
 Mattermost bot and its token, and the key that signs approval buttons (``mattermost``).
-MS4's: the shared Gitea agent account and its token (``gitea``).
+MS4's: the shared Gitea and BookStack agent accounts and their tokens (``gitea``,
+``bookstack``).
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from pathlib import Path
 
 import httpx
 
+from foo_platform.bootstrap.bookstack import BookStackSetupError, ensure_bookstack_account
 from foo_platform.bootstrap.gitea import GiteaSetupError, ensure_gitea_account
 from foo_platform.bootstrap.mattermost import MattermostSetupError, ensure_mattermost_bots
 from foo_platform.bootstrap.redmine import RedmineSetupError, ensure_redmine_account
@@ -48,6 +50,10 @@ async def run(settings: Settings) -> None:
         await ensure_gitea_account(settings)
     except GiteaSetupError, httpx.HTTPError:
         log.exception("couldn't set up the Gitea credential; the worker runs without Gitea")
+    try:
+        await ensure_bookstack_account(settings)
+    except BookStackSetupError, httpx.HTTPError:
+        log.exception("couldn't set up the BookStack credential; the worker runs without it")
     try:
         await ensure_mattermost_bots(settings)
     except MattermostSetupError, httpx.HTTPError:
@@ -152,10 +158,12 @@ def _write_secret(path: Path, value: str) -> None:
 
 
 __all__ = [
+    "BookStackSetupError",
     "BootstrapError",
     "GiteaSetupError",
     "MattermostSetupError",
     "RedmineSetupError",
+    "ensure_bookstack_account",
     "ensure_gitea_account",
     "ensure_mattermost_bots",
     "ensure_phoenix_admin_login",

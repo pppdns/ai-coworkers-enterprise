@@ -6,6 +6,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from foo_mcp_bookstack import build_server as build_bookstack
 from foo_mcp_gitea import build_server as build_gitea
 from foo_mcp_redmine import build_server as build_redmine
 from psycopg import AsyncConnection
@@ -17,6 +18,7 @@ log = logging.getLogger(__name__)
 
 REDMINE_SECRET = "redmine.api_key"  # noqa: S105 - the name; the bootstrap writes the value
 GITEA_SECRET = "gitea.token"  # noqa: S105 - the name
+BOOKSTACK_SECRET = "bookstack.token"  # noqa: S105 - the name; the value is <id>:<secret>
 
 
 async def build_servers(
@@ -40,6 +42,14 @@ async def build_servers(
         else:
             servers["gitea"] = build_gitea(
                 settings.gitea_url, token, public_url=settings.gitea_public_url
+            )
+    if settings.bookstack_url:
+        token = await store.get(conn, BOOKSTACK_SECRET, kind="api_key")
+        if token is None:
+            log.warning("no BookStack credential in the secrets store; the bootstrap makes it")
+        else:
+            servers["bookstack"] = build_bookstack(
+                settings.bookstack_url, token, public_url=settings.bookstack_public_url
             )
     log.info("MCP servers ready", extra={"servers": sorted(servers)})
     return servers

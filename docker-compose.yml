@@ -17,6 +17,8 @@ x-platform-env: &platform-env
   FOO_REDMINE_PUBLIC_URL: http://localhost:3080
   FOO_GITEA_URL: http://gitea:3000
   FOO_GITEA_PUBLIC_URL: http://localhost:3000
+  FOO_BOOKSTACK_URL: http://wiki:80
+  FOO_BOOKSTACK_PUBLIC_URL: http://localhost:6875
   FOO_PLATFORM_ADMINS: admin  # comma-separated logins that may read any run (M13); each view is audited
   FOO_MATTERMOST_URL: http://mattermost:8065
   FOO_MATTERMOST_PUBLIC_URL: http://localhost:8065
@@ -293,6 +295,7 @@ services:
       FOO_REDMINE_ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin (README)
       FOO_MATTERMOST_ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin (README)
       FOO_GITEA_ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin, foo-admin (README)
+      FOO_BOOKSTACK_ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin, admin@foo.example (README)
     volumes:
       - platform-secrets:/run/platform-secrets
       - phoenix-secrets:/run/phoenix-secrets:ro

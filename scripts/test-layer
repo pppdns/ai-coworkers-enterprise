@@ -17,6 +17,12 @@
 #                             Writes only to the private repo foo/platform-tests, created here
 #                             if missing, with lena.rossi and taylor.patel as collaborators;
 #                             each run opens and merges one throwaway pull request.
+#   scripts/test-layer mcp-bookstack
+#                             the BookStack MCP server's contract tests against the seeded
+#                             BookStack. Makes an admin API token (in BookStack's database, as
+#                             BookStack has no API for it), the role "Platform testers" with
+#                             lena.rossi in it, and the book "Platform tests" only that role may
+#                             read; writes pages and comments only there.
 #   scripts/test-layer mattermost
 #                             end to end (a full gate, M36): the tests' own api and worker, on a
 #                             throwaway database with a scripted model, against the real
@@ -172,6 +178,54 @@ layer_mcp_gitea() {
   ok "contract tests passed"
 }
 
+# An admin token for BookStack, a role only lena.rossi (of the test users) has, and a book only
+# that role may read; exports BOOKSTACK_TOKEN (<id>:<secret>) and BOOKSTACK_BOOK (its ID).
+bookstack_test_book() {
+  local url=$1 id secret hash role book lena roles
+  local name=layer-check
+  curl -sf -o /dev/null "$url/login" || fail "BookStack isn't answering at $url"
+  id=$(openssl rand -hex 16); secret=$(openssl rand -hex 16)
+  hash=$("${DC[@]}" exec -T -e S="$secret" wiki php -r 'echo password_hash(getenv("S"), PASSWORD_BCRYPT);') ||
+    fail "couldn't hash the token secret"
+  "${DC[@]}" exec -T wiki-db mariadb -ubookstack -pbookstackpass bookstack >/dev/null 2>&1 <<SQL || fail "couldn't store the BookStack token"
+DELETE FROM api_tokens WHERE name = '$name';
+INSERT INTO api_tokens (name, token_id, secret, user_id, expires_at, created_at, updated_at)
+VALUES ('$name', '$id', '$hash', 1, '2099-12-31', NOW(), NOW());
+SQL
+  BOOKSTACK_TOKEN="$id:$secret"
+  local api=(-sf -H "Authorization: Token $BOOKSTACK_TOKEN" -H 'Content-Type: application/json')
+  role=$(curl "${api[@]}" "$url/api/roles" | jq '[.data[] | select(.display_name == "Platform testers")][0].id // empty')
+  if [ -z "$role" ]; then
+    role=$(curl "${api[@]}" -X POST "$url/api/roles" \
+      -d '{"display_name": "Platform testers", "description": "For the platform'"'"'s contract tests (scripts/test-layer).", "permissions": []}' |
+      jq .id) || fail "couldn't create the Platform testers role"
+  fi
+  lena=$(curl "${api[@]}" -g "$url/api/users?filter[email]=lena.rossi@foo.example" | jq '.data[0].id')
+  roles=$(curl "${api[@]}" "$url/api/users/$lena" | jq -c "[.roles[].id, $role] | unique")
+  curl "${api[@]}" -o /dev/null -X PUT "$url/api/users/$lena" -d "{\"roles\": $roles}" ||
+    fail "couldn't give lena.rossi the Platform testers role"
+  book=$(curl "${api[@]}" -g "$url/api/books?filter[name]=Platform%20tests" | jq '.data[0].id // empty')
+  if [ -z "$book" ]; then
+    book=$(curl "${api[@]}" -X POST "$url/api/books" \
+      -d '{"name": "Platform tests", "description": "Throwaway pages from the platform'"'"'s contract tests (scripts/test-layer)."}' |
+      jq .id) || fail "couldn't create the Platform tests book"
+  fi
+  curl "${api[@]}" -o /dev/null -X PUT "$url/api/content-permissions/book/$book" -d "{
+    \"role_permissions\": [{\"role_id\": $role, \"view\": true, \"create\": true, \"update\": true, \"delete\": false}],
+    \"fallback_permissions\": {\"inheriting\": false, \"view\": false, \"create\": false, \"update\": false, \"delete\": false}}" ||
+    fail "couldn't limit the Platform tests book"
+  BOOKSTACK_BOOK=$book
+  ok "the book Platform tests is readable only by the Platform testers role, with lena.rossi in it"
+}
+
+layer_mcp_bookstack() {
+  local url=http://localhost:6875
+  bookstack_test_book "$url"
+  FOO_TEST_BOOKSTACK_URL=$url FOO_TEST_BOOKSTACK_TOKEN=$BOOKSTACK_TOKEN FOO_TEST_BOOKSTACK_BOOK=$BOOKSTACK_BOOK \
+    uv run --no-sync pytest -m bookstack packages/mcp-bookstack/tests "$@" || fail "bookstack tests failed"
+  ok "contract tests passed"
+}
+
 layer_mattermost() {
   local url=http://localhost:3080 mm=http://localhost:8065
   curl -sf -o /dev/null "$mm/api/v4/system/ping" || fail "Mattermost isn't answering at $mm"
@@ -200,8 +254,9 @@ case "${1:-}" in
   runs) shift; layer_runs "$@"; set -- runs ;;
   mcp-redmine) shift; layer_mcp_redmine "$@"; set -- mcp-redmine ;;
   mcp-gitea) shift; layer_mcp_gitea "$@"; set -- mcp-gitea ;;
+  mcp-bookstack) shift; layer_mcp_bookstack "$@"; set -- mcp-bookstack ;;
   model) shift; layer_model "$@"; set -- model ;;
   mattermost) shift; layer_mattermost "$@"; set -- mattermost ;;
-  *) sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,43p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
 echo "layer check passed: $1"

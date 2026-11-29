@@ -3,7 +3,7 @@
 # against the running stack, the end-to-end tests with the permission canaries included.
 #
 # Usage:
-#   scripts/verify          the free gates: check, then test-layer db, runs, mcp-redmine, mcp-gitea, mattermost
+#   scripts/verify          the free gates: check, then test-layer db, runs, mcp-redmine, mcp-gitea, mcp-bookstack, mattermost
 #   scripts/verify --live   also test-layer model, which calls the real model (paid, cents)
 #
 # Needs the stack up (docker compose -p takehome up -d --wait). Runs the steps one at a time,
@@ -22,7 +22,8 @@ case "${1:-}" in
 esac
 
 steps=("scripts/check" "scripts/test-layer db" "scripts/test-layer runs"
-  "scripts/test-layer mcp-redmine" "scripts/test-layer mcp-gitea" "scripts/test-layer mattermost")
+  "scripts/test-layer mcp-redmine" "scripts/test-layer mcp-gitea"
+  "scripts/test-layer mcp-bookstack" "scripts/test-layer mattermost")
 [ $live = 1 ] && steps+=("scripts/test-layer model")
 
 log=$(mktemp)

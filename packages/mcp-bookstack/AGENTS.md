@@ -1,0 +1,35 @@
+# BookStack MCP server: `foo-mcp-bookstack`
+
+Instructions for coding agents working on the platform's BookStack MCP server. The repo-wide rules are in the [root AGENTS.md](../../AGENTS.md); the pattern is the Redmine server's ([packages/mcp-redmine/AGENTS.md](../mcp-redmine/AGENTS.md)); the design is in [M4](../../docs/ASSUMPTIONS.md#composition), [M11](../../docs/ASSUMPTIONS.md#identity-and-policy) and [S4](../../docs/ASSUMPTIONS.md#simplifications).
+
+## What it is
+
+- **Package:** import name `foo_mcp_bookstack`. `build_server(base_url, token, …)`, where `token` is `<id>:<secret>` of the shared `foo-agents` account (Admin role), from the secrets store (`bookstack.token`, made by the bootstrap's `bookstack` part).
+- **Tools and risk classes:** read `search`, `get_page`; write `comment_on_page`; hard_write `create_page`, `update_page` (the card shows the new text).
+- **BookStack can't act as another user,** so the server checks the requester's own permission before every read and write (M11):
+  - the requester is the BookStack user with email `<login>@foo.example`, and their roles;
+  - for each role, the nearest level with an answer decides: the entity's permission for that role, else its "everyone else" permissions when they don't inherit, going page → chapter → book; else the role's own `page-<action>-all` (or `-own` for the owner);
+  - the requester may act if any of their roles may. Search results they may not see are left out, unnamed.
+- **Writes go through `foo-agents`** and name the requester and agent: the revision's changelog (`… (for @lena.rossi via the Foo agent helpdesk)`), or a line at the end of a comment. A created page is then owned by the requester.
+- **Audience:** `public` when the Editor role, which every employee has, may view the page; else `restricted`.
+- **Stdio entry point:** `foo-mcp-bookstack`, read-only, as the token's own account (`BOOKSTACK_URL`, `BOOKSTACK_TOKEN`).
+
+## Rules for this package
+
+The Redmine server's rules apply. Also: **never return something before its permission check passed**, and never let a requester lookup failure look like "no results" (a past bug: `search` swallowed "no BookStack account").
+
+## Verify
+
+| Tier | Command | Pass |
+|---|---|---|
+| Module | `scripts/check mcp-bookstack` | `all checks passed`; the permission rule as a table test against a stubbed BookStack |
+| Layer | `scripts/test-layer mcp-bookstack` | `layer check passed: mcp-bookstack` (about 20 s) |
+
+- **The layer check** inserts an admin API token `layer-check` into BookStack's database (it has no API for tokens), makes the role `Platform testers` and gives it to `lena.rossi`, and makes the book `Platform tests` that only that role may see.
+- **The contract tests:** Lena creates, reads, edits and comments on a page there, and owns it; `ada.tanaka` can't read, comment on or add to it; Ada reads the public VPN page; Ada is refused a page of the People Ops – Confidential book (only the refusal is checked, nothing is read); an unknown login has no account.
+- **What it leaves behind:** pages and comments in the `Platform tests` book, the `Platform testers` role on Lena, and the `layer-check` token.
+
+**Pitfalls**
+- **BookStack prefers a session cookie to an API token,** even a guest's from `/login`: a client that has fetched a web page must drop its cookies before a token call.
+- **BookStack's API accepts only reads with a session cookie;** the bootstrap uses the web forms for writes (user, token).
+- **Redirects name the public URL** (`APP_URL`, `http://localhost:6875`), which the stack's network can't reach: inside Compose, take the path from `Location` instead of following it.
