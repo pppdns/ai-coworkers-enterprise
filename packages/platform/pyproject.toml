@@ -8,6 +8,7 @@ dependencies = [
     "fastapi==0.165.0",
     "foo-mcp-bookstack",
     "foo-mcp-gitea",
+    "foo-mcp-mattermost",
     "foo-mcp-redmine",
     "genai-prices==0.2.5",
     "httpx==0.28.1",
@@ -33,4 +34,5 @@ build-backend = "uv_build"
 [tool.uv.sources]
 foo-mcp-bookstack = { workspace = true }
 foo-mcp-gitea = { workspace = true }
+foo-mcp-mattermost = { workspace = true }
 foo-mcp-redmine = { workspace = true }

@@ -23,6 +23,10 @@
 #                             BookStack has no API for it), the role "Platform testers" with
 #                             lena.rossi in it, and the book "Platform tests" only that role may
 #                             read; writes pages and comments only there.
+#   scripts/test-layer mcp-mattermost
+#                             the Mattermost read server's contract tests against the seeded
+#                             Mattermost, as the admin's session: a private and a public
+#                             channel of their own (archived after), posts by lena.rossi.
 #   scripts/test-layer mattermost
 #                             end to end (a full gate, M36): the tests' own api and worker, on a
 #                             throwaway database with a scripted model, against the real
@@ -226,6 +230,17 @@ layer_mcp_bookstack() {
   ok "contract tests passed"
 }
 
+layer_mcp_mattermost() {
+  local mm=http://localhost:8065 token
+  token=$(curl -sf -D - -o /dev/null -H 'Content-Type: application/json' -X POST "$mm/api/v4/users/login" \
+    -d '{"login_id": "admin", "password": "Foo-Admin-2026!"}' | awk -F': ' 'tolower($1) == "token" {print $2}' | tr -d '\r') ||
+    fail "Mattermost isn't answering at $mm"
+  [ -n "$token" ] || fail "couldn't sign the Mattermost admin in"
+  FOO_TEST_MM_URL=$mm FOO_TEST_MM_ADMIN_TOKEN=$token \
+    uv run --no-sync pytest -m mm_reads packages/mcp-mattermost/tests "$@" || fail "mattermost read tests failed"
+  ok "contract tests passed"
+}
+
 layer_mattermost() {
   local url=http://localhost:3080 mm=http://localhost:8065
   curl -sf -o /dev/null "$mm/api/v4/system/ping" || fail "Mattermost isn't answering at $mm"
@@ -255,8 +270,9 @@ case "${1:-}" in
   mcp-redmine) shift; layer_mcp_redmine "$@"; set -- mcp-redmine ;;
   mcp-gitea) shift; layer_mcp_gitea "$@"; set -- mcp-gitea ;;
   mcp-bookstack) shift; layer_mcp_bookstack "$@"; set -- mcp-bookstack ;;
+  mcp-mattermost) shift; layer_mcp_mattermost "$@"; set -- mcp-mattermost ;;
   model) shift; layer_model "$@"; set -- model ;;
   mattermost) shift; layer_mattermost "$@"; set -- mattermost ;;
-  *) sed -n '2,43p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,47p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
 echo "layer check passed: $1"

@@ -85,6 +85,7 @@ Read a doc when the task needs it, not up front.
 | [packages/mcp-redmine/AGENTS.md](packages/mcp-redmine/AGENTS.md) | The Redmine MCP server: its tools, acting as the requester, its rules, and its Verify section (contract tests). |
 | [packages/mcp-gitea/AGENTS.md](packages/mcp-gitea/AGENTS.md) | The Gitea MCP server: the same, for Gitea. |
 | [packages/mcp-bookstack/AGENTS.md](packages/mcp-bookstack/AGENTS.md) | The BookStack MCP server, which checks the requester's permissions itself. |
+| [packages/mcp-mattermost/AGENTS.md](packages/mcp-mattermost/AGENTS.md) | The Mattermost read server. |
 
 ## Environment
 
@@ -204,7 +205,7 @@ Three tiers ([M36](docs/ASSUMPTIONS.md#verification), [M39](docs/ASSUMPTIONS.md#
   - `db`.
   - `runs`, which runs every test marked `db` from the host on throwaway databases (seconds each; the crash tests take about half a minute).
   - `mcp-redmine`, the Redmine server's contract tests against the seeded Redmine.
-  - `mcp-gitea` and `mcp-bookstack`, the Gitea and BookStack servers', against the seeded systems.
+  - `mcp-gitea`, `mcp-bookstack` and `mcp-mattermost`, the other servers', against the seeded systems.
   - `mattermost`, end to end: the tests' own api and worker, with a scripted model, against the real Mattermost and Redmine; the permission canaries included.
   - `model`, the real model through each route (paid, cents; needs no stack).
 - **When the work is done, before merging:** the full gates, `scripts/verify`: every module check, then every layer check one at a time (about two minutes); `scripts/verify --live` adds `model`. Then the live checks in the changed part's `AGENTS.md`.

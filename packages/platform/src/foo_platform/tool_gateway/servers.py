@@ -8,6 +8,7 @@ from typing import Any
 
 from foo_mcp_bookstack import build_server as build_bookstack
 from foo_mcp_gitea import build_server as build_gitea
+from foo_mcp_mattermost import build_server as build_mattermost
 from foo_mcp_redmine import build_server as build_redmine
 from psycopg import AsyncConnection
 
@@ -18,6 +19,7 @@ log = logging.getLogger(__name__)
 
 REDMINE_SECRET = "redmine.api_key"  # noqa: S105 - the name; the bootstrap writes the value
 GITEA_SECRET = "gitea.token"  # noqa: S105 - the name
+MATTERMOST_READER_SECRET = "mattermost.reader"  # noqa: S105 - the name
 BOOKSTACK_SECRET = "bookstack.token"  # noqa: S105 - the name; the value is <id>:<secret>
 
 
@@ -50,6 +52,14 @@ async def build_servers(
         else:
             servers["bookstack"] = build_bookstack(
                 settings.bookstack_url, token, public_url=settings.bookstack_public_url
+            )
+    if settings.mattermost_url:
+        token = await store.get(conn, MATTERMOST_READER_SECRET, kind="api_key")
+        if token is None:
+            log.warning("no Mattermost reader token in the secrets store; the bootstrap makes it")
+        else:
+            servers["mattermost"] = build_mattermost(
+                settings.mattermost_url, token, public_url=settings.mattermost_public_url
             )
     log.info("MCP servers ready", extra={"servers": sorted(servers)})
     return servers

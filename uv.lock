@@ -14,6 +14,7 @@ exclude-newer-span = "P7D"
 members = [
     "foo-mcp-bookstack",
     "foo-mcp-gitea",
+    "foo-mcp-mattermost",
     "foo-mcp-redmine",
     "foo-platform",
 ]
@@ -562,6 +563,21 @@ requires-dist = [
 ]
 
 [[package]]
+name = "foo-mcp-mattermost"
+version = "0.1.0"
+source = { editable = "packages/mcp-mattermost" }
+dependencies = [
+    { name = "fastmcp-slim", extra = ["server"] },
+    { name = "httpx" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp-slim", extras = ["server"], specifier = "==4.2.4" },
+    { name = "httpx", specifier = "==0.28.1" },
+]
+
+[[package]]
 name = "foo-mcp-redmine"
 version = "0.1.0"
 source = { editable = "packages/mcp-redmine" }
@@ -585,6 +601,7 @@ dependencies = [
     { name = "fastapi" },
     { name = "foo-mcp-bookstack" },
     { name = "foo-mcp-gitea" },
+    { name = "foo-mcp-mattermost" },
     { name = "foo-mcp-redmine" },
     { name = "genai-prices" },
     { name = "httpx" },
@@ -606,6 +623,7 @@ requires-dist = [
     { name = "fastapi", specifier = "==0.165.0" },
     { name = "foo-mcp-bookstack", editable = "packages/mcp-bookstack" },
     { name = "foo-mcp-gitea", editable = "packages/mcp-gitea" },
+    { name = "foo-mcp-mattermost", editable = "packages/mcp-mattermost" },
     { name = "foo-mcp-redmine", editable = "packages/mcp-redmine" },
     { name = "genai-prices", specifier = "==0.2.5" },
     { name = "httpx", specifier = "==0.28.1" },

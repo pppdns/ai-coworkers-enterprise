@@ -68,6 +68,12 @@ class StubMattermost:
             uid = f"u{len(self.users)}"
             self.users[body["username"]] = {"id": uid, "username": body["username"], "is_bot": True}
             return httpx.Response(201, json={"user_id": uid})
+        if path.endswith("/roles") and method == "PUT":
+            uid = path.split("/")[2]
+            for user in self.users.values():
+                if user["id"] == uid:
+                    user["roles"] = body["roles"]
+            return httpx.Response(200, json={})
         if path.endswith("/tokens"):
             uid = path.split("/")[2]
             [name] = [n for n, u in self.users.items() if u["id"] == uid]
@@ -113,11 +119,13 @@ async def test_bots_are_made_once_their_tokens_kept_and_opt_outs_respected(
         "EnableUserAccessTokens": True,
         "AllowedUntrustedInternalConnections": "localhost platform-api",
     }
-    assert mm.joined == ["team-foo", "ch-gateway"]
+    assert mm.joined == ["team-foo", "ch-gateway"]  # the reader joins nothing
     token = await stored("mattermost.bot.gateway-triage")
     assert token is not None and mm.tokens[token] == "gateway-triage"
     actions_key = await stored("mattermost.actions_key")
     assert actions_key
+    reader = await stored("mattermost.reader")  # the MCP server's reads (MS4)
+    assert reader is not None and mm.users[mm.tokens[reader]]["roles"] == "system_user system_admin"
 
     mm.requests.clear()
     await ensure_mattermost_bots(settings, transport=transport)  # next start: nothing to make

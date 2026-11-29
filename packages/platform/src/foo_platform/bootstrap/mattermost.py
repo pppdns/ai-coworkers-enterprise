@@ -10,6 +10,9 @@ seed's admin:
   team's channel. An existing bot isn't added again: removing it from a channel is how a team
   opts out (H3).
 - The key that signs approval buttons is made once.
+- MS4: the shared reader bot ``foo-agents``, a system admin, whose token the Mattermost MCP
+  server reads with (``mattermost.reader``). It joins no team or channel: it checks the
+  requester's membership and searches with a short-lived token of the requester's.
 
 Tokens go to the secrets store (M12); older tokens aren't revoked, so another database the
 same bot works with (a test run, a second checkout) keeps working.
@@ -32,10 +35,12 @@ from foo_platform.chat import ACTIONS_KEY_SECRET, bot_secret
 from foo_platform.management import LoadedSpec, SpecError, list_specs
 from foo_platform.secrets import SecretsError, SecretsStore
 from foo_platform.settings import Settings
+from foo_platform.tool_gateway import MATTERMOST_READER_SECRET
 
 log = logging.getLogger(__name__)
 
 ADMIN_LOGIN = "admin"
+READER = "foo-agents"
 
 
 class MattermostSetupError(Exception):
@@ -106,6 +111,56 @@ async def _token_works(client: httpx.AsyncClient, token: str, username: str) -> 
         return False
     me = _check(resp, "check a bot token")  # not a verdict on the token: don't replace it
     return me.get("username") == username and bool(me.get("is_bot"))
+
+
+async def _reader_works(client: httpx.AsyncClient, token: str) -> bool:
+    resp = await client.get("/api/v4/users/me", headers={"Authorization": f"Bearer {token}"})
+    if resp.status_code == 401:
+        return False
+    me = _check(resp, "check the reader token")
+    roles = (me.get("roles") or "").split()
+    return me.get("username") == READER and bool(me.get("is_bot")) and "system_admin" in roles
+
+
+async def _new_reader_token(client: httpx.AsyncClient, admin: httpx.AsyncClient) -> str:
+    """The reader bot, found (and enabled) or created, made a system admin, and a new token."""
+    found = await admin.get(f"/api/v4/users/username/{READER}")
+    if found.status_code == 200:
+        user = found.json()
+        if not user.get("is_bot"):
+            raise MattermostSetupError(f"{READER!r} is a person's username, not a bot")
+        if user.get("delete_at"):
+            _check(await admin.post(f"/api/v4/bots/{user['id']}/enable"), "enable the reader")
+        bot_id = user["id"]
+    else:
+        if found.status_code != 404:
+            _check(found, "look the reader up")
+        made = _check(
+            await admin.post(
+                "/api/v4/bots",
+                json={
+                    "username": READER,
+                    "display_name": "Foo Agents (reads)",
+                    "description": "Reads Mattermost for platform agents, as the requester.",
+                },
+            ),
+            "create the reader bot",
+        )
+        bot_id = made["user_id"]
+        log.info("created the Mattermost reader bot", extra={"bot": READER})
+    _check(
+        await admin.put(
+            f"/api/v4/users/{bot_id}/roles", json={"roles": "system_user system_admin"}
+        ),
+        "make the reader a system admin",
+    )
+    made = _check(
+        await admin.post(f"/api/v4/users/{bot_id}/tokens", json={"description": "foo-platform"}),
+        "create the reader token",
+    )
+    if not await _reader_works(client, made["token"]):
+        raise MattermostSetupError("the new reader token doesn't work")
+    return made["token"]
 
 
 async def _join(client: httpx.AsyncClient, settings: Settings, bot_id: str, team: str) -> None:
@@ -204,6 +259,13 @@ async def ensure_mattermost_bots(
         if await store.get(conn, ACTIONS_KEY_SECRET, kind="secret") is None:
             await store.put(conn, ACTIONS_KEY_SECRET, random.token_hex(32), kind="secret")
             log.info("made the key that signs approval buttons")
+        try:
+            reader = await store.get(conn, MATTERMOST_READER_SECRET, kind="api_key")
+        except SecretsError:
+            reader = None
+        reader_ok = reader is not None and await _reader_works(client, reader)
+        if reader_ok:
+            log.info("reader token on file works", extra={"bot": READER})
         missing = []
         for loaded in specs:
             token = await _token_on_file(conn, store, loaded.bot)
@@ -211,7 +273,7 @@ async def ensure_mattermost_bots(
                 log.info("bot token on file works", extra={"bot": loaded.bot})
             else:
                 missing.append(loaded)
-        if settings.mattermost_admin_password is None and not missing:
+        if settings.mattermost_admin_password is None and not missing and reader_ok:
             log.info(
                 "every bot token works; no admin password, so Mattermost's settings aren't checked"
             )
@@ -224,6 +286,15 @@ async def ensure_mattermost_bots(
         ) as admin:
             await _ensure_config(admin, settings)
             failed = []
+            if not reader_ok:
+                try:
+                    token = await _new_reader_token(client, admin)
+                except MattermostSetupError, httpx.HTTPError:
+                    log.exception("couldn't set up the reader bot", extra={"bot": READER})
+                    failed.append(READER)
+                else:
+                    await store.put(conn, MATTERMOST_READER_SECRET, token, kind="api_key")
+                    log.info("stored the reader token", extra={"bot": READER})
             for loaded in missing:  # one bot's trouble mustn't keep the others from working
                 try:
                     token = await _new_token(client, admin, settings, loaded)

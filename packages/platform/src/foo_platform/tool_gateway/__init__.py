@@ -7,6 +7,7 @@ from foo_platform.tool_gateway.repeat import RepeatCheck, write_key
 from foo_platform.tool_gateway.servers import (
     BOOKSTACK_SECRET,
     GITEA_SECRET,
+    MATTERMOST_READER_SECRET,
     REDMINE_SECRET,
     build_servers,
 )
@@ -14,6 +15,7 @@ from foo_platform.tool_gateway.servers import (
 __all__ = [
     "BOOKSTACK_SECRET",
     "GITEA_SECRET",
+    "MATTERMOST_READER_SECRET",
     "REDMINE_SECRET",
     "RepeatCheck",
     "ToolGateway",

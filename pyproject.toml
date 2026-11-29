@@ -46,6 +46,7 @@ markers = [
     "redmine: needs the seeded Redmine (scripts/test-layer mcp-redmine)",
     "gitea: needs the seeded Gitea (scripts/test-layer mcp-gitea)",
     "bookstack: needs the seeded BookStack (scripts/test-layer mcp-bookstack)",
+    "mm_reads: needs the seeded Mattermost (scripts/test-layer mcp-mattermost)",
     "live: calls a real model through each route, paid (scripts/test-layer model)",
     "mattermost: end to end against the real Mattermost and Redmine (scripts/test-layer mattermost)",
 ]
@@ -54,7 +55,7 @@ markers = [
 # between modules of one layer. "(x)" marks a module that doesn't exist yet; drop the
 # parentheses when it's created. exhaustive: a new module fails until it's listed here.
 [tool.importlinter]
-root_packages = ["foo_platform", "foo_mcp_redmine", "foo_mcp_gitea", "foo_mcp_bookstack"]
+root_packages = ["foo_platform", "foo_mcp_redmine", "foo_mcp_gitea", "foo_mcp_bookstack", "foo_mcp_mattermost"]
 
 [[tool.importlinter.contracts]]
 name = "Core module layers (M43)"
@@ -75,5 +76,5 @@ layers = [
 [[tool.importlinter.contracts]]
 name = "MCP servers never import the core (M40)"
 type = "forbidden"
-source_modules = ["foo_mcp_redmine", "foo_mcp_gitea", "foo_mcp_bookstack"]
+source_modules = ["foo_mcp_redmine", "foo_mcp_gitea", "foo_mcp_bookstack", "foo_mcp_mattermost"]
 forbidden_modules = ["foo_platform"]
