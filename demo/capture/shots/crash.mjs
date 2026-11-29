@@ -46,7 +46,7 @@ export default async function crash({ dir }) {
   const filed = await issuesSince("ada.tanaka", started, ledger.read().posts);
   if (filed.length) {
     const page = await r.ctx.newPage();
-    await page.goto(`${URLS.redmine}/issues?set_filter=1&f[]=subject&op[subject]=~&v[subject][]=Cyberdyne&f[]=status_id&op[status_id]=*`);
+    await page.goto(`${URLS.redmine}/issues?set_filter=1&f[]=subject&op[subject]=~&v[subject][]=Cyberdyne%20Analytics&f[]=status_id&op[status_id]=*`);
     await page.waitForLoadState("networkidle").catch(() => {});
     mkdirSync(join(dir, "redmine"), { recursive: true });
     const rec = new Recorder(page, join(dir, "redmine"), FRAME);

@@ -103,3 +103,14 @@ body { font-family: "Inter", sans-serif; color: var(--ink); -webkit-font-smoothi
 .node small { display: block; margin-top: 6px; font-size: 20px; font-weight: 500; color: var(--muted); }
 .node.core { border-color: rgba(142, 166, 255, 0.6); color: var(--accent); box-shadow: 0 0 60px rgba(142, 166, 255, 0.15); }
 .arrow { width: 70px; height: 2px; margin: 0 14px; background: linear-gradient(90deg, var(--faint), var(--accent)); }
+
+/* Split screen: two windows side by side, full frame, labelled, one caption below */
+.win.split-l, .win.split-r { top: 196px; width: 908px; height: 604px; }
+.win.split-l { left: 40px; }
+.win.split-r { left: 972px; }
+.win.split-l .view, .win.split-r .view { width: 908px; height: 568px; }
+.split-text .who { top: 128px; font-size: 30px; color: var(--muted); font-weight: 500; }
+.split-text .who b { color: var(--ink); font-weight: 700; margin-right: 6px; }
+.split-text .who.l { left: 44px; }
+.split-text .who.r { left: 976px; }
+.split-text .split-cap { left: 40px; top: 852px; width: 1840px; text-align: center; font-size: 38px; font-weight: 600; white-space: normal; }

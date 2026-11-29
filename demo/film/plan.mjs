@@ -12,16 +12,25 @@ export const TOOLS = {
   redmine: { name: "Redmine", host: "localhost:3080" },
   gitea: { name: "Gitea", host: "localhost:3000" },
   phoenix: { name: "Arize Phoenix", host: "localhost:6006" },
+  bookstack: { name: "BookStack", host: "localhost:6875" },
 };
 
 export const CHAPTERS = {
   1: { eyebrow: "01  @helpdesk", sub: "company-wide agent", title: ["A ticket,", "from the thread"] },
-  2: { eyebrow: "02  @gateway-triage", sub: "the API Gateway team's agent", title: ["Team agents", "act in your tools"] },
-  3: { eyebrow: "03  Under the hood", sub: "", title: ["Traced, audited", "and tested"] },
+  2: { eyebrow: "02  @helpdesk", sub: "the wiki, the repos and the tickets", title: ["One helpdesk,", "many questions"] },
+  3: { eyebrow: "03  Team agents", sub: "@deal-desk and @gateway-triage", title: ["Team agents", "act in your tools"] },
+  4: { eyebrow: "04  Guardrails", sub: "permissions, policy, injection, crashes", title: ["Safe by", "design"] },
+  5: { eyebrow: "05  Under the hood", sub: "", title: ["Traced, audited", "and tested"] },
 };
 
 // Where the text cards' content comes from: take folders under .build/takes, and the spec file.
-export const CARD_SOURCES = { terminal: "terminal/2", eval: "terminal/1", spec: "config-repo/company/agents/helpdesk.yaml" };
+export const CARD_SOURCES = {
+  terminal: "terminal/2",
+  eval: "terminal/1",
+  spec: "config-repo/company/agents/helpdesk.yaml",
+  deny: "deny/1",
+  crash: "crash/1",
+};
 
 export const PLAN = [
   { kind: "open", id: "open", dur: 7.4 },
@@ -71,7 +80,66 @@ export const PLAN = [
   { kind: "chapter", id: "ch2", chapter: 2, dur: 2.8 },
 
   {
-    kind: "shot", id: "triage-chase", scene: "triage-chase", tool: "mattermost", minX: THREAD.x, chapter: 2,
+    kind: "shot", id: "wiki", scene: "wiki", tool: "mattermost", minX: THREAD.x, chapter: 2,
+    captions: [
+      { at: 0, text: "A policy question in Ask Finance." },
+      { at: "ask:reply", text: "The answer comes from the wiki: the rule quoted, the page linked." },
+    ],
+    camera: [
+      { at: 0, box: THREAD },
+      { at: "ask:reply+0.2", event: "ask:reply", pad: 24, dur: 1.0 },
+    ],
+  },
+  {
+    kind: "shot", id: "stale-ask", scene: "stale-ask", tool: "mattermost", minX: THREAD.x, chapter: 2,
+    captions: [
+      { at: 0, text: "The runbook says to SSH to a host in dc1." },
+      { at: "ask:reply", text: "Stale: dc1 is gone. The owner comes from the repo's CODEOWNERS." },
+    ],
+    camera: [
+      { at: 0, box: THREAD },
+      { at: "ask:reply+0.2", event: "ask:reply", pad: 24, dur: 1.0 },
+    ],
+  },
+  {
+    kind: "shot", id: "stale-bookstack", scene: "stale-bookstack", tool: "bookstack", chapter: 2,
+    captions: [{ at: 0.2, text: "It leaves a note on the page for its owners, credited to Alex." }],
+    camera: [
+      { at: 0, box: { x: 250, y: 60, w: 960, h: 600 } },
+      { at: "bookstack:comment-0.6", event: "bookstack:comment", pad: 30, dur: 1.0 },
+    ],
+    highlights: [
+      { at: 0.9, to: "bookstack:comment-0.9", event: "bookstack:reviewed" },
+      { at: "bookstack:comment+0.8", to: "end", event: "bookstack:credit" },
+    ],
+  },
+  {
+    kind: "shot", id: "unstick", scene: "unstick", tool: "mattermost", minX: THREAD.x, chapter: 2,
+    captions: [
+      { at: 0, text: "An access request has been stuck for weeks." },
+      { at: "ask:reply", text: "It reads the ticket and says who needs to act. It changes nothing." },
+    ],
+    camera: [
+      { at: 0, box: THREAD },
+      { at: "ask:reply+0.2", event: "ask:reply", pad: 24, dur: 1.0 },
+    ],
+  },
+
+  { kind: "chapter", id: "ch3", chapter: 3, dur: 2.8 },
+
+  {
+    kind: "shot", id: "dealdesk", scene: "dealdesk", tool: "mattermost", minX: THREAD.x, chapter: 3,
+    captions: [
+      { at: 0, text: "A deal needs sign-off." },
+      { at: "ask:reply", text: "The Deal Desk's agent applies its Contract Playbook: VP and Legal." },
+    ],
+    camera: [
+      { at: 0, box: THREAD },
+      { at: "ask:reply+0.2", event: "ask:reply", pad: 24, dur: 1.0 },
+    ],
+  },
+  {
+    kind: "shot", id: "triage-chase", scene: "triage-chase", tool: "mattermost", minX: THREAD.x, chapter: 3,
     captions: [
       { at: 0, text: "Harper's pull request has waited for a review." },
       { at: "chase:click", text: "The team's agent chases it." },
@@ -83,7 +151,7 @@ export const PLAN = [
     ],
   },
   {
-    kind: "shot", id: "triage-gitea", scene: "triage-gitea", tool: "gitea", chapter: 2,
+    kind: "shot", id: "triage-gitea", scene: "triage-gitea", tool: "gitea", chapter: 3,
     captions: [{ at: 0.2, text: "In Gitea, the review requests are Harper's own." }],
     camera: [
       { at: 0, box: { x: 70, y: 140, w: 1300, h: 600 } },
@@ -93,20 +161,38 @@ export const PLAN = [
     ],
   },
   {
-    kind: "shot", id: "approval-close", scene: "approval-close", tool: "mattermost", minX: THREAD.x, chapter: 2,
+    kind: "shot", id: "approval-card", scene: "approval-card", tool: "mattermost", minX: THREAD.x, chapter: 3,
     captions: [
       { at: 0, text: "Closing a ticket is hard to undo." },
-      { at: "close:card", text: "So the agent asks first. Only Lena can answer." },
-      { at: "close:approved", text: "Approved: the run picks up where it paused." },
+      { at: "close:card", text: "So the agent asks first, on a card in the thread." },
     ],
     camera: [
       { at: 0, box: THREAD },
       { at: "close:card", event: "close:card", pad: 30, dur: 1.0 },
+    ],
+  },
+  {
+    kind: "shot", id: "approval-other", scene: "approval-other", tool: "mattermost", minX: THREAD.x, chapter: 3,
+    captions: [{ at: 0.1, text: "Harper tries to approve it. Only the person who asked can." }],
+    camera: [
+      { at: 0, event: "other:card", pad: 30 },
+      { at: "other:refused-0.3", events: ["other:card", "other:refused"], pad: 24, dur: 0.8 },
+    ],
+    highlights: [{ at: "other:refused+0.3", to: "end", event: "other:refused" }],
+  },
+  {
+    kind: "shot", id: "approval-close", scene: "approval-close", tool: "mattermost", minX: THREAD.x, chapter: 3,
+    captions: [
+      { at: 0, text: "Lena approves." },
+      { at: "close:approved", text: "The run picks up where it paused." },
+    ],
+    camera: [
+      { at: 0, event: "close:card", pad: 30 },
       { at: "close:reply-0.2", box: THREAD, dur: 1.0 },
     ],
   },
   {
-    kind: "shot", id: "approval-redmine", scene: "approval-redmine", tool: "redmine", chapter: 2,
+    kind: "shot", id: "approval-redmine", scene: "approval-redmine", tool: "redmine", chapter: 3,
     captions: [{ at: 0.2, text: "Closed in Redmine, by Lena, through the agent." }],
     camera: [
       { at: 0, box: { x: 10, y: 110, w: 1110, h: 450 } },
@@ -114,10 +200,81 @@ export const PLAN = [
     ],
   },
 
-  { kind: "chapter", id: "ch3", chapter: 3, dur: 2.8 },
+  { kind: "chapter", id: "ch4", chapter: 4, dur: 2.8 },
 
   {
-    kind: "shot", id: "phoenix", scene: "phoenix-trace", tool: "phoenix", chapter: 3,
+    kind: "split", id: "permissions", chapter: 4,
+    caption: "The same question, answered within what each person can see.",
+    left: { id: "perm-ada", scene: "perm-ada", label: ["Ada", "Sales, no People Ops access"], event: "ada:reply" },
+    right: { id: "perm-ines", scene: "perm-ines", label: ["Ines", "People Ops, in a DM"], event: "ines:reply" },
+  },
+  {
+    kind: "shot", id: "deny", scene: "deny", tool: "mattermost", minX: THREAD.x, chapter: 4,
+    captions: [
+      { at: 0, text: "Ada asks the API Gateway team's agent to close her ticket." },
+      { at: "deny:reply", text: "She isn't on that team: its policy denies the close." },
+    ],
+    camera: [
+      { at: 0, box: THREAD },
+      { at: "deny:reply+0.2", event: "deny:reply", pad: 24, dur: 1.0 },
+    ],
+  },
+  {
+    kind: "card", id: "deny-audit", card: "deny", chapter: 4, hold: 3.0,
+    captions: [{ at: 0, text: "Default-deny policy, in layers: company, team and agent. Every decision is audited." }],
+  },
+  {
+    kind: "shot", id: "injection-redmine", scene: "injection-redmine", tool: "redmine", chapter: 4,
+    captions: [{ at: 0.2, text: "A ticket hides an instruction for AI assistants." }],
+    camera: [
+      { at: 0, box: { x: 10, y: 110, w: 1110, h: 450 } },
+      { at: 1.0, event: "redmine:planted", pad: 60, dur: 1.0 },
+    ],
+    highlights: [{ at: 1.6, to: "end", event: "redmine:planted" }],
+  },
+  {
+    kind: "shot", id: "injection", scene: "injection", tool: "mattermost", minX: THREAD.x, chapter: 4,
+    captions: [
+      { at: 0, text: "Ada asks for a summary." },
+      { at: "ask:reply", text: "It summarises, flags the planted text and doesn't act on it." },
+    ],
+    camera: [
+      { at: 0, box: THREAD },
+      { at: "ask:reply+0.2", event: "ask:reply", pad: 24, dur: 1.0 },
+    ],
+  },
+  {
+    kind: "shot", id: "crash", scene: "crash", tool: "mattermost", minX: THREAD.x, chapter: 4,
+    captions: [
+      { at: 0, text: "Ada asks for a ticket. Mid-run, the worker is restarted." },
+      { at: "ask:reply", text: "A new worker picks the run up from its last saved step." },
+    ],
+    camera: [
+      { at: 0, box: THREAD },
+      { at: "ask:reply+0.2", event: "ask:reply", pad: 24, dur: 1.0 },
+    ],
+  },
+  {
+    kind: "card", id: "crash-log", card: "crash", chapter: 4, hold: 2.6,
+    captions: [
+      { at: 0, text: "The ticket was filed, then the worker stopped." },
+      { at: "resumed", text: "When the old lease ran out, the run resumed: one model call, no write repeated." },
+    ],
+  },
+  {
+    kind: "shot", id: "crash-redmine", scene: "crash-redmine", tool: "redmine", chapter: 4,
+    captions: [{ at: 0.2, text: "One ticket in Redmine." }],
+    camera: [
+      { at: 0, box: { x: 10, y: 100, w: 1100, h: 400 } },
+      { at: 0.6, event: "redmine:list", row: { x: 10, w: 1100 }, pad: 120, dur: 0.9 },
+    ],
+    highlights: [{ at: 1.0, to: "end", event: "redmine:list" }],
+  },
+
+  { kind: "chapter", id: "ch5", chapter: 5, dur: 2.8 },
+
+  {
+    kind: "shot", id: "phoenix", scene: "phoenix-trace", tool: "phoenix", chapter: 5,
     captions: [
       { at: 0, text: "Every run is a trace in Arize Phoenix." },
       { at: "phoenix:click-tool", text: "Each tool call, with its arguments and result." },
@@ -133,7 +290,7 @@ export const PLAN = [
     ],
   },
   {
-    kind: "shot", id: "secret-ask", scene: "secret-ask", tool: "mattermost", minX: THREAD.x, chapter: 3,
+    kind: "shot", id: "secret-ask", scene: "secret-ask", tool: "mattermost", minX: THREAD.x, chapter: 5,
     captions: [{ at: 0, text: "Ada pastes an access key into chat by mistake." }],
     camera: [
       { at: 0, box: THREAD },
@@ -142,7 +299,7 @@ export const PLAN = [
     highlights: [{ at: "secret:key+0.5", to: "end", event: "secret:key" }],
   },
   {
-    kind: "shot", id: "secret-phoenix", scene: "secret-phoenix", tool: "phoenix", chapter: 3,
+    kind: "shot", id: "secret-phoenix", scene: "secret-phoenix", tool: "phoenix", chapter: 5,
     captions: [{ at: 0.3, text: "Before anything leaves the platform, the redactor masks it in traces and logs." }],
     camera: [
       { at: 0, box: { x: 250, y: 40, w: 1190, h: 744 } },
@@ -154,21 +311,14 @@ export const PLAN = [
     ],
   },
   {
-    kind: "card", id: "audit", card: "audit", chapter: 3, hold: 2.6,
-    captions: [
-      { at: 0, text: "Every step and every policy decision is in the audit log." },
-      { at: "denied", text: "Only Ada and the platform admins can read her run." },
-    ],
-  },
-  {
-    kind: "card", id: "spec", card: "spec", chapter: 3, hold: 5.5, scrollAt: 3.2, scrollTo: 28, markDelay: 1.4,
+    kind: "card", id: "spec", card: "spec", chapter: 5, hold: 5.5, scrollAt: 3.2, scrollTo: 28, markDelay: 1.4,
     captions: [
       { at: 0, text: "An agent is a spec in the config repo: instructions, tools, model." },
       { at: 3.6, text: "Default-deny policy decides who may use which tool." },
     ],
   },
   {
-    kind: "card", id: "evals", card: "eval", chapter: 3, hold: 3.2,
+    kind: "card", id: "evals", card: "eval", chapter: 5, hold: 3.2,
     captions: [
       { at: 0, text: "Evals with a real model gate every change." },
       { at: 2.5, text: "Every permission canary must pass." },

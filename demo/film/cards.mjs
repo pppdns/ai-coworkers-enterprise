@@ -85,3 +85,79 @@ export function specCard(file) {
   });
   return { name: "config-repo", host: "company/agents/helpdesk.yaml", rows, end: 0.4 + lines.length * 0.025 };
 }
+
+// The audit lines of a `runs show` output, from "HH:MM:SS" on, coloured; `mark` lights rows.
+function auditRows(lines, at, { step = 0.11, mark = () => false, cue = () => null } = {}) {
+  const rows = [];
+  let t = at;
+  for (const l of lines) {
+    const s = cut(l.replace(/^\d{4}-\d\d-\d\d /, "").replace(/\s{2,}/g, "  "));
+    const html = esc(s)
+      .replace(/(policy_decision|tool_call_repeated|tool_call|model_call|run_started|run_finished)/, '<span class="key">$1</span>')
+      .replace(/(allow \([^)]*\))/, '<span class="good">$1</span>')
+      .replace(/(deny \([^)]*\))/, '<span class="num">$1</span>')
+      .replace(/(redmine\.[a-z_]+)/, '<span class="str">$1</span>');
+    rows.push({ html, at: t, mark: mark(s), cue: cue(s) });
+    t += step;
+  }
+  return { rows, end: t };
+}
+
+// A policy denial: the run's audit as Ada reads it, the team layer's deny lit.
+export function denyCard(dir) {
+  const lines = readFileSync(`${dir}/audit.txt`, "utf8").trimEnd().split("\n");
+  const head = /^run (\S+):/.exec(lines[0]);
+  if (!head) throw new Error(`${dir}/audit.txt isn't a run's audit log: ${lines[0]}`);
+  const cmd = command(`foo-platform runs show ${head[1].slice(0, 13)}… --as ada.tanaka`, 0.5);
+  const body = auditRows(lines, 0.5 + cmd.type.dur + 0.35, { mark: (s) => /deny \(/.test(s) });
+  return { name: "Terminal", host: "foo-platform audit log", rows: [cmd, ...body.rows], end: body.end };
+}
+
+// Crash and resume: the restart, the worker's own log lines around it, then the run's audit,
+// where the gap shows. Log lines are the worker's JSON logs, shown as time, source and message.
+export function crashCard(dir) {
+  const log = readFileSync(`${dir}/worker.log`, "utf8").trim().split("\n").map((l) => {
+    try { return JSON.parse(l); } catch { return null; }
+  }).filter(Boolean);
+  const pick = [];
+  const created = log.find((j) => /POST .*\/issues\.json.*201/.test(j.msg));
+  const stopped = log.find((j) => j.msg === "worker stopped");
+  const listening = log.find((j) => j.msg === "worker listening for jobs");
+  const resumed = listening && log.find((j) => j.ts > listening.ts && /api\.anthropic\.com|ai-gateway/.test(j.msg));
+  const replied = resumed && log.find((j) => j.ts > resumed.ts && /POST .*\/api\/v4\/posts /.test(j.msg));
+  const show = (j, what) => j && pick.push({ ts: j.ts.slice(11, 23), what });
+  show(created, "redmine  POST /issues.json  201 Created");
+  show(stopped, `worker   worker stopped  (owner …${stopped?.owner?.slice(-6) ?? ""})`);
+  show(listening, `worker   worker listening for jobs  (owner …${listening?.owner?.slice(-6) ?? ""})`);
+  show(resumed, "model    POST /v1/messages  200 OK");
+  show(replied, "chat     POST /api/v4/posts  201 Created");
+  const rows = [];
+  let t = 0.4;
+  const restart = command("docker compose -p takehome restart platform-worker", t);
+  rows.push(restart);
+  t += restart.type.dur + 0.5;
+  const logs = command("docker compose -p takehome logs platform-worker  # this run", t);
+  rows.push(logs);
+  t += logs.type.dur + 0.3;
+  for (const p of pick) {
+    const cue = /listening/.test(p.what) ? "listening" : /messages/.test(p.what) ? "resumed" : null;
+    const html = `<span class="dim">${esc(p.ts)}</span>  ${esc(p.what)
+      .replace(/(201 Created|200 OK)/, '<span class="good">$1</span>')
+      .replace(/(worker stopped|worker listening for jobs)/, '<span class="key">$1</span>')}`;
+    rows.push({ html, at: t, mark: cue === "resumed", cue });
+    t += cue === "listening" ? 0.9 : 0.45;
+  }
+  t += 0.6;
+  rows.push({ html: "", at: t });
+  const lines = readFileSync(`${dir}/audit.txt`, "utf8").trimEnd().split("\n");
+  const head = /^run (\S+):/.exec(lines[0]);
+  if (!head) throw new Error(`${dir}/audit.txt isn't a run's audit log: ${lines[0]}`);
+  const show2 = command(`foo-platform runs show ${head[1].slice(0, 13)}… --as ada.tanaka`, t);
+  rows.push(show2);
+  t += show2.type.dur + 0.3;
+  const audit = auditRows(lines.filter((l) => /^\d{4}-/.test(l)).slice(-5), t, {
+    mark: (s) => /tool_call\s+redmine\.create_issue|tool_call_repeated/.test(s),
+  });
+  rows.push(...audit.rows);
+  return { name: "Terminal", host: "the shared worker, restarted mid-run", rows, end: audit.end };
+}

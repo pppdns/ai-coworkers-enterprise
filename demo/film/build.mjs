@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PLAN, CHAPTERS, TOOLS, CARD_SOURCES } from "./plan.mjs";
-import { auditCard, evalCard, specCard } from "./cards.mjs";
+import { auditCard, evalCard, specCard, denyCard, crashCard } from "./cards.mjs";
 
 const FILM = dirname(fileURLToPath(import.meta.url));
 const DEMO = dirname(FILM);
@@ -16,6 +16,8 @@ const CARDS = {
   audit: () => auditCard(join(TAKES, CARD_SOURCES.terminal)),
   eval: () => evalCard(join(TAKES, CARD_SOURCES.eval)),
   spec: () => specCard(join(DEMO, "..", CARD_SOURCES.spec)),
+  deny: () => denyCard(join(TAKES, CARD_SOURCES.deny)),
+  crash: () => crashCard(join(TAKES, CARD_SOURCES.crash)),
 };
 const ROW_H = 31; // px per row in a card (film.css .card .body line-height)
 const VISIBLE = 26; // rows that fit the card's body
@@ -34,7 +36,10 @@ if (/[–—]/.test(JSON.stringify(PLAN) + JSON.stringify(CHAPTERS))) throw new 
 let t = 0;
 const items = PLAN.map((p) => {
   const card = p.kind === "card" ? CARDS[p.card]() : null;
-  const dur = p.kind === "shot" ? SCENES[p.scene].duration : card ? card.end + p.hold : p.dur;
+  const dur =
+    p.kind === "shot" ? SCENES[p.scene].duration
+    : p.kind === "split" ? Math.max(SCENES[p.left.scene].duration, SCENES[p.right.scene].duration)
+    : card ? card.end + p.hold : p.dur;
   const it = { ...p, start: t3(t), dur: t3(dur), card };
   t += dur + (p.gap ?? 0.1);
   return it;
@@ -91,6 +96,36 @@ for (const it of items) {
     // Cues a caption can be timed on ("denied"): the row's time.
     it.cues = Object.fromEntries(c.rows.filter((r) => r.cue).map((r) => [r.cue, t3(r.at)]));
     delete it.card;
+  } else if (it.kind === "split") {
+    // Two windows side by side, full frame (no rail): each half is a shot of its own, framed
+    // first on the thread, then on its reply.
+    const SPLIT = { w: 908, h: 568 };
+    it.halves = ["left", "right"].map((side) => {
+      const h = it[side];
+      return {
+        id: h.id, scene: h.scene, tool: "mattermost", start: it.start, minX: 596, // past the avatars
+        camera: [
+          { at: 0, box: { x: 558, y: 362, w: 830, h: 518 } },
+          { at: `${h.event}+0.2`, event: h.event, pad: 12, dur: 1.0 },
+        ],
+      };
+    });
+    for (const [i, half] of it.halves.entries()) {
+      const sc = SCENES[half.scene];
+      html.push(`<div id="win-${half.id}" class="win split-${i ? "r" : "l"}" data-vw="${SPLIT.w}" data-vh="${SPLIT.h}">
+  <div class="titlebar"><i></i><i></i><i></i><span class="name">Mattermost</span><span class="host">localhost:8065</span></div>
+  <div class="view"><div class="cam">
+    <video id="v-${half.id}" class="clip" data-start="${it.start}" data-duration="${sc.duration}" src="${sc.src}" muted playsinline></video>
+    <div class="ring"></div>${cursorSvg}
+  </div></div>
+  <div class="speed"></div><div class="sweep"></div>
+</div>`);
+    }
+    html.push(`<section id="split-${it.id}" class="clip card-scene split-text" data-start="${it.start}" data-duration="${it.dur}">
+  <div class="line who l" data-in="0.2"><b>${wordy(it.left.label[0])}</b> ${wordy(it.left.label[1])}</div>
+  <div class="line who r" data-in="0.35"><b>${wordy(it.right.label[0])}</b> ${wordy(it.right.label[1])}</div>
+  <div class="line split-cap" data-in="1.0">${wordy(it.caption)}</div>
+</section>`);
   } else if (it.kind === "shot") {
     const sc = SCENES[it.scene];
     const tool = TOOLS[it.tool];

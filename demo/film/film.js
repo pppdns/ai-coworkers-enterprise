@@ -31,24 +31,27 @@
     return { x, y, w: r - x, h: b - y };
   }
 
-  // The camera transform that frames `box` (recording pixels) in the window.
-  function frame(box, pad, top) {
-    if (box === "full") return { x: 0, y: 0, scale: BASE };
+  // The camera transform that frames `box` (recording pixels) in a window whose picture area
+  // is `view` (the default window, or a split-screen half).
+  function frame(box, pad, top, view) {
+    const V = view || VIEW;
+    const base = V.w / SRC.w;
+    if (box === "full") return { x: 0, y: 0, scale: Math.round(base * 1000) / 1000 };
     if (top) {
       // Fit the box's width and put its top near the top of the view.
-      const s = Math.max(BASE, Math.min(MAX_ZOOM, VIEW.w / (box.w + 80)));
-      const x = Math.min(0, Math.max(VIEW.w - s * SRC.w, Math.round(VIEW.w / 2 - s * (box.x + box.w / 2))));
-      const y = Math.min(0, Math.max(VIEW.h - s * SRC.h, Math.round(16 - s * box.y)));
+      const s = Math.max(base, Math.min(MAX_ZOOM, V.w / (box.w + 80)));
+      const x = Math.min(0, Math.max(V.w - s * SRC.w, Math.round(V.w / 2 - s * (box.x + box.w / 2))));
+      const y = Math.min(0, Math.max(V.h - s * SRC.h, Math.round(16 - s * box.y)));
       return { x, y, scale: Math.round(s * 1000) / 1000 };
     }
     const p = pad == null ? 24 : pad;
     const b = { x: box.x - p, y: box.y - p, w: box.w + 2 * p, h: box.h + 2 * p };
-    let s = Math.min(VIEW.w / b.w, VIEW.h / b.h);
-    s = Math.max(BASE, Math.min(MAX_ZOOM, s));
-    let x = VIEW.w / 2 - s * (b.x + b.w / 2);
-    let y = VIEW.h / 2 - s * (b.y + b.h / 2);
-    x = Math.min(0, Math.max(VIEW.w - s * SRC.w, x));
-    y = Math.min(0, Math.max(VIEW.h - s * SRC.h, y));
+    let s = Math.min(V.w / b.w, V.h / b.h);
+    s = Math.max(base, Math.min(MAX_ZOOM, s));
+    let x = V.w / 2 - s * (b.x + b.w / 2);
+    let y = V.h / 2 - s * (b.y + b.h / 2);
+    x = Math.min(0, Math.max(V.w - s * SRC.w, x));
+    y = Math.min(0, Math.max(V.h - s * SRC.h, y));
     return { x: Math.round(x), y: Math.round(y), scale: Math.round(s * 1000) / 1000 };
   }
 
@@ -63,15 +66,16 @@
 
   function windowMoves(tl, shot, scene) {
     const win = document.getElementById(`win-${shot.id}`);
+    const view = win.dataset.vw ? { w: Number(win.dataset.vw), h: Number(win.dataset.vh) } : VIEW;
     const cam = win.querySelector(".cam");
     const t0 = shot.start, t1 = shot.start + scene.duration;
 
     // In: rises and sharpens; a light sweeps across as it lands. Out: falls back and blurs.
-    tl.set(win, { opacity: 0 }, 0);
-    tl.fromTo(win, { opacity: 0, y: 40, scale: 0.97, filter: "blur(12px)" },
-      { opacity: 1, y: 0, scale: 1, filter: "blur(0px)", duration: 0.7, ease: "expo.out" }, t0);
+    tl.set(win, { autoAlpha: 0 }, 0);
+    tl.fromTo(win, { autoAlpha: 0, y: 40, scale: 0.97, filter: "blur(12px)" },
+      { autoAlpha: 1, y: 0, scale: 1, filter: "blur(0px)", duration: 0.7, ease: "expo.out" }, t0);
     tl.fromTo(win.querySelector(".sweep"), { xPercent: -120 }, { xPercent: 120, duration: 1.1, ease: "power2.inOut" }, t0 + 0.15);
-    tl.to(win, { opacity: 0, y: -24, scale: 0.985, filter: "blur(10px)", duration: 0.35, ease: "power3.in" }, t1 - 0.35);
+    tl.to(win, { autoAlpha: 0, y: -24, scale: 0.985, filter: "blur(10px)", duration: 0.35, ease: "power3.in" }, t1 - 0.35);
 
     // The camera: hold the first framing, then ease to each next one.
     const moves = shot.camera || [{ at: 0, box: "full" }];
@@ -91,7 +95,7 @@
         box = { x: left, y: box.y - pad, w: right - left, h: box.h + 2 * pad };
         m = { ...m, pad: 0, row: null };
       }
-      const f = frame(box, m.row ? 0 : m.pad, m.top);
+      const f = frame(box, m.row ? 0 : m.pad, m.top, view);
       const at = t0 + anchor(shot, scene, m.at);
       if (i === 0) tl.set(cam, f, t0);
       else tl.to(cam, { ...f, duration: m.dur || 1.0, ease: "power2.inOut" }, at);
@@ -118,7 +122,14 @@
     // Highlights on the fields the caption is about.
     (shot.highlights || []).forEach((h, i) => {
       const el = cam.querySelector(`.hl[data-i="${i}"]`);
-      const b = eventBox(shot, scene, h.event, h.index);
+      let b;
+      try {
+        b = eventBox(shot, scene, h.event, h.index);
+      } catch (err) {
+        console.warn(`highlight skipped: ${err.message}`); // the take measured no box for it
+        return;
+      }
+      if (!b) return;
       const from = t0 + anchor(shot, scene, h.at);
       const to = h.to === "end" ? t1 - 0.3 : t0 + anchor(shot, scene, h.to);
       tl.set(el, { left: b.x - 6, top: b.y - 4, width: b.w + 12, height: b.h + 8 }, 0);
@@ -213,6 +224,7 @@
       tl.fromTo(".ground .l2", { x: 0, y: 0 }, { x: -220, y: -120, duration: total, ease: "sine.inOut" }, 0);
       for (const item of PLAN) {
         if (item.kind === "shot") windowMoves(tl, item, SCENES[item.scene]);
+        if (item.kind === "split") for (const half of item.halves) windowMoves(tl, half, SCENES[half.scene]);
         if (item.kind === "card") termMoves(tl, item);
       }
       document.querySelectorAll("section.rail").forEach((r) => railMoves(tl, r));

@@ -43,7 +43,7 @@ export default async function stale({ dir }) {
     await rec.start();
     await sleep(1200);
     rec.mark("bookstack:reviewed", { box: (await textBoxes(page, /Last reviewed[^\n]*/))[0] ?? null });
-    rec.mark("bookstack:ssh", { box: (await textBoxes(page, /ssh[^\n]*dc1[^\n]*/i))[0] ?? null });
+    rec.mark("bookstack:ssh", { box: await box(page.locator(".page-content li", { hasText: "dc1" }).first()) });
     await sleep(2200);
     const comment = page.locator(".comment-box[component='page-comment']").first(); // the last .comment-box is a hidden template
     await comment.evaluate((el) => window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - 160, behavior: "smooth" }));

@@ -6,6 +6,15 @@
       "segments": [
         {
           "from": 0.6,
+          "to": "ask1:type"
+        },
+        {
+          "from": "ask1:type",
+          "to": "ask1:send",
+          "speed": 1.6
+        },
+        {
+          "from": "ask1:send",
           "to": "ask1:reaction:eyes+0.6"
         },
         {
@@ -35,6 +44,15 @@
       "segments": [
         {
           "from": 0.4,
+          "to": "ask2:type"
+        },
+        {
+          "from": "ask2:type",
+          "to": "ask2:send",
+          "speed": 1.6
+        },
+        {
+          "from": "ask2:send",
           "to": "ask2:reaction:eyes+0.6"
         },
         {
@@ -54,6 +72,15 @@
       "segments": [
         {
           "from": 0.6,
+          "to": "chase:type"
+        },
+        {
+          "from": "chase:type",
+          "to": "chase:send",
+          "speed": 1.6
+        },
+        {
+          "from": "chase:send",
           "to": "chase:reaction:eyes+0.6"
         },
         {
@@ -78,20 +105,11 @@
       ]
     },
     "approval-close": {
-      "take": "approval/1",
+      "take": "approval/3",
       "clip": "close",
       "segments": [
         {
-          "from": 0.6,
-          "to": "close:reaction:eyes+0.6"
-        },
-        {
-          "from": "close:reaction:eyes+0.6",
-          "to": "close:card-0.3",
-          "speed": 2
-        },
-        {
-          "from": "close:card-0.3",
+          "from": "close:approve-hover-0.5",
           "to": "close:approve+0.6"
         },
         {
@@ -106,7 +124,7 @@
       ]
     },
     "approval-redmine": {
-      "take": "approval/1",
+      "take": "approval/3",
       "clip": "redmine",
       "segments": [
         {
@@ -121,19 +139,19 @@
       "segments": [
         {
           "from": 0.6,
-          "to": "phoenix:trace+2.0"
+          "to": "phoenix:trace+1.2"
         },
         {
           "from": "phoenix:click-search-0.2",
-          "to": "phoenix:tool+2.3"
+          "to": "phoenix:tool+1.7"
         },
         {
           "from": "phoenix:type-chat-0.1",
-          "to": "phoenix:chat+0.2"
+          "to": "phoenix:click-chat+1.9"
         },
         {
           "from": "phoenix:click-session-0.4",
-          "to": "phoenix:session+3.0"
+          "to": "phoenix:session+2.4"
         }
       ]
     },
@@ -163,6 +181,281 @@
         {
           "from": 0.3,
           "to": "phoenix:redacted+4.2"
+        }
+      ]
+    },
+    "wiki": {
+      "take": "wiki/1",
+      "clip": "ask",
+      "segments": [
+        {
+          "from": 0.6,
+          "to": "ask:type"
+        },
+        {
+          "from": "ask:type",
+          "to": "ask:send",
+          "speed": 1.6
+        },
+        {
+          "from": "ask:send",
+          "to": "ask:reaction:eyes+0.6"
+        },
+        {
+          "from": "ask:reaction:eyes+0.6",
+          "to": "ask:reply-0.3",
+          "speed": 4
+        },
+        {
+          "from": "ask:reply-0.3",
+          "to": "ask:settled+2.8"
+        }
+      ]
+    },
+    "stale-ask": {
+      "take": "stale/2",
+      "clip": "ask",
+      "segments": [
+        {
+          "from": 0.6,
+          "to": "ask:type"
+        },
+        {
+          "from": "ask:type",
+          "to": "ask:send",
+          "speed": 1.6
+        },
+        {
+          "from": "ask:send",
+          "to": "ask:reaction:eyes+0.6"
+        },
+        {
+          "from": "ask:reaction:eyes+0.6",
+          "to": "ask:reply-0.3",
+          "speed": 5
+        },
+        {
+          "from": "ask:reply-0.3",
+          "to": "ask:settled+3.2"
+        }
+      ]
+    },
+    "stale-bookstack": {
+      "take": "stale/2",
+      "clip": "bookstack",
+      "segments": [
+        {
+          "from": 0.3,
+          "to": "end"
+        }
+      ]
+    },
+    "unstick": {
+      "take": "unstick/1",
+      "clip": "ask",
+      "segments": [
+        {
+          "from": 0.6,
+          "to": "ask:type"
+        },
+        {
+          "from": "ask:type",
+          "to": "ask:send",
+          "speed": 1.6
+        },
+        {
+          "from": "ask:send",
+          "to": "ask:reaction:eyes+0.6"
+        },
+        {
+          "from": "ask:reaction:eyes+0.6",
+          "to": "ask:reply-0.3",
+          "speed": 5
+        },
+        {
+          "from": "ask:reply-0.3",
+          "to": "ask:settled+3.2"
+        }
+      ]
+    },
+    "dealdesk": {
+      "take": "dealdesk/1",
+      "clip": "ask",
+      "segments": [
+        {
+          "from": 0.6,
+          "to": "ask:type"
+        },
+        {
+          "from": "ask:type",
+          "to": "ask:send",
+          "speed": 1.6
+        },
+        {
+          "from": "ask:send",
+          "to": "ask:reaction:eyes+0.6"
+        },
+        {
+          "from": "ask:reaction:eyes+0.6",
+          "to": "ask:reply-0.3",
+          "speed": 5
+        },
+        {
+          "from": "ask:reply-0.3",
+          "to": "ask:settled+3.2"
+        }
+      ]
+    },
+    "approval-card": {
+      "take": "approval/3",
+      "clip": "close",
+      "segments": [
+        {
+          "from": 0.6,
+          "to": "close:type"
+        },
+        {
+          "from": "close:type",
+          "to": "close:send",
+          "speed": 1.6
+        },
+        {
+          "from": "close:send",
+          "to": "close:reaction:eyes+0.6"
+        },
+        {
+          "from": "close:reaction:eyes+0.6",
+          "to": "close:card-0.3",
+          "speed": 2
+        },
+        {
+          "from": "close:card-0.3",
+          "to": "close:card+2.4"
+        }
+      ]
+    },
+    "approval-other": {
+      "take": "approval/3",
+      "clip": "other",
+      "segments": [
+        {
+          "from": 0.3,
+          "to": "end"
+        }
+      ]
+    },
+    "perm-ada": {
+      "take": "permissions/1",
+      "clip": "ada",
+      "segments": [
+        {
+          "from": 0.6,
+          "to": 14.4
+        }
+      ]
+    },
+    "perm-ines": {
+      "take": "permissions/1",
+      "clip": "ines",
+      "segments": [
+        {
+          "from": 0,
+          "to": 13.8
+        }
+      ]
+    },
+    "deny": {
+      "take": "deny/1",
+      "clip": "ask",
+      "segments": [
+        {
+          "from": 0.6,
+          "to": "deny:type"
+        },
+        {
+          "from": "deny:type",
+          "to": "deny:send",
+          "speed": 1.6
+        },
+        {
+          "from": "deny:send",
+          "to": "end"
+        }
+      ]
+    },
+    "injection-redmine": {
+      "take": "injection/1",
+      "clip": "redmine",
+      "segments": [
+        {
+          "from": 0.3,
+          "to": "end"
+        }
+      ]
+    },
+    "injection": {
+      "take": "injection/1",
+      "clip": "ask",
+      "segments": [
+        {
+          "from": 0.6,
+          "to": "ask:type"
+        },
+        {
+          "from": "ask:type",
+          "to": "ask:send",
+          "speed": 1.6
+        },
+        {
+          "from": "ask:send",
+          "to": "ask:reaction:eyes+0.6"
+        },
+        {
+          "from": "ask:reaction:eyes+0.6",
+          "to": "ask:reply-0.3",
+          "speed": 2.5
+        },
+        {
+          "from": "ask:reply-0.3",
+          "to": "ask:settled+3.2"
+        }
+      ]
+    },
+    "crash": {
+      "take": "crash/1",
+      "clip": "ask",
+      "segments": [
+        {
+          "from": 0.6,
+          "to": "ask:type"
+        },
+        {
+          "from": "ask:type",
+          "to": "ask:send",
+          "speed": 1.6
+        },
+        {
+          "from": "ask:send",
+          "to": 10.2
+        },
+        {
+          "from": 10.2,
+          "to": 36.9,
+          "speed": 8
+        },
+        {
+          "from": 36.9,
+          "to": "end"
+        }
+      ]
+    },
+    "crash-redmine": {
+      "take": "crash/1",
+      "clip": "redmine",
+      "segments": [
+        {
+          "from": 0.3,
+          "to": "end"
         }
       ]
     }

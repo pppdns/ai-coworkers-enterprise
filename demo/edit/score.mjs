@@ -38,8 +38,10 @@ const sections = [
   { name: "open", from: 0, to: at("hero-ask"), energy: 0.35 },
   { name: "ask", from: at("hero-ask"), to: at("hero-redmine"), energy: 0.5, riser: true },
   { name: "ticket", from: at("hero-redmine"), to: at("ch2"), energy: 0.6, drop: true },
-  { name: "team", from: at("ch2"), to: at("ch3"), energy: 0.6 },
-  { name: "hood", from: at("ch3"), to: at("end"), energy: 0.4 },
+  { name: "helpdesk", from: at("ch2"), to: at("ch3"), energy: 0.55 },
+  { name: "team", from: at("ch3"), to: at("ch4"), energy: 0.6 },
+  { name: "guardrails", from: at("ch4"), to: at("ch5"), energy: 0.5 },
+  { name: "hood", from: at("ch5"), to: at("end"), energy: 0.4 },
   { name: "end", from: at("end"), to: r3(total), energy: 0.5 },
 ];
 
@@ -57,7 +59,7 @@ shots[0].from = 0;
 // UI sounds on visible events only.
 const sfx = [];
 for (const it of items) {
-  if (["shot", "card"].includes(it.kind)) sfx.push({ type: "whoosh", at: r3(it.start + 0.05), event: `${it.id} window arrives` });
+  if (["shot", "card", "split"].includes(it.kind)) sfx.push({ type: "whoosh", at: r3(it.start + 0.05), event: `${it.id} window arrives` });
   if (it.kind === "chapter") sfx.push({ type: "shimmer", at: r3(it.start + 0.3), event: `${it.id} title` });
   if (it.kind !== "shot") continue;
   for (const e of scenes[it.scene].events) {
