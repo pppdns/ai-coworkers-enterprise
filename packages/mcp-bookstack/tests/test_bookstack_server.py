@@ -153,6 +153,28 @@ async def test_an_edit_needs_the_requesters_own_update_permission() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("system", "allowed"),
+    [
+        ({EDITOR: ["page-view-all"], PEOPLE: []}, False),  # the seed's own roles
+        ({EDITOR: ["page-view-all"], PEOPLE: ["comment-create-all"]}, True),  # any one role may
+    ],
+)
+async def test_a_comment_needs_one_of_the_requesters_roles_to_allow_comments(
+    system: dict[int, list[str]], allowed: bool
+) -> None:
+    stub = StubBookStack(roles=[EDITOR, PEOPLE], system=system)
+    server = _server(stub)
+    if not allowed:
+        with pytest.raises(ToolError, match="may not comment"):
+            await _call(server, "comment_on_page", {"page_id": 7, "text": "Out of date."})
+        assert stub.writes == []
+    else:
+        await _call(server, "comment_on_page", {"page_id": 7, "text": "Out of date."})
+        [write] = stub.writes
+        assert (write.method, write.url.path) == ("POST", "/api/comments")
+
+
 @pytest.mark.parametrize("meta", [None, {"agent": "helpdesk"}, {"act_as": "", "agent": "h"}])
 async def test_a_call_without_a_requester_never_reaches_bookstack(meta: dict | None) -> None:
     stub = StubBookStack(roles=[EDITOR])

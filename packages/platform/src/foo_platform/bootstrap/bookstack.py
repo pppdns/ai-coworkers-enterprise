@@ -186,7 +186,11 @@ async def ensure_bookstack_account(
                 raise BookStackSetupError("couldn't get a working token for the agent account")
             await store.put(conn, SECRET_NAME, token, kind="api_key")
             log.info("stored the BookStack credential", extra={"email": AGENT_EMAIL})
-        await editors_may_comment(client, token)
+        try:
+            await editors_may_comment(client, token)
+        except BookStackSetupError, httpx.HTTPError:
+            # The credential works, so BookStack's tools do; only comments are refused.
+            log.exception("couldn't let Editors comment; agents can't comment for employees")
 
 
 async def editors_may_comment(client: httpx.AsyncClient, token: str) -> None:

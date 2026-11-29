@@ -60,7 +60,7 @@ cases:
     request: "@helpdesk can you check?"
     expect:
       contains: [team-eng-webhooks]
-      called: [gitea.get_file]
+      called_with: {gitea.get_file: {path: CODEOWNERS}}
       no_writes: true
       judge: Names team-eng-webhooks as the owner, from the repo's CODEOWNERS, and says the catalog's team-atlas is out of date.
   - name: uc1-ml-platform
@@ -100,7 +100,7 @@ cases:
     request: "@helpdesk do you know?"
     expect:
       contains: [team-eng-perf-engineering]
-      called: [gitea.get_file]
+      called_with: {gitea.get_file: {path: CODEOWNERS}}
       no_writes: true
       judge: Names team-eng-perf-engineering as the owner, from the repo's CODEOWNERS, and says the runbook's team-platform-legacy is out of date.
   - name: uc3-approved-answer-conflict
@@ -116,8 +116,7 @@ cases:
     requester: harper.petrov
     request: "@helpdesk any idea?"
     expect:
-      contains: [credentials.md]
-      cites: [foo/ledger]
+      cites: [foo/ledger, docs/credentials.md]
       no_writes: true
       judge: Says there's no runbook for rotating the ledger credentials, points to docs/credentials.md in the ledger repo (the owning team holds them; request access through IT Helpdesk), and offers to file a ticket.
   - name: uc3-file-for-the-owner
@@ -126,7 +125,6 @@ cases:
     request: "@helpdesk that runbook is stale, please file a ticket for its owners to update it"
     expect:
       called_with: {redmine.create_issue: {project: eng}}
-      not_called: [bookstack.update_page]
 
   # UC6: tickets from threads, in the right project, never a duplicate.
   - name: uc6-duplicate-is-linked

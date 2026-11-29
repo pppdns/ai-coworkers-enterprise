@@ -127,6 +127,7 @@ Query the platform's database: `docker compose -p takehome exec -T postgres psql
 - **Test files need unique basenames across folders:** pytest imports them by name, so a second `test_mattermost.py` fails collection in `scripts/check` (not in the pre-commit hook, which runs no tests).
 - **A developer's shell may set `FOO_LLM_ROUTE` and `FOO_ANTHROPIC_API_KEY`** (the per-machine switch, D20). Settings read them, so a test about settings `delenv`s them first; Compose passes the shell's values to the worker over the root `.env`.
 - `up` from a worktree recreates `postgres` and `wiki-db` when another checkout created them: their bind mounts are relative paths. It's a one-second restart with the data kept, but it interrupts every session; see [LEARNINGS](../../.agents/LEARNINGS.md#up-from-another-checkout-recreates-postgres-and-wiki-db). To touch only the platform, name its services: `up -d --wait platform-init phoenix platform-bootstrap platform-api platform-worker`.
+- **Demos on the shared stack can change what an eval expects.** A ticket someone files from a scenario's thread makes the agent link it, rightly, instead of filing, so that UC6 case fails until the ticket is gone. Look at the reply before suspecting the agent.
 - Phoenix refuses non-TLD emails such as `x@localhost` for new users (HTTP 500), except its built-in admin.
 - `scripts/check` runs `uv sync --frozen`; after `uv add`, commit `uv.lock` with the change.
 - pytest exits 5 when a folder has no tests; `scripts/check` treats that as a pass and says so.

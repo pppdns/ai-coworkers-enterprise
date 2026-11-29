@@ -22,7 +22,7 @@ So the provided seed is presentational ([D19](ASSUMPTIONS.md#decided)). The eval
 
 ## Summary
 
-Priority: **Core** = proposed MS4 demo and eval set (MS4 built UC1, UC2, UC3, UC4, UC6, UC7 and UC8; UC5 is left); **Next** = later milestones or MS4 if time allows; **Later** = needs a system or feature outside this build; **Out** = not agent work.
+Priority: **Core** = proposed MS4 demo and eval set (MS4 built UC1, UC2, UC4, UC6, UC7 and UC8, and UC3 right after its merge; UC5 is left); **Next** = later milestones or MS4 if time allows; **Later** = needs a system or feature outside this build; **Out** = not agent work.
 
 | ID | Use case | Threads seen | Systems | Writes | Priority | Milestone |
 |---|---|---|---|---|---|---|
