@@ -8,7 +8,7 @@ For coding agents working on the demo. The human overview and the commands are i
 |---|---|
 | `capture/run.mjs` | Entry point: `prep`, `cleanup [--restore-users]`, and one command per shot (`hero`, `triage`, `approval`, `secret`, `phoenix [--hero-take N]`, `terminal [--hero-take N] [--eval]`), each with `[--take N]`. `phoenix` and `terminal` use the hero take's runs |
 | `capture/shots/` | One file per shot. Each posts its own data, records the person asking in the real UI, and marks every step with a box in `events.json` |
-| `capture/lib/` | `record.mjs` (Playwright screencast to a 30 fps clip), `browser.mjs` (sign-in through the real forms), `thread.mjs` (ask in a Mattermost thread and follow the run), `ui.mjs` (`textBoxes`: the box of a string or regex in a page's text, across split spans, only where it's on top), `ledger.mjs` (what takes made, for cleanup), `db.mjs` (read-only queries on the platform's database) |
+| `capture/lib/` | `record.mjs` (Playwright screencast to a 30 fps clip), `browser.mjs` (sign-in through the real forms), `thread.mjs` (ask in a Mattermost thread and follow the run), `ui.mjs` (`textBoxes`: the box of a string or regex in a page's text, across split spans, only where it's on top), `ledger.mjs` (what takes made, for cleanup), `redmine.mjs` (admin API; `madeByTake` checks a ticket was filed by the take before the ledger takes it), `db.mjs` (read-only queries on the platform's database) |
 | `edit/cuts.json`, `edit/cut.mjs` | Which take each scene uses, trims and speed-ups, with times anchored to events. Writes `film/media/` |
 | `edit/score.mjs` | The music and UI sounds, written to `film/assets/score.m4a` |
 | `film/plan.mjs` | The film in order: shots, cards, captions, camera framings |

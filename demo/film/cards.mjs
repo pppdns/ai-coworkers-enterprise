@@ -17,7 +17,9 @@ function command(text, at, cps = 34) {
 export function auditCard(dir) {
   const lines = readFileSync(`${dir}/audit.txt`, "utf8").trimEnd().split("\n");
   const other = readFileSync(`${dir}/audit-other.txt`, "utf8").trim().split("\n")[0];
-  const run = /^run (\S+):/.exec(lines[0])[1];
+  const head = /^run (\S+):/.exec(lines[0]);
+  if (!head) throw new Error(`${dir}/audit.txt isn't a run's audit log: ${lines[0]}`);
+  const run = head[1];
   const rows = [];
   let t = 0.5;
   const cmd = command(`foo-platform runs show ${run.slice(0, 13)}… --as ada.tanaka`, t);

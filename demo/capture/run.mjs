@@ -14,6 +14,7 @@ import { execFileSync } from "node:child_process";
 import { BUILD } from "./lib/paths.mjs";
 import { close } from "./lib/browser.mjs";
 import { ledger } from "./lib/ledger.mjs";
+import { redmine } from "./lib/redmine.mjs";
 import { api, login, getPreferences, setPreferences, calmPreferences, deletePost } from "./lib/mattermost.mjs";
 import { URLS, ADMIN_PASSWORD, USER_PASSWORD } from "./lib/config.mjs";
 
@@ -66,11 +67,6 @@ async function giteaAs(who, method, path, body) {
   return res.json();
 }
 
-async function redmine(method, path) {
-  const auth = "Basic " + Buffer.from(`admin:${ADMIN_PASSWORD}`).toString("base64");
-  const res = await fetch(`${URLS.redmine}${path}`, { method, headers: { authorization: auth } });
-  if (!res.ok && res.status !== 404) throw new Error(`Redmine ${method} ${path}: HTTP ${res.status}`);
-}
 
 async function gitea(method, path, body) {
   const auth = "Basic " + Buffer.from(`foo-admin:${ADMIN_PASSWORD}`).toString("base64");
@@ -134,7 +130,9 @@ async function shot(name) {
   const base = join(BUILD, "takes", name);
   mkdirSync(base, { recursive: true });
   const n =
-    takeArg > 0 ? Number(process.argv[takeArg + 1]) : readdirSync(base).filter((d) => /^\d+$/.test(d)).length + 1;
+    takeArg > 0
+      ? Number(process.argv[takeArg + 1])
+      : Math.max(0, ...readdirSync(base).filter((d) => /^\d+$/.test(d)).map(Number)) + 1;
   const dir = join(base, String(n));
   mkdirSync(dir, { recursive: true });
   console.log(`load: ${execFileSync("uptime").toString().trim()}`);

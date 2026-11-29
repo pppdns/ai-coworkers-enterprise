@@ -88,16 +88,15 @@ export default async function secret({ dir }) {
 
   await ctx.close();
   const take = { root: root.id, run: run.id, trace: run.trace, reply: r.run.reply?.message, leakedInTrace: false };
-  // The point of the shot: the key must not be anywhere on the Phoenix page.
-  take.leakedInTrace = (await (async () => {
+  // The point of the shot: the key must not be in any span of the run's trace, in any attribute.
+  take.leakedInTrace = await (async () => {
     const c = await contextFor({ phoenix: "admin@localhost" });
-    const p = await c.newPage();
-    await p.goto(`${URLS.phoenix}/projects/${project}/traces/${run.trace}?timeRangeKey=1d`);
-    await sleep(3000);
-    const html = await p.content();
+    const res = await c.request.get(`${URLS.phoenix}/v1/projects/foo-platform/spans?trace_id=${run.trace}&limit=1000`);
+    const body = await res.text();
     await c.close();
-    return html.includes(key);
-  })());
+    if (!res.ok() || !JSON.parse(body).data?.length) throw new Error(`couldn't read the trace's spans: HTTP ${res.status()}`);
+    return body.includes(key);
+  })();
   writeFileSync(join(dir, "take.json"), JSON.stringify(take, null, 2) + "\n");
   return take;
 }

@@ -11,6 +11,7 @@ import { box, botId, sleep } from "../lib/ui.mjs";
 import { openThread, ask } from "../lib/thread.mjs";
 import { VIEWPORT, SCALE } from "../lib/config.mjs";
 import { runsSince } from "../lib/db.mjs";
+import { madeByTake } from "../lib/redmine.mjs";
 
 const FRAME = { width: VIEWPORT.width * SCALE, height: VIEWPORT.height * SCALE };
 
@@ -60,7 +61,8 @@ export default async function hero({ dir }) {
   const first = await ask(page, rec, opts("ask1", SCRIPT.ask));
   take.runs.push({ label: "ask1", request: first.requestPostId, reply: first.run.reply?.message });
   const issue = first.run.reply?.message.match(/\/issues\/(\d+)/)?.[1];
-  if (issue) ledger.add("issues", Number(issue));
+  // Only a ticket this take filed goes in the ledger: the reply may link an existing one.
+  if (issue && (await madeByTake(Number(issue), SCRIPT.requester, started))) ledger.add("issues", Number(issue));
   take.issue = issue ? Number(issue) : null;
   await sleep(2500);
   const link = first.replyLoc.locator('a[href*="/issues/"]').first();
@@ -99,7 +101,7 @@ export default async function hero({ dir }) {
   take.runs.push({ label: "ask2", request: second.requestPostId, reply: second.run.reply?.message });
   const again = second.run.reply?.message.match(/\/issues\/(\d+)/)?.[1];
   take.secondIssue = again ? Number(again) : null;
-  if (again && Number(again) !== take.issue) ledger.add("issues", Number(again));
+  if (again && (await madeByTake(Number(again), SCRIPT.requester, started))) ledger.add("issues", Number(again));
   await sleep(3000);
   await rec.stop();
 

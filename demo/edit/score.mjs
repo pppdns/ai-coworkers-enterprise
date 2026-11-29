@@ -10,7 +10,7 @@
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
 
@@ -95,8 +95,11 @@ execFileSync("node", [join(SKILL, "scripts", "synth.mjs"), "--project", PROJECT]
 const music = join(PROJECT, "sound", "music.wav");
 const fx = join(PROJECT, "sound", "sfx.wav");
 const measure = (f) => {
-  const r = execFileSync("sh", ["-c", `ffmpeg -hide_banner -nostats -i "${f}" -af ebur128 -f null - 2>&1 | grep -E '^\\s+I:' | tail -1`], { encoding: "utf8" });
-  return Number(/I:\s+(-?[\d.]+)/.exec(r)[1]);
+  // ffmpeg prints the EBU R128 summary on stderr; spawnSync keeps it without a shell.
+  const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", f, "-af", "ebur128", "-f", "null", "-"], { encoding: "utf8" });
+  const all = [...r.stderr.matchAll(/^\s+I:\s+(-?[\d.]+) LUFS/gm)];
+  if (!all.length) throw new Error(`no loudness measured for ${f}`);
+  return Number(all.at(-1)[1]);
 };
 const musicNow = measure(music);
 const gain = MUSIC_LUFS - musicNow;
