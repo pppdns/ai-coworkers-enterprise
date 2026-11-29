@@ -1,0 +1,133 @@
+"""The bootstrap's Mattermost part, against a stubbed Mattermost: it turns on the settings the
+platform needs, creates each agent's bot once and joins it to its team, keeps a token that
+works, and replaces one Mattermost rejects without adding the bot back where a team removed it
+(H3, M41)."""
+
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+import yaml
+from psycopg_pool import AsyncConnectionPool
+from pydantic import SecretStr
+
+from foo_platform.bootstrap import ensure_mattermost_bots
+from foo_platform.secrets import SecretsStore
+from foo_platform.settings import Settings
+
+pytestmark = pytest.mark.db
+
+
+@dataclass
+class StubMattermost:
+    config: dict[str, Any] = field(
+        default_factory=lambda: {
+            "EnableBotAccountCreation": False,
+            "EnableUserAccessTokens": False,
+            "AllowedUntrustedInternalConnections": "localhost",
+        }
+    )
+    users: dict[str, dict[str, Any]] = field(default_factory=dict)  # by username
+    tokens: dict[str, str] = field(default_factory=dict)  # token → username
+    joined: list[str] = field(default_factory=list)
+    requests: list[str] = field(default_factory=list)
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        path, method = request.url.path.removeprefix("/api/v4"), request.method
+        self.requests.append(f"{method} {path}")
+        body = json.loads(request.content) if request.content else {}
+        if path == "/system/ping":
+            return httpx.Response(200, json={"status": "OK"})
+        if path == "/users/login":
+            ok = body == {"login_id": "admin", "password": "admin-pass"}
+            return (
+                httpx.Response(200, headers={"Token": "admin"}, json={})
+                if ok
+                else httpx.Response(401)
+            )
+        auth = request.headers.get("Authorization", "").removeprefix("Bearer ")
+        if path == "/users/me":
+            name = self.tokens.get(auth)
+            return httpx.Response(200, json=self.users[name]) if name else httpx.Response(401)
+        assert auth == "admin", f"{method} {path} needs the admin"
+        if path == "/config":
+            return httpx.Response(200, json={"ServiceSettings": self.config})
+        if path == "/config/patch":
+            self.config |= body["ServiceSettings"]
+            return httpx.Response(200, json={})
+        if path.startswith("/users/username/"):
+            user = self.users.get(path.rsplit("/", 1)[1])
+            return httpx.Response(200, json=user) if user else httpx.Response(404)
+        if path == "/bots":
+            uid = f"u{len(self.users)}"
+            self.users[body["username"]] = {"id": uid, "username": body["username"], "is_bot": True}
+            return httpx.Response(201, json={"user_id": uid})
+        if path.endswith("/tokens"):
+            uid = path.split("/")[2]
+            [name] = [n for n, u in self.users.items() if u["id"] == uid]
+            token = os.urandom(8).hex()
+            self.tokens[token] = name
+            return httpx.Response(200, json={"token": token})
+        if path == "/teams/name/foo":
+            return httpx.Response(200, json={"id": "team-foo"})
+        if path == "/teams/team-foo/channels/name/team-eng-api-gateway":
+            return httpx.Response(200, json={"id": "ch-gateway"})
+        if path.endswith("/members"):
+            self.joined.append(path.split("/")[2])
+            return httpx.Response(201, json={})
+        return httpx.Response(404)
+
+
+async def test_bots_are_made_once_their_tokens_kept_and_opt_outs_respected(
+    db_url: str, tmp_path: Path
+) -> None:
+    spec = {"version": 1, "description": "d", "model": "default", "instructions": "i"}
+    agents = tmp_path / "teams" / "eng-api-gateway" / "agents"
+    agents.mkdir(parents=True)
+    (agents / "triage.yaml").write_text(yaml.safe_dump(spec | {"bot": "gateway-triage"}))
+    secrets_key = os.urandom(32).hex()
+    settings = Settings(
+        database_url=SecretStr(db_url),
+        config_dir=tmp_path,
+        mattermost_url="http://mattermost:8065",
+        mattermost_actions_url="http://platform-api:8000/mattermost/actions",
+        mattermost_admin_password=SecretStr("admin-pass"),
+        secrets_key=SecretStr(secrets_key),
+    )
+    mm = StubMattermost()
+    transport = httpx.MockTransport(mm.handle)
+
+    async def stored(name: str) -> str | None:
+        async with AsyncConnectionPool(db_url, open=False) as pool, pool.connection() as conn:
+            return await SecretsStore(secrets_key).get(conn, name, kind="api_key")
+
+    await ensure_mattermost_bots(settings, transport=transport)  # first start: creates it
+    assert mm.config == {
+        "EnableBotAccountCreation": True,
+        "EnableUserAccessTokens": True,
+        "AllowedUntrustedInternalConnections": "localhost platform-api",
+    }
+    assert mm.joined == ["team-foo", "ch-gateway"]
+    token = await stored("mattermost.bot.gateway-triage")
+    assert token is not None and mm.tokens[token] == "gateway-triage"
+    actions_key = await stored("mattermost.actions_key")
+    assert actions_key
+
+    mm.requests.clear()
+    await ensure_mattermost_bots(settings, transport=transport)  # next start: nothing to make
+    assert not [r for r in mm.requests if r.startswith(("POST /bots", "PUT"))]
+    assert "POST /users/u0/tokens" not in mm.requests
+
+    mm.tokens.clear()  # the token was revoked by hand; the team also removed the bot (opt-out)
+    mm.joined.clear()
+    await ensure_mattermost_bots(settings, transport=transport)
+    new = await stored("mattermost.bot.gateway-triage")
+    assert new is not None and new != token and mm.tokens[new] == "gateway-triage"
+    assert mm.joined == []  # found, not created: it isn't added back
+    assert await stored("mattermost.actions_key") == actions_key

@@ -3,7 +3,8 @@
 It only creates what's missing, so it runs on every start. Parts arrive with their
 milestones. MS0's: apply migrations, give the app a Phoenix API key, and let people sign in
 to Phoenix with the documented password without a forced change. MS2's: the shared Redmine
-agent account and its API key in the secrets store (``redmine``).
+agent account and its API key in the secrets store (``redmine``). MS3's: each agent's
+Mattermost bot and its token, and the key that signs approval buttons (``mattermost``).
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from pathlib import Path
 
 import httpx
 
+from foo_platform.bootstrap.mattermost import MattermostSetupError, ensure_mattermost_bots
 from foo_platform.bootstrap.redmine import RedmineSetupError, ensure_redmine_account
 from foo_platform.db import migrate
 from foo_platform.settings import Settings
@@ -40,6 +42,11 @@ async def run(settings: Settings) -> None:
         # Not a reason to keep the platform down: the worker starts without the Redmine server,
         # and runs that need its tools fail with a clear reason until the next start fixes it.
         log.exception("couldn't set up the Redmine credential; the worker runs without Redmine")
+    try:
+        await ensure_mattermost_bots(settings)
+    except MattermostSetupError, httpx.HTTPError:
+        # The same: the platform starts, and agents whose bot isn't set up aren't reachable.
+        log.exception("couldn't set up the Mattermost bots; agents without one aren't reachable")
 
 
 def _wait_ready(client: httpx.Client, timeout: float = 120.0) -> None:
@@ -140,7 +147,9 @@ def _write_secret(path: Path, value: str) -> None:
 
 __all__ = [
     "BootstrapError",
+    "MattermostSetupError",
     "RedmineSetupError",
+    "ensure_mattermost_bots",
     "ensure_phoenix_admin_login",
     "ensure_phoenix_key",
     "ensure_redmine_account",

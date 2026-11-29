@@ -16,6 +16,9 @@ x-platform-env: &platform-env
   FOO_REDMINE_URL: http://redmine:3000
   FOO_REDMINE_PUBLIC_URL: http://localhost:3080
   FOO_PLATFORM_ADMINS: admin  # comma-separated logins that may read any run (M13); each view is audited
+  FOO_MATTERMOST_URL: http://mattermost:8065
+  FOO_MATTERMOST_PUBLIC_URL: http://localhost:8065
+  FOO_MATTERMOST_ACTIONS_URL: http://platform-api:8000/mattermost/actions  # approval buttons
 
 x-platform: &platform
   build: .
@@ -262,9 +265,10 @@ services:
       retries: 30
       start_period: 20s
 
-  # One-shot, every start: migrations, the app's Phoenix API key, and the shared Redmine agent
-  # account with its key in the secrets store (M41, M12). The only platform container that sees
-  # the Phoenix admin secret and the seed's Redmine admin password.
+  # One-shot, every start: migrations, the app's Phoenix API key, the shared Redmine agent
+  # account with its key in the secrets store, and each agent's Mattermost bot with its token
+  # (M41, M12). The only platform container that sees the Phoenix admin secret and the seed's
+  # Redmine and Mattermost admin passwords.
   platform-bootstrap:
     <<: *platform
     restart: "no"
@@ -276,11 +280,14 @@ services:
         condition: service_healthy
       redmine:
         condition: service_healthy
+      mattermost:
+        condition: service_started  # it has no healthcheck; the bootstrap waits for its ping
     environment:
       <<: *platform-env
       FOO_PHOENIX_SECRETS_DIR: /run/phoenix-secrets
       FOO_PHOENIX_ADMIN_PASSWORD: *phoenix-admin-password
       FOO_REDMINE_ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin (README)
+      FOO_MATTERMOST_ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin (README)
     volumes:
       - platform-secrets:/run/platform-secrets
       - phoenix-secrets:/run/phoenix-secrets:ro

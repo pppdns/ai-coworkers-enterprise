@@ -55,4 +55,13 @@ class FakeChat:
         self._post("failure", run_id, reason)
 
 
-__all__ = ["ChatInterface", "FakeChat", "PendingCall", "ReplyTo"]
+from foo_platform.chat.mattermost import ACTIONS_KEY_SECRET, bot_secret
+
+__all__ = [
+    "ACTIONS_KEY_SECRET",
+    "ChatInterface",
+    "FakeChat",
+    "PendingCall",
+    "ReplyTo",
+    "bot_secret",
+]
