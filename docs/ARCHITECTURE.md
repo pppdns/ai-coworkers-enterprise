@@ -293,7 +293,8 @@ Dockerfile           the app image, one per role (S1)
 scripts/             project-wide scripts: check, test-layer, check-docs, setup-git-hooks
 .githooks/           the pre-commit hook (scripts/check --staged)
 .agents/             coding-agent tooling only
-demo/                the demo video and the code that records and renders it
+DEMO.mp4             the demo video
+demo/                the code that records and renders it, and the README preview
 seed/, *-init/       the provided environment
 ```
 

@@ -25,3 +25,6 @@ demo/film/media/
 demo/film/vendor/
 demo/film/index.html
 demo/film/.hyperframes/
+
+# The submission zip (scripts/build-zip)
+dist/

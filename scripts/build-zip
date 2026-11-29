@@ -1,0 +1,183 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["git-filter-repo==2.47.0"]
+#
+# [tool.uv]
+# exclude-newer = "7 days"
+# ///
+"""Build the submission zip (D18): the tracked files of one commit, with main's history.
+
+Usage: scripts/build-zip [--ref REF] [--out PATH]
+  --ref  the commit to package (default: the local main; warns if it differs from origin/main)
+  --out  the zip to write (default: dist/foo-platform-<yyyymmdd>-<shortsha>.zip, named after
+         the source commit; its ID inside the zip differs)
+
+The zip holds one folder, foo-platform/, with the commit's files and a .git that has only
+the branch main: no remotes, stashes, local config or other branches. The history is a
+rewritten copy: blobs of 1 MiB or more that aren't in the packaged commit (old renders of
+the demo video and its media) are stripped, so its commit IDs differ from this repo's.
+Every commit is kept. This repo isn't changed.
+
+Before and after zipping it checks the copy: the files equal the commit's tree, every
+commit is there, fsck passes, nothing local leaked. Prints one line per check; exits 1 on
+a failure. Needs git, zip and unzip.
+"""
+
+# A command-line tool that runs git, zip and unzip with arguments it builds itself.
+# ruff: noqa: T201, S603, S607
+
+import argparse
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+FOLDER = "foo-platform"
+BIG = 1024 * 1024  # blobs at least this large, and not in the packaged commit, are stripped
+LOCAL_FILES = (".env", ".agents/mcp/.env", ".claude/settings.local.json")
+
+
+def run_git(*args: str, cwd: Path = ROOT) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=False)
+
+
+def git(*args: str, cwd: Path = ROOT) -> str:
+    """Git's output; exits with git's error when it fails."""
+    done = run_git(*args, cwd=cwd)
+    if done.returncode:
+        sys.exit(f"git {' '.join(args)} failed:\n{done.stderr.strip()}")
+    return done.stdout.strip()
+
+
+def strip_list(repo: Path) -> list[str]:
+    """Blob IDs of BIG or more in main's history that aren't in main's tree."""
+    objects = git("rev-list", "--objects", "main", cwd=repo)
+    sizes = subprocess.run(
+        ["git", "cat-file", "--batch-check=%(objecttype) %(objectname) %(objectsize)"],
+        cwd=repo,
+        input="\n".join(line.split(" ", 1)[0] for line in objects.splitlines()),
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    big = {
+        oid
+        for kind, oid, size in (s.split() for s in sizes.splitlines())
+        if kind == "blob" and int(size) >= BIG
+    }
+    tip = {line.split()[2] for line in git("ls-tree", "-r", "main", cwd=repo).splitlines()}
+    return sorted(big - tip)
+
+
+def check(repo: Path, tree: str, commits: str) -> bool:
+    """Print one line per check of a packaged copy; True when all pass."""
+    results = {
+        "files equal the commit's tree": git("rev-parse", "HEAD^{tree}", cwd=repo) == tree,
+        f"all {commits} commits kept": git("rev-list", "--count", "HEAD", cwd=repo) == commits,
+        "fsck passes": run_git("fsck", "--full", "--no-dangling", cwd=repo).returncode == 0,
+        "only branch main, no remotes, no stash": (
+            git("for-each-ref", "--format=%(refname)", cwd=repo) == "refs/heads/main"
+            and git("remote", cwd=repo) == ""
+        ),
+        "no local files (.env, tokens, personal settings)": not any(
+            (repo / f).exists() for f in LOCAL_FILES
+        ),
+        "working tree clean": git("status", "--porcelain", cwd=repo) == "",
+    }
+    for name, ok in results.items():
+        print(f"{'ok  ' if ok else 'FAIL'} {name}")
+    return all(results.values())
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--ref", default="main")
+    parser.add_argument("--out", type=Path)
+    args = parser.parse_args()
+
+    sha = git("rev-parse", "--verify", f"{args.ref}^{{commit}}")
+    tree = git("rev-parse", f"{sha}^{{tree}}")
+    commits = git("rev-list", "--count", sha)
+    origin = run_git("rev-parse", "--verify", "--quiet", "origin/main").stdout.strip()
+    if args.ref == "main" and origin and origin != sha:
+        print(
+            "warning: main differs from origin/main (.agents/hooks/sync-main.sh)", file=sys.stderr
+        )
+    date = git("log", "-1", "--format=%cd", "--date=format:%Y%m%d", sha)
+    out = (args.out or ROOT / "dist" / f"foo-platform-{date}-{sha[:8]}.zip").resolve()
+    if out.is_dir():
+        sys.exit(f"--out is a directory: {out}")
+    print(f"packaging {args.ref} at {sha[:12]} ({commits} commits) into {out}")
+
+    with tempfile.TemporaryDirectory(prefix="build-zip-") as tmp:
+        repo = Path(tmp) / "build" / FOLDER
+        repo.parent.mkdir()
+        # A new repo with no templates (hooks, info) that fetches only this commit's history.
+        git("init", "--quiet", "--template=", "-b", "main", str(repo))
+        # --update-head-ok: the new repo's unborn HEAD already names main.
+        git(
+            "fetch",
+            "--quiet",
+            "--no-tags",
+            "--update-head-ok",
+            str(ROOT),
+            f"{sha}:refs/heads/main",
+            cwd=repo,
+        )
+
+        blobs = strip_list(repo)
+        if blobs:
+            ids = Path(tmp) / "strip-ids"
+            ids.write_text("\n".join(blobs) + "\n")
+            done = subprocess.run(
+                [sys.executable, "-m", "git_filter_repo", "--quiet", "--force",
+                 "--strip-blobs-with-ids", str(ids), "--prune-empty", "never",
+                 "--prune-degenerate", "never"],
+                cwd=repo, capture_output=True, text=True, check=False,
+            )  # fmt: skip
+            if done.returncode:
+                sys.exit(f"git filter-repo failed:\n{done.stdout}{done.stderr}")
+        git("checkout", "--quiet", "main", cwd=repo)
+        # Drop what the fetch, the rewrite and the checkout leave behind: reflogs carry the
+        # packager's name, email and time. Then the stripped objects, and the settings git
+        # probed from this machine's filesystem, which would be wrong on a reviewer's.
+        # Unset, ignorecase means false: right on Linux; on macOS or Windows a reviewer can
+        # set it again with `git config core.ignorecase true`.
+        dot_git = repo / ".git"
+        shutil.rmtree(dot_git / "filter-repo", ignore_errors=True)
+        shutil.rmtree(dot_git / "logs", ignore_errors=True)
+        for name in ("FETCH_HEAD", "ORIG_HEAD"):
+            (dot_git / name).unlink(missing_ok=True)
+        git("reflog", "expire", "--expire=now", "--all", cwd=repo)
+        git("gc", "--quiet", "--prune=now", cwd=repo)
+        for key in ("core.ignorecase", "core.precomposeunicode"):
+            run_git("config", "--unset", key, cwd=repo)
+        history = sum(f.stat().st_size for f in dot_git.rglob("*") if f.is_file()) / 1024 / 1024
+        print(f"stripped {len(blobs)} old blobs of 1 MiB or more; .git is {history:.0f} MB")
+
+        print("checking the copy:")
+        if not check(repo, tree, commits):
+            return 1
+
+        # Built and checked in the temp dir, and moved to --out only once it passes.
+        built = Path(tmp) / "built.zip"
+        # -y keeps symlinks (.claude/skills), -X leaves out extra file attributes.
+        subprocess.run(["zip", "-qryX", str(built), FOLDER], cwd=repo.parent, check=True)
+
+        unzipped = Path(tmp) / "unzipped"
+        subprocess.run(["unzip", "-q", str(built), "-d", str(unzipped)], check=True)
+        print("checking the unzipped zip:")
+        if not check(unzipped / FOLDER, tree, commits):
+            return 1
+        out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(built, out)
+
+    print(f"built {out} ({out.stat().st_size / 1024 / 1024:.0f} MB)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

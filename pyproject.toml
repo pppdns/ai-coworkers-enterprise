@@ -20,6 +20,7 @@ dev = [
 line-length = 100
 target-version = "py314"
 extend-exclude = ["docs/research", ".agents/skills"]  # spike scripts; copied third-party skills
+extend-include = ["scripts/build-zip"]  # a Python script without the .py suffix
 
 [tool.ruff.lint]
 # Defaults plus bugbear, imports, pyupgrade, simplify, bandit-lite and print checks.

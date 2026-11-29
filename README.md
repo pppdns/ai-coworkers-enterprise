@@ -4,11 +4,20 @@ A platform for "agentic coworkers" that any team at Foo Corp can set up and use.
 
 ## Demo
 
-**[▶ Watch the 5½-minute demo](demo/foo-platform-demo.mp4)**, recorded from the live stack with a real model.
+**[▶ Watch the 6½-minute demo](DEMO.mp4)**, recorded from the live stack with a real model.
 
-[![A short loop from the demo video, with a play button: click to watch the whole video](demo/preview.gif)](demo/foo-platform-demo.mp4)
+[![A short loop from the demo video, with a play button: click to watch the whole video](demo/preview.gif)](DEMO.mp4)
 
-It shows the helpdesk filing a ticket from a thread, the helpdesk's other answers, team agents (one with its own remote tools) and an approval, the guardrails (permissions, policy, a planted instruction, a crash mid-run), and the traces, redaction and evals behind them. How it's made, and how to re-record it: [demo/](demo/README.md).
+| Starts at | Chapter |
+|---|---|
+| 0:14 | Overview: how the parts fit together |
+| 0:29 | Filing a ticket from a Mattermost thread |
+| 1:06 | Helpdesk answers from the wiki, repos and tickets |
+| 1:58 | Team agents: their tools, config and approvals |
+| 3:55 | Permissions, policy, prompt injection and a crash |
+| 5:27 | Traces, redaction, config and evals |
+
+How it's made, and how to re-record it: [demo/](demo/README.md).
 
 ## Status
 
@@ -35,7 +44,7 @@ flowchart LR
 
 Needs Docker with Compose and about 2 GB of free memory. On Apple Silicon, Mattermost runs under amd64 emulation ([docker-compose.override.yml](docker-compose.override.yml)), so Docker's x86/amd64 emulation must be available.
 
-Unzip the submission (or clone the repo), then from its folder:
+Unzip the submission (or clone the repo), then from its folder (`foo-platform` in the zip):
 
 ```sh
 docker compose -p takehome up -d --wait
@@ -44,6 +53,8 @@ docker compose -p takehome up -d --wait
 Agents need an LLM key ([D20](docs/ASSUMPTIONS.md#decided)). Put a Vercel AI Gateway key in a `.env` file next to `docker-compose.yml` (`AI_GATEWAY_API_KEY=…`), or, with only an Anthropic key, set `FOO_LLM_ROUTE=anthropic` and `FOO_ANTHROPIC_API_KEY=…` there or in your shell. Without one, everything starts, and agents reply that no model is configured.
 
 The first start restores everything from `seed/` (under a minute), builds the platform's image and starts it beside the four systems: its database, generated secrets, Arize Phoenix for traces, the app, and a Mattermost bot for each default agent. Nothing needs configuring by hand.
+
+The zip includes the repo's history: `git log` shows how it was built, commit by commit. Old renders of large files, such as earlier cuts of the demo video, are left out of that history to keep the zip small, so its commit IDs differ from the original repo's.
 
 To reset everything to the seed data:
 
@@ -115,6 +126,7 @@ scripts/test-layer runs        # the database-backed tests, crash and resume inc
 scripts/test-layer mattermost  # end to end against the real Mattermost and Redmine, with a scripted model
 scripts/test-layer model       # the real model through each route (paid, cents)
 scripts/verify                 # all of the above, before merging (--live adds the paid model check)
+scripts/build-zip              # the submission zip of main, with its history, in dist/ (D18)
 ```
 
 ## Docs

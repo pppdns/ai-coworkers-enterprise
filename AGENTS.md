@@ -90,7 +90,7 @@ Read a doc when the task needs it, not up front.
 | [packages/mcp-gitea/AGENTS.md](packages/mcp-gitea/AGENTS.md) | The Gitea MCP server: the same, for Gitea. |
 | [packages/mcp-bookstack/AGENTS.md](packages/mcp-bookstack/AGENTS.md) | The BookStack MCP server, which checks the requester's permissions itself. |
 | [packages/mcp-mattermost/AGENTS.md](packages/mcp-mattermost/AGENTS.md) | The Mattermost read server. |
-| [demo/README.md](demo/README.md), [demo/AGENTS.md](demo/AGENTS.md) | The demo video: how it's recorded from the live stack and rendered with HyperFrames, and how to re-record it. |
+| [DEMO.mp4](DEMO.mp4), [demo/README.md](demo/README.md), [demo/AGENTS.md](demo/AGENTS.md) | The demo video, and how it's recorded from the live stack and rendered with HyperFrames, and how to re-record it. |
 
 ## Environment
 
