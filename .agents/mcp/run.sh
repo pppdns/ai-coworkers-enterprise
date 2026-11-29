@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Launch one coding-agent MCP server over stdio: .agents/mcp/run.sh <gitea|redmine|bookstack|mattermost|playwright|postgres>
+# Launch one coding-agent MCP server over stdio:
+#   .agents/mcp/run.sh <gitea|redmine|redmine-community|bookstack|mattermost|playwright|postgres>
 # Or print the HTTP headers for one served over HTTP: .agents/mcp/run.sh headers phoenix
 # Every coding tool's MCP config calls this script, so versions and flags live in one place.
 # Tokens come from .agents/mcp/.env (run .agents/mcp/tokens.sh first). See .agents/AGENTS.md.
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$DIR/../.." && pwd)"
 if [[ "${1:-}" != playwright ]]; then
   [[ -f "$DIR/.env" ]] || { echo ".agents/mcp/.env missing: run .agents/mcp/tokens.sh" >&2; exit 1; }
   set -a; . "$DIR/.env"; set +a
@@ -25,6 +27,12 @@ case "${1:-}" in
       -e GITEA_ACCESS_TOKEN -e GITEA_HOST=http://host.docker.internal:3000 -e GITEA_READONLY=true \
       "$GITEA_MCP" /app/gitea-mcp -t stdio ;;
   redmine)
+    # The platform's own server (packages/mcp-redmine), read-only, as the admin key's account.
+    # --isolated: its own cached environment, so the workspace's .venv is left alone.
+    export REDMINE_URL=http://localhost:3080
+    exec uv run --directory "$ROOT" --frozen --isolated --package foo-mcp-redmine foo-mcp-redmine ;;
+  redmine-community)
+    # Wiki pages, time entries, projects and the rest our server doesn't cover yet (MS4).
     export REDMINE_URL=http://localhost:3080 REDMINE_MCP_TRANSPORT=stdio REDMINE_MCP_READ_ONLY=true
     export ATTACHMENTS_DIR="$DIR/.attachments"
     exec uvx --from "$REDMINE_MCP" redmine-mcp-server ;;
@@ -49,6 +57,6 @@ case "${1:-}" in
     [[ "${2:-}" == phoenix ]] || { echo "usage: .agents/mcp/run.sh headers phoenix" >&2; exit 2; }
     printf '{"Authorization": "Bearer %s"}\n' "$PHOENIX_MCP_API_KEY" ;;
   *)
-    echo "usage: .agents/mcp/run.sh <gitea|redmine|bookstack|mattermost|playwright|postgres> | headers phoenix" >&2
+    echo "usage: .agents/mcp/run.sh <gitea|redmine|redmine-community|bookstack|mattermost|playwright|postgres> | headers phoenix" >&2
     exit 2 ;;
 esac

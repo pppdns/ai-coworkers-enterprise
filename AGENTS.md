@@ -102,7 +102,8 @@ For building the platform only; platform agents never use them. Versions, setup,
 | Skill `foo-env` | Start or reset the environment, get tokens, call a system's API, act as an employee, or look up what the seed contains |
 | Skill `mcp-builder` | Design or write one of the platform's MCP servers ([M4](docs/ASSUMPTIONS.md#composition)). It recommends TypeScript; follow its Python guide, because the platform is Python ([M32](docs/ASSUMPTIONS.md#delivery)) |
 | MCP `gitea` | Read repos, files, issues, PRs and wikis in Gitea. Read-only |
-| MCP `redmine` | Read tickets, projects, time entries and wiki pages in Redmine. Read-only |
+| MCP `redmine` | Search and read tickets in Redmine with the platform's own server, as admin. Read-only |
+| MCP `redmine-community` | Read Redmine's projects, time entries and wiki pages, which ours doesn't cover yet. Read-only |
 | MCP `bookstack` | Search and read BookStack pages, books and shelves. Read-only |
 | MCP `mattermost` | Read channels, threads and users. It can also post, as admin: ask the user first |
 | MCP `playwright` | Check behaviour in a real browser, such as Mattermost buttons and dialogs |

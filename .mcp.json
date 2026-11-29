@@ -2,6 +2,7 @@
   "mcpServers": {
     "gitea": { "command": ".agents/mcp/run.sh", "args": ["gitea"] },
     "redmine": { "command": ".agents/mcp/run.sh", "args": ["redmine"] },
+    "redmine-community": { "command": ".agents/mcp/run.sh", "args": ["redmine-community"] },
     "bookstack": { "command": ".agents/mcp/run.sh", "args": ["bookstack"] },
     "mattermost": { "command": ".agents/mcp/run.sh", "args": ["mattermost"] },
     "playwright": { "command": ".agents/mcp/run.sh", "args": ["playwright"] },
