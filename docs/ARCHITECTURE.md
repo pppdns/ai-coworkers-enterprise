@@ -62,7 +62,7 @@ flowchart TB
 | Component | Does | Status | Refs |
 |---|---|---|---|
 | Chat adapter | Mattermost intake, reactions, progress, approval cards, replies, the restricted-source note; built in MS3 | Outline | [H1](ASSUMPTIONS.md#high-confidence), [M23](ASSUMPTIONS.md#guardrails), [M35](ASSUMPTIONS.md#triggers), [S22](ASSUMPTIONS.md#simplifications) |
-| Trigger adapter | Schedules, including scheduled scans. Cut: [F41](FUTURE_WORK.md#f41-scheduled-work) | Not built | [M19](ASSUMPTIONS.md#triggers) |
+| Trigger adapter | Schedules, including scheduled scans. Cut: [F41](FUTURE_WORK.md#f41-scheduled-work) | Not designed | [M19](ASSUMPTIONS.md#triggers) |
 | Events and jobs | One event format, duplicate check, one queue | Outline | [S2](ASSUMPTIONS.md#simplifications), [M18](ASSUMPTIONS.md#execution) |
 | Execution | Pydantic AI's agent loop, runs that resume, waits, budgets | Outline | [M14](ASSUMPTIONS.md#execution), [M17](ASSUMPTIONS.md#execution), [M32](ASSUMPTIONS.md#delivery) |
 | Management | Loads versioned specs, policies and skills from the config repo | Outline | [M2](ASSUMPTIONS.md#composition), [S7](ASSUMPTIONS.md#simplifications) |
@@ -179,7 +179,7 @@ rules:
 | `dedup_key` | Unique per source event: `mattermost:post:<post id>:<team>/<agent>` for a message, so a post that mentions two agents starts a run for each; `approval:<run>:<tool call>:<login>` for an answer, so someone else's refused click doesn't use up the requester's (both changed in MS3). A second event with the same key is dropped |
 | `occurred_at` | When it happened at the source |
 | `agent`, `team` | The agent addressed (its spec's file name) and its owning team |
-| `requester` | The person's login, the same in all four systems; empty for schedules |
+| `requester` | The person's login, the same in all four systems; empty for a scheduled run ([F41](FUTURE_WORK.md#f41-scheduled-work)) |
 | `reply_to` | Where the answer goes: channel, thread and post. Only the chat adapter reads it |
 | `payload` | By kind. `message`: the text. `approval`: the run, the tool call and the answer |
 
@@ -341,7 +341,7 @@ Decide each one by the milestone that needs it, record the answer in [ASSUMPTION
 | ID | Question | Needed by |
 |---|---|---|
 | AQ12 | Config repo layout. The defaults live in `config-repo/` ([M41](ASSUMPTIONS.md#delivery)) | [MS5](MILESTONES.md#ms5-configuration-as-code) |
-| AQ17 | Which OpenAI models to benchmark; how they're reached (by default the Vercel gateway's OpenAI-format endpoint, since the per-machine switch only reaches Anthropic, [D20](ASSUMPTIONS.md#decided)); how many runs per case; the budget | [MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider) |
+| AQ17 | Which OpenAI models to benchmark; how they're reached (by default the Vercel gateway's OpenAI-format endpoint, since the per-machine switch only reaches Anthropic, [D20](ASSUMPTIONS.md#decided)); how many runs per case and the budget (answered 2026-11-29: 5 runs, $60, [M28](ASSUMPTIONS.md#observability-and-quality)) | [MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider) |
 
 **Answered:** AQ1, the agent-loop framework: Pydantic AI ([M32](ASSUMPTIONS.md#delivery), [decision](decisions/agent-loop.md)). AQ2, the modules inside the core package: flat, one per component, in layers ([M43](ASSUMPTIONS.md#delivery)). AQ3, the tables and how state is saved: [Data and storage](#data-and-storage) and our own capability after every step ([M14](ASSUMPTIONS.md#execution)). AQ4, the event format: [Events](#events) ([M19](ASSUMPTIONS.md#triggers)). AQ5, the spec schema: [M2](ASSUMPTIONS.md#composition). AQ6, the policy rule format: [M9](ASSUMPTIONS.md#identity-and-policy). AQ7, the team lookup source: a frozen team file, generated from the Mattermost job titles ([H4](ASSUMPTIONS.md#high-confidence)). AQ8, the MCP transport: in-process ([M4](ASSUMPTIONS.md#composition)). AQ9, the provider and models: Anthropic, with a three-entry model list ([M28](ASSUMPTIONS.md#observability-and-quality)). AQ10, the bots: one per agent, named in its spec, made by the bootstrap ([H3](ASSUMPTIONS.md#high-confidence)). AQ11, who posts to Mattermost: the chat adapter ([M43](ASSUMPTIONS.md#delivery)). AQ15, the tracing UI: Arize Phoenix ([M25](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/tracing-ui.md)). AQ16, the eval tool: pydantic-evals through pytest ([M27](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/eval-tool.md)).
 

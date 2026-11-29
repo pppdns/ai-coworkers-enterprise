@@ -86,7 +86,7 @@ Re-planned with the user on 2026-11-29: the build is close to the task, and revi
   - **Settled while building:** the coarse audience check ([S22](ASSUMPTIONS.md#simplifications)); signed approval buttons ([M10](ASSUMPTIONS.md#identity-and-policy)); message and answer dedup keys that name the agent and the person ([Events](ARCHITECTURE.md#events)); the route switch's names ([D20](ASSUMPTIONS.md#decided)).
   - **Checked live:** D20's Vercel check and M28's list (`scripts/test-layer model`), and a demo through the app image with the real model: a question with a tool call and a follow-up from the thread, and an approval answered in the DM.
   - **Also built:** `scripts/verify` ([M39](ASSUMPTIONS.md#verification)).
-  - **Not built here:** slash commands (`/agent help`, `/agent runs`, [H1](ASSUMPTIONS.md#high-confidence)), which are MS5's.
+  - **Not built here:** slash commands ([H1](ASSUMPTIONS.md#high-confidence)): `/agent help` is MS5's, `/agent runs` is [F43](FUTURE_WORK.md#f43-run-status-in-mattermost).
 - **Goal:** a person asks in a thread and gets a correct, permission-safe answer from a real model.
 - **Scope:** bot accounts, created by the bootstrap ([M41](ASSUMPTIONS.md#delivery)); WebSocket intake; mentions and DMs; the thread as memory ([M20](ASSUMPTIONS.md#memory-and-knowledge)); reactions and progress ([M35](ASSUMPTIONS.md#triggers)); approval buttons; the audience check and DM fallback ([H8](ASSUMPTIONS.md#high-confidence), [M23](ASSUMPTIONS.md#guardrails)); a real provider behind the model gateway, through Vercel AI Gateway with the per-machine switch to Anthropic ([D20](ASSUMPTIONS.md#decided)); the Mattermost test driver ([M37](ASSUMPTIONS.md#verification)).
 - **Done when:** end-to-end tests cover a question, an approval and a DM fallback; the permission canaries pass ([M38](ASSUMPTIONS.md#verification)); a live multi-turn run with tools through Vercel keeps thinking blocks and prompt caching ([D20](ASSUMPTIONS.md#decided)).
@@ -121,7 +121,7 @@ Re-planned with the user on 2026-11-29: the build is close to the task, and revi
   - the config commit recorded per run ([M2](ASSUMPTIONS.md#composition));
   - the Gitea MCP server refuses reads of the config repo, with its contract test ([M27](ASSUMPTIONS.md#observability-and-quality));
   - `/agent help`: the agents in this channel and what each does ([H1](ASSUMPTIONS.md#high-confidence)).
-- **Not built here:** skills ([M5](ASSUMPTIONS.md#composition)), `/agent runs`, and the setup form ([F42](FUTURE_WORK.md#f42-setup-form)).
+- **Not built here:** skills ([F44](FUTURE_WORK.md#f44-skills)), `/agent runs` ([F43](FUTURE_WORK.md#f43-run-status-in-mattermost)), and the setup form ([F42](FUTURE_WORK.md#f42-setup-form)).
 - **Decide first:** the rest of [AQ12](ARCHITECTURE.md#open-design-questions), the config repo layout (our proposal: today's `config-repo/` layout, unchanged), and how a merge is noticed (our proposal: polling the default branch, simpler than S7's webhook). *Already answered:* eval suites stay in the config repo, and the Gitea MCP server refuses reads of that repo ([M27](ASSUMPTIONS.md#observability-and-quality)).
 
 ## MS6. Scheduled work
@@ -142,11 +142,12 @@ Re-planned with the user on 2026-11-29: the build is close to the task, and revi
 
 ## MS12. Thread summaries and a support agent
 
-- **Goal:** the first things a reviewer tries work, and a second team shows how teams set up agents of their own.
+- **Goal:** the first thing a reviewer tries works, and an agent for Support shows the pattern beyond engineering and sales.
 - **Scope** (chosen with the user on 2026-11-29):
   - [UC16](USE_CASES.md#uc16-summarize-a-thread), "summarize this thread", in `helpdesk`, with eval cases and a permission canary;
   - a `support-desk` agent for the Support team: customer-reply drafts from the approved macros ([UC10](USE_CASES.md#uc10-draft-a-customer-reply)), and a new escalation linked to the known ticket and incident ([UC9](USE_CASES.md#uc9-is-this-already-known)); its spec, grants, bot, scenario seed and eval suite.
 - **Not built here:** an on-call agent for incidents and first-pass PR reviews ([UC9](USE_CASES.md#uc9-is-this-already-known), [UC12](USE_CASES.md#uc12-first-pass-pr-review-and-coding-handoff)).
+- **Decide first:** which `support-*` team owns `support-desk` (the config repo's team file has several) and where it's reached; the long thread UC16's cases need, which the seed doesn't have, so it goes in the scenario seed.
 - **Done when:** both suites pass their bar, canaries included, on the cheapest entry that meets it ([M28](ASSUMPTIONS.md#observability-and-quality)); both are asked live in seeded threads through the app image.
 
 ## MS11. Model benchmarks and a second provider

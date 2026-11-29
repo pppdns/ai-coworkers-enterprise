@@ -156,7 +156,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **H1. Mattermost is where people mainly work with agents.** Ways in:
   - @mentions in channels and threads
   - DMs
-  - slash commands for setting up and managing agents, including `/agent help` (which agents can help here, and how) and `/agent runs` (your recent runs and their status)
+  - slash commands for setting up and managing agents, including `/agent help` (which agents can help here, and how; [MS5](MILESTONES.md#ms5-configuration-as-code)) and `/agent runs` (your recent runs and their status; deferred, [F43](FUTURE_WORK.md#f43-run-status-in-mattermost)). Setting up through a command is deferred too ([F42](FUTURE_WORK.md#f42-setup-form)): teams set up agents through PRs
   - interactive buttons for approvals
 
   *Basis:* "Company foo is running its business on Mattermost."
@@ -211,7 +211,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - **A server's error reaches the model as a failed call** (built in MS2), not a retry, so a refusal from the system ends that call and the model adapts. A server never acts as its own account for a run: a call that names no requester is refused ([S12](#simplifications)). Scheduled runs would change that ([F41](FUTURE_WORK.md#f41-scheduled-work)).
   - **The first MCP server is Redmine's** (built in MS2, [packages/mcp-redmine](../packages/mcp-redmine/AGENTS.md)), with `search_issues`, `get_issue`, `create_issue`, `add_comment` and `close_issue`. *Why:* filing tickets is the most common Core use case ([UC6](USE_CASES.md#uc6-file-a-ticket-from-a-thread)), these five cover a read, an easy-to-undo write and a hard-to-undo write, Redmine can act as the requester ([S4](#simplifications)), and its private projects test permissions.
   - *Alternatives:* HTTP, each server as its own service with identity in per-run headers (tested in spike 1). It's the closest to production, but adds a service and a port per server, and authentication between the gateway and each server. Or a subprocess over stdio, which needs the same call metadata plus a process to supervise.
-- **M5. Skills are versioned `SKILL.md` packages in the config repo** ([S7](#simplifications)): instructions, optional tool bindings and supporting files. They load only when needed.
+- **M5. Skills are versioned `SKILL.md` packages in the config repo** ([S7](#simplifications)): instructions, optional tool bindings and supporting files. They load only when needed. **Deferred** with the user on 2026-11-29 ([F44](FUTURE_WORK.md#f44-skills)): no agent needs one yet.
 - **M6. Delegation between agents is deferred** ([F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot)). Each agent works alone, and `/agent help` tells people which agent can help ([H1](#high-confidence)).
 - **M7. The platform team owns the tool catalog and decides which tools each team can use.**
   - **Grants live in the company and team policy files** ([M9](#identity-and-policy)). Changes to them need review by the platform team, enforced with code owners in the config repo ([S7](#simplifications)).
@@ -221,7 +221,7 @@ These are facts from the seed data. The assumptions below rely on them.
 - **M44. An agent belongs to one team, or to the company with an owner team** (decided 2026-11-29 with the user; built in MS4; was [F14](FUTURE_WORK.md#f14-company-wide-agents)).
   - **Config:** a company-wide agent's spec is `company/agents/<name>.yaml` and names its owner team with `owner`, which a team's spec can't set. The platform team reviews it, as for everything under `company/` ([M7](#composition)).
   - **Policy:** the layers are company, the owner team's `policy.yaml`, then the agent's `tools`. `requester: member` means a member of the owner team, so the owner grants its tools to `anyone` to serve everyone. Every call still runs as the requester ([D4](#decided)).
-  - **Each run records two teams:** its `team` is the owner team, as for any agent ([H4](#high-confidence)), and `requester_team` is the requester's own. Who sees the content stays as in [M13](#identity-and-policy); a metadata view for the owner team comes with `/agent runs` ([MS5](MILESTONES.md#ms5-configuration-as-code)).
+  - **Each run records two teams:** its `team` is the owner team, as for any agent ([H4](#high-confidence)), and `requester_team` is the requester's own. Who sees the content stays as in [M13](#identity-and-policy); a metadata view for the owner team would come with `/agent runs` ([F43](FUTURE_WORK.md#f43-run-status-in-mattermost)).
   - **Its bot joins team `foo` and no channel:** people DM it or add it to a channel ([H3](#high-confidence)).
   - **Not built:** cost charged back to the requester's team ([F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets), [F33](FUTURE_WORK.md#f33-usage-reports)), and scheduled runs for company-wide agents, which need an actor narrower than the owner team ([F41](FUTURE_WORK.md#f41-scheduled-work)).
 
@@ -238,7 +238,7 @@ These are facts from the seed data. The assumptions below rely on them.
   - Policies stack in layers: company, then team, then agent.
   - Every tool call gets one of three answers: *allow*, *deny*, or *needs approval*.
   - Cedar or OPA can replace the engine later ([F5](FUTURE_WORK.md#f5-cedar-or-opa-policy-engine)).
-  - **Rule format v1** (decided 2026-11-28; answers [AQ6](ARCHITECTURE.md#open-design-questions); [example](ARCHITECTURE.md#identity-permissions-and-policy)). A rule matches on `tools`, a list of name patterns such as `redmine.*`. It can also match on `risk`, a list of risk classes (`read`, `write`, `hard_write`, `external`; [M10](#identity-and-policy)), and on `requester`: `member` of the agent's owning team ([H4](#high-confidence)), or `anyone`. A rule that leaves out `risk` or `requester` matches any. A scheduled run counts as a member ([M8](#identity-and-policy)). The rule's `effect` is `allow`, `ask` or `deny`.
+  - **Rule format v1** (decided 2026-11-28; answers [AQ6](ARCHITECTURE.md#open-design-questions); [example](ARCHITECTURE.md#identity-permissions-and-policy)). A rule matches on `tools`, a list of name patterns such as `redmine.*`. It can also match on `risk`, a list of risk classes (`read`, `write`, `hard_write`, `external`; [M10](#identity-and-policy)), and on `requester`: `member` of the agent's owning team ([H4](#high-confidence)), or `anyone`. A rule that leaves out `risk` or `requester` matches any. A scheduled run ([F41](FUTURE_WORK.md#f41-scheduled-work)) would count as a member ([M8](#identity-and-policy)). The rule's `effect` is `allow`, `ask` or `deny`.
   - **Inside a layer, the first matching rule decides,** and no match means deny. Specific rules go above general ones, so a layer can loosen or tighten a default for one tool on purpose.
   - **Across layers, every layer must answer and the strictest answer wins:** deny, then ask, then allow. A team or an agent can narrow what the company allows, never widen it.
   - **Each layer is one file:** `company/policy.yaml`, `teams/<team>/policy.yaml`, and the agent's spec, whose `tools` list is its layer: allow for a listed tool, deny for any other ([M2](#composition)). The company file ends with the risk-class defaults of [M10](#identity-and-policy). A team with no policy file has no tools, which is how grants work ([M7](#composition)).
@@ -367,7 +367,7 @@ These are facts from the seed data. The assumptions below rely on them.
     | triage (4) | 100% ($0.11) | 100%, 100%, 100% ($0.05–0.10) | 50%, 100%, 75% | `balanced` |
 
     Haiku missed the stale-review chase twice and once didn't ask before a merge, so triage, which can approve and merge, stays on Sonnet. The suites are small, so these are a first reading; MS11 benchmarks properly.
-  - **MS11 adds OpenAI models to the list and benchmarks every entry** on the eval suites ([MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider)). The platform's owner confirms or changes the defaults from that table.
+  - **MS11 adds OpenAI models to the list and benchmarks every entry** on the eval suites ([MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider)). The platform's owner confirms or changes the defaults from that table. Answered with the user on 2026-11-29 (part of [AQ17](ARCHITECTURE.md#open-design-questions)): 5 runs per case, and $60 for all of MS11, asked again before going over.
   - *Why Opus as the default:* the answer asked for models that make sense, and this pick is ours. Opus 5.5 is Anthropic's stated default model, and the first version should work well before it's made cheap. Choosing a cheaper default is a cost decision for the platform's owner.
   - **Checked at MS3** (2026-11-29), in the live test with Pydantic AI's `AnthropicModel`. These models are stricter than earlier ones (Anthropic's `claude-api` skill, model table dated 2026-11-03):
     - Thinking can't be turned off on Opus 5.5, and its effort defaults to `medium`. Seen live: it's adaptive, so a trivial step comes back with no thinking block; a step that takes reasoning gets a signed block with its text left out.
@@ -447,7 +447,6 @@ These are facts from the seed data. The assumptions below rely on them.
   - **Thin versions:**
     - retrieval through each system's search API
     - the thread as memory
-    - skills in the config repo
   - **Not built:** everything in [FUTURE_WORK.md](FUTURE_WORK.md).
   - **Build order:** [MILESTONES.md](MILESTONES.md).
 
@@ -516,7 +515,7 @@ Each simplification is decided. It lists what changes, the trade-off accepted, a
 - **S6. Agents are configuration only.** Every agent is a YAML spec run by one generic agent loop. Custom logic means writing an MCP server or a skill, never deploying agent code.
   - *Trade-off:* complex custom orchestration has to become a tool or a scheduled job.
   - *Later:* none. This holds in production too, and keeps untrusted code behind the tool gateway.
-- **S7. A Gitea repo stores specs, policies and skills.** One folder per team. A Gitea webhook reloads the platform after each merge. Versioning, diffs, review and rollback come from git. A Mattermost slash command opens PRs for non-technical users, and review by the team lead is the approval step. Changes to tool grants and company policy also need review by the platform team ([M7](#composition)).
+- **S7. A Gitea repo stores specs, policies and skills.** One folder per team. A Gitea webhook reloads the platform after each merge. Versioning, diffs, review and rollback come from git. A Mattermost slash command that opens PRs for non-technical users is deferred ([F42](FUTURE_WORK.md#f42-setup-form)). Review by the team lead is the approval step. Changes to tool grants and company policy also need review by the platform team ([M7](#composition)).
   - *Trade-off:* changes take effect only after review and merge.
   - *Later:* editing through the web console ([F13](FUTURE_WORK.md#f13-web-console)), with the repo still the source of truth.
 - **S8. No passive listening to channels.** Agents act when asked; scheduled scans would add proactive behaviour first ([F41](FUTURE_WORK.md#f41-scheduled-work)).
