@@ -237,7 +237,7 @@ limits:                   # optional; can only lower the platform's defaults (M1
 ```
 
 - **Decided:** four paths, because MS1 and MS2 read them: `teams/<team>/agents/<name>.yaml`, `teams/<team>/policy.yaml`, `company/policy.yaml` and `company/teams.yaml`, the team file ([H4](ASSUMPTIONS.md#high-confidence)). MS4 added `company/agents/<name>.yaml`, a company-wide agent with an `owner` team ([M44](ASSUMPTIONS.md#composition)).
-- **Decided (MS4):** eval suites at `company/evals/<agent>.yaml` and `teams/<team>/evals/<agent>.yaml` ([M27](ASSUMPTIONS.md#observability-and-quality)).
+- **Decided (MS4):** eval suites at `company/evals/<agent>.yaml` and `teams/<team>/evals/<agent>.yaml`; once the repo is in Gitea, the Gitea MCP server refuses to read it ([M27](ASSUMPTIONS.md#observability-and-quality)).
 - **Not designed:** the rest of the config repo layout: skills, the tool catalog ([AQ12](#open-design-questions)).
 
 ## Tools and integrations

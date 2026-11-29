@@ -118,7 +118,7 @@ flowchart LR
 
 - **Goal:** teams change their agents through reviewed PRs, without a restart.
 - **Scope:** the bootstrap pushes `config-repo/` to Gitea, which replaces the local directory as the source ([S7](ASSUMPTIONS.md#simplifications), [M41](ASSUMPTIONS.md#delivery)); reload on merge; code owners for policies and grants ([M7](ASSUMPTIONS.md#composition)); skills ([M5](ASSUMPTIONS.md#composition)); spec versions recorded per run; `/agent help` and `/agent runs` ([H1](ASSUMPTIONS.md#high-confidence)).
-- **Decide first:** [AQ12](ARCHITECTURE.md#open-design-questions) config repo layout, including where the eval suites go: they hold the canary phrases and expected answers, which agents with `gitea.get_file` could read once the config repo is in Gitea ([D19](ASSUMPTIONS.md#decided): eval tooling only).
+- **Decide first:** the rest of [AQ12](ARCHITECTURE.md#open-design-questions), the config repo layout. *Already answered:* eval suites stay in the config repo, and the Gitea MCP server refuses reads of that repo ([M27](ASSUMPTIONS.md#observability-and-quality)); MS5 builds the refusal and its contract test.
 
 ## MS6. Scheduled work
 
