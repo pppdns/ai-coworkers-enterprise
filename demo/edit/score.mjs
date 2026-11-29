@@ -101,8 +101,8 @@ mkdirSync(join(PROJECT, "sound"), { recursive: true });
 writeFileSync(join(PROJECT, "sound", "beats.json"), JSON.stringify(grid, null, 2) + "\n");
 execFileSync("node", [join(SKILL, "scripts", "synth.mjs"), "--project", PROJECT], { stdio: "inherit" });
 
-// Mix the stems ourselves: the music bed brought down to MUSIC_LUFS, the effects kept at
-// synth.mjs's balance over it plus SFX_GAIN_DB, then a limiter for the peaks.
+// Mix the stems ourselves: the music bed at MUSIC_LUFS and gated to the edges, the effects
+// set from their own peak (SFX_PEAK_DB), then a limiter for the peaks.
 const music = join(PROJECT, "sound", "music.wav");
 const fx = join(PROJECT, "sound", "sfx.wav");
 const measure = (f) => {

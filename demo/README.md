@@ -37,8 +37,8 @@ Needs the running stack with a model key ([install](../README.md#install)), Node
 npm ci
 npx playwright install chromium      # the browser the capture drives (Playwright's own build)
 node capture/run.mjs prep            # dark theme, no tours, a custom status for the people on camera
-node capture/run.mjs hero            # then: wiki, stale, unstick, dealdesk, triage, approval,
-                                     # research, permissions, deny, injection, crash, secret, phoenix,
+node capture/run.mjs hero            # then: wiki, stale, unstick, dealdesk, research, triage,
+                                     # approval, permissions, deny, injection, crash, secret, phoenix,
                                      # terminal [--eval]
 node capture/run.mjs cleanup --restore-users
 ```

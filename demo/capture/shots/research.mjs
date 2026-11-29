@@ -14,6 +14,18 @@ import { REPO } from "../lib/paths.mjs";
 
 const REQUESTER = "lena.singh";
 
+// The arguments of every DeepWiki call the run made, as JSON text (to check no Foo name left).
+function deepwikiArgs(runId) {
+  const id = runId.replace(/[^0-9a-f-]/g, "");
+  return query(`select body->'args' from audit_log where run_id = '${id}' and kind = 'tool_call' and tool like 'deepwiki.%'`).map((r) => r[0]).join("\n");
+}
+
+// Successful Gitea reads the run made.
+function giteaCalls(runId) {
+  const id = runId.replace(/[^0-9a-f-]/g, "");
+  return Number(query(`select count(*) from audit_log where run_id = '${id}' and kind = 'tool_call' and tool like 'gitea.%' and body->>'outcome' = 'ok'`)[0][0]);
+}
+
 // The run's DeepWiki tool calls (only the successful ones when `okOnly`) and policy decisions.
 function deepwikiCalls(runId, okOnly) {
   const id = runId.replace(/[^0-9a-f-]/g, "");
@@ -60,9 +72,15 @@ export default async function research({ dir }) {
     // From the audit log itself: runs show cuts long summaries short.
     deepwiki: deepwikiCalls(run1.id, true) > 0,
     fooCalledDeepwiki: deepwikiCalls(run2.id, false) > 0,
+    // What the captions claim: nothing about Foo went to DeepWiki, and Foo's question was
+    // answered from Gitea.
+    fooNamesSent: /\bfoo\b|foo\/|api-gateway|foo corp/i.test(deepwikiArgs(run1.id)),
+    fooFromGitea: giteaCalls(run2.id) > 0,
   };
   writeFileSync(join(dir, "take.json"), JSON.stringify(take, null, 2) + "\n");
   if (!take.deepwiki) throw new Error("the first run made no successful deepwiki.ask_wiki_question call; check the worker reaches mcp.deepwiki.com");
   if (take.fooCalledDeepwiki) throw new Error("the question about Foo's repo called DeepWiki: the M45 canary failed, investigate");
+  if (take.fooNamesSent) throw new Error("a DeepWiki call's arguments mention Foo: investigate before using this take");
+  if (!take.fooFromGitea) throw new Error("the Foo question wasn't answered from Gitea; the caption says it was, so retake");
   return take;
 }
