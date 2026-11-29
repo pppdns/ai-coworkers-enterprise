@@ -19,7 +19,7 @@ else
     } | awk '$1=="want"{want[$2]=1} $1=="have"{ok[$2]=($3=="running" || ($3=="exited" && $4=="0"))}
              END{for (s in want) if (!ok[s]) printf "%s ", s}'
   )"
-  [ -z "$down" ] || msgs="Not running in the shared takehome stack: ${down% }. Start it with \`$start\` (other worktrees share it; never reset it without asking)."
+  [ -z "$down" ] || msgs="Not running in the shared takehome stack: ${down% }. Start it with \`$start\` (other worktrees share it; see AGENTS.md before resetting it)."
 fi
 
 [ -f "$root/.agents/mcp/.env" ] \

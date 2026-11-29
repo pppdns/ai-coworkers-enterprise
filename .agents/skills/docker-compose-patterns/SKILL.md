@@ -135,13 +135,13 @@ Key points:
 
 ### Destructive commands
 
-Some Compose commands delete data irreversibly. Before running any of the following, state exactly which data will be deleted and get explicit confirmation from the user — do not run them as a side effect of debugging, restarting, or "cleaning up" a stack:
+Some Compose commands delete data irreversibly. In this repo, reset the shared stack only when the work needs it ([AGENTS.md](../../../AGENTS.md#coding-agent-workflow)); never run these as a side effect of debugging, restarting, or "cleaning up" a stack. Outside this repo's stack, state exactly which data will be deleted and get explicit confirmation from the user first:
 
 - `docker compose down -v` / `docker compose down --volumes` — deletes named volumes, including database data.
 - `docker volume rm` / `docker volume prune` run against a Compose project's volumes — deletes volumes directly. For the standalone case (no Compose project in play), ask the user first. A volume referenced via `external: true` isn't managed by the Compose project either (`down -v` won't touch it) — treat it as the standalone case too: run `docker volume rm` without `-f` first, and get explicit confirmation before deleting it.
 - `docker compose rm -v` — deletes anonymous volumes attached to removed containers.
 
-If the goal is only to restart services or reclaim containers/networks, use `docker compose down` (no `-v`) or `docker compose restart` instead — these leave named volumes intact. In this repo the stack is shared by every session: ask before any of these.
+If the goal is only to restart services or reclaim containers/networks, use `docker compose down` (no `-v`) or `docker compose restart` instead — these leave named volumes intact.
 
 ## Related skills
 

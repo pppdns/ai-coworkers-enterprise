@@ -31,7 +31,7 @@ Check the load first (`uptime`) and run these one at a time.
 | Logging, tracing or redaction (`telemetry`) | `scripts/check telemetry`, then the "Redaction reaches Phoenix" live check |
 
 - Name the services in `up`: an unnamed `up` from a worktree can restart shared services ([LEARNINGS](../../LEARNINGS.md#up-from-another-checkout-recreates-postgres-and-wiki-db)).
-- Never `down`, reset or restart the shared stack without asking the user.
+- Reset the shared stack only when the check needs it, such as a from-scratch start ([AGENTS.md](../../../AGENTS.md#coding-agent-workflow)).
 
 ## 3. Report
 

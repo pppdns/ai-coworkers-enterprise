@@ -52,7 +52,7 @@ What each coding tool reads. Shared files hold the logic; tool files only point 
   - Personal settings go in `.claude/settings.local.json`, which is gitignored.
 - **Codex:** reads `AGENTS.md` and `.agents/skills/`. It stops reading once the `AGENTS.md` files on its path pass 32 KiB combined; raise `project_doc_max_bytes` in `~/.codex/config.toml` when that happens. User-invoked skills carry `agents/openai.yaml` with `allow_implicit_invocation: false`, the Codex equivalent of `disable-model-invocation: true`.
 - **Cursor:** not configured.
-- **Rules behind Claude-only prompts:** the prompts before reading `.env` files, resetting the stack, editing `seed/` or force-pushing are also rules in [AGENTS.md](../AGENTS.md#coding-agent-workflow), so tools without those prompts follow them too. The prompts match command text only. A force push written as `git -C <dir> push -f`, or `cat .env` in a shell, doesn't trigger them, so the rule is what holds there.
+- **Rules behind Claude-only prompts:** the prompts before reading `.env` files, editing `seed/` or force-pushing are also rules in [AGENTS.md](../AGENTS.md#coding-agent-workflow), so tools without those prompts follow them too. The prompt before stopping or resetting the stack has no ask-first rule behind it: a reset is allowed when the work needs it, and the prompt is only a last check. The prompts match command text only. A force push written as `git -C <dir> push -f`, or `cat .env` in a shell, doesn't trigger them, so the rule is what holds there.
 
 ### Hooks
 
@@ -103,7 +103,7 @@ Copied with their license files. Where a skill's text would make a coding agent 
 | `ty` | Dropped the claim that the plugin configures a language server |
 | `building-pydantic-ai-agents` | In `SKILL.md`, `AGENTS-CORE.md`, `TESTING-AND-DEBUGGING.md` and `COMMON-TASKS.md`: Logfire code and its setup wizard, Pydantic AI Gateway model strings and the Logfire-only HTTP capture are gone; tracing goes to Phoenix over OpenTelemetry ([M25](../docs/ASSUMPTIONS.md#observability-and-quality)), and model access points at the model gateway ([D20](../docs/ASSUMPTIONS.md#decided)). In `CAPABILITIES-AND-HOOKS.md`, a hook example that told the model to follow a discovered `AGENTS.md` now only logs it |
 | `phoenix-tracing` | Dropped `instrumentation-atif-python.md`, which uploads coding-agent transcripts to Phoenix |
-| `docker-compose-patterns` | Keeps this repo's `docker-compose.yml` name (`SKILL.md`, `checks/verification.md`, `assets/bad-vs-good.md`); asks before restarting the shared stack; drops links to Docker skills not copied here |
+| `docker-compose-patterns` | Keeps this repo's `docker-compose.yml` name (`SKILL.md`, `checks/verification.md`, `assets/bad-vs-good.md`, `references/volumes-and-networks.md`); follows this repo's rule on recreating the shared stack; drops links to Docker skills not copied here |
 | `docker-build-strategies` | Drops links to Docker skills not copied here; asks before destructive commands |
 | `postgres-database-migration` | Asks before cancelling another session's query, because the server is shared |
 
