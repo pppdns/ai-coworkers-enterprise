@@ -54,6 +54,7 @@ class _BookStack:
         self._perms: dict[tuple[str, int], dict[str, Any]] = {}
         self._roles: dict[int, set[str]] = {}
         self._public_role_id: int | None = None
+        self._book_slugs: dict[int, str] = {}
 
     async def __aenter__(self) -> Self:
         return self
@@ -163,6 +164,16 @@ class _BookStack:
         return "public" if public else "restricted"
 
 
+async def _book_slug(b: _BookStack, page: dict[str, Any]) -> str:
+    if page.get("book_slug"):
+        return page["book_slug"]
+    book_id = page["book_id"]
+    if book_id not in b._book_slugs:
+        book = await b.call("GET", f"/books/{book_id}", what=f"book {book_id}")
+        b._book_slugs[book_id] = book.get("slug") or str(book_id)
+    return b._book_slugs[book_id]
+
+
 def _chain(page: dict[str, Any]) -> list[tuple[str, int]]:
     chain = [("page", page["id"])]
     if page.get("chapter_id"):
@@ -208,8 +219,8 @@ def build_server(
         agent = meta_of(ctx).get("agent") or "a Foo agent"
         return f"for @{login} via the Foo agent {agent}" if login else f"via {agent}"
 
-    def url(page: dict[str, Any]) -> str:
-        return f"{links}/books/{page.get('book_slug')}/page/{page.get('slug')}"
+    async def url(b: _BookStack, page: dict[str, Any]) -> str:
+        return f"{links}/books/{await _book_slug(b, page)}/page/{page.get('slug')}"
 
     def tool(name: str, *, title: str) -> Any:
         risk = RISKS[name]
@@ -230,7 +241,7 @@ def build_server(
             "audience": await b.audience(_chain(page), page.get("owned_by")),
             "id": page["id"],
             "name": page.get("name"),
-            "url": url(page),
+            "url": await url(b, page),
             "book_id": page.get("book_id"),
             "updated_at": page.get("updated_at"),
         }
@@ -244,14 +255,28 @@ def build_server(
         """Wiki pages the requester may read that match, best first, with a short preview."""
         async with bookstack(ctx) as b:
             await b.requester()  # an unknown requester fails here, not as hidden results
-            found = await b.call(
-                "GET",
-                "/search",
-                params={"query": f"{query} {{type:page}}", "count": min(limit * 2, 40)},
-                what="the search",
-            )
+
+            async def hits(words: str) -> list[dict[str, Any]]:
+                found = await b.call(
+                    "GET",
+                    "/search",
+                    params={"query": f"{words} {{type:page}}", "count": min(limit * 2, 40)},
+                    what="the search",
+                )
+                return (found or {}).get("data") or []
+
+            # BookStack matches pages with every word; when that finds nothing, try the
+            # longest words one by one, so a long question still finds its page.
+            results = await hits(query)
+            if not results and len(words := query.split()) > 1:
+                seen: set[int] = set()
+                for word in sorted(words, key=len, reverse=True)[:3]:
+                    for hit in await hits(word):
+                        if hit["id"] not in seen:
+                            seen.add(hit["id"])
+                            results.append(hit)
             out: list[dict[str, Any]] = []
-            for hit in (found or {}).get("data") or []:
+            for hit in results:
                 if hit.get("type") != "page" or len(out) >= limit:
                     continue
                 try:
@@ -297,7 +322,8 @@ def build_server(
             await b.call(
                 "POST", "/comments", json={"page_id": page_id, "html": body}, what=f"page {page_id}"
             )
-        return {"audience": "public", "id": page_id, "url": url(page), "commented": True}
+            link = await url(b, page)
+        return {"audience": "public", "id": page_id, "url": link, "commented": True}
 
     @tool("create_page", title="Create a wiki page")
     async def create_page(

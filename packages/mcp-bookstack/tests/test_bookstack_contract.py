@@ -77,6 +77,10 @@ async def test_public_pages_for_everyone_and_the_confidential_book_for_no_one_el
     found = await _call("search", {"query": "VPN troubleshooting"}, "ada.tanaka")
     vpn = [p for p in found if p["name"] == "VPN troubleshooting"]
     assert vpn and vpn[0]["audience"] == "public"
+    assert vpn[0]["url"].endswith("/books/it/page/vpn-troubleshooting")
+    # Every word together finds nothing here; the fallback still finds the page.
+    long = await _call("search", {"query": "VPN quarterly zebra"}, "ada.tanaka")
+    assert "VPN troubleshooting" in [p["name"] for p in long]
 
     # Only that access is refused; the book's content is never read or copied (H6).
     books = _admin("/books?filter[slug]=people-ops-confidential")["data"]

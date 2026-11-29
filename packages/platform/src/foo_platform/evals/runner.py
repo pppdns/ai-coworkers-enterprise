@@ -389,7 +389,11 @@ async def run_suite(
                 failures,
                 rc.output.reply,
                 rc.output.run_id,
-                rc.output.tried,
+                [
+                    f"{t}({', '.join(f'{k}={v!r}' for k, v in a.items())})"
+                    for t, a in rc.output.calls
+                ]
+                or rc.output.tried,
                 rc.output.cost_usd,
             )
         )
