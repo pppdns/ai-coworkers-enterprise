@@ -4,9 +4,9 @@ A platform for "agentic coworkers" that any team at Foo Corp can set up and use.
 
 ## Demo
 
-**[▶ Watch the 6½-minute demo](demo/foo-platform-demo.mp4)**, recorded from the live stack with a real model.
+**[▶ Watch the 6½-minute demo](DEMO.mp4)**, recorded from the live stack with a real model.
 
-[![A short loop from the demo video, with a play button: click to watch the whole video](demo/preview.gif)](demo/foo-platform-demo.mp4)
+[![A short loop from the demo video, with a play button: click to watch the whole video](demo/preview.gif)](DEMO.mp4)
 
 | Starts at | Chapter |
 |---|---|

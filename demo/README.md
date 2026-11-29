@@ -1,6 +1,6 @@
 # Demo video
 
-[foo-platform-demo.mp4](foo-platform-demo.mp4) is a demo of about 6½ minutes. It opens with a contents screen and has chapter markers for players that show them:
+[DEMO.mp4](../DEMO.mp4), at the repo root, is a demo of about 6½ minutes. It opens with a contents screen and has chapter markers for players that show them:
 0. **Overview:** the architecture's Context diagram, from [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md#context).
 1. **Filing a ticket from a thread:** `@helpdesk` files a support escalation as the person who asked, then finds it instead of filing a duplicate. The request lifecycle diagram shows what happened.
 2. **Helpdesk answers:**
@@ -53,7 +53,7 @@ Then point [edit/cuts.json](edit/cuts.json) and `CARD_SOURCES` in [film/plan.mjs
 node edit/cut.mjs && node film/build.mjs
 cd film && env -u GEMINI_API_KEY -u HEYGEN_API_KEY HYPERFRAMES_NO_TELEMETRY=1 DO_NOT_TRACK=1 HYPERFRAMES_SKIP_SKILLS=1 \
   npx hyperframes render -o ../.build/master.mp4 --quality high --video-frame-format png
-ffmpeg -i ../.build/master.mp4 -i media/chapters.txt -map 0 -map_chapters 1 -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p -movflags +faststart -c:a aac -b:a 160k ../foo-platform-demo.mp4
+ffmpeg -i ../.build/master.mp4 -i assets/score.m4a -i media/chapters.txt -map 0:v -map 1:a -map_chapters 2 -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p -movflags +faststart -c:a aac -b:a 160k ../../DEMO.mp4
 ```
 
 - **Writes are real.** A take posts threads and the agents file, chase and close real tickets. `cleanup` deletes what the takes made and puts the api-gateway PR's reviewers back as seeded.
