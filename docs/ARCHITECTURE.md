@@ -226,6 +226,7 @@ flowchart LR
 version: 1
 description: Files and follows up tickets for the API Gateway team.
 model: default            # an entry in the platform's model list, not a provider
+bot: gateway-triage       # optional: its Mattermost bot's username, else the file name (MS3)
 instructions: |
   You are the API Gateway team's triage coworker.
 tools:                    # also the agent's policy layer (M9)

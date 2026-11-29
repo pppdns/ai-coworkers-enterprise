@@ -1,5 +1,8 @@
 """Spec schema v1 (M2): ``teams/<team>/agents/<name>.yaml``. The folder is the team and the
-file name is the agent, so neither is repeated inside. Unknown fields are rejected."""
+file name is the agent, so neither is repeated inside. Unknown fields are rejected.
+
+``bot`` (MS3, AQ10) is the username of the agent's own Mattermost bot (H3); it defaults to the
+file name, and must be a valid Mattermost username, unique across all specs."""
 
 from __future__ import annotations
 
@@ -15,6 +18,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 # "<server>.<tool>", the name the policy layer and the tool gateway use (M9, M4).
 _TOOL = re.compile(r"^[a-z0-9_-]+\.[a-z0-9_]+$")
+# Mattermost's rule for usernames, bots included: a letter, then 2 to 21 of [a-z0-9._-].
+BOT = re.compile(r"^[a-z][a-z0-9._-]{2,21}$")
 
 
 class SpecError(Exception):
@@ -40,6 +45,7 @@ class Spec(BaseModel):
     instructions: str = Field(min_length=1)
     tools: list[str] = Field(default_factory=list)  # also the agent's policy layer (M9)
     limits: Limits = Field(default_factory=Limits)
+    bot: str | None = None  # the Mattermost bot's username; the file name when unset
 
     @field_validator("tools")
     @classmethod
@@ -57,6 +63,10 @@ class LoadedSpec:
     version: str  # the file's sha256 until the config repo exists; from MS5 the commit (M2)
     spec: Spec
 
+    @property
+    def bot(self) -> str:
+        return self.spec.bot or self.agent
+
 
 def load_spec(config_dir: Path, team: str, agent: str) -> LoadedSpec:
     if not (NAME.match(team) and NAME.match(agent)):
@@ -70,4 +80,27 @@ def load_spec(config_dir: Path, team: str, agent: str) -> LoadedSpec:
         spec = Spec.model_validate(yaml.safe_load(raw))
     except (yaml.YAMLError, ValidationError) as e:
         raise SpecError(f"{path.relative_to(config_dir)}: {e}") from e
-    return LoadedSpec(team, agent, hashlib.sha256(raw).hexdigest(), spec)
+    loaded = LoadedSpec(team, agent, hashlib.sha256(raw).hexdigest(), spec)
+    if not BOT.match(loaded.bot):
+        raise SpecError(
+            f"{path.relative_to(config_dir)}: bot username {loaded.bot!r} isn't a Mattermost "
+            "username (a letter, then 2 to 21 of a-z, 0-9, '.', '_', '-'); set `bot:`"
+        )
+    return loaded
+
+
+def list_specs(config_dir: Path) -> list[LoadedSpec]:
+    """Every agent in the config repo, by team then name. Fails on a bad spec or on two
+    agents that claim the same bot, so neither gets the other's messages."""
+    out: list[LoadedSpec] = []
+    by_bot: dict[str, LoadedSpec] = {}
+    for path in sorted(config_dir.glob("teams/*/agents/*.yaml")):
+        loaded = load_spec(config_dir, path.parents[1].name, path.stem)
+        if (other := by_bot.get(loaded.bot)) is not None:
+            raise SpecError(
+                f"bot {loaded.bot!r} is claimed by {other.team}/{other.agent} "
+                f"and {loaded.team}/{loaded.agent}"
+            )
+        by_bot[loaded.bot] = loaded
+        out.append(loaded)
+    return out

@@ -1,6 +1,7 @@
 version: 1
 description: Files and follows up tickets for the API Gateway team.
 model: default
+bot: gateway-triage    # its Mattermost bot: people mention @gateway-triage (H3)
 instructions: |
   You are the API Gateway team's triage coworker. You file and follow up Redmine tickets for the
   person who asked, with their permissions. Search for an existing ticket before filing a new

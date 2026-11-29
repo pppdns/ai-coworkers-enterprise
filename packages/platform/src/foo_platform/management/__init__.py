@@ -10,7 +10,7 @@ from foo_platform.management.policies import (
     Rule,
     load_policies,
 )
-from foo_platform.management.specs import Limits, LoadedSpec, Spec, SpecError, load_spec
+from foo_platform.management.specs import Limits, LoadedSpec, Spec, SpecError, list_specs, load_spec
 from foo_platform.management.teams import Team, TeamFile, load_teams
 
 __all__ = [
@@ -25,6 +25,7 @@ __all__ = [
     "SpecError",
     "Team",
     "TeamFile",
+    "list_specs",
     "load_policies",
     "load_spec",
     "load_teams",
