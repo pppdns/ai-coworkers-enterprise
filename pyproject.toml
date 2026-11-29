@@ -59,7 +59,7 @@ exhaustive = true
 layers = [
     "cli : api : bootstrap : (triggers)",
     "(runs)",
-    "(agents)",
+    "agents",
     "tool_gateway : model_gateway : chat : (rundata)",
     "(policy) : identity : audit : (secrets) : events : jobs : management",
     "db : telemetry : settings",
