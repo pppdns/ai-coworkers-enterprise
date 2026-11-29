@@ -1,0 +1,105 @@
+/* The film's look: a near-black ground, real app windows floating on it, one accent. */
+:root {
+  --ink: #eef0f6;
+  --muted: #9aa0b4;
+  --faint: #5d6377;
+  --ground: #07080c;
+  --accent: #8ea6ff;
+  --accent-2: #46d9b0;
+  --glass: rgba(255, 255, 255, 0.05);
+  --line: rgba(255, 255, 255, 0.09);
+}
+
+html, body { margin: 0; width: 1920px; height: 1080px; background: var(--ground); overflow: hidden; }
+body { font-family: "Inter", sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+#root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--ground); }
+
+/* The ground: two soft lights that drift slowly. Kept smooth (no grain) so it compresses. */
+.ground { position: absolute; inset: 0; overflow: hidden; }
+.ground .light { position: absolute; border-radius: 50%; filter: blur(120px); opacity: 0.5; }
+.ground .l1 { width: 1100px; height: 900px; left: -260px; top: -320px; background: radial-gradient(closest-side, rgba(96, 120, 255, 0.55), transparent); }
+.ground .l2 { width: 1200px; height: 1000px; right: -380px; bottom: -460px; background: radial-gradient(closest-side, rgba(40, 190, 160, 0.35), transparent); }
+.ground .vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.55)); }
+
+/* Kinetic type */
+.display { font-weight: 800; letter-spacing: -0.02em; line-height: 1.02; }
+.accent { color: var(--accent); }
+.ok { color: var(--accent-2); }
+.line { position: absolute; white-space: nowrap; }
+
+/* The open */
+#open .kicker { left: 160px; top: 300px; font-size: 30px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+#open .big { left: 156px; top: 352px; font-size: 104px; }
+#open .big2 { left: 156px; top: 462px; font-size: 104px; }
+#open .chips { position: absolute; left: 160px; top: 640px; display: flex; gap: 18px; }
+#open .tools { left: 160px; top: 760px; font-size: 34px; color: var(--muted); font-weight: 500; }
+.chip { display: inline-flex; align-items: center; gap: 12px; padding: 14px 24px 14px 16px; border-radius: 999px; background: var(--glass); border: 1px solid var(--line); font-size: 30px; font-weight: 600; }
+.chip .dot { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), #5b6cff); display: grid; place-items: center; font-size: 18px; font-weight: 800; color: #0b0d14; }
+.chip .who { color: var(--muted); font-weight: 500; font-size: 24px; }
+
+/* The rail beside the window */
+.rail { position: absolute; left: 72px; top: 120px; width: 340px; }
+.rail .eyebrow { font-size: 22px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+.rail .sub { margin-top: 8px; font-size: 22px; color: var(--muted); }
+.rail .title { margin-top: 26px; font-size: 54px; }
+.rail .cap { position: absolute; left: 0; top: 420px; width: 340px; font-size: 32px; line-height: 1.3; font-weight: 500; color: var(--ink); white-space: normal; }
+.rail .bar { position: absolute; left: 0; top: 396px; width: 56px; height: 4px; border-radius: 2px; background: var(--accent); }
+
+/* An app window: a quiet title bar over the real recording */
+.win { position: absolute; left: 472px; top: 92px; width: 1376px; height: 896px; border-radius: 18px; overflow: hidden;
+  background: #0d0f14; box-shadow: 0 50px 140px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--line); }
+.win .titlebar { position: absolute; left: 0; top: 0; right: 0; height: 36px; background: #13151c; border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 10px; padding: 0 16px; font-size: 15px; color: var(--muted); }
+.win .titlebar i { width: 11px; height: 11px; border-radius: 50%; background: #2a2d38; display: inline-block; }
+.win .titlebar .name { margin-left: 14px; color: var(--ink); font-weight: 600; }
+.win .titlebar .host { color: #8a90a6; }
+.win .view { position: absolute; left: 0; top: 36px; width: 1376px; height: 860px; overflow: hidden; }
+.win .cam { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; }
+.win video { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; }
+.win .speed { position: absolute; right: 18px; top: 54px; padding: 8px 14px; border-radius: 999px; background: rgba(10, 12, 18, 0.82);
+  border: 1px solid var(--line); font-size: 18px; font-weight: 700; color: var(--accent); opacity: 0; }
+.win .sweep { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.08) 50%, transparent 65%); transform: translateX(-120%); }
+
+/* Pointer and highlight, drawn in the recording's own pixels (inside .cam) */
+.cursor { position: absolute; left: 0; top: 0; width: 26px; height: 32px; opacity: 0; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); }
+.ring { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 3px solid var(--accent); opacity: 0; }
+.hl { position: absolute; border-radius: 8px; box-shadow: 0 0 0 3px var(--accent), 0 0 30px rgba(142, 166, 255, 0.45); opacity: 0; }
+
+/* Chapter cards */
+.chapter .eyebrow { left: 160px; top: 380px; font-size: 30px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+.chapter .t1 { left: 156px; top: 440px; font-size: 112px; }
+.chapter .t2 { left: 156px; top: 556px; font-size: 112px; }
+.chapter .sub { left: 160px; top: 700px; font-size: 34px; color: var(--muted); font-weight: 500; }
+
+/* Code and terminal cards */
+.card { position: absolute; left: 472px; top: 92px; width: 1376px; height: 896px; border-radius: 18px; overflow: hidden;
+  background: #0c0e13; box-shadow: 0 50px 140px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--line); }
+.card .titlebar { position: absolute; left: 0; top: 0; right: 0; height: 36px; background: #13151c; border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 10px; padding: 0 16px; font-size: 15px; color: var(--muted); }
+.card .titlebar i { width: 11px; height: 11px; border-radius: 50%; background: #2a2d38; display: inline-block; }
+.card .titlebar .name { margin-left: 14px; color: var(--ink); font-weight: 600; }
+.card .titlebar .host { color: #8a90a6; }
+.card .sweep { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.06) 50%, transparent 65%); transform: translateX(-120%); }
+.card .body { position: absolute; left: 0; top: 36px; right: 0; bottom: 0; padding: 28px 36px; overflow: hidden; font-family: "JetBrains Mono", monospace;
+  font-size: 21px; line-height: 31px; color: #d6dae6; white-space: pre; }
+.card .row { position: relative; height: 31px; opacity: 0; }
+.card .row .rowbg { position: absolute; left: -14px; right: -14px; top: 0; bottom: 0; border-radius: 6px; background: rgba(142, 166, 255, 0.14);
+  box-shadow: inset 3px 0 0 var(--accent); opacity: 0; }
+.card .ch { opacity: 0; }
+.card .dim { color: var(--faint); }
+.card .key { color: #8ea6ff; }
+.card .str { color: #c3e88d; }
+.card .num { color: #f7c06d; }
+.card .good { color: var(--accent-2); }
+.card .mark { background: rgba(142, 166, 255, 0.16); border-radius: 6px; }
+
+/* The end */
+#end .big { left: 156px; top: 300px; font-size: 96px; }
+#end .diagram { position: absolute; left: 160px; top: 500px; display: flex; align-items: center; gap: 0; }
+#end .stack { left: 160px; top: 700px; font-size: 32px; color: var(--muted); font-weight: 500; }
+.node { padding: 22px 30px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line); font-size: 30px; font-weight: 600; }
+.node small { display: block; margin-top: 6px; font-size: 20px; font-weight: 500; color: var(--muted); }
+.node.core { border-color: rgba(142, 166, 255, 0.6); color: var(--accent); box-shadow: 0 0 60px rgba(142, 166, 255, 0.15); }
+.arrow { width: 70px; height: 2px; margin: 0 14px; background: linear-gradient(90deg, var(--faint), var(--accent)); }

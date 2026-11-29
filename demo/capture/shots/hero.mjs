@@ -10,6 +10,7 @@ import { ledger } from "../lib/ledger.mjs";
 import { box, botId, sleep } from "../lib/ui.mjs";
 import { openThread, ask } from "../lib/thread.mjs";
 import { VIEWPORT, SCALE } from "../lib/config.mjs";
+import { runsSince } from "../lib/db.mjs";
 
 const FRAME = { width: VIEWPORT.width * SCALE, height: VIEWPORT.height * SCALE };
 
@@ -38,6 +39,7 @@ const REDMINE_MARKS = {
 };
 
 export default async function hero({ dir }) {
+  const started = Date.now();
   const ch = await channelByName(SCRIPT.channel);
   const helpdesk = await botId("helpdesk");
   const root = await post(SCRIPT.root.by, ch.id, SCRIPT.root.text);
@@ -102,6 +104,8 @@ export default async function hero({ dir }) {
   await rec.stop();
 
   await ctx.close();
+  // The runs behind the two asks, for the Phoenix and audit-log shots.
+  take.platformRuns = runsSince(SCRIPT.requester, started).filter((r) => r.agent === "helpdesk");
   writeFileSync(join(dir, "take.json"), JSON.stringify(take, null, 2) + "\n");
   return take;
 }

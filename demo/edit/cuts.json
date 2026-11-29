@@ -1,0 +1,137 @@
+{
+  "scenes": {
+    "hero-ask": {
+      "take": "hero/2",
+      "clip": "ask1",
+      "segments": [
+        {
+          "from": 0.6,
+          "to": "ask1:reaction:eyes+0.6"
+        },
+        {
+          "from": "ask1:reaction:eyes+0.6",
+          "to": "ask1:reply-0.3",
+          "speed": 2.5
+        },
+        {
+          "from": "ask1:reply-0.3",
+          "to": "ask1:click-link+0.4"
+        }
+      ]
+    },
+    "hero-redmine": {
+      "take": "hero/2",
+      "clip": "redmine",
+      "segments": [
+        {
+          "from": 0.3,
+          "to": 8.5
+        }
+      ]
+    },
+    "hero-again": {
+      "take": "hero/2",
+      "clip": "ask2",
+      "segments": [
+        {
+          "from": 0.4,
+          "to": "ask2:reaction:eyes+0.6"
+        },
+        {
+          "from": "ask2:reaction:eyes+0.6",
+          "to": "ask2:reply-0.3",
+          "speed": 2.5
+        },
+        {
+          "from": "ask2:reply-0.3",
+          "to": "end"
+        }
+      ]
+    },
+    "triage-chase": {
+      "take": "triage/1",
+      "clip": "chase",
+      "segments": [
+        {
+          "from": 0.6,
+          "to": "chase:reaction:eyes+0.6"
+        },
+        {
+          "from": "chase:reaction:eyes+0.6",
+          "to": "chase:reply-0.3",
+          "speed": 3
+        },
+        {
+          "from": "chase:reply-0.3",
+          "to": "end"
+        }
+      ]
+    },
+    "triage-gitea": {
+      "take": "triage/1",
+      "clip": "gitea",
+      "segments": [
+        {
+          "from": 0.3,
+          "to": "end"
+        }
+      ]
+    },
+    "approval-close": {
+      "take": "approval/1",
+      "clip": "close",
+      "segments": [
+        {
+          "from": 0.6,
+          "to": "close:reaction:eyes+0.6"
+        },
+        {
+          "from": "close:reaction:eyes+0.6",
+          "to": "close:card-0.3",
+          "speed": 2
+        },
+        {
+          "from": "close:card-0.3",
+          "to": "close:approve+0.6"
+        },
+        {
+          "from": "close:approve+0.6",
+          "to": "close:approved-0.2",
+          "speed": 2
+        },
+        {
+          "from": "close:approved-0.2",
+          "to": "end"
+        }
+      ]
+    },
+    "approval-redmine": {
+      "take": "approval/1",
+      "clip": "redmine",
+      "segments": [
+        {
+          "from": 0.3,
+          "to": "end"
+        }
+      ]
+    },
+    "phoenix-trace": {
+      "take": "phoenix/1",
+      "clip": "trace",
+      "segments": [
+        {
+          "from": 0.6,
+          "to": "phoenix:trace+2.6"
+        },
+        {
+          "from": "phoenix:click-search-0.2",
+          "to": "phoenix:tool+2.8"
+        },
+        {
+          "from": "phoenix:type-chat-0.1",
+          "to": "end"
+        }
+      ]
+    }
+  }
+}
