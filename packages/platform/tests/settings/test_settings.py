@@ -15,6 +15,7 @@ def test_loaded_secrets_are_listed_for_redaction(
     phoenix_dir.mkdir()
     (secrets_dir / "phoenix_api_key").write_text("phoenix-key-value-1\n")
     (secrets_dir / "redaction_key").write_text("redaction-key-value-2")
+    (secrets_dir / "secrets_key").write_text("secrets-key-value-5")
     (phoenix_dir / "admin_secret").write_text("admin-secret-value-3")
     monkeypatch.setenv("FOO_DATABASE_URL", "postgresql://app:db-password-4@db:5432/app")
     monkeypatch.setenv("FOO_SECRETS_DIR", str(secrets_dir))
@@ -27,6 +28,7 @@ def test_loaded_secrets_are_listed_for_redaction(
         "redaction-key-value-2",
         "admin-secret-value-3",
         "db-password-4",
+        "secrets-key-value-5",
     } <= values
 
 

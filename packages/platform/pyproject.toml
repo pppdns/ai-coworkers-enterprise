@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Foo Corp's agent platform: the core app (S1)."
 requires-python = ">=3.14"
 dependencies = [
+    "cryptography==50.0.2",
     "fastapi==0.165.0",
     "httpx==0.28.1",
     "openinference-instrumentation-pydantic-ai==0.1.40",

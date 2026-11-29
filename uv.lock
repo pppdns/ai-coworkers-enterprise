@@ -533,6 +533,7 @@ name = "foo-platform"
 version = "0.1.0"
 source = { editable = "packages/platform" }
 dependencies = [
+    { name = "cryptography" },
     { name = "fastapi" },
     { name = "httpx" },
     { name = "openinference-instrumentation-pydantic-ai" },
@@ -548,6 +549,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "cryptography", specifier = "==50.0.2" },
     { name = "fastapi", specifier = "==0.165.0" },
     { name = "httpx", specifier = "==0.28.1" },
     { name = "openinference-instrumentation-pydantic-ai", specifier = "==0.1.40" },

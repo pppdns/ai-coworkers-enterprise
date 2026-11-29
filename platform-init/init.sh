@@ -2,7 +2,7 @@
 # One-shot, on every start: create what's missing for the platform and Phoenix (M30, M12).
 #  - random secrets in two volumes, never printed:
 #      /phoenix-secrets   secret, admin_secret      (Phoenix; the bootstrap reads admin_secret)
-#      /platform-secrets  redaction_key             (the app; the bootstrap adds phoenix_api_key)
+#      /platform-secrets  redaction_key, secrets_key (the app; the bootstrap adds phoenix_api_key)
 #  - the foo_platform role and database, and in it a phoenix schema owned by a phoenix role
 #    that the platform role can't use.
 # Runs in postgres:16-alpine as the postgres superuser of the shared server.
@@ -25,9 +25,10 @@ chmod 0755 /phoenix-secrets
 chmod 0444 /phoenix-secrets/secret /phoenix-secrets/admin_secret  # Phoenix runs as 65532
 
 gen /platform-secrets/redaction_key ""
+gen /platform-secrets/secrets_key ""  # the secrets store's AES-256 key (M12)
 chown -R "$APP_UID:$APP_UID" /platform-secrets
 chmod 0700 /platform-secrets
-chmod 0400 /platform-secrets/redaction_key
+chmod 0400 /platform-secrets/redaction_key /platform-secrets/secrets_key
 
 # On an empty volume, postgres restores the seed with a temporary server on its Unix socket only,
 # and its socket-based healthcheck passes meanwhile. Wait until it accepts TCP: the restore is done.

@@ -7,4 +7,4 @@ Numbered SQL files, applied in order by [the runner](../migrations.py) and recor
 - **Each table has one module that writes it** ([M43](../../../../../../docs/ASSUMPTIONS.md#delivery)); say which in a comment at the top.
 - **Check it** with `scripts/test-layer db`, and the tables with `scripts/test-layer runs` ([packages/platform/AGENTS.md](../../../../AGENTS.md#verify)).
 
-MS1 added `events`, `runs`, `jobs` and `audit_log` ([Data and storage](../../../../../../docs/ARCHITECTURE.md#data-and-storage)).
+MS1 added `events`, `runs`, `jobs` and `audit_log`; MS2 added `secrets` ([Data and storage](../../../../../../docs/ARCHITECTURE.md#data-and-storage)).

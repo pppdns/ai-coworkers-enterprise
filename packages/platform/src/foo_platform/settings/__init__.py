@@ -1,7 +1,8 @@
 """App settings from the environment (``FOO_*``) and from secret files in mounted volumes.
 
 Secret files are written by the stack, never by a person (docs/decisions/tracing-ui.md):
-- ``FOO_SECRETS_DIR`` (volume ``platform-secrets``): ``phoenix_api_key``, ``redaction_key``.
+- ``FOO_SECRETS_DIR`` (volume ``platform-secrets``): ``phoenix_api_key``, ``redaction_key``,
+  ``secrets_key`` (the secrets store's, M12).
 - ``FOO_PHOENIX_SECRETS_DIR`` (volume ``phoenix-secrets``): ``admin_secret``. Mounted only into
   the bootstrap, which uses it to create the app's Phoenix API key.
 """
@@ -65,6 +66,7 @@ class Settings(BaseSettings):
     phoenix_api_key: SecretStr | None = None
     phoenix_admin_secret: SecretStr | None = None
     redaction_key: SecretStr | None = None
+    secrets_key: SecretStr | None = None
     # The UI password of Phoenix's built-in admin; only the bootstrap gets it.
     phoenix_admin_password: SecretStr | None = None
 
@@ -72,6 +74,7 @@ class Settings(BaseSettings):
     def _load_secret_files(self) -> Self:
         self.phoenix_api_key = _read(self.secrets_dir, "phoenix_api_key") or self.phoenix_api_key
         self.redaction_key = _read(self.secrets_dir, "redaction_key") or self.redaction_key
+        self.secrets_key = _read(self.secrets_dir, "secrets_key") or self.secrets_key
         self.phoenix_admin_secret = (
             _read(self.phoenix_secrets_dir, "admin_secret") or self.phoenix_admin_secret
         )
@@ -88,6 +91,7 @@ class Settings(BaseSettings):
             (self.phoenix_api_key, "api_key"),
             (self.phoenix_admin_secret, "secret"),
             (self.redaction_key, "secret"),
+            (self.secrets_key, "secret"),
             (self.phoenix_admin_password, "password"),
         ):
             if value is not None:
