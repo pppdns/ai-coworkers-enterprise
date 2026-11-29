@@ -6,7 +6,9 @@ by the platform's role, and it's dropped afterwards. Without ``FOO_TEST_ADMIN_DA
 (an admin on the shared server) and ``FOO_TEST_DATABASE_URL`` (the platform's role), the
 ``db`` tests are skipped, so the module checks stay offline (M36); without
 ``FOO_TEST_REDMINE_URL`` and ``FOO_TEST_REDMINE_API_KEY`` (an admin's), the ``redmine`` ones;
-without ``FOO_TEST_LIVE_MODELS=1``, the ``live`` ones, which call a real model and cost money.
+without ``FOO_TEST_LIVE_MODELS=1``, the ``live`` ones, which call a real model and cost money;
+without ``FOO_TEST_MATTERMOST_URL`` (and the database and Redmine), the ``mattermost`` ones,
+the end-to-end tests against the real Mattermost.
 """
 
 from __future__ import annotations
@@ -25,12 +27,14 @@ APP_URL = os.environ.get("FOO_TEST_DATABASE_URL")
 REDMINE_URL = os.environ.get("FOO_TEST_REDMINE_URL")
 REDMINE_KEY = os.environ.get("FOO_TEST_REDMINE_API_KEY")
 LIVE_MODELS = os.environ.get("FOO_TEST_LIVE_MODELS") == "1"
+MATTERMOST_URL = os.environ.get("FOO_TEST_MATTERMOST_URL")
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     no_db = pytest.mark.skip(reason="needs a database: run scripts/test-layer runs")
     no_redmine = pytest.mark.skip(reason="needs Redmine: run scripts/test-layer mcp-redmine")
     no_live = pytest.mark.skip(reason="calls a real model, paid: run scripts/test-layer model")
+    no_mattermost = pytest.mark.skip(reason="needs the stack: run scripts/test-layer mattermost")
     for item in items:
         if "db" in item.keywords and not (ADMIN_URL and APP_URL):
             item.add_marker(no_db)
@@ -38,6 +42,9 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
             item.add_marker(no_redmine)
         if "live" in item.keywords and not LIVE_MODELS:
             item.add_marker(no_live)
+        e2e_ready = MATTERMOST_URL and REDMINE_URL and REDMINE_KEY and ADMIN_URL and APP_URL
+        if "mattermost" in item.keywords and not e2e_ready:
+            item.add_marker(no_mattermost)
 
 
 def _with_db(url: str, name: str) -> str:
@@ -76,6 +83,18 @@ def db_url(_template_db: str) -> Iterator[str]:
     """A migrated database of this test's own, as the platform's role."""
     assert APP_URL
     name = f"foo_platform_test_{uuid.uuid4().hex[:12]}"
+    _admin(f"CREATE DATABASE {name} TEMPLATE {_template_db} OWNER {_app_role()}")
+    try:
+        yield _with_db(APP_URL, name)
+    finally:
+        _admin(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")
+
+
+@pytest.fixture(scope="session")
+def session_db_url(_template_db: str) -> Iterator[str]:
+    """Like ``db_url``, for a whole session: the end-to-end tests share one platform."""
+    assert APP_URL
+    name = f"foo_platform_e2e_{uuid.uuid4().hex[:12]}"
     _admin(f"CREATE DATABASE {name} TEMPLATE {_template_db} OWNER {_app_role()}")
     try:
         yield _with_db(APP_URL, name)

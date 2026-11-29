@@ -12,6 +12,13 @@
 #                             and the repeat check proven there (also needs db-port). Writes only
 #                             to the private project platform-tests, created here if missing,
 #                             as lena.rossi (a member) and ada.tanaka (not one).
+#   scripts/test-layer mattermost
+#                             end to end (a full gate, M36): the tests' own api and worker, on a
+#                             throwaway database with a scripted model, against the real
+#                             Mattermost and Redmine. Makes or reuses the bot platform-e2e and a
+#                             throwaway channel (archived after), and allows Mattermost to call
+#                             host.docker.internal (Docker Desktop). Writes tickets only to
+#                             platform-tests, as lena.rossi.
 #   scripts/test-layer model
 #                             the model gateway against the real upstreams (paid, cents): a
 #                             multi-turn run with tools through Vercel (AI_GATEWAY_API_KEY in the
@@ -90,10 +97,12 @@ layer_runs() {
   ok "db tests passed"
 }
 
-layer_mcp_redmine() {
-  local url=http://localhost:3080 admin=(-sf -u "admin:Foo-Admin-2026!")  # README's dev login
-  local key lena members project=platform-tests
-  key=$(curl "${admin[@]}" "$url/users/current.json" | jq -r .user.api_key) ||
+# The private Redmine project the tests write to, with lena.rossi as a Developer; exports the
+# admin's key as REDMINE_KEY.
+redmine_test_project() {
+  local url=$1 admin=(-sf -u "admin:Foo-Admin-2026!")  # README's dev login
+  local lena members project=platform-tests
+  REDMINE_KEY=$(curl "${admin[@]}" "$url/users/current.json" | jq -r .user.api_key) ||
     fail "Redmine isn't answering at $url"
   if ! curl "${admin[@]}" -o /dev/null "$url/projects/$project.json"; then
     curl "${admin[@]}" -o /dev/null -H 'Content-Type: application/json' -X POST "$url/projects.json" \
@@ -113,11 +122,27 @@ layer_mcp_redmine() {
       fail "couldn't add lena.rossi to $project"
   fi
   ok "the private project $project has lena.rossi as a Developer"
+}
+
+layer_mcp_redmine() {
+  local url=http://localhost:3080
+  redmine_test_project "$url"
   db_port
-  FOO_TEST_REDMINE_URL=$url FOO_TEST_REDMINE_API_KEY=$key \
+  FOO_TEST_REDMINE_URL=$url FOO_TEST_REDMINE_API_KEY=$REDMINE_KEY \
     uv run --no-sync pytest -m redmine packages/mcp-redmine/tests packages/platform/tests "$@" ||
     fail "redmine tests failed"
   ok "contract tests and the repeat proof passed"
+}
+
+layer_mattermost() {
+  local url=http://localhost:3080 mm=http://localhost:8065
+  curl -sf -o /dev/null "$mm/api/v4/system/ping" || fail "Mattermost isn't answering at $mm"
+  redmine_test_project "$url"
+  db_port
+  FOO_TEST_REDMINE_URL=$url FOO_TEST_REDMINE_API_KEY=$REDMINE_KEY FOO_TEST_MATTERMOST_URL=$mm \
+    uv run --no-sync pytest -m mattermost packages/platform/tests "$@" ||
+    fail "end-to-end tests failed"
+  ok "end-to-end tests passed"
 }
 
 layer_model() {
@@ -137,6 +162,7 @@ case "${1:-}" in
   runs) shift; layer_runs "$@"; set -- runs ;;
   mcp-redmine) shift; layer_mcp_redmine "$@"; set -- mcp-redmine ;;
   model) shift; layer_model "$@"; set -- model ;;
-  *) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  mattermost) shift; layer_mattermost "$@"; set -- mattermost ;;
+  *) sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
 echo "layer check passed: $1"

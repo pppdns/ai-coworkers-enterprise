@@ -35,7 +35,7 @@ PRIVATE_CARD_NOTE = (
     "I need your approval for a step. I sent you the details privately because they come "
     "from a private source."
 )
-# Post props that mark the platform's own posts, so the thread memory leaves them out.
+# Post props that mark the platform's own posts; the thread memory keeps only its replies.
 KIND, RUN = "foo_kind", "foo_run"
 EYES, WAITING, DONE, FAILED = "eyes", "hourglass", "white_check_mark", "x"
 
@@ -238,7 +238,7 @@ class MattermostChat:
             p
             for p in posts
             if p["create_at"] < before
-            and not (p.get("props") or {}).get(KIND)
+            and (p.get("props") or {}).get(KIND) in (None, "reply")  # no progress, cards, notes
             and not p.get("type")
         ]
         ids = sorted({p["user_id"] for p in earlier})

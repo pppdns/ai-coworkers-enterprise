@@ -1,0 +1,243 @@
+"""One platform of the tests' own, against the real Mattermost and Redmine (M36 full gate).
+
+The api role (intake and the approval callback) and a worker run in this process, on a
+throwaway database, with a scripted model (M37), so the tests are deterministic and free. The
+agent has a bot of its own, ``platform-e2e``, made by the real bootstrap part, so the stack's
+own platform never hears these posts. Each session makes a throwaway public channel in team
+``foo`` with lena.rossi (in eng-api-gateway, a member of the private Redmine project
+``platform-tests``) and ada.tanaka (neither), and archives it afterwards. Mattermost calls
+the approval callback on ``host.docker.internal``, which the bootstrap part adds to its allowed
+internal hosts.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import shutil
+import socket
+import uuid
+from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+import pytest_asyncio
+import uvicorn
+import yaml
+from e2e.driver import Person, sign_in
+from psycopg_pool import AsyncConnectionPool
+from pydantic import SecretStr
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelRequest,
+    ModelResponse,
+    TextPart,
+    ToolCallPart,
+    ToolReturnPart,
+    UserPromptPart,
+)
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+
+from foo_platform.agents import RunLimits
+from foo_platform.api import create_app
+from foo_platform.bootstrap import ensure_mattermost_bots
+from foo_platform.chat import bot_secret, load_mattermost
+from foo_platform.model_gateway import ModelGateway
+from foo_platform.runs import Runtime, run_worker
+from foo_platform.secrets import SecretsStore
+from foo_platform.settings import Settings
+from foo_platform.tool_gateway import REDMINE_SECRET, ToolGateway, build_servers
+
+REPO_CONFIG = Path(__file__).parents[4] / "config-repo"
+TEAM, AGENT, BOT = "eng-api-gateway", "e2e", "platform-e2e"
+ADMIN_PASSWORD = "Foo-Admin-2026!"  # the seed's (README)
+
+Script = Callable[[list[ModelMessage]], ModelResponse]
+
+
+def answer(text: str) -> Script:
+    return lambda _messages: ModelResponse(parts=[TextPart(text)])
+
+
+def last_result(messages: list[ModelMessage]) -> str | None:
+    """What the latest tool call returned, or its error; ``None`` before any call."""
+    request = messages[-1]
+    assert isinstance(request, ModelRequest)
+    for part in request.parts:
+        if isinstance(part, ToolReturnPart):  # a failed call too, with its error
+            return str(part.content)
+    return None
+
+
+def call_then_answer(tool: str, args: dict[str, Any], reply: Callable[[str], str]) -> Script:
+    """Call one tool, then answer from what it returned: a model that repeats everything it
+    read, the worst case for leaks."""
+
+    def respond(messages: list[ModelMessage]) -> ModelResponse:
+        result = last_result(messages)
+        if result is None:
+            return ModelResponse(parts=[ToolCallPart(tool, args)])
+        return ModelResponse(parts=[TextPart(reply(result))])
+
+    return respond
+
+
+@dataclass
+class Director:
+    """The scripted model: each test sets ``script``; every run's first prompt is kept."""
+
+    script: Script = field(default_factory=lambda: answer("Hello."))
+    prompts: list[str] = field(default_factory=list)
+
+    def respond(self, messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
+        if len(messages) == 1:
+            [part] = [p for p in messages[0].parts if isinstance(p, UserPromptPart)]
+            self.prompts.append(str(part.content))
+        return self.script(messages)
+
+
+@dataclass
+class Platform:
+    director: Director
+    pool: AsyncConnectionPool
+    channel_id: str
+    bot_id: str
+    lena: Person
+    ada: Person
+    redmine: httpx.AsyncClient  # the admin's key; act as someone with X-Redmine-Switch-User
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _config(root: Path) -> None:
+    for rel in ("company/policy.yaml", "company/teams.yaml", f"teams/{TEAM}/policy.yaml"):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(REPO_CONFIG / rel, root / rel)
+    spec = {
+        "version": 1,
+        "description": "The platform's end-to-end test agent.",
+        "model": "default",
+        "bot": BOT,
+        "instructions": "Help with tickets.",
+        "tools": ["redmine.search_issues", "redmine.get_issue", "redmine.close_issue"],
+    }
+    path = root / "teams" / TEAM / "agents" / f"{AGENT}.yaml"
+    path.parent.mkdir(parents=True)
+    path.write_text(yaml.safe_dump(spec))
+
+
+@pytest_asyncio.fixture(loop_scope="session", scope="session")
+async def platform(
+    session_db_url: str, tmp_path_factory: pytest.TempPathFactory
+) -> AsyncIterator[Platform]:
+    mm_url = os.environ["FOO_TEST_MATTERMOST_URL"]
+    root = tmp_path_factory.mktemp("config")
+    _config(root)
+    port = _free_port()
+    secrets_key = os.urandom(32).hex()
+    settings = Settings(
+        database_url=SecretStr(session_db_url),
+        config_dir=root,
+        mattermost_url=mm_url,
+        mattermost_public_url=mm_url,
+        mattermost_actions_url=f"http://host.docker.internal:{port}/mattermost/actions",
+        mattermost_admin_password=SecretStr(ADMIN_PASSWORD),
+        redmine_url=os.environ["FOO_TEST_REDMINE_URL"],
+        secrets_key=SecretStr(secrets_key),
+    )
+    store = SecretsStore(secrets_key)
+    pool = AsyncConnectionPool(session_db_url, open=False, max_size=8)
+    await pool.open()
+
+    # The real bootstrap part, twice: the second run keeps what the first made (M41).
+    await ensure_mattermost_bots(settings)
+    async with pool.connection() as conn:
+        token = await store.get(conn, bot_secret(BOT), kind="api_key")
+    await ensure_mattermost_bots(settings)
+    async with pool.connection() as conn:
+        assert await store.get(conn, bot_secret(BOT), kind="api_key") == token
+        await store.put(
+            conn, REDMINE_SECRET, os.environ["FOO_TEST_REDMINE_API_KEY"], kind="api_key"
+        )
+        servers = await build_servers(conn, store, settings)
+        chat = await load_mattermost(conn, store, settings)
+    assert chat is not None and chat.bots == [BOT]
+    bot_id = await chat.bot_id(BOT)
+
+    # A throwaway channel with the bot, lena and ada.
+    admin = await sign_in(mm_url, "admin", ADMIN_PASSWORD)
+    lena, ada = await sign_in(mm_url, "lena.rossi"), await sign_in(mm_url, "ada.tanaka")
+    team = await admin._call("GET", "/teams/name/foo")
+    name = f"e2e-{uuid.uuid4().hex[:8]}"
+    channel = await admin._call(
+        "POST",
+        "/channels",
+        json={
+            "team_id": team["id"],
+            "name": name,
+            "display_name": f"Platform e2e {name}",
+            "type": "O",
+        },
+    )
+    for person in (bot_id, lena.id, ada.id):
+        await admin._call(
+            "POST", f"/teams/{team['id']}/members", json={"team_id": team["id"], "user_id": person}
+        )
+        await admin._call("POST", f"/channels/{channel['id']}/members", json={"user_id": person})
+
+    director = Director()
+    rt = Runtime(
+        pool=pool,
+        config_dir=root,
+        models=ModelGateway(
+            {"default": "scripted"}, build=lambda _id: FunctionModel(director.respond)
+        ),
+        tools=ToolGateway(servers),
+        chat=chat,
+        limits=RunLimits(steps=10, tokens=100_000, cost_usd=5.0, seconds=60),
+        max_attempts=2,
+    )
+    stop = asyncio.Event()
+    worker = asyncio.create_task(
+        run_worker(
+            rt,
+            database_url=session_db_url,
+            concurrency=2,
+            lease_seconds=30,
+            poll_seconds=1,
+            stop=stop,
+        )
+    )
+    # On Docker Desktop, containers reach the host's 127.0.0.1 as host.docker.internal.
+    server = uvicorn.Server(
+        uvicorn.Config(create_app(settings), host="127.0.0.1", port=port, log_level="warning")
+    )
+    api = asyncio.create_task(server.serve())
+    while not server.started:  # noqa: ASYNC110 - uvicorn offers no event to wait on
+        await asyncio.sleep(0.1)
+    await asyncio.sleep(1)  # the WebSocket connects in the lifespan's background
+
+    redmine = httpx.AsyncClient(
+        base_url=os.environ["FOO_TEST_REDMINE_URL"],
+        headers={"X-Redmine-API-Key": os.environ["FOO_TEST_REDMINE_API_KEY"]},
+        timeout=20,
+    )
+    try:
+        yield Platform(director, pool, channel["id"], bot_id, lena, ada, redmine)
+    finally:
+        server.should_exit = True
+        stop.set()
+        await asyncio.gather(api, worker, return_exceptions=True)
+        await admin._call("DELETE", f"/channels/{channel['id']}")  # archives it
+        await chat.aclose()
+        await pool.close()
+        await redmine.aclose()
+        for person in (admin, lena, ada):
+            await person.client.aclose()

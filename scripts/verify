@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# The full gates (M36, M39), before merging: every module check, then every layer check
+# against the running stack, the end-to-end tests with the permission canaries included.
+#
+# Usage:
+#   scripts/verify          the free gates: check, then test-layer db, runs, mcp-redmine, mattermost
+#   scripts/verify --live   also test-layer model, which calls the real model (paid, cents)
+#
+# Needs the stack up (docker compose -p takehome up -d --wait). Runs the steps one at a time,
+# since they share one machine, and stops at the first that fails. Prints one line per step.
+set -uo pipefail
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+cd "$ROOT" || exit 2
+
+live=0
+case "${1:-}" in
+  "") ;;
+  --live) live=1 ;;
+  -h | --help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  *) echo "unknown option: $1" >&2; exit 2 ;;
+esac
+
+steps=("scripts/check" "scripts/test-layer db" "scripts/test-layer runs"
+  "scripts/test-layer mcp-redmine" "scripts/test-layer mattermost")
+[ $live = 1 ] && steps+=("scripts/test-layer model")
+
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+for step in "${steps[@]}"; do
+  start=$SECONDS
+  # shellcheck disable=SC2086 # each step is a command and its argument
+  if $step >"$log" 2>&1; then
+    printf 'ok    %-32s %ss\n' "$step" $((SECONDS - start))
+  else
+    printf 'FAIL  %-32s %ss\n' "$step" $((SECONDS - start))
+    sed 's/^/      /' "$log" | tail -n 60
+    echo "failed: $step"
+    exit 1
+  fi
+done
+echo "all gates passed"

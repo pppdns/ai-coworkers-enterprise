@@ -13,7 +13,7 @@ import logging
 import random
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -297,6 +297,13 @@ async def _fail(rt: Runtime, run: store.RunRow, job: Job, owner: str, reason: st
     await _notify(rt, failed)
 
 
+def _spec_names(rt: Runtime, run: store.RunRow) -> dict[str, str]:
+    try:
+        return ToolGateway.spec_names(load_spec(rt.config_dir, run.team, run.agent).spec.tools)
+    except SpecError:
+        return {}  # the spec is gone: the model's names will do
+
+
 async def _notify(rt: Runtime, run: store.RunRow) -> None:
     """Tell the requester where the run stands, through the chat interface. What the run read
     decides who may see its answer and cards (H8, M23)."""
@@ -312,6 +319,8 @@ async def _notify(rt: Runtime, run: store.RunRow) -> None:
         pending = conversation.deferred_tool_requests if conversation else None
         calls = [c for c in _pending_calls(pending) if c.kind == "approval"] if pending else []
         if calls:
+            names = _spec_names(rt, run)  # the card names tools as people and policy do
+            calls = [replace(c, tool=names.get(c.tool, c.tool)) for c in calls]
             await rt.chat.post_approval_request(run.reply_to, run.id, calls, private=private)
     elif run.status == "failed":
         reason = (run.error or {}).get("reason", "unknown error")
