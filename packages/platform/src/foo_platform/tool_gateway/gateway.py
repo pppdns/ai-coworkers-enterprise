@@ -16,10 +16,6 @@ from pydantic_ai.toolsets import AbstractToolset
 
 from foo_platform.identity import Principal
 
-# Each tool declares one in its MCP metadata (M10); a tool with none is refused.
-RISKS = frozenset({"read", "write", "hard_write", "external"})
-WRITE_RISKS = RISKS - {"read"}
-
 
 class ToolGatewayError(Exception):
     pass

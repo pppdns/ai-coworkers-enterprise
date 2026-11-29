@@ -1,0 +1,5 @@
+# The API Gateway team's layer of policy (M9): the tools the platform team granted it (M7).
+version: 1
+rules:
+  - {tools: ["redmine.*"], requester: member, effect: allow}                 # the team's own people
+  - {tools: ["redmine.search_issues", "redmine.get_issue"], effect: allow}   # anyone else: reads only

@@ -26,7 +26,7 @@ from pydantic_core import to_jsonable_python
 
 from foo_platform.audit import find_write, record
 from foo_platform.identity import Principal
-from foo_platform.tool_gateway.gateway import RISKS, WRITE_RISKS
+from foo_platform.policy import RISKS, WRITE_RISKS
 
 
 def write_key(run_id: uuid.UUID, tool: str, args: Mapping[str, Any]) -> str:

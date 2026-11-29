@@ -1,0 +1,7 @@
+"""Policy: the engine for the layered default-deny rules (M9), risk classes and approval
+decisions (M10). A plain module with one entry point, ``decide`` (M3); Cedar or OPA can replace
+it later (F5)."""
+
+from foo_platform.policy.engine import RISKS, WRITE_RISKS, Answer, Decision, decide
+
+__all__ = ["RISKS", "WRITE_RISKS", "Answer", "Decision", "decide"]
