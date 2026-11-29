@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Platform-agent evals (M27): each agent's suite in config-repo/**/evals/, with a real model,
+# against the running stack and the scenario seed (D19). Paid: a full run costs a few dollars.
+#
+# Usage:
+#   scripts/eval                       every suite
+#   scripts/eval helpdesk              one agent's suite (its name, or team/agent)
+#   scripts/eval helpdesk --case uc2   only cases whose name contains "uc2"
+#   scripts/eval --model balanced      every agent on another model-list entry (M28)
+#   scripts/eval --out DIR             also write each suite's report as JSON into DIR
+#
+# The model route and key come from the environment or the root .env, as for the worker
+# (FOO_LLM_ROUTE; AI_GATEWAY_API_KEY or FOO_ANTHROPIC_API_KEY, D20). Starts the dev-only
+# db-port forwarder if it's down. Each run uses a throwaway database, adopts the scenario seed,
+# and undoes the tickets and review requests its cases make. Exits 1 if a suite misses its bar.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+cd "$ROOT"
+DC=(docker compose -p takehome)
+
+agent="" case="" model="" out=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -h | --help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --case) case=$2; shift 2 ;;
+    --model) model=$2; shift 2 ;;
+    --out) out=$2; shift 2 ;;
+    -*) echo "unknown option: $1" >&2; exit 2 ;;
+    *) agent=$1; shift ;;
+  esac
+done
+
+if [ -f .env ]; then  # personal keys (D20); a value already in the environment wins
+  while IFS='=' read -r name value; do
+    [[ $name =~ ^[A-Z_][A-Z0-9_]*$ ]] && [ -z "${!name:-}" ] && export "$name=$value"
+  done < .env
+fi
+if [ -n "${AI_GATEWAY_API_KEY:-}" ] && [ -z "${FOO_AI_GATEWAY_API_KEY:-}" ]; then
+  export FOO_AI_GATEWAY_API_KEY=$AI_GATEWAY_API_KEY
+fi
+if [ -z "$("${DC[@]}" ps -q --status running db-port 2>/dev/null)" ]; then
+  "${DC[@]}" up -d --no-deps --wait db-port >/dev/null 2>&1 || { echo "FAIL  couldn't start db-port"; exit 1; }
+fi
+export FOO_TEST_ADMIN_DATABASE_URL=postgresql://mmuser:mmpass@127.0.0.1:55432/mattermost
+export FOO_TEST_DATABASE_URL=postgresql://foo_platform:platformpass@127.0.0.1:55432/foo_platform
+export FOO_TEST_EVALS=1 FOO_EVAL_AGENT=$agent FOO_EVAL_CASE=$case FOO_EVAL_MODEL=$model FOO_EVAL_OUT=$out
+
+if uv run --no-sync pytest -m evals -s -p no:cacheprovider packages/platform/tests/evals; then
+  echo "evals passed"
+else
+  echo "FAIL  evals below their bar (or errors above)"
+  exit 1
+fi

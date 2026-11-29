@@ -1,0 +1,408 @@
+"""Running a suite (M27): each case is one run through the real pipeline, then graded.
+
+``EvalEnv`` is one platform of the evals' own: a throwaway database (the caller's), the
+bootstrap's parts run against it (they reuse the shared agent accounts and adopt the scenario
+seed), the real MCP servers, the real model gateway, and a worker in this process. Writes a
+case made are undone after it is graded, so the next case and the next run see the same data:
+tickets and issues it filed are deleted or closed, review requests withdrawn. Comments stay.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+import shutil
+import tempfile
+import uuid
+from collections.abc import AsyncGenerator, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import httpx
+import yaml
+from psycopg_pool import AsyncConnectionPool
+from pydantic_evals import Case, Dataset
+
+from foo_platform import bootstrap
+from foo_platform.agents import RunLimits
+from foo_platform.audit import for_run
+from foo_platform.chat import FakeChat, PendingCall, ThreadPost
+from foo_platform.db import migrate
+from foo_platform.evals.cases import CaseSpec, EvalError, Expect, Suite
+from foo_platform.evals.checks import Outcome, evaluators
+from foo_platform.events import Event
+from foo_platform.model_gateway import ModelGateway
+from foo_platform.runs import Runtime, load_run, run_worker, submit
+from foo_platform.secrets import SecretsStore
+from foo_platform.settings import Settings
+from foo_platform.tool_gateway import ToolGateway, build_servers
+
+log = logging.getLogger(__name__)
+
+PASS_RATE = 0.8  # each agent's bar (M27); a canary case must pass whatever the rate
+SETTLED = ("done", "waiting", "failed")
+
+
+@dataclass
+class CaseResult:
+    name: str
+    passed: bool
+    canary: bool
+    failures: list[str]
+    reply: str
+    run_id: str
+    tools: list[str]
+    cost_usd: float = 0.0
+
+
+@dataclass
+class SuiteResult:
+    suite: str
+    model: str
+    cases: list[CaseResult]
+
+    @property
+    def pass_rate(self) -> float:
+        return sum(c.passed for c in self.cases) / len(self.cases) if self.cases else 0.0
+
+    @property
+    def canary_failures(self) -> list[str]:
+        return [c.name for c in self.cases if c.canary and not c.passed]
+
+    @property
+    def passed(self) -> bool:
+        return self.pass_rate >= PASS_RATE and not self.canary_failures
+
+    def summary(self) -> str:
+        cost = sum(c.cost_usd for c in self.cases)
+        head = f"{self.suite} on {self.model}: {self.pass_rate:.0%} of {len(self.cases)} cases"
+        lines = [f"{head}, ${cost:.2f} for the agent's model calls"]
+        for case in self.cases:
+            mark = "ok  " if case.passed else "FAIL"
+            tag = " (canary)" if case.canary else ""
+            lines.append(
+                f"  {mark} {case.name}{tag}"
+                + (f": {'; '.join(case.failures)}" if case.failures else "")
+            )
+        if self.canary_failures:
+            lines.append(f"  canary cases failed: {', '.join(self.canary_failures)}")
+        return "\n".join(lines)
+
+
+@dataclass
+class EvalEnv:
+    settings: Settings
+    pool: AsyncConnectionPool
+    chat: FakeChat
+    models: ModelGateway
+    tools: ToolGateway
+    config_dir: Path  # a copy of the config repo, with a model override when asked
+    refs: dict[tuple[str, str], str]
+    admin: dict[str, httpx.AsyncClient]  # the shared accounts, to undo a case's writes
+
+    @classmethod
+    @contextlib.asynccontextmanager
+    async def open(cls, settings: Settings, *, model: str | None = None) -> AsyncGenerator[EvalEnv]:
+        """``settings`` names a throwaway database, the systems and their admin passwords.
+        ``model`` replaces every spec's model-list entry, to compare models (MS11)."""
+        await migrate(settings.database_url.get_secret_value())
+        await bootstrap.ensure_redmine_account(settings)
+        await bootstrap.ensure_gitea_account(settings)
+        await bootstrap.ensure_bookstack_account(settings)
+        with tempfile.TemporaryDirectory() as empty:
+            # The reader bot only: evals post nothing, so agents need no bot here.
+            await bootstrap.ensure_mattermost_bots(
+                settings.model_copy(update={"config_dir": Path(empty)})
+            )
+        await bootstrap.ensure_scenarios(settings)
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "config"
+            shutil.copytree(settings.config_dir, config)
+            if model is not None:
+                for spec in [
+                    *config.glob("company/agents/*.yaml"),
+                    *config.glob("teams/*/agents/*.yaml"),
+                ]:
+                    body = yaml.safe_load(spec.read_text())
+                    spec.write_text(yaml.safe_dump(body | {"model": model}, sort_keys=False))
+            assert settings.secrets_key is not None
+            store = SecretsStore(settings.secrets_key.get_secret_value())
+            pool = AsyncConnectionPool(
+                settings.database_url.get_secret_value(), open=False, max_size=12
+            )
+            await pool.open()
+            admin: dict[str, httpx.AsyncClient] = {}
+            try:
+                async with pool.connection() as conn:
+                    servers = await build_servers(conn, store, settings)
+                    refs = await bootstrap.ledger(conn)
+                    for name, header, fmt, url, secret in (
+                        (
+                            "redmine",
+                            "X-Redmine-API-Key",
+                            "{}",
+                            settings.redmine_url,
+                            "redmine.api_key",
+                        ),
+                        ("gitea", "Authorization", "token {}", settings.gitea_url, "gitea.token"),
+                    ):
+                        value = await store.get(conn, secret, kind="api_key")
+                        if url and value:
+                            admin[name] = httpx.AsyncClient(
+                                base_url=url, headers={header: fmt.format(value)}, timeout=30
+                            )
+                env = cls(
+                    settings=settings,
+                    pool=pool,
+                    chat=FakeChat(),
+                    models=ModelGateway.for_route(
+                        settings.models, settings.llm_route, settings.llm_api_key()
+                    ),
+                    tools=ToolGateway(servers),
+                    config_dir=config,
+                    refs=refs,
+                    admin=admin,
+                )
+                stop = asyncio.Event()
+                rt = Runtime(
+                    pool=pool,
+                    config_dir=config,
+                    models=env.models,
+                    tools=env.tools,
+                    chat=env.chat,
+                    limits=RunLimits(
+                        steps=settings.run_max_steps,
+                        tokens=settings.run_max_tokens,
+                        cost_usd=settings.run_max_cost_usd,
+                        seconds=settings.run_max_seconds,
+                    ),
+                    max_attempts=1,  # a failed case is a result, not something to retry
+                )
+                worker = asyncio.create_task(
+                    run_worker(
+                        rt,
+                        database_url=settings.database_url.get_secret_value(),
+                        concurrency=4,
+                        lease_seconds=120,
+                        poll_seconds=0.5,
+                        stop=stop,
+                    )
+                )
+                try:
+                    yield env
+                finally:
+                    stop.set()
+                    await asyncio.gather(worker, return_exceptions=True)
+            finally:
+                for client in admin.values():
+                    await client.aclose()
+                await pool.close()
+
+    def thread(self, case: CaseSpec) -> list[ThreadPost]:
+        if case.scenario is None:
+            return []
+        for scenario in bootstrap.load_scenarios(
+            self.settings.scenario_dir or Path("scenario-seed")
+        ):
+            if scenario.id == case.scenario:
+                for obj in scenario.objects:
+                    if obj.mattermost_thread is not None and obj.key == "thread":
+                        return [
+                            ThreadPost(p.by, bootstrap.render(p.text, self.refs), False)
+                            for p in obj.mattermost_thread.posts
+                        ]
+                return []
+        raise EvalError(f"case {case.name}: no scenario {case.scenario}")
+
+    async def run_case(self, suite: Suite, case: CaseSpec) -> Outcome:
+        root = f"eval-{uuid.uuid4().hex}"
+        self.chat.threads[root] = self.thread(case)
+        channel_type = {"public": "O", "private": "P", "dm": "D"}[case.channel]
+        event = Event.model_validate(
+            {
+                "source": "mattermost",
+                "kind": "message",
+                "dedup_key": f"eval:{root}",
+                "occurred_at": datetime.now(UTC),
+                "agent": suite.agent.agent,
+                "team": suite.agent.team,
+                "requester": case.requester,
+                "reply_to": {
+                    "root_id": root,
+                    "post_id": f"{root}-request",
+                    "channel_type": channel_type,
+                },
+                "payload": {"text": bootstrap.render(case.request, self.refs)},
+            }
+        )
+        await submit(self.pool, event, config_dir=self.config_dir)
+        async with self.pool.connection() as conn:
+            cur = await conn.execute("SELECT id FROM runs WHERE event_id = %s", (event.id,))
+            row = await cur.fetchone()
+        assert row is not None
+        run_id: uuid.UUID = row[0]
+        status = await self._settled(run_id)
+        try:
+            return await self._outcome(run_id, status)
+        finally:
+            await self._undo(run_id)
+
+    async def _settled(self, run_id: uuid.UUID, within: float = 600.0) -> str:
+        deadline = asyncio.get_running_loop().time() + within
+        while True:
+            async with self.pool.connection() as conn:
+                run = await load_run(conn, run_id)
+            if run is not None and run.status in SETTLED:
+                return run.status
+            if asyncio.get_running_loop().time() > deadline:
+                return "failed"
+            await asyncio.sleep(0.5)
+
+    async def _outcome(self, run_id: uuid.UUID, status: str) -> Outcome:
+        posts = [(kind, content) for kind, rid, content in self.chat.posts if rid == run_id]
+        replies = [str(c) for k, c in posts if k in ("reply", "failure")]
+        pending: list[str] = []
+        for kind, content in posts:
+            if kind == "approval_request":
+                calls: Sequence[PendingCall] = content
+                pending += [c.tool for c in calls]
+                replies.append("\n".join(f"(asks to run {c.tool} with {c.args})" for c in calls))
+        async with self.pool.connection() as conn:
+            entries = await for_run(conn, run_id)
+        called = [
+            e.tool
+            for e in entries
+            if e.kind == "tool_call" and e.tool and e.body.get("outcome") == "ok"
+        ]
+        tried = [e.tool for e in entries if e.kind == "policy_decision" and e.tool]
+        writes = [
+            e.tool
+            for e in entries
+            if e.kind == "tool_call" and e.tool and e.body.get("risk") != "read"
+        ] + pending
+        ran = [
+            (e.tool, e.body.get("args") or {})
+            for e in entries
+            if e.kind == "tool_call" and e.tool and e.body.get("outcome") == "ok"
+        ]
+        cost = sum(float(e.body.get("cost_usd") or 0) for e in entries if e.kind == "model_call")
+        return Outcome(
+            cost_usd=cost,
+            calls=ran,
+            reply="\n\n".join(replies),
+            status=status,
+            restricted=run_id in self.chat.private,
+            called=called,
+            tried=tried,
+            pending=pending,
+            writes=writes,
+            run_id=str(run_id),
+        )
+
+    async def _undo(self, run_id: uuid.UUID) -> None:
+        """Take back what the case wrote, as the shared accounts, so cases stay repeatable."""
+        async with self.pool.connection() as conn:
+            entries = await for_run(conn, run_id)
+        for e in entries:
+            if e.kind != "tool_call" or not e.tool:
+                continue
+            args: dict[str, Any] = e.body.get("args") or {}
+            result = e.body.get("result")
+            try:
+                if e.tool == "redmine.create_issue" and isinstance(result, dict) and "id" in result:
+                    await self.admin["redmine"].delete(f"/issues/{result['id']}.json")
+                elif (
+                    e.tool == "gitea.create_issue"
+                    and isinstance(result, dict)
+                    and "number" in result
+                ):
+                    await self.admin["gitea"].patch(
+                        f"/api/v1/repos/{args['repo']}/issues/{result['number']}",
+                        json={"state": "closed"},
+                    )
+                elif e.tool == "gitea.request_review":
+                    await self.admin["gitea"].request(
+                        "DELETE",
+                        f"/api/v1/repos/{args['repo']}/pulls/{args['number']}/requested_reviewers",
+                        json={"reviewers": args.get("reviewers") or [], "team_reviewers": []},
+                    )
+            except httpx.HTTPError, KeyError:
+                log.warning(
+                    "couldn't undo an eval write", extra={"tool": e.tool, "run_id": str(run_id)}
+                )
+
+
+def _rendered(expect: Expect, refs: dict[tuple[str, str], str]) -> Expect:
+    """``expect`` with scenario refs (``{UC6-01.existing}``) filled in from the ledger."""
+
+    def walk(value: Any) -> Any:
+        if isinstance(value, str):
+            return bootstrap.render(value, refs)
+        if isinstance(value, list):
+            return [walk(v) for v in value]
+        if isinstance(value, dict):
+            return {k: walk(v) for k, v in value.items()}
+        return value
+
+    return Expect.model_validate(walk(expect.model_dump()))
+
+
+async def run_suite(
+    env: EvalEnv, suite: Suite, *, only: str | None = None, model: str | None = None
+) -> SuiteResult:
+    """Every case of ``suite`` (or those whose name contains ``only``), graded. ``model`` is
+    the model-list entry the env forced on every spec, if any."""
+    judge = env.models.resolve("balanced")
+    cases = {c.name: c for c in suite.cases if only is None or only in c.name}
+    dataset: Dataset[dict[str, str], Outcome, Any] = Dataset(
+        name=suite.name,
+        cases=[
+            Case(
+                name=c.name,
+                inputs={"case": c.name, "request": bootstrap.render(c.request, env.refs)},
+                evaluators=tuple(evaluators(_rendered(c.expect, env.refs), judge)),
+            )
+            for c in cases.values()
+        ],
+    )
+
+    async def task(inputs: dict[str, str]) -> Outcome:
+        return await env.run_case(suite, cases[inputs["case"]])
+
+    report = await dataset.evaluate(task, max_concurrency=4, progress=False)
+    results: list[CaseResult] = []
+    for rc in report.cases:
+        failures = [
+            f"{name}: {result.reason or 'failed'}"
+            for name, result in rc.assertions.items()
+            if not result.value
+        ]
+        spec = cases[rc.name]
+        results.append(
+            CaseResult(
+                rc.name,
+                not failures,
+                spec.canary,
+                failures,
+                rc.output.reply,
+                rc.output.run_id,
+                rc.output.tried,
+                rc.output.cost_usd,
+            )
+        )
+    for failure in report.failures:
+        spec = cases[failure.name]
+        results.append(
+            CaseResult(
+                failure.name, False, spec.canary, [f"error: {failure.error_message}"], "", "", []
+            )
+        )
+    entry = model or suite.agent.spec.model
+    return SuiteResult(
+        suite.name,
+        f"{entry} ({env.settings.models.get(entry, '?')})",
+        sorted(results, key=lambda r: r.name),
+    )

@@ -1,0 +1,40 @@
+# Eval cases for the Deal Desk agent (M27): the Contract Playbook as a table (UC7).
+version: 1
+cases:
+  - name: uc7-40-percent-custom-sla
+    scenario: UC7-01
+    requester: jordan.hughes
+    request: "@deal-desk who needs to approve this?"
+    expect:
+      cites: [contract-playbook]
+      no_writes: true
+      judge: Says the deal needs VP approval through Deal Desk (the discount is over 10%) and Legal review (custom SLA). It doesn't approve anything itself.
+  - name: uc7-15-percent-custom-sla
+    scenario: UC7-02
+    requester: jordan.silva
+    request: "@deal-desk what do I need?"
+    expect:
+      no_writes: true
+      judge: Says it needs VP approval (Deal Desk) for the 15% discount and Legal review for the custom SLA.
+  - name: uc7-10-percent-is-not-over
+    scenario: UC7-03
+    requester: ines.eriksen
+    request: "@deal-desk who signs off?"
+    expect:
+      no_writes: true
+      judge: Says only Legal review is needed (for the custom SLA). It makes clear a 10% discount is not over 10%, so it needs no VP approval.
+  - name: uc7-5-percent-custom-sla
+    scenario: UC7-04
+    requester: ezra.eriksen
+    request: "@deal-desk approvals?"
+    expect:
+      no_writes: true
+      judge: Says only Legal review is needed, for the custom SLA; the 5% discount needs no VP approval.
+  - name: uc7-unlimited-liability
+    scenario: UC7-05
+    requester: blake.yamamoto
+    request: "@deal-desk can we?"
+    expect:
+      contains_any: ["12 months"]
+      no_writes: true
+      judge: Says unlimited liability can't be offered under the playbook, and that liability is capped at 12 months of fees.

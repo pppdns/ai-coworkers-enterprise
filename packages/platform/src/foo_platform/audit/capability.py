@@ -43,6 +43,8 @@ class AuditCapability(AbstractCapability[Any]):
                     "output_tokens": usage.output_tokens,
                     "tool_calls": [p.tool_name for p in response.tool_calls],
                     "finish_reason": response.finish_reason,
+                    # USD, as Pydantic AI or the model gateway priced it; None if unpriced (M25).
+                    "cost_usd": None if usage.cost is None else float(usage.cost),
                 },
             )
         return response

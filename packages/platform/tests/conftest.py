@@ -8,7 +8,8 @@ by the platform's role, and it's dropped afterwards. Without ``FOO_TEST_ADMIN_DA
 ``FOO_TEST_REDMINE_URL`` and ``FOO_TEST_REDMINE_API_KEY`` (an admin's), the ``redmine`` ones;
 without ``FOO_TEST_LIVE_MODELS=1``, the ``live`` ones, which call a real model and cost money;
 without ``FOO_TEST_MATTERMOST_URL`` (and the database and Redmine), the ``mattermost`` ones,
-the end-to-end tests against the real Mattermost.
+the end-to-end tests against the real Mattermost; without ``FOO_TEST_EVALS=1`` (and the
+database), the ``evals``, which call a real model and cost money (``scripts/eval``).
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ REDMINE_URL = os.environ.get("FOO_TEST_REDMINE_URL")
 REDMINE_KEY = os.environ.get("FOO_TEST_REDMINE_API_KEY")
 LIVE_MODELS = os.environ.get("FOO_TEST_LIVE_MODELS") == "1"
 MATTERMOST_URL = os.environ.get("FOO_TEST_MATTERMOST_URL")
+EVALS = os.environ.get("FOO_TEST_EVALS") == "1"
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
@@ -45,6 +47,8 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         e2e_ready = MATTERMOST_URL and REDMINE_URL and REDMINE_KEY and ADMIN_URL and APP_URL
         if "mattermost" in item.keywords and not e2e_ready:
             item.add_marker(no_mattermost)
+        if "evals" in item.keywords and not (EVALS and ADMIN_URL and APP_URL):
+            item.add_marker(pytest.mark.skip(reason="calls a real model, paid: run scripts/eval"))
 
 
 def _with_db(url: str, name: str) -> str:
