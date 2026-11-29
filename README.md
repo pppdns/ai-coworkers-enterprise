@@ -31,6 +31,8 @@ flowchart LR
 
 ## Install
 
+**Tested on macOS (Apple Silicon, Docker Desktop) only;** other systems aren't verified. On Linux, for example, the end-to-end tests need `host.docker.internal`, which only Docker Desktop provides ([details](packages/platform/AGENTS.md#verify)).
+
 Needs Docker with Compose and about 2 GB of free memory. On Apple Silicon, Mattermost runs under amd64 emulation ([docker-compose.override.yml](docker-compose.override.yml)), so Docker's x86/amd64 emulation must be available.
 
 Unzip the submission (or clone the repo), then from its folder:
