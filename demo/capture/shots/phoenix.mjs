@@ -42,7 +42,7 @@ export default async function phoenix({ dir }) {
   await sleep(1500);
 
   // Open the trace from the list: the row whose output starts like the hero's reply.
-  const replyStart = (hero.runs[0].reply || "").slice(0, 24);
+  const replyStart = (hero.runs[0].reply || "").slice(0, 16); // Phoenix cuts the cell text short
   const row = page.locator("tr", { hasText: replyStart }).first();
   rec.mark("phoenix:row", { box: await box(row) });
   await row.hover();

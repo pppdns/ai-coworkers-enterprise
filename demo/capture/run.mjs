@@ -17,7 +17,7 @@ import { ledger } from "./lib/ledger.mjs";
 import { api, login, getPreferences, setPreferences, calmPreferences, deletePost } from "./lib/mattermost.mjs";
 import { URLS, ADMIN_PASSWORD, USER_PASSWORD } from "./lib/config.mjs";
 
-const SHOTS = ["hero", "triage", "approval", "phoenix", "terminal"];
+const SHOTS = ["hero", "triage", "approval", "phoenix", "secret", "terminal"];
 
 // The people on camera, with the custom status each shows (instead of "Update your status").
 const CAST = {

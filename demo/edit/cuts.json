@@ -132,6 +132,35 @@
           "to": "end"
         }
       ]
+    },
+    "secret-ask": {
+      "take": "secret/9",
+      "clip": "ask",
+      "segments": [
+        {
+          "from": "secret:click-0.6",
+          "to": "secret:type+0.4"
+        },
+        {
+          "from": "secret:type+0.4",
+          "to": "secret:send-0.3",
+          "speed": 1.8
+        },
+        {
+          "from": "secret:send-0.3",
+          "to": "secret:key+2.6"
+        }
+      ]
+    },
+    "secret-phoenix": {
+      "take": "secret/9",
+      "clip": "phoenix",
+      "segments": [
+        {
+          "from": 0.3,
+          "to": "phoenix:redacted+4.2"
+        }
+      ]
     }
   }
 }

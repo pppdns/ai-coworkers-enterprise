@@ -55,6 +55,17 @@ const SIGN_IN = {
   },
 };
 
+// Is a saved sign-in still accepted? One cheap request per system, made with its cookies.
+const STILL_SIGNED_IN = {
+  mattermost: async (req) => (await req.get(`${URLS.mattermost}/api/v4/users/me`)).ok(),
+  redmine: async (req) => !(await req.get(`${URLS.redmine}/my/account`, { maxRedirects: 0 })).headers().location,
+  gitea: async (req) => (await req.get(`${URLS.gitea}/user/settings`, { maxRedirects: 0 })).status() === 200,
+  phoenix: async (req) => {
+    const r = await req.post(`${URLS.phoenix}/graphql`, { data: { query: "{ viewer { id } }" } });
+    return r.ok() && Boolean((await r.json()).data?.viewer);
+  },
+};
+
 // A fresh context signed in to the given systems as `login` (per system, e.g. { mattermost: "ada.tanaka" }).
 export async function contextFor(logins) {
   const b = await launch();
@@ -64,7 +75,14 @@ export async function contextFor(logins) {
   const states = [];
   for (const [system, login] of Object.entries(logins)) {
     const file = join(dir, `${system}-${login}.json`);
-    if (!existsSync(file)) {
+    // Sign in again when the saved session is gone: services restart and drop their sessions.
+    let ok = false;
+    if (existsSync(file)) {
+      const probe = await b.newContext({ storageState: file });
+      ok = await STILL_SIGNED_IN[system](probe.request).catch(() => false);
+      await probe.close();
+    }
+    if (!ok) {
       const ctx = await b.newContext({ viewport: VIEWPORT });
       const page = await ctx.newPage();
       await SIGN_IN[system](page, login);

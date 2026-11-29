@@ -89,7 +89,7 @@ export const PLAN = [
       { at: 0, box: { x: 70, y: 140, w: 1300, h: 600 } },
       { at: 1.0, box: { x: 1050, y: 300, w: 320, h: 160 }, pad: 30, dur: 1.0 },
       // Top-aligned on the two new requests, so the older history above stays out of frame.
-      { at: "gitea:requested-0.4", event: "gitea:requests", last: 2, top: true, dur: 1.0 },
+      { at: "gitea:requested-0.4", event: "gitea:requests", last: 2, top: true, width: 620, dur: 1.0 },
     ],
   },
   {
@@ -119,7 +119,7 @@ export const PLAN = [
   {
     kind: "shot", id: "phoenix", scene: "phoenix-trace", tool: "phoenix", chapter: 3,
     captions: [
-      { at: 0, text: "Every run is a trace in Arize Phoenix. Secrets are masked before export." },
+      { at: 0, text: "Every run is a trace in Arize Phoenix." },
       { at: "phoenix:click-tool", text: "Each tool call, with its arguments and result." },
       { at: "phoenix:click-chat", text: "Each model call: messages, tokens and cost." },
     ],
@@ -131,6 +131,27 @@ export const PLAN = [
     ],
   },
   {
+    kind: "shot", id: "secret-ask", scene: "secret-ask", tool: "mattermost", chapter: 3,
+    captions: [{ at: 0, text: "Ada pastes an access key into chat by mistake." }],
+    camera: [
+      { at: 0, box: THREAD },
+      { at: "secret:key-0.2", event: "secret:key", row: { x: 556, w: 820 }, pad: 120, dur: 0.9 },
+    ],
+    highlights: [{ at: "secret:key+0.5", to: "end", event: "secret:key" }],
+  },
+  {
+    kind: "shot", id: "secret-phoenix", scene: "secret-phoenix", tool: "phoenix", chapter: 3,
+    captions: [{ at: 0.3, text: "Before anything leaves the platform, the redactor masks it in traces and logs." }],
+    camera: [
+      { at: 0, box: { x: 250, y: 40, w: 1190, h: 744 } },
+      { at: "phoenix:redacted", events: ["phoenix:redacted"], row: { x: 700, w: 730 }, pad: 90, dur: 1.0 },
+    ],
+    highlights: [
+      { at: "phoenix:redacted+0.8", to: "end", event: "phoenix:redacted", index: 0 },
+      { at: "phoenix:redacted+1.2", to: "end", event: "phoenix:redacted", index: 1 },
+    ],
+  },
+  {
     kind: "card", id: "audit", card: "audit", chapter: 3, hold: 2.6,
     captions: [
       { at: 0, text: "Every step and every policy decision is in the audit log." },
@@ -138,7 +159,7 @@ export const PLAN = [
     ],
   },
   {
-    kind: "card", id: "spec", card: "spec", chapter: 3, hold: 5.5, scrollAt: 3.2, scrollTo: 27, markDelay: 1.4,
+    kind: "card", id: "spec", card: "spec", chapter: 3, hold: 5.5, scrollAt: 3.2, scrollTo: 28, markDelay: 1.4,
     captions: [
       { at: 0, text: "An agent is a spec in the config repo: instructions, tools, model." },
       { at: 3.6, text: "Default-deny policy decides who may use which tool." },

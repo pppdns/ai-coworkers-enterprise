@@ -82,3 +82,40 @@ export async function followRun({ rootId, requestPostId, botUserId, onEvent, tim
 export async function me(loginId) {
   return login(loginId);
 }
+
+// The on-screen boxes of every place `needle` (a string, or a RegExp) appears in the page's
+// text, even when the page splits it across elements (syntax highlighting, markdown).
+// Viewport CSS pixels.
+export async function textBoxes(page, needle) {
+  const pattern = needle instanceof RegExp ? needle.source : needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return page.evaluate((pattern) => {
+    const nodes = [];
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let all = "";
+    while (w.nextNode()) {
+      nodes.push({ node: w.currentNode, at: all.length });
+      all += w.currentNode.textContent;
+    }
+    const locate = (i) => {
+      let lo = 0, hi = nodes.length - 1;
+      while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (nodes[mid].at <= i) lo = mid; else hi = mid - 1; }
+      return { node: nodes[lo].node, offset: i - nodes[lo].at };
+    };
+    const out = [];
+    for (const m of all.matchAll(new RegExp(pattern, "g"))) {
+      const a = locate(m.index), b = locate(m.index + m[0].length - 1);
+      const r = document.createRange();
+      r.setStart(a.node, a.offset);
+      r.setEnd(b.node, b.offset + 1);
+      const rect = r.getBoundingClientRect();
+      // Only text that is on top: not under a panel, a dialog or another layer.
+      const el = a.node.parentElement;
+      const top = document.elementFromPoint(rect.x + Math.min(6, rect.width / 2), rect.y + rect.height / 2);
+      const onTop = top && (top === el || el.contains(top));
+      if (onTop && rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight) {
+        out.push({ x: Math.round(rect.x), y: Math.round(rect.y), w: Math.round(rect.width), h: Math.round(rect.height) });
+      }
+    }
+    return out;
+  }, pattern);
+}

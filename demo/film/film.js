@@ -16,10 +16,11 @@
     return ev.t + Number(m[2] || 0);
   }
 
-  function eventBox(shot, scene, kind) {
+  function eventBox(shot, scene, kind, index) {
     const ev = scene.events.find((e) => e.kind === kind);
     if (!ev) throw new Error(`${shot.id}: no event ${kind}`);
-    if (ev.box) return ev.box;
+    if (index != null) return ev.boxes[index];
+    if (ev.box && !ev.boxes) return ev.box;
     if (ev.boxes) return union(ev.boxes.filter(Boolean));
     throw new Error(`${shot.id}: event ${kind} has no box`);
   }
@@ -77,7 +78,11 @@
     moves.forEach((m, i) => {
       let box = m.box || (m.event ? eventBox(shot, scene, m.event) : union(m.events.map((k) => eventBox(shot, scene, k))));
       if (m.last) box = union(scene.events.find((e) => e.kind === m.event).boxes.filter(Boolean).slice(-m.last));
-      const f = frame(box, m.pad, m.top);
+      if (m.width) box = { ...box, x: box.x - 12, w: m.width };
+      // "row": keep the event's height but frame a fixed column (the thread, a details panel),
+      // so whole lines stay in view.
+      if (m.row) box = { x: m.row.x, w: m.row.w, y: box.y - (m.pad ?? 24), h: box.h + 2 * (m.pad ?? 24) };
+      const f = frame(box, m.row ? 0 : m.pad, m.top);
       const at = t0 + anchor(shot, scene, m.at);
       if (i === 0) tl.set(cam, f, t0);
       else tl.to(cam, { ...f, duration: m.dur || 1.0, ease: "power2.inOut" }, at);
@@ -104,10 +109,12 @@
     // Highlights on the fields the caption is about.
     (shot.highlights || []).forEach((h, i) => {
       const el = cam.querySelector(`.hl[data-i="${i}"]`);
-      const b = eventBox(shot, scene, h.event);
+      const b = eventBox(shot, scene, h.event, h.index);
+      const from = t0 + anchor(shot, scene, h.at);
+      const to = h.to === "end" ? t1 - 0.3 : t0 + anchor(shot, scene, h.to);
       tl.set(el, { left: b.x - 6, top: b.y - 4, width: b.w + 12, height: b.h + 8 }, 0);
-      tl.fromTo(el, { opacity: 0, scale: 1.04 }, { opacity: 1, scale: 1, duration: 0.45, ease: "expo.out" }, t0 + h.at);
-      tl.to(el, { opacity: 0, duration: 0.3, ease: "power2.in" }, t0 + h.to);
+      tl.fromTo(el, { opacity: 0, scale: 1.04 }, { opacity: 1, scale: 1, duration: 0.45, ease: "expo.out" }, from);
+      tl.to(el, { opacity: 0, duration: 0.3, ease: "power2.in" }, to);
     });
 
     // "2.5x speed" while the model works.

@@ -1,0 +1,40 @@
+# Demo video
+
+For coding agents working on the demo. The human overview and the commands are in [README.md](README.md). The demo is tooling around the platform, not part of it: nothing in the platform depends on `demo/`.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `capture/run.mjs` | Entry point: `prep`, `cleanup [--restore-users]`, and one command per shot (`hero`, `triage`, `approval`, `phoenix`, `terminal [--eval]`), each with `[--take N]` |
+| `capture/shots/` | One file per shot. Each posts its own data, records the person asking in the real UI, and marks every step with a box in `events.json` |
+| `capture/lib/` | `record.mjs` (Playwright screencast to a 30 fps clip), `browser.mjs` (sign-in through the real forms), `thread.mjs` (ask in a Mattermost thread and follow the run), `ledger.mjs` (what takes made, for cleanup), `db.mjs` (read-only queries on the platform's database) |
+| `edit/cuts.json`, `edit/cut.mjs` | Which take each scene uses, trims and speed-ups, with times anchored to events. Writes `film/media/` |
+| `edit/score.mjs` | The music and UI sounds, written to `film/assets/score.m4a` |
+| `film/plan.mjs` | The film in order: shots, cards, captions, camera framings |
+| `film/build.mjs`, `film/film.js`, `film/film.css`, `film/cards.mjs` | The composition generator and its runtime. `film/index.html` is generated and gitignored |
+| `foo-platform-demo.mp4` | The rendered film |
+
+## Rules
+
+- **Writes are real and shared.** Every take writes to the shared stack. Run `cleanup` when you're done with takes, and never leave extra review requests on `foo/api-gateway#1`: the UC4 evals need its seeded state (only the CODEOWNERS team requested).
+- **Captions describe behaviour, never quote the model.** Answers change between takes.
+- **Frame with measured boxes.** Camera framings and highlights come from `events.json` boxes or boxes read off a take, never guesses.
+- **No em or en dashes in on-screen copy.** `build.mjs` refuses them.
+- **HyperFrames runs with telemetry off:** set `HYPERFRAMES_NO_TELEMETRY=1 DO_NOT_TRACK=1 HYPERFRAMES_SKIP_SKILLS=1`, and keep `GEMINI_API_KEY` and `HEYGEN_API_KEY` out of its environment.
+- **Pins are exact** (`.npmrc`: `save-exact`, `min-release-age=7`).
+
+## Verify
+
+| Check | Command | Pass |
+|---|---|---|
+| A shot works | `node capture/run.mjs <shot>`, then look at a frame: `ffmpeg -sseof -1 -i .build/takes/<shot>/<n>/<clip>/raw.mp4 -frames:v 1 last.png` | Exit 0, `events.json` has the step marks, and the frame shows the reply or the page |
+| Composition | `node film/build.mjs`, then in `film/`: `npx hyperframes validate` | `0 error(s)` (the nested-structure and missing-id warnings are expected) |
+| Frames | `npx hyperframes snapshot --at <t,...> --no-end --describe false -o ../.build/snap` | Look at `contact-sheet*.jpg`: framings land on the subject, captions are readable, nothing clipped |
+| Final file | `ffprobe` and `ffmpeg -af ebur128` on the MP4 | 1920x1080, 30 fps, about 2:25, audio about -23 LUFS, small enough to commit |
+| Cleanup | `node capture/run.mjs cleanup` | Prints the tickets and posts deleted and the PR's reviewers restored |
+
+**Pitfalls**
+- **Screencast size:** Chrome needs `--force-device-scale-factor=2` for 2880×1800 frames; with only `deviceScaleFactor: 2`, the screencast sends CSS-pixel frames.
+- **Mattermost's first visit** shows a "View in Browser" page before the login form; `browser.mjs` clicks through it.
+- **Events before a cut's first frame** (boxes measured as a clip starts) are clamped to time 0 by `cut.mjs`.
