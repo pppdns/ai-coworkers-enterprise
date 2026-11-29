@@ -14,7 +14,7 @@ def test_the_repos_scenarios_load_with_their_references_in_order() -> None:
     scenarios = load_scenarios(SEED)
     ids = [s.id for s in scenarios]
     assert len(ids) == len(set(ids))
-    assert {"UC1", "UC2", "UC4", "UC6", "UC7", "UC8"} <= {i.split("-")[0] for i in ids}
+    assert {"UC1", "UC2", "UC3", "UC4", "UC6", "UC7", "UC8"} <= {i.split("-")[0] for i in ids}
 
 
 def test_a_reference_forward_or_unknown_fails(tmp_path: Path) -> None:

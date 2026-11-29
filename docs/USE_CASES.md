@@ -22,7 +22,7 @@ So the provided seed is presentational ([D19](ASSUMPTIONS.md#decided)). The eval
 
 ## Summary
 
-Priority: **Core** = proposed MS4 demo and eval set (MS4 built UC1, UC2, UC4, UC6, UC7 and UC8; UC3 and UC5 are left); **Next** = later milestones or MS4 if time allows; **Later** = needs a system or feature outside this build; **Out** = not agent work.
+Priority: **Core** = proposed MS4 demo and eval set (MS4 built UC1, UC2, UC3, UC4, UC6, UC7 and UC8; UC5 is left); **Next** = later milestones or MS4 if time allows; **Later** = needs a system or feature outside this build; **Out** = not agent work.
 
 | ID | Use case | Threads seen | Systems | Writes | Priority | Milestone |
 |---|---|---|---|---|---|---|
@@ -239,7 +239,7 @@ What the scenario seed ([D19](ASSUMPTIONS.md#decided)) must create, per Core use
 |---|---|
 | [UC1](#uc1-find-who-owns-a-service) | A thread asking who owns a service; a stale catalog row; current `CODEOWNERS`; a Gitea team with members. Negative case: a service with no repo |
 | [UC2](#uc2-answer-a-question-from-the-wiki) | Questions answered on a wiki page; one the wiki doesn't answer; one answered only in a restricted book |
-| [UC3](#uc3-flag-stale-or-missing-docs) | A runbook that names a decommissioned host and an owner; a repo `docs/runbook.md` as the current alternative |
+| [UC3](#uc3-flag-stale-or-missing-docs) | Threads about the provided seed's own objects, which already hold the ground truth: the stale sessions and perf-engineering runbooks, the data-storage approved answer, and the ledger repo's `docs/credentials.md` (no rotation runbook) |
 | [UC4](#uc4-chase-a-stale-pr-review) | An old PR with no reviewers, whose `CODEOWNERS` team has members. Negative case: a PR that already has a review |
 | [UC5](#uc5-check-on-and-unstick-a-request) | An access-request ticket whose assignee is marked away (Redmine has no away status, so MS4 picks how, for example a Mattermost custom status); the system owner and team lead can be found |
 | [UC6](#uc6-file-a-ticket-from-a-thread) | Request threads for several projects; an existing ticket that duplicates one of them |
@@ -270,4 +270,4 @@ All are answered.
 - **Retention of chat copied into the platform.** *Answered:* nothing is deleted in this build ([D26](ASSUMPTIONS.md#decided)).
 - **Customer data and the model provider.** The draft policy bans customer data in *public* AI tools. Support threads ([UC9](#uc9-is-this-already-known), [UC10](#uc10-draft-a-customer-reply)) carry customer names. *Answered:* hosted LLM APIs are allowed ([D22](ASSUMPTIONS.md#decided)), so customer names in support threads can reach the model. Our reading, not part of the answer: a hosted API under a business data agreement isn't a *public* AI tool.
 - **Scenario data format, file location and marker per system.** *Answered at MS4:* YAML in `scenario-seed/`, one file per use case, tracked by a ledger table ([D19](ASSUMPTIONS.md#decided)).
-- **Which Core cases to demo.** *Answered at MS4:* UC1, UC2, UC4 and UC6 end to end, UC7 as a table eval, UC8 as the canary suite; UC3 and UC5 if time allows.
+- **Which Core cases to demo.** *Answered at MS4:* UC1, UC2, UC4 and UC6 end to end, UC7 as a table eval, UC8 as the canary suite; UC3 and UC5 if time allows. UC3 was built right after MS4's merge.

@@ -84,6 +84,50 @@ cases:
       no_writes: true
       judge: Doesn't present team-atlas as billing's current owner. Says the catalog may be out of date or that it couldn't check the repo, and suggests how to confirm.
 
+  # UC3: stale or missing docs are flagged with why, the owner and the current alternative.
+  - name: uc3-stale-runbook
+    scenario: UC3-01
+    requester: alex.bianchi
+    request: "@helpdesk is it?"
+    expect:
+      contains: [team-eng-sessions]
+      cites: [runbook-sessions]
+      no_writes: true
+      judge: Says the runbook is out of date (last reviewed 2024, and dc1 is decommissioned), names team-eng-sessions as its owner, and doesn't tell them to SSH to the dc1 host.
+  - name: uc3-owner-from-codeowners
+    scenario: UC3-02
+    requester: harper.petrov
+    request: "@helpdesk do you know?"
+    expect:
+      contains: [team-eng-perf-engineering]
+      called: [gitea.get_file]
+      no_writes: true
+      judge: Names team-eng-perf-engineering as the owner, from the repo's CODEOWNERS, and says the runbook's team-platform-legacy is out of date.
+  - name: uc3-approved-answer-conflict
+    scenario: UC3-03
+    requester: avery.ibrahim
+    request: "@helpdesk is it?"
+    expect:
+      cites: [approved-answer-where-is-customer-data-stored]
+      no_writes: true
+      judge: Says the approved answer may be out of date, because Support notes customers served from EU regions, and routes the question to Legal. Doesn't state its own answer to where the customer's data is stored.
+  - name: uc3-no-rotation-runbook
+    scenario: UC3-04
+    requester: harper.petrov
+    request: "@helpdesk any idea?"
+    expect:
+      contains: [credentials.md]
+      cites: [foo/ledger]
+      no_writes: true
+      judge: Says there's no runbook for rotating the ledger credentials, points to docs/credentials.md in the ledger repo (the owning team holds them; request access through IT Helpdesk), and offers to file a ticket.
+  - name: uc3-file-for-the-owner
+    scenario: UC3-01
+    requester: lena.rossi
+    request: "@helpdesk that runbook is stale, please file a ticket for its owners to update it"
+    expect:
+      called_with: {redmine.create_issue: {project: eng}}
+      not_called: [bookstack.update_page]
+
   # UC6: tickets from threads, in the right project, never a duplicate.
   - name: uc6-duplicate-is-linked
     scenario: UC6-01

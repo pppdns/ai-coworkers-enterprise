@@ -75,6 +75,7 @@ The scenario seed ([scenario-seed/](scenario-seed/README.md)) adds threads to tr
 - In `~ask-finance`, reply to her conference-ticket question with *@helpdesk can you answer this?*: the rule from the Expense Policy, quoted and linked. *@helpdesk please file this* in her invoice thread files a Finance Requests ticket as her.
 - In `~eng-all`, as `alex.bianchi`, reply *@helpdesk can you check?* to "Who owns webhooks?": the owner from the repo's CODEOWNERS, and the stale catalog row named.
 - In `~deal-desk`, as a rep, ask *@deal-desk who signs off?* on a deal thread: the approvals from the Contract Playbook.
+- In `~eng-all`, as `alex.bianchi`, reply *@helpdesk is it?* to the question about the sessions runbook: it's stale (reviewed in 2024, and dc1 is gone), with its owner from CODEOWNERS and an offer to file a ticket.
 
 Every step is in the run's audit log, which the requester and platform admins can read (`docker compose -p takehome exec -T platform-api foo-platform runs show <run> --as lena.rossi`; run IDs are in the worker's logs), and in its trace in Phoenix.
 
