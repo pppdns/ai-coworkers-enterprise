@@ -4,9 +4,9 @@ A platform for "agentic coworkers" that any team at Foo Corp can set up and use.
 
 ## Demo
 
-[![The demo video: a ticket filed from a Mattermost thread, a team agent with an approval, and the traces, redaction, audit log and evals behind it](demo/poster.jpg)](demo/foo-platform-demo.mp4)
+[![The demo video: a ticket filed from a Mattermost thread, the helpdesk's other answers, team agents with an approval, the guardrails (permissions, policy, prompt injection, a crash), and the traces, redaction and evals behind it](demo/poster.jpg)](demo/foo-platform-demo.mp4)
 
-A 2:43 [video](demo/foo-platform-demo.mp4), recorded from the live stack with a real model. How it's made, and how to re-record it: [demo/](demo/README.md).
+A 5-minute [video](demo/foo-platform-demo.mp4), recorded from the live stack with a real model. How it's made, and how to re-record it: [demo/](demo/README.md).
 
 ## Status
 

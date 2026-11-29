@@ -1,12 +1,21 @@
 # Demo video
 
-[foo-platform-demo.mp4](foo-platform-demo.mp4) is a demo of about 2:45:
-- **Helpdesk:** a ticket filed from a Mattermost thread, then a second ask that finds it instead of filing a duplicate.
-- **Team agent:** it chases a stale review in Gitea and closes a ticket only after the requester approves.
-- **Under the hood:**
-  - The run's trace and the thread's session in Arize Phoenix.
-  - A key pasted into chat, masked in the trace.
-  - The audit log, an agent spec and the evals.
+[foo-platform-demo.mp4](foo-platform-demo.mp4) is a demo of about 5 minutes, in five chapters:
+1. **A ticket from a thread:** `@helpdesk` files a support escalation as the person who asked, then finds it instead of filing a duplicate.
+2. **One helpdesk, many questions:**
+   - A policy answer from the wiki.
+   - A stale runbook, flagged with a note left on the page in BookStack.
+   - A stuck access request: who needs to act.
+3. **Team agents:**
+   - `@deal-desk` applies its Contract Playbook.
+   - `@gateway-triage` chases a stale review in Gitea.
+   - It closes a ticket only after the requester approves; someone else's click is refused.
+4. **Guardrails:**
+   - The same question from two people, answered within what each can see.
+   - A policy denial, with its audit line.
+   - An instruction planted in a ticket, ignored.
+   - The worker restarted mid-run, with the run resumed and its write not repeated.
+5. **Under the hood:** the trace and the thread's session in Arize Phoenix, a pasted key masked in the trace, an agent spec and the evals.
 
 Everything in it is a real recording of the local stack, answered by a real model. Nothing is mocked up.
 
@@ -21,13 +30,14 @@ The video is made from code, so it can be made again after the platform changes:
 
 ## Re-record it
 
-Needs the running stack with a model key ([install](../README.md#install)), Node 22+ with npm 11 (for `.npmrc`'s minimum release age), and ffmpeg. The Phoenix shot's session view needs a stack whose spans carry the thread as `session.id`: the fix on branch `claude/sad-satoshi-45856e`, until it's merged. From `demo/`:
+Needs the running stack with a model key ([install](../README.md#install)), Node 22+ with npm 11 (for `.npmrc`'s minimum release age), and ffmpeg. Rebuild the platform's api and worker from the commit you're recording (`docker compose -p takehome up -d --wait --build --no-deps platform-api platform-worker`). From `demo/`:
 
 ```sh
 npm ci
 npx playwright install chromium      # the browser the capture drives (Playwright's own build)
 node capture/run.mjs prep            # dark theme, no tours, a custom status for the people on camera
-node capture/run.mjs hero            # then: triage, approval, secret, phoenix, terminal [--eval]
+node capture/run.mjs hero            # then: wiki, stale, unstick, dealdesk, triage, approval,
+                                     # permissions, deny, injection, crash, secret, phoenix, terminal [--eval]
 node capture/run.mjs cleanup --restore-users
 ```
 
@@ -41,6 +51,7 @@ ffmpeg -i ../.build/master.mp4 -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420
 ```
 
 - **Writes are real.** A take posts threads and the agents file, chase and close real tickets. `cleanup` deletes what the takes made and puts the api-gateway PR's reviewers back as seeded.
+- **The `crash` shot restarts the shared worker** (`docker compose -p takehome restart platform-worker`), and only when no other session's run holds a job. It interrupts nothing else, but run it alone.
 - **The pasted key is fake.** The `secret` shot makes up an AWS-style key ID at record time, so nothing token-shaped is committed. The take fails if the raw key is in any span of the run's trace in Phoenix.
 - **Cost.** A take costs a few cents of model calls; `terminal --eval` runs the full evals (under a dollar).
 - **Takes and renders** go in the gitignored `.build/`.

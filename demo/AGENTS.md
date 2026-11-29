@@ -6,9 +6,9 @@ For coding agents working on the demo. The human overview and the commands are i
 
 | Path | What |
 |---|---|
-| `capture/run.mjs` | Entry point: `prep`, `cleanup [--restore-users]`, and one command per shot (`hero`, `triage`, `approval`, `secret`, `phoenix [--hero-take N]`, `terminal [--hero-take N] [--eval]`), each with `[--take N]`. `phoenix` and `terminal` use the hero take's runs |
+| `capture/run.mjs` | Entry point: `prep`, `cleanup [--restore-users]`, and one command per shot (`hero`, `wiki`, `stale`, `unstick`, `dealdesk`, `triage`, `approval`, `permissions`, `deny`, `injection`, `crash`, `secret`, `phoenix [--hero-take N]`, `terminal [--hero-take N] [--eval]`), each with `[--take N]`. `phoenix` and `terminal` use the hero take's runs |
 | `capture/shots/` | One file per shot. Each posts its own data, records the person asking in the real UI, and marks every step with a box in `events.json` |
-| `capture/lib/` | `record.mjs` (Playwright screencast to a 30 fps clip), `browser.mjs` (sign-in through the real forms), `thread.mjs` (ask in a Mattermost thread and follow the run), `ui.mjs` (`textBoxes`: the box of a string or regex in a page's text, across split spans, only where it's on top), `ledger.mjs` (what takes made, for cleanup), `redmine.mjs` (admin API; `madeByTake` checks a ticket was filed by the take before the ledger takes it), `db.mjs` (read-only queries on the platform's database) |
+| `capture/lib/` | `record.mjs` (Playwright screencast to a 30 fps clip), `browser.mjs` (sign-in through the real forms), `thread.mjs` (ask in a Mattermost thread or a DM and follow the run), `shotkit.mjs` (post a thread, ask, record), `bookstack.mjs` (deletes the takes' BookStack comments through the platform's own token, inside the platform-api container), `worker.mjs` (the guarded worker restart and its log), `ui.mjs` (`textBoxes`: the box of a string or regex in a page's text, across split spans, only where it's on top), `ledger.mjs` (what takes made, for cleanup), `redmine.mjs` (admin API; `madeByTake` checks a ticket was filed by the take before the ledger takes it), `db.mjs` (read-only queries on the platform's database) |
 | `edit/cuts.json`, `edit/cut.mjs` | Which take each scene uses, trims and speed-ups, with times anchored to events. Writes `film/media/` |
 | `edit/score.mjs` | The music and UI sounds, written to `film/assets/score.m4a` |
 | `film/plan.mjs` | The film in order: shots, cards, captions, camera framings |
@@ -18,6 +18,8 @@ For coding agents working on the demo. The human overview and the commands are i
 ## Rules
 
 - **Writes are real and shared.** Every take writes to the shared stack. Run `cleanup` when you're done with takes, and never leave extra review requests on `foo/api-gateway#1`: the UC4 evals need its seeded state (only the CODEOWNERS team requested). Cleanup deletes the takes' posts and the tickets filed from their threads, and restores the PR's reviewers; Gitea keeps the PR's timeline entries ("requested review", "removed review request"), which can't be deleted.
+- **Restart the shared worker only through the `crash` shot,** which refuses while another session's run holds a job (`otherActiveJobs`). Never restart it by hand during takes.
+- **UC5's ticket #342 must stay unwritten:** the `unstick` shot is read only and fails if the agent wrote; its evals check #342's untouched last update.
 - **Captions describe behaviour, never quote the model.** Answers change between takes.
 - **Frame with measured boxes.** Camera framings and highlights come from `events.json` boxes or boxes read off a take, never guesses.
 - **No em or en dashes in on-screen copy.** `build.mjs` refuses them in the plan's captions and titles; keep them out of copy written in `build.mjs` too.
@@ -31,7 +33,7 @@ For coding agents working on the demo. The human overview and the commands are i
 | A shot works | `node capture/run.mjs <shot>`, then look at a frame: `ffmpeg -sseof -1 -i .build/takes/<shot>/<n>/<clip>/raw.mp4 -frames:v 1 last.png` | Exit 0, `events.json` has the step marks, and the frame shows the reply or the page |
 | Composition | `node film/build.mjs`, then in `film/`: `npx hyperframes check` | No errors. Expected warnings: the sections hold nested elements (one composition file on purpose) |
 | Frames | `npx hyperframes snapshot --at <t,...> --no-end --describe false -o ../.build/snap` | Look at `contact-sheet*.jpg`: framings land on the subject, captions are readable, nothing clipped |
-| Final file | `ffprobe` and `ffmpeg -af ebur128` on the MP4 | 1920x1080, 30 fps, about 2:43, music bed about -28 LUFS, at most about 45 MB |
+| Final file | `ffprobe` and `ffmpeg -af ebur128` on the MP4 | 1920x1080, 30 fps, about 5:00, music bed about -28 LUFS, at most about 60 MB |
 | Cleanup | `node capture/run.mjs cleanup` | Prints the tickets and posts deleted and the PR's reviewers restored |
 
 **Pitfalls**
