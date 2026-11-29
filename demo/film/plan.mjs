@@ -18,7 +18,7 @@ export const TOOLS = {
 export const CHAPTERS = {
   1: { eyebrow: "01  @helpdesk", sub: "company-wide agent", title: ["A ticket,", "from the thread"] },
   2: { eyebrow: "02  @helpdesk", sub: "the wiki, the repos and the tickets", title: ["One helpdesk,", "many questions"] },
-  3: { eyebrow: "03  Team agents", sub: "@deal-desk and @gateway-triage", title: ["Team agents", "act in your tools"] },
+  3: { eyebrow: "03  Team agents", sub: "each team's own agent and tools", title: ["Team agents", "act in your tools"] },
   4: { eyebrow: "04  Guardrails", sub: "permissions, policy, injection, crashes", title: ["Safe by", "design"] },
   5: { eyebrow: "05  Under the hood", sub: "", title: ["Traced, audited", "and tested"] },
 };
@@ -140,14 +140,16 @@ export const PLAN = [
     ],
   },
   {
-    kind: "shot", id: "research", scene: "research", tool: "mattermost", minX: THREAD.x, chapter: 3,
+    // minX past the avatars: the top-aligned framing below adds a margin on each side.
+    kind: "shot", id: "research", scene: "research", tool: "mattermost", minX: THREAD.x + 40, chapter: 3,
     captions: [
       { at: 0, text: "Teams bring their own tools. The Architecture team's agent can ask DeepWiki." },
       { at: "ask:reply", text: "It answers from DeepWiki's docs of the public Envoy project." },
     ],
     camera: [
       { at: 0, box: THREAD },
-      { at: "ask:reply+0.2", event: "ask:reply", pad: 24, dur: 1.0 },
+      // A long answer: frame its top at the thread's width, not its whole height.
+      { at: "ask:reply+0.2", event: "ask:reply", top: true, width: 830, dur: 1.0 },
     ],
   },
   {

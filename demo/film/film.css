@@ -88,7 +88,7 @@ body { font-family: "Inter", sans-serif; color: var(--ink); -webkit-font-smoothi
 .card .row .rowbg { position: absolute; left: -14px; right: -14px; top: 0; bottom: 0; border-radius: 6px; background: rgba(142, 166, 255, 0.14);
   box-shadow: inset 3px 0 0 var(--accent); opacity: 0; }
 .card .ch { opacity: 0; }
-.card .dim { color: var(--faint); }
+.card .dim { color: #8a90a6; }
 .card .key { color: #8ea6ff; }
 .card .str { color: #c3e88d; }
 .card .num { color: #f7c06d; }
