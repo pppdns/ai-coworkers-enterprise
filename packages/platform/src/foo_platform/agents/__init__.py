@@ -6,11 +6,13 @@ write Pydantic AI config: the spec schema only names what the compiler allows.
 
 from foo_platform.agents.compile import CompiledAgent, CompileError, build
 from foo_platform.agents.limits import RunLimits, merge_limits
+from foo_platform.agents.progress import Progress
 from foo_platform.agents.state import SaveState, SaveStateFn
 
 __all__ = [
     "CompileError",
     "CompiledAgent",
+    "Progress",
     "RunLimits",
     "SaveState",
     "SaveStateFn",

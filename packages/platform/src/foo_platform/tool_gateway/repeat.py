@@ -27,6 +27,7 @@ from pydantic_core import to_jsonable_python
 from foo_platform.audit import find_write, record
 from foo_platform.identity import Principal
 from foo_platform.policy import risk_of
+from foo_platform.tool_gateway.gateway import audience_of
 
 
 def write_key(run_id: uuid.UUID, tool: str, args: Mapping[str, Any]) -> str:
@@ -100,6 +101,7 @@ class RepeatCheck(AbstractCapability[Any]):
             "args": plain_args,
             "risk": risk,
             "outcome": "ok",
+            "audience": audience_of(result),  # where an answer built on it may go (M23)
             "result": to_jsonable_python(result, fallback=str),
         }
         async with self.pool.connection() as conn:

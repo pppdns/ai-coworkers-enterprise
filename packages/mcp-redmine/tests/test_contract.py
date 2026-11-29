@@ -53,6 +53,7 @@ async def test_a_ticket_lifecycle_as_a_member() -> None:
 
     await _call("add_comment", {"issue_id": issue_id, "text": f"Note {token}"}, "lena.rossi")
     got = await _call("get_issue", {"issue_id": issue_id}, "lena.rossi")
+    assert (created["audience"], got["audience"]) == ("restricted", "restricted")  # private project
     assert got["description"].endswith("(via the Foo agent contract-test)")
     assert [c["text"] for c in got["comments"]] == [
         f"Note {token}\n\n(via the Foo agent contract-test)"
@@ -70,6 +71,12 @@ async def test_a_ticket_lifecycle_as_a_member() -> None:
         "search_issues", {"query": token, "project": PROJECT, "open_only": False}, "lena.rossi"
     )
     assert [f["id"] for f in every] == [issue_id]
+
+
+async def test_a_ticket_in_a_public_project_is_marked_public() -> None:
+    found = await _call("search_issues", {"query": "a", "project": "it", "limit": 3}, "ada.tanaka")
+    assert found, "the public project it has tickets in the seed"
+    assert {f["audience"] for f in found} == {"public"}
 
 
 async def test_someone_outside_the_project_sees_and_writes_nothing() -> None:

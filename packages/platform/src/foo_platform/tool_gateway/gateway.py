@@ -21,6 +21,16 @@ class ToolGatewayError(Exception):
     pass
 
 
+def audience_of(result: Any) -> str:
+    """Who may read a tool result (M23): ``public`` only if its server marked every part so.
+    Our servers mark each object with ``audience``; anything unmarked counts as restricted."""
+    if isinstance(result, dict):
+        return "public" if result.get("audience") == "public" else "restricted"
+    if isinstance(result, list):
+        return "public" if all(audience_of(item) == "public" for item in result) else "restricted"
+    return "restricted"
+
+
 def model_name(spec_name: str) -> str:
     """``redmine.search_issues`` → ``redmine_search_issues``: providers allow no dots."""
     server, tool = spec_name.split(".", 1)

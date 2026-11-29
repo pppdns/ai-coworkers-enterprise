@@ -136,7 +136,7 @@ stateDiagram-v2
 - **Decided:** a worker holds a lease on the job it runs and renews it. An expired lease is how a crash is noticed ([M14](ASSUMPTIONS.md#execution)). One worker runs a set number of jobs at once ([M18](ASSUMPTIONS.md#execution)).
 - **Decided (MS1):** the values, all settings (`FOO_*`): a 30 s lease renewed every 10 s; 3 attempts, then the run fails; a retry waits 2^attempt s (at most 60), jittered ([M16](ASSUMPTIONS.md#execution)); 4 jobs at once per worker; a worker wakes on `NOTIFY foo_jobs` and also looks every 5 s ([S2](ASSUMPTIONS.md#simplifications)). Default run limits: 30 model requests, 400,000 tokens, $5 and 600 s of running time; a spec can only lower them ([M17](ASSUMPTIONS.md#execution)).
 - **Decided (MS1):** one wait for approvals and late results ([M14](ASSUMPTIONS.md#execution)). Answers collect on the run's row; once every call it waits on has one, a continue job is queued. A limit, a bad spec or a missing provider fails the run at once; other errors are retried.
-- **Decided (MS1, MS2):** the checks around the loop, outermost first: the outer slot (tracing), the policy check, the audit entry for each model call, the repeat check, then the save after each step. Waits are raised outside the tool call, because an MCP server can't raise them across the protocol: an approval by the policy check.
+- **Decided (MS1, MS2, MS3):** the checks around the loop, outermost first: the outer slot (tracing), the policy check, the progress post (MS3), the audit entry for each model call, the repeat check, then the save after each step. Waits are raised outside the tool call, because an MCP server can't raise them across the protocol: an approval by the policy check.
 
 ## Identity, permissions and policy
 

@@ -14,6 +14,7 @@ Instructions for coding agents working on the platform's Redmine MCP server. The
 - **Acting as the requester:**
   - Every call acts as `_meta.act_as` through `X-Redmine-Switch-User`, so Redmine applies its own permissions.
   - A call with no requester is refused, so the admin key never acts as itself. Writes name the acting agent (`_meta.agent`, [S12](../../docs/ASSUMPTIONS.md#simplifications)).
+- **Who may read a result** ([M23](../../docs/ASSUMPTIONS.md#guardrails)): every ticket in a result carries `audience`, `public` for a non-private ticket without private notes in a public project, else `restricted`. The platform keeps an answer built on a restricted result out of wider channels, and treats an unmarked result as restricted.
 - **Stdio entry point:** `foo-mcp-redmine` serves it read-only, as the key's own account. It's the coding agents' `redmine` server ([.agents/AGENTS.md](../../.agents/AGENTS.md#installed)); the platform never uses that mode.
 
 ## Rules for this package
@@ -37,6 +38,7 @@ Instructions for coding agents working on the platform's Redmine MCP server. The
   - Lena files, comments on, reads, finds and closes a ticket.
   - `ada.tanaka` (Sales, in neither `platform-tests` nor `eng`) can't see, file, close or find it.
   - A call naming nobody, or an unknown login, is refused.
+  - A ticket in `platform-tests` is marked `restricted`; tickets in the public project `it` are marked `public`.
 - **It also runs the repeat proof** from the core ([test_redmine_repeat.py](../platform/tests/tool_gateway/test_redmine_repeat.py)): a run whose step repeats, and whose model asks twice, files one ticket.
 - **What it leaves behind:** closed tickets in `platform-tests`, and nowhere else. It needs the stack up and the dev-only `db-port`, which it starts.
 

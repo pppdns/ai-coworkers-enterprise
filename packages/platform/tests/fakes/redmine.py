@@ -19,6 +19,7 @@ from fastmcp import Context, FastMCP
 class FakeRedmine:
     log_path: Path | None = None
     slow_seconds: float = 0.0
+    audience: str | None = None  # how search_issues marks its tickets; None leaves them unmarked
     calls: list[dict[str, Any]] = field(default_factory=list)
     active: int = 0  # slow_lookup calls running right now, and the most at once
     max_active: int = 0
@@ -32,7 +33,8 @@ class FakeRedmine:
         def search_issues(query: str, ctx: Context) -> list[dict[str, Any]]:
             """Search tickets."""
             record(ctx, "search_issues", {"query": query})
-            return [{"id": 101, "subject": "Deploy fails on Fridays"}]
+            found: dict[str, Any] = {"id": 101, "subject": "Deploy fails on Fridays"}
+            return [found | ({"audience": self.audience} if self.audience else {})]
 
         @self.server.tool(meta={"risk": "write"})
         def create_issue(subject: str, ctx: Context) -> dict[str, Any]:

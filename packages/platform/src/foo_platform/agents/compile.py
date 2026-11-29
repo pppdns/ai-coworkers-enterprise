@@ -12,6 +12,7 @@ from pydantic_ai import Agent, DeferredToolRequests
 from pydantic_ai.capabilities import AbstractCapability
 
 from foo_platform.agents.limits import LimitError, RunLimits, merge_limits
+from foo_platform.agents.progress import Progress, ReportFn
 from foo_platform.agents.state import SaveState, SaveStateFn
 from foo_platform.audit import AuditCapability
 from foo_platform.identity import Principal
@@ -44,10 +45,12 @@ def build(
     policy: PolicyLayers,
     member: bool,
     outer: Sequence[AbstractCapability[Any]] = (),
+    progress: ReportFn | None = None,
 ) -> CompiledAgent:
     """``policy`` holds the company and team layers, and ``member`` says whether the requester
     counts as a member of the agent's team (M9). ``outer`` holds what wraps the platform's
-    checks: tracing, and in tests the fakes that stand in for later wait sources."""
+    checks: tracing, and in tests the fakes that stand in for later wait sources. ``progress``
+    hears the name of each tool call the policy check lets through (D9)."""
     spec = loaded.spec
     try:
         limits = merge_limits(defaults, spec.limits)
@@ -58,6 +61,7 @@ def build(
         *outer,
         # The outermost check: it decides before any other check sees a tool call (M32).
         PolicyCheck(pool, run_id, principal, policy, spec.tools, member, names),
+        *([Progress(progress, names)] if progress is not None else []),  # allowed calls only
         AuditCapability(pool, run_id, principal),
         RepeatCheck(pool, run_id, principal, names),
         SaveState(save_state),  # innermost: it saves what the others let through

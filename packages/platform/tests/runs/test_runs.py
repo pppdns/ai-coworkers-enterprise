@@ -78,6 +78,23 @@ async def test_a_run_stops_at_its_limits(
             assert kinds.count("model_call") == 4
 
 
+@pytest.mark.parametrize(
+    ("audience", "private"), [("public", False), ("restricted", True), (None, True)]
+)
+async def test_an_answer_from_a_restricted_source_goes_only_to_the_requester(
+    db_url: str, tmp_path: Path, audience: str | None, private: bool
+) -> None:
+    # The audience check (M23): an unmarked result counts as restricted.
+    write_spec(tmp_path)
+    async with AsyncConnectionPool(db_url, open=False) as pool:
+        await submit(pool, message(), config_dir=tmp_path)
+        h = Harness(pool, tmp_path, "read", fake=FakeRedmine(audience=audience))
+        await h.drain()
+        run_id = await _single_run(pool)
+        assert [p[0] for p in h.chat.posts] == ["reply"]
+        assert (run_id in h.chat.private) is private
+
+
 async def test_limits_cover_the_whole_run_across_a_pause(db_url: str, tmp_path: Path) -> None:
     # 3 of the 4 allowed model requests are used before the pause. Counted from zero again,
     # the rest of the plan (3 more requests) would fit; carried over, the 5th is refused.
@@ -140,11 +157,13 @@ async def test_a_secret_in_an_error_reaches_no_record_or_post(db_url: str, tmp_p
 class FlakyChat(FakeChat):
     """Its first reply fails, like Mattermost being down for a moment."""
 
-    async def post_reply(self, reply_to: Any, run_id: uuid.UUID, text: str) -> None:
+    async def post_reply(
+        self, reply_to: Any, run_id: uuid.UUID, text: str, *, private: bool
+    ) -> None:
         if not any(kind == "reply_failed" for kind, _, _ in self.posts):
             self.posts.append(("reply_failed", run_id, text))
             raise ConnectionError("chat down")
-        await super().post_reply(reply_to, run_id, text)
+        await super().post_reply(reply_to, run_id, text, private=private)
 
 
 async def test_a_failed_post_is_retried_without_rerunning_the_run(

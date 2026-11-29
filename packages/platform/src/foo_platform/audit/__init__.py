@@ -2,7 +2,15 @@
 query module; every feature reads entries through ``for_run``, so the format stays here."""
 
 from foo_platform.audit.capability import AuditCapability
-from foo_platform.audit.log import SCHEMA_VERSION, AuditRow, Kind, find_write, for_run, record
+from foo_platform.audit.log import (
+    SCHEMA_VERSION,
+    AuditRow,
+    Kind,
+    find_write,
+    for_run,
+    read_restricted,
+    record,
+)
 
 __all__ = [
     "SCHEMA_VERSION",
@@ -11,5 +19,6 @@ __all__ = [
     "Kind",
     "find_write",
     "for_run",
+    "read_restricted",
     "record",
 ]

@@ -1,9 +1,9 @@
 """The worker role: runs jobs from the queue through ``runs`` (M14, M18).
 
 Model calls go through the model gateway on the configured route (D20); without a key, a run
-fails saying what to set. Until the Mattermost adapter arrives (MS3), posts go to the logging
-fake chat. The MCP servers (MS2: Redmine) are built at start with their credentials from the
-secrets store.
+fails saying what to set. Runs reach people through the Mattermost adapter, as each agent's
+bot; without Mattermost configured, posts go to the logging fake chat. The MCP servers and the
+bot tokens are read from the secrets store at start.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
 
 from foo_platform.agents import RunLimits
-from foo_platform.chat import FakeChat
+from foo_platform.chat import ChatInterface, FakeChat, load_mattermost
 from foo_platform.db import create_pool
 from foo_platform.model_gateway import ModelGateway
 from foo_platform.runs import Runtime, run_worker
@@ -47,13 +47,15 @@ async def main(settings: Settings) -> None:
     pool = create_pool(database_url, max_size=settings.worker_concurrency * 2 + 2)
     await pool.open(wait=False)
     servers = {}
+    chat: ChatInterface = FakeChat()
     if settings.secrets_key is None:
-        log.warning("no secrets key; running without MCP servers")
+        log.warning("no secrets key; running without MCP servers or Mattermost")
     else:
         try:
             async with pool.connection() as conn:
                 store = SecretsStore(settings.secrets_key.get_secret_value())
                 servers = await build_servers(conn, store, settings)
+                chat = await load_mattermost(conn, store, settings) or chat
         except SecretsError:
             log.exception("the secrets store can't be read; running without MCP servers")
     provider = trace.get_tracer_provider()
@@ -63,7 +65,7 @@ async def main(settings: Settings) -> None:
         config_dir=settings.config_dir,
         models=ModelGateway.for_route(settings.models, settings.llm_route, settings.llm_api_key()),
         tools=ToolGateway(servers),
-        chat=FakeChat(),
+        chat=chat,
         limits=limits(settings),
         max_attempts=settings.job_max_attempts,
         outer=outer,

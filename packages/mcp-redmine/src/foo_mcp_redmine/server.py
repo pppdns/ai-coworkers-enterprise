@@ -19,6 +19,9 @@ RISKS = {
     "close_issue": "hard_write",
 }
 Tracker = Literal["Bug", "Feature", "Support"]
+# Who may read a result (M23): every tool result names it, in an ``audience`` field on each
+# ticket, and the platform treats a result without one as restricted.
+Audience = Literal["public", "restricted"]
 
 
 class _Redmine:
@@ -37,6 +40,7 @@ class _Redmine:
         self._client = httpx.AsyncClient(
             base_url=base_url, headers=headers, transport=transport, timeout=20.0
         )
+        self._public: dict[int, bool] = {}  # project ID → public, for this call
 
     async def __aenter__(self) -> Self:
         return self
@@ -66,6 +70,22 @@ class _Redmine:
                 raise ToolError("Redmine refused the platform's credential")
             case code:
                 raise ToolError(f"Redmine answered with HTTP {code}")
+
+    async def audience(self, issue: dict[str, Any]) -> Audience:
+        """``public`` if every Redmine user may read it: a non-private ticket, without private
+        notes, in a public project. Anything else is ``restricted``, so the platform keeps an
+        answer built on it out of wider channels (M23)."""
+        if issue.get("is_private") or any(
+            j.get("private_notes") for j in issue.get("journals", [])
+        ):
+            return "restricted"
+        project = (issue.get("project") or {}).get("id")
+        if project is None:
+            return "restricted"
+        if project not in self._public:
+            found = await self.call("GET", f"/projects/{project}.json", what=f"project {project}")
+            self._public[project] = bool(found["project"].get("is_public"))
+        return "public" if self._public[project] else "restricted"
 
 
 def _name(ref: dict[str, Any] | None) -> str | None:
@@ -114,8 +134,9 @@ def build_server(
     def url(issue_id: int) -> str:
         return f"{links}/issues/{issue_id}"
 
-    def summary(issue: dict[str, Any]) -> dict[str, Any]:
+    async def summary(r: _Redmine, issue: dict[str, Any]) -> dict[str, Any]:
         return {
+            "audience": await r.audience(issue),
             "id": issue["id"],
             "url": url(issue["id"]),
             "project": _name(issue.get("project")),
@@ -159,7 +180,7 @@ def build_server(
         async with redmine(ctx) as r:
             what = f"project {project}" if project else "the search"
             found = await r.call("GET", "/issues.json", params=params, what=what)
-        return [summary(issue) for issue in found["issues"]]
+            return [await summary(r, issue) for issue in found["issues"]]
 
     @tool("get_issue", title="Read a ticket")
     async def get_issue(issue_id: int, ctx: Context) -> dict[str, Any]:
@@ -171,8 +192,9 @@ def build_server(
                 params={"include": "journals"},
                 what=f"ticket #{issue_id}",
             )
-        issue = found["issue"]
-        return summary(issue) | {
+            issue = found["issue"]
+            base = await summary(r, issue)
+        return base | {
             "priority": _name(issue.get("priority")),
             "author": _name(issue.get("author")),
             "created_on": issue.get("created_on"),
@@ -211,7 +233,7 @@ def build_server(
             created = await r.call(
                 "POST", "/issues.json", json={"issue": body}, what=f"project {project}"
             )
-        return summary(created["issue"])
+            return await summary(r, created["issue"])
 
     @tool("add_comment", title="Comment on a ticket")
     async def add_comment(
@@ -225,7 +247,8 @@ def build_server(
                 json={"issue": {"notes": text + footer(ctx)}},
                 what=f"ticket #{issue_id}",
             )
-        return {"id": issue_id, "url": url(issue_id), "commented": True}
+        # Nothing read from the ticket comes back, so the result itself reveals nothing.
+        return {"audience": "public", "id": issue_id, "url": url(issue_id), "commented": True}
 
     @tool("close_issue", title="Close a ticket")
     async def close_issue(issue_id: int, ctx: Context, comment: str = "") -> dict[str, Any]:
@@ -242,9 +265,9 @@ def build_server(
             await r.call("PUT", f"/issues/{issue_id}.json", json=update, what=what)
             # Redmine ignores a status change its workflow doesn't allow, without an error.
             after = await r.call("GET", f"/issues/{issue_id}.json", what=what)
-        issue = after["issue"]
-        if (issue.get("status") or {}).get("id") not in {s["id"] for s in closed}:
-            raise ToolError(f"Redmine didn't close {what}: the requester may not close it")
-        return summary(issue)
+            issue = after["issue"]
+            if (issue.get("status") or {}).get("id") not in {s["id"] for s in closed}:
+                raise ToolError(f"Redmine didn't close {what}: the requester may not close it")
+            return await summary(r, issue)
 
     return server

@@ -132,3 +132,30 @@ async def test_a_close_that_redmine_ignored_is_an_error() -> None:
     server, _ = _server(handler)
     with pytest.raises(ToolError, match="may not close it"):
         await _call(server, "close_issue", {"issue_id": 7})
+
+
+@pytest.mark.parametrize(
+    ("issue", "project_public", "audience"),
+    [
+        ({"project": {"id": 3}}, True, "public"),
+        ({"project": {"id": 3}}, False, "restricted"),
+        ({"project": {"id": 3}, "is_private": True}, True, "restricted"),
+        (
+            {"project": {"id": 3}, "journals": [{"notes": "n", "private_notes": True}]},
+            True,
+            "restricted",
+        ),
+        ({"project": {}}, True, "restricted"),  # no project to check: assume the worst
+    ],
+)
+async def test_each_ticket_says_who_may_read_it(
+    issue: dict[str, Any], project_public: bool, audience: str
+) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/projects/3.json":
+            return httpx.Response(200, json={"project": {"id": 3, "is_public": project_public}})
+        return httpx.Response(200, json={"issue": ISSUE | issue})
+
+    server, _ = _server(handle)
+    got = await _call(server, "get_issue", {"issue_id": 7})
+    assert got["audience"] == audience

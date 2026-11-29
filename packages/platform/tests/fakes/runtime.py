@@ -63,6 +63,7 @@ PLANS: dict[str, list[Call] | None] = {
         ("redmine_close_issue", {"issue_id": 101}),
     ],
     "late": [("redmine_create_issue", {"subject": "Fix Friday deploys"})],
+    "read": [("redmine_search_issues", {"query": "deploy"})],
     "carry": [
         ("redmine_search_issues", {"query": "q1"}),
         ("redmine_search_issues", {"query": "q2"}),
