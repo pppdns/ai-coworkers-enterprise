@@ -102,7 +102,7 @@ Copied with their license files. Where a skill's text would make a coding agent 
 | `ty` | Dropped the claim that the plugin configures a language server |
 | `building-pydantic-ai-agents` | In `SKILL.md`, `AGENTS-CORE.md`, `TESTING-AND-DEBUGGING.md` and `COMMON-TASKS.md`: Logfire code and its setup wizard, Pydantic AI Gateway model strings and the Logfire-only HTTP capture are gone; tracing goes to Phoenix over OpenTelemetry ([M25](../docs/ASSUMPTIONS.md#observability-and-quality)), and model access points at the model gateway ([D20](../docs/ASSUMPTIONS.md#decided)). In `CAPABILITIES-AND-HOOKS.md`, a hook example that told the model to follow a discovered `AGENTS.md` now only logs it |
 | `phoenix-tracing` | Dropped `instrumentation-atif-python.md`, which uploads coding-agent transcripts to Phoenix |
-| `docker-compose-patterns` | Keeps this repo's `docker-compose.yml` name (`SKILL.md`, `checks/verification.md`, `assets/bad-vs-good.md`); follows this repo's rule on recreating the shared stack; drops links to Docker skills not copied here |
+| `docker-compose-patterns` | Keeps this repo's `docker-compose.yml` name (`SKILL.md`, `checks/verification.md`, `assets/bad-vs-good.md`, `references/volumes-and-networks.md`); follows this repo's rule on recreating the shared stack; drops links to Docker skills not copied here |
 | `docker-build-strategies` | Drops links to Docker skills not copied here; asks before destructive commands |
 | `postgres-database-migration` | Asks before cancelling another session's query, because the server is shared |
 
