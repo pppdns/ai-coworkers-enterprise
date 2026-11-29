@@ -64,12 +64,16 @@ export default async function triage({ dir }) {
   rec.mark("gitea:title", { box: await box(gitea.locator(".issue-title-header, #issue-title-display").first()) });
   rec.mark("gitea:reviewers", { box: await box(gitea.locator(".issue-content-right .ui.list, .issue-content-right").first()) });
   await sleep(1500);
-  const requested = gitea.locator(".timeline-item", { hasText: "requested review" }).last();
-  await requested.scrollIntoViewIfNeeded().catch(() => {});
-  await sleep(800);
-  rec.mark("gitea:requested", { box: await box(requested) });
   const requests = gitea.locator(".timeline-item", { hasText: "requested review" });
   const n = await requests.count();
+  // Scroll smoothly until this run's two requests sit near the top, so the timeline's older
+  // history (earlier takes, the seed) stays above the frame.
+  await requests.nth(Math.max(0, n - 2)).evaluate((el) => {
+    window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - 140, behavior: "smooth" });
+  });
+  await sleep(1400);
+  const requested = requests.last();
+  rec.mark("gitea:requested", { box: await box(requested) });
   const recent = [];
   for (let i = Math.max(0, n - 3); i < n; i++) recent.push(await box(requests.nth(i)));
   rec.mark("gitea:requests", { boxes: recent });

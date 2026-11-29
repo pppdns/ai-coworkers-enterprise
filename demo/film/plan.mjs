@@ -5,7 +5,7 @@
 // Boxes are in the recording's CSS pixels (1440x900). No em or en dashes in copy.
 
 // The lower part of a widened Mattermost thread, where the newest posts land.
-const THREAD = { x: 538, y: 360, w: 850, h: 531 };
+const THREAD = { x: 558, y: 362, w: 830, h: 518 };
 
 export const TOOLS = {
   mattermost: { name: "Mattermost", host: "localhost:8065" },
@@ -21,13 +21,13 @@ export const CHAPTERS = {
 };
 
 // Where the text cards' content comes from: take folders under .build/takes, and the spec file.
-export const CARD_SOURCES = { terminal: "terminal/1", eval: "terminal/1", spec: "config-repo/company/agents/helpdesk.yaml" };
+export const CARD_SOURCES = { terminal: "terminal/2", eval: "terminal/1", spec: "config-repo/company/agents/helpdesk.yaml" };
 
 export const PLAN = [
   { kind: "open", id: "open", dur: 7.4 },
 
   {
-    kind: "shot", id: "hero-ask", scene: "hero-ask", tool: "mattermost", chapter: 1,
+    kind: "shot", id: "hero-ask", scene: "hero-ask", tool: "mattermost", minX: THREAD.x, chapter: 1,
     captions: [
       { at: 0, text: "A customer escalation lands in Support Escalations." },
       { at: "ask1:click", text: "Ada asks the helpdesk agent, right in the thread." },
@@ -57,7 +57,7 @@ export const PLAN = [
     ],
   },
   {
-    kind: "shot", id: "hero-again", scene: "hero-again", tool: "mattermost", chapter: 1,
+    kind: "shot", id: "hero-again", scene: "hero-again", tool: "mattermost", minX: THREAD.x, chapter: 1,
     captions: [
       { at: 0, text: "Ask again in the same thread..." },
       { at: "ask2:reply", text: "It finds the ticket it filed and links it. No duplicate." },
@@ -71,7 +71,7 @@ export const PLAN = [
   { kind: "chapter", id: "ch2", chapter: 2, dur: 2.8 },
 
   {
-    kind: "shot", id: "triage-chase", scene: "triage-chase", tool: "mattermost", chapter: 2,
+    kind: "shot", id: "triage-chase", scene: "triage-chase", tool: "mattermost", minX: THREAD.x, chapter: 2,
     captions: [
       { at: 0, text: "Harper's pull request has waited for a review." },
       { at: "chase:click", text: "The team's agent chases it." },
@@ -93,7 +93,7 @@ export const PLAN = [
     ],
   },
   {
-    kind: "shot", id: "approval-close", scene: "approval-close", tool: "mattermost", chapter: 2,
+    kind: "shot", id: "approval-close", scene: "approval-close", tool: "mattermost", minX: THREAD.x, chapter: 2,
     captions: [
       { at: 0, text: "Closing a ticket is hard to undo." },
       { at: "close:card", text: "So the agent asks first. Only Lena can answer." },
@@ -122,16 +122,18 @@ export const PLAN = [
       { at: 0, text: "Every run is a trace in Arize Phoenix." },
       { at: "phoenix:click-tool", text: "Each tool call, with its arguments and result." },
       { at: "phoenix:click-chat", text: "Each model call: messages, tokens and cost." },
+      { at: "phoenix:click-session", text: "A thread's runs form one session: both of Ada's asks." },
     ],
     camera: [
       { at: 0, box: { x: 250, y: 40, w: 1190, h: 744 } },
       { at: "phoenix:trace", box: { x: 300, y: 40, w: 1140, h: 713 }, dur: 1.0 },
       { at: "phoenix:tool+0.1", box: { x: 600, y: 40, w: 840, h: 525 }, dur: 1.0 },
       { at: "phoenix:click-chat+0.6", box: { x: 600, y: 40, w: 840, h: 525 }, dur: 0.6 },
+      { at: "phoenix:click-session+0.3", box: { x: 360, y: 40, w: 1080, h: 675 }, dur: 0.9 },
     ],
   },
   {
-    kind: "shot", id: "secret-ask", scene: "secret-ask", tool: "mattermost", chapter: 3,
+    kind: "shot", id: "secret-ask", scene: "secret-ask", tool: "mattermost", minX: THREAD.x, chapter: 3,
     captions: [{ at: 0, text: "Ada pastes an access key into chat by mistake." }],
     camera: [
       { at: 0, box: THREAD },

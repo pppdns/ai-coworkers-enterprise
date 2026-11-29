@@ -2,6 +2,12 @@
 
 A platform for "agentic coworkers" that any team at Foo Corp can set up and use. Teams create agents and reach them in Mattermost; agents work across Gitea, Redmine and BookStack, only ever with the permissions of the person who asked. The task is in [TAKEHOME_TASK.md](TAKEHOME_TASK.md).
 
+## Demo
+
+[![The demo video: a ticket filed from a Mattermost thread, a team agent with an approval, and the traces, redaction, audit log and evals behind it](demo/poster.jpg)](demo/foo-platform-demo.mp4)
+
+A 2:45 [video](demo/foo-platform-demo.mp4), recorded from the live stack with a real model. How it's made, and how to re-record it: [demo/](demo/README.md).
+
 ## Status
 
 | Part | State |

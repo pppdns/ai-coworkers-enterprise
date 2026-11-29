@@ -38,7 +38,7 @@
       // Fit the box's width and put its top near the top of the view.
       const s = Math.max(BASE, Math.min(MAX_ZOOM, VIEW.w / (box.w + 80)));
       const x = Math.min(0, Math.max(VIEW.w - s * SRC.w, Math.round(VIEW.w / 2 - s * (box.x + box.w / 2))));
-      const y = Math.min(0, Math.max(VIEW.h - s * SRC.h, Math.round(60 - s * box.y)));
+      const y = Math.min(0, Math.max(VIEW.h - s * SRC.h, Math.round(16 - s * box.y)));
       return { x, y, scale: Math.round(s * 1000) / 1000 };
     }
     const p = pad == null ? 24 : pad;
@@ -75,13 +75,22 @@
 
     // The camera: hold the first framing, then ease to each next one.
     const moves = shot.camera || [{ at: 0, box: "full" }];
-    moves.forEach((m, i) => {
+    moves.forEach((move, i) => {
+      let m = move;
       let box = m.box || (m.event ? eventBox(shot, scene, m.event) : union(m.events.map((k) => eventBox(shot, scene, k))));
       if (m.last) box = union(scene.events.find((e) => e.kind === m.event).boxes.filter(Boolean).slice(-m.last));
       if (m.width) box = { ...box, x: box.x - 12, w: m.width };
       // "row": keep the event's height but frame a fixed column (the thread, a details panel),
       // so whole lines stay in view.
       if (m.row) box = { x: m.row.x, w: m.row.w, y: box.y - (m.pad ?? 24), h: box.h + 2 * (m.pad ?? 24) };
+      // A shot's left limit (the widened Mattermost thread starts here): no framing crosses it.
+      if (shot.minX != null && box !== "full") {
+        const pad = m.row ? 0 : m.pad == null ? 24 : m.pad;
+        const left = Math.max(box.x - pad, shot.minX);
+        const right = Math.max(box.x + box.w + pad, left + 200);
+        box = { x: left, y: box.y - pad, w: right - left, h: box.h + 2 * pad };
+        m = { ...m, pad: 0, row: null };
+      }
       const f = frame(box, m.row ? 0 : m.pad, m.top);
       const at = t0 + anchor(shot, scene, m.at);
       if (i === 0) tl.set(cam, f, t0);

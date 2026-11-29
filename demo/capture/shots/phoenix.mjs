@@ -9,6 +9,9 @@ import { contextFor } from "../lib/browser.mjs";
 import { Recorder } from "../lib/record.mjs";
 import { box, sleep } from "../lib/ui.mjs";
 import { URLS, VIEWPORT, SCALE } from "../lib/config.mjs";
+
+// Park the pointer off the content after a click, so no hover tooltip covers the trace.
+const park = (page) => page.mouse.move(VIEWPORT.width - 8, VIEWPORT.height - 8);
 import { BUILD } from "../lib/paths.mjs";
 
 const FRAME = { width: VIEWPORT.width * SCALE, height: VIEWPORT.height * SCALE };
@@ -50,6 +53,7 @@ export default async function phoenix({ dir }) {
   const nameCell = row.locator("td").nth(3);
   rec.mark("phoenix:click-row", { box: await box(nameCell) });
   await nameCell.click();
+  await park(page);
   await page.waitForURL(/\/traces\//, { timeout: 15_000 }).catch(() => {});
   await sleep(1800);
   rec.mark("phoenix:trace", { box: await box(page.locator("main").first()) });
@@ -66,6 +70,7 @@ export default async function phoenix({ dir }) {
   const tool = page.getByText(/execute_tool redmine_create_issue/).first();
   rec.mark("phoenix:click-tool", { box: await box(tool) });
   await tool.click();
+  await park(page);
   await sleep(1500);
   rec.mark("phoenix:tool", { box: await box(page.getByText(/^Input$/).first()) });
   await sleep(3000);
@@ -79,14 +84,16 @@ export default async function phoenix({ dir }) {
   const chat = page.getByText(/^chat claude/).first();
   rec.mark("phoenix:click-chat", { box: await box(chat) });
   await chat.click();
+  await park(page);
   await sleep(3500);
   rec.mark("phoenix:chat", {});
 
   // The session: the thread's runs together (needs session.id per thread on the spans).
-  const sessionBtn = page.getByRole("button", { name: /View Session/ });
+  const sessionBtn = page.getByText("View Session", { exact: true }).first(); // a link, not a button
   if (await sessionBtn.count()) {
     rec.mark("phoenix:click-session", { box: await box(sessionBtn) });
     await sessionBtn.click();
+    await park(page);
     await sleep(3500);
     rec.mark("phoenix:session", {});
     await sleep(2500);

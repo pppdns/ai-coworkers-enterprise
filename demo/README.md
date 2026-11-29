@@ -1,9 +1,12 @@
 # Demo video
 
-`foo-platform-demo.mp4` (rendered at the end of this work) is a demo of about 2.5 minutes:
+[foo-platform-demo.mp4](foo-platform-demo.mp4) is a demo of about 2:45:
 - **Helpdesk:** a ticket filed from a Mattermost thread, then a second ask that finds it instead of filing a duplicate.
 - **Team agent:** it chases a stale review in Gitea and closes a ticket only after the requester approves.
-- **Under the hood:** the trace in Arize Phoenix, the audit log, an agent spec and the evals.
+- **Under the hood:**
+  - The run's trace and the thread's session in Arize Phoenix.
+  - A key pasted into chat, masked in the trace.
+  - The audit log, an agent spec and the evals.
 
 Everything in it is a real recording of the local stack, answered by a real model. Nothing is mocked up.
 
@@ -23,7 +26,7 @@ Needs the running stack with a model key ([install](../README.md#install)), Node
 ```sh
 npm ci
 node capture/run.mjs prep            # dark theme, no tours, a custom status for the people on camera
-node capture/run.mjs hero            # then: triage, approval, phoenix, terminal [--eval]
+node capture/run.mjs hero            # then: triage, approval, secret, phoenix, terminal [--eval]
 node capture/run.mjs cleanup --restore-users
 ```
 
@@ -35,6 +38,7 @@ cd film && HYPERFRAMES_NO_TELEMETRY=1 npx hyperframes render -o ../.build/film.m
 ```
 
 - **Writes are real.** A take posts threads and the agents file, chase and close real tickets. `cleanup` deletes what the takes made and puts the api-gateway PR's reviewers back as seeded.
+- **The pasted key is fake.** The `secret` shot makes up an AWS-style key ID at record time, so nothing token-shaped is committed, and checks that the raw key appears nowhere in Phoenix.
 - **Cost.** A take costs a few cents of model calls; `terminal --eval` runs the full evals (under a dollar).
 - **Takes and renders** go in the gitignored `.build/`.
 - **The score** ([film/assets/score.m4a](film/assets/score.m4a)) is original music synthesised in code. Rebuilding it (`node edit/score.mjs`) needs the motion-director skill, which isn't part of this repo.

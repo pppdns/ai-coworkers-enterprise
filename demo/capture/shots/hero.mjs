@@ -21,7 +21,7 @@ export const SCRIPT = {
     text:
       "Customer escalation: Brightwave Media says they were charged twice for their November " +
       "renewal (two identical $18,400 charges on Nov 27, invoice INV-20431). They're upset and " +
-      "want the duplicate refunded this week.",
+      "want someone from Support to get back to them today.",
   },
   replies: [{ by: "ada.tanaka", text: "They're one of my renewals and they're not happy about it." }],
   requester: "ada.tanaka",
