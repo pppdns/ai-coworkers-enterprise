@@ -1,0 +1,245 @@
+"""Everything a run needs, with fakes at the interfaces (M37): a scripted model, the fake
+Redmine server, a gate in the outer slot, and a runtime to run jobs with.
+
+Shared by the in-process tests in ``tests/runs`` and the worker process they start
+(``tests/runs/worker_proc.py``), which counts model calls in a file so a test can count them
+across processes.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import time
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import yaml
+from psycopg_pool import AsyncConnectionPool
+from pydantic_ai import ApprovalRequired, CallDeferred, RunContext
+from pydantic_ai.capabilities import AbstractCapability
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelResponse,
+    TextPart,
+    ToolCallPart,
+    ToolReturnPart,
+)
+from pydantic_ai.models import ModelRequestContext
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+
+from fakes.redmine import FakeRedmine
+from foo_platform import jobs
+from foo_platform.agents import RunLimits
+from foo_platform.chat import FakeChat
+from foo_platform.events import Event
+from foo_platform.model_gateway import ModelGateway
+from foo_platform.runs import Runtime, execute
+from foo_platform.runs.execute import give_up_or_retry
+from foo_platform.tool_gateway import ToolGateway
+
+TEAM, AGENT, REQUESTER = "eng-api-gateway", "triage", "carol.wu"
+TOOLS = [
+    "redmine.search_issues",
+    "redmine.create_issue",
+    "redmine.close_issue",
+    "redmine.slow_lookup",
+]
+DEFAULTS = RunLimits(steps=30, tokens=100_000, cost_usd=5.0, seconds=60)
+
+Call = tuple[str, dict[str, Any]]
+# Each plan is the tool calls the model makes, one per step, before it answers.
+PLANS: dict[str, list[Call] | None] = {
+    "file": [
+        ("redmine_search_issues", {"query": "deploy"}),
+        ("redmine_create_issue", {"subject": "Fix Friday deploys"}),
+    ],
+    "approval": [
+        ("redmine_search_issues", {"query": "deploy"}),
+        ("redmine_close_issue", {"issue_id": 101}),
+    ],
+    "late": [("redmine_create_issue", {"subject": "Fix Friday deploys"})],
+    "carry": [
+        ("redmine_search_issues", {"query": "q1"}),
+        ("redmine_search_issues", {"query": "q2"}),
+        ("redmine_close_issue", {"issue_id": 101}),
+        ("redmine_search_issues", {"query": "q4"}),
+        ("redmine_search_issues", {"query": "q5"}),
+    ],
+    "slow": [("redmine_slow_lookup", {})],
+    "loop": None,  # never answers
+    "broken": [],  # every model call fails, like a provider that's down
+}
+
+
+def scripted_model(plan: str, count_file: Path | None = None) -> FunctionModel:
+    calls = PLANS[plan]
+
+    def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        if count_file is not None:
+            with count_file.open("a") as f:
+                f.write("x")
+        if plan == "broken":
+            raise RuntimeError("provider down")
+        returns = [p for m in messages for p in m.parts if isinstance(p, ToolReturnPart)]
+        if calls is None:
+            return ModelResponse(
+                parts=[ToolCallPart("redmine_search_issues", {"query": f"q{len(returns)}"})]
+            )
+        if len(returns) < len(calls):
+            name, args = calls[len(returns)]
+            return ModelResponse(parts=[ToolCallPart(name, args)])
+        return ModelResponse(parts=[TextPart(f"Done: {returns[-1].content}")])
+
+    return FunctionModel(respond)
+
+
+def count(path: Path) -> int:
+    return len(path.read_text()) if path.exists() else 0
+
+
+@dataclass
+class Gate(AbstractCapability[Any]):
+    """Stands in for MS2's policy check in the outer slot: asks for approval before some
+    tools, defers others for a late result, and can kill the process at a chosen point."""
+
+    ask: frozenset[str] = frozenset()
+    defer: frozenset[str] = frozenset()
+    # "before_request:N": exit as model request N is about to start (step N-1 saved).
+    # "after_write": exit right after a create_issue call returned and was audited.
+    crash: str | None = None
+
+    async def wrap_tool_execute(
+        self, ctx: RunContext[Any], *, call: ToolCallPart, tool_def: Any, args: Any, handler: Any
+    ) -> Any:
+        if call.tool_name in self.ask and not ctx.tool_call_approved:
+            raise ApprovalRequired()
+        if call.tool_name in self.defer:
+            raise CallDeferred()
+        result = await handler(args)
+        if self.crash == "after_write" and call.tool_name == "redmine_create_issue":
+            os._exit(9)
+        return result
+
+    async def before_model_request(
+        self, ctx: RunContext[Any], request_context: ModelRequestContext
+    ) -> ModelRequestContext:
+        crash = self.crash or ""
+        if crash.startswith("before_request:") and ctx.usage.requests + 1 == int(crash[15:]):
+            os._exit(9)
+        return request_context
+
+
+def write_spec(config_dir: Path, limits: dict[str, Any] | None = None) -> None:
+    path = config_dir / "teams" / TEAM / "agents" / f"{AGENT}.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    spec: dict[str, Any] = {
+        "version": 1,
+        "description": "Test agent.",
+        "model": "default",
+        "instructions": "Help with tickets.",
+        "tools": TOOLS,
+    }
+    if limits:
+        spec["limits"] = limits
+    path.write_text(yaml.safe_dump(spec))
+
+
+def message(text: str = "File a ticket about the Friday deploys", key: str = "p1") -> Event:
+    return Event.model_validate(
+        {
+            "source": "mattermost",
+            "kind": "message",
+            "dedup_key": f"mattermost:post:{key}",
+            "occurred_at": datetime.now(UTC),
+            "agent": AGENT,
+            "team": TEAM,
+            "requester": REQUESTER,
+            "reply_to": {"channel": "c1", "post": key},
+            "payload": {"text": text},
+        }
+    )
+
+
+def approval(
+    run_id: Any, tool_call_id: str, *, approved: bool = True, by: str = REQUESTER
+) -> Event:
+    return Event.model_validate(
+        {
+            "source": "mattermost",
+            "kind": "approval",
+            "dedup_key": f"approval:{run_id}:{tool_call_id}:{by}",
+            "occurred_at": datetime.now(UTC),
+            "agent": AGENT,
+            "team": TEAM,
+            "requester": by,
+            "payload": {"run_id": str(run_id), "tool_call_id": tool_call_id, "approved": approved},
+        }
+    )
+
+
+@dataclass
+class Harness:
+    pool: AsyncConnectionPool
+    config_dir: Path
+    plan: str
+    gate: Gate = field(default_factory=Gate)
+    fake: FakeRedmine = field(default_factory=FakeRedmine)
+    chat: FakeChat = field(default_factory=FakeChat)
+    model_count: Path | None = None
+    limits: RunLimits = DEFAULTS
+    max_attempts: int = 3
+
+    def runtime(self) -> Runtime:
+        model = scripted_model(self.plan, self.model_count)
+        return Runtime(
+            pool=self.pool,
+            config_dir=self.config_dir,
+            models=ModelGateway({"default": "scripted"}, build=lambda _id: model),
+            tools=ToolGateway({"redmine": self.fake.server}),
+            chat=self.chat,
+            limits=self.limits,
+            max_attempts=self.max_attempts,
+            outer=[self.gate],
+        )
+
+    async def drain(
+        self, *, lease: float = 30.0, wait_for_leases: float = 0.0, skip_backoff: bool = False
+    ) -> int:
+        """Run jobs one at a time until none is left, as the worker does (errors are retried
+        later); return how many ran. With ``wait_for_leases``, also wait that long for jobs a
+        dead worker still holds. ``skip_backoff`` makes a retried job ready at once."""
+        rt, ran = self.runtime(), 0
+        deadline = time.monotonic() + wait_for_leases
+        while True:
+            async with self.pool.connection() as conn:
+                if skip_backoff:
+                    await conn.execute(
+                        "UPDATE jobs SET available_at = now() WHERE status = 'queued'"
+                    )
+                job = await jobs.claim(conn, "test-worker", lease)
+            if job is not None:
+                try:
+                    await execute(rt, job, "test-worker")
+                except Exception as e:  # noqa: BLE001 - what the worker does too
+                    await give_up_or_retry(rt, job, "test-worker", e)
+                ran += 1
+                continue
+            if time.monotonic() >= deadline or not await self._held():
+                return ran
+            await asyncio.sleep(0.2)
+
+    async def _held(self) -> bool:
+        async with self.pool.connection() as conn:
+            cur = await conn.execute("SELECT count(*) FROM jobs WHERE status = 'running'")
+            row = await cur.fetchone()
+        return bool(row and row[0])
+
+
+def pending_call_id(conversation: dict[str, Any]) -> str:
+    """The one tool call a waiting run's saved conversation waits on."""
+    pending = conversation["deferred_tool_requests"]
+    [call] = pending["approvals"] + pending["calls"]
+    return call["tool_call_id"]

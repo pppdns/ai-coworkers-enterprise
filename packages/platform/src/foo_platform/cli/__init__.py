@@ -79,9 +79,9 @@ def _bootstrap(settings: Settings) -> None:
 
 
 def _worker(settings: Settings) -> None:
-    from foo_platform.cli.worker import run_worker
+    from foo_platform.cli import worker
 
-    asyncio.run(run_worker(settings))
+    asyncio.run(worker.main(settings))
 
 
 def _trace_check(settings: Settings, text: str) -> None:
@@ -101,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="foo-platform", description=__doc__)
     sub = parser.add_subparsers(dest="role", required=True)
     sub.add_parser("api", help="serve the HTTP API")
-    sub.add_parser("worker", help="run jobs (MS0: idle, with a heartbeat)")
+    sub.add_parser("worker", help="run jobs from the queue")
     sub.add_parser("bootstrap", help="first-start setup: migrations, Phoenix API key")
     m = sub.add_parser("migrate", help="apply pending database migrations")
     m.add_argument("--dir", type=Path, help="migrations folder (default: the package's)")

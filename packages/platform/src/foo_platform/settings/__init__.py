@@ -40,6 +40,26 @@ class Settings(BaseSettings):
     worker_heartbeat_file: Path = Path("/tmp/foo-platform-worker.heartbeat")  # noqa: S108
     worker_heartbeat_seconds: float = 10.0
 
+    # Platform-agent specs: config-repo/ until MS5 (M41). The image copies it to /app.
+    config_dir: Path = Path("config-repo")
+    # The model list (M28): a spec names an entry, never a provider. No provider until MS3.
+    models: dict[str, str] = {
+        "default": "claude-opus-5-5",
+        "balanced": "claude-sonnet-5-5",
+        "fast": "claude-haiku-5-5",
+    }
+    # The queue (M18, M14): jobs one worker runs at once; a lease renewed every third of
+    # its length; attempts before a run fails; how often to look without a NOTIFY.
+    worker_concurrency: int = 4
+    job_lease_seconds: float = 30.0
+    job_max_attempts: int = 3
+    job_poll_seconds: float = 5.0
+    # Run limits (M17): the platform's defaults, which a spec can only lower.
+    run_max_steps: int = 30
+    run_max_tokens: int = 400_000
+    run_max_cost_usd: float = 5.0
+    run_max_seconds: float = 600.0
+
     # Filled from the secret files; the environment is only a fallback (tests, local runs),
     # so a key the bootstrap replaces in the volume always wins.
     phoenix_api_key: SecretStr | None = None

@@ -20,6 +20,8 @@ class FakeRedmine:
     log_path: Path | None = None
     slow_seconds: float = 0.0
     calls: list[dict[str, Any]] = field(default_factory=list)
+    active: int = 0  # slow_lookup calls running right now, and the most at once
+    max_active: int = 0
     server: FastMCP = field(init=False)
 
     def __post_init__(self) -> None:
@@ -48,7 +50,12 @@ class FakeRedmine:
         async def slow_lookup(ctx: Context) -> str:
             """Takes a while."""
             record(ctx, "slow_lookup", {})
-            await asyncio.sleep(self.slow_seconds)
+            self.active += 1
+            self.max_active = max(self.max_active, self.active)
+            try:
+                await asyncio.sleep(self.slow_seconds)
+            finally:
+                self.active -= 1
             return "slow"
 
         @self.server.tool()

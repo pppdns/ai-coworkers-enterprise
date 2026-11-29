@@ -58,7 +58,7 @@ containers = ["foo_platform"]
 exhaustive = true
 layers = [
     "cli : api : bootstrap : (triggers)",
-    "(runs)",
+    "runs",
     "agents",
     "tool_gateway : model_gateway : chat : (rundata)",
     "(policy) : identity : audit : (secrets) : events : jobs : management",

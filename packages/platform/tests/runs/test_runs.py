@@ -1,0 +1,140 @@
+"""Runs in one process: duplicate events, run limits across a pause, giving up after the
+attempts, and the cap on jobs a worker runs at once (M15, M17, M14, M18)."""
+
+import asyncio
+import uuid
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fakes.redmine import FakeRedmine
+from fakes.runtime import Gate, Harness, approval, message, pending_call_id, write_spec
+from psycopg_pool import AsyncConnectionPool
+
+from foo_platform.audit import for_run
+from foo_platform.runs import load_run, run_worker, submit
+
+pytestmark = pytest.mark.db
+
+
+async def _single_run(pool: AsyncConnectionPool) -> uuid.UUID:
+    async with pool.connection() as conn:
+        cur = await conn.execute("SELECT id FROM runs")
+        [row] = await cur.fetchall()
+    return row[0]
+
+
+async def _state(pool: AsyncConnectionPool, run_id: uuid.UUID) -> tuple[Any, list[str]]:
+    async with pool.connection() as conn:
+        run = await load_run(conn, run_id)
+        kinds = [e.kind for e in await for_run(conn, run_id)]
+    return run, kinds
+
+
+async def test_a_duplicate_event_starts_nothing(db_url: str, tmp_path: Path) -> None:
+    write_spec(tmp_path)
+    async with AsyncConnectionPool(db_url, open=False) as pool:
+        assert await submit(pool, message(key="p1"), config_dir=tmp_path) == "started"
+        assert await submit(pool, message(key="p1"), config_dir=tmp_path) == "duplicate"
+        async with pool.connection() as conn:
+            cur = await conn.execute(
+                "SELECT (SELECT count(*) FROM events), (SELECT count(*) FROM runs),"
+                " (SELECT count(*) FROM jobs)"
+            )
+            assert await cur.fetchone() == (1, 1, 1)
+
+
+@pytest.mark.parametrize(
+    ("plan", "limits", "reason", "slow"),
+    [
+        ("loop", {"steps": 4}, "run limit reached", 0.0),
+        ("slow", {"seconds": 1}, "time limit", 5.0),
+    ],
+)
+async def test_a_run_stops_at_its_limits(
+    db_url: str, tmp_path: Path, plan: str, limits: dict, reason: str, slow: float
+) -> None:
+    write_spec(tmp_path, limits)
+    async with AsyncConnectionPool(db_url, open=False) as pool:
+        await submit(pool, message(), config_dir=tmp_path)
+        h = Harness(pool, tmp_path, plan, fake=FakeRedmine(slow_seconds=slow))
+        await h.drain()
+        run, kinds = await _state(pool, await _single_run(pool))
+        assert run.status == "failed"
+        assert reason in run.error["reason"]
+        assert kinds[-1] == "run_failed"
+        assert [p[0] for p in h.chat.posts] == ["failure"]
+        if plan == "loop":
+            assert kinds.count("model_call") == 4
+
+
+async def test_limits_cover_the_whole_run_across_a_pause(db_url: str, tmp_path: Path) -> None:
+    # 3 of the 4 allowed model requests are used before the pause. Counted from zero again,
+    # the rest of the plan (3 more requests) would fit; carried over, the 5th is refused.
+    write_spec(tmp_path, {"steps": 4})
+    async with AsyncConnectionPool(db_url, open=False) as pool:
+        await submit(pool, message(), config_dir=tmp_path)
+        h = Harness(pool, tmp_path, "carry", gate=Gate(ask=frozenset({"redmine_close_issue"})))
+        await h.drain()
+        run_id = await _single_run(pool)
+        run, kinds = await _state(pool, run_id)
+        assert run.status == "waiting"
+        assert kinds.count("model_call") == 3
+        assert [p[0] for p in h.chat.posts] == ["approval_request"]
+
+        call_id = pending_call_id(run.conversation)
+        await submit(pool, approval(run_id, call_id), config_dir=tmp_path)
+        await h.drain()
+        run, kinds = await _state(pool, run_id)
+        assert run.status == "failed"
+        assert "run limit reached" in run.error["reason"]
+        assert kinds.count("model_call") == 4
+
+
+async def test_a_job_that_keeps_failing_fails_its_run(db_url: str, tmp_path: Path) -> None:
+    write_spec(tmp_path)
+    async with AsyncConnectionPool(db_url, open=False) as pool:
+        await submit(pool, message(), config_dir=tmp_path)
+        h = Harness(pool, tmp_path, "broken", max_attempts=2)
+        assert await h.drain(skip_backoff=True) == 2
+        run, kinds = await _state(pool, await _single_run(pool))
+        assert run.status == "failed"
+        assert "gave up after 2 attempts" in run.error["reason"]
+        assert "provider down" in run.error["reason"]
+        assert kinds[-1] == "run_failed"
+        assert [p[0] for p in h.chat.posts] == ["failure"]
+
+
+async def test_a_worker_runs_at_most_its_cap_at_once(db_url: str, tmp_path: Path) -> None:
+    write_spec(tmp_path)
+    async with AsyncConnectionPool(db_url, open=False) as pool:
+        for key in ("a", "b", "c"):
+            await submit(pool, message(key=key), config_dir=tmp_path)
+        fake = FakeRedmine(slow_seconds=0.5)
+        h = Harness(pool, tmp_path, "slow", fake=fake)
+        stop = asyncio.Event()
+
+        async def stop_when_done() -> None:
+            while True:
+                async with pool.connection() as conn:
+                    cur = await conn.execute("SELECT count(*) FROM runs WHERE status = 'done'")
+                    row = await cur.fetchone()
+                if row and row[0] == 3:
+                    stop.set()
+                    return
+                await asyncio.sleep(0.1)
+
+        watcher = asyncio.create_task(stop_when_done())
+        await asyncio.wait_for(
+            run_worker(
+                h.runtime(),
+                database_url=db_url,
+                concurrency=2,
+                lease_seconds=30,
+                poll_seconds=0.2,
+                stop=stop,
+            ),
+            timeout=30,
+        )
+        await watcher
+        assert fake.max_active == 2

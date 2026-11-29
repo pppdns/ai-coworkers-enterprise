@@ -1,36 +1,69 @@
-"""The worker role. MS0 has no jobs yet: it checks the database, then idles with a heartbeat
-file that the container's healthcheck reads. MS1 moves job handling into ``runs``."""
+"""The worker role: runs jobs from the queue through ``runs`` (M14, M18).
+
+Until MS3 there's no model provider and no Mattermost, and until MS2 no MCP server: a run
+the worker picks up fails with a clear reason, and posts go to the logging fake chat.
+"""
 
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import logging
 import signal
 
-from foo_platform.db import create_pool, ping
+from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
+
+from foo_platform.agents import RunLimits
+from foo_platform.chat import FakeChat
+from foo_platform.db import create_pool
+from foo_platform.model_gateway import ModelGateway
+from foo_platform.runs import Runtime, run_worker
 from foo_platform.settings import Settings
+from foo_platform.telemetry import instrumentation
+from foo_platform.tool_gateway import ToolGateway
 
 log = logging.getLogger(__name__)
 
 
-async def run_worker(settings: Settings) -> None:
+def limits(settings: Settings) -> RunLimits:
+    return RunLimits(
+        steps=settings.run_max_steps,
+        tokens=settings.run_max_tokens,
+        cost_usd=settings.run_max_cost_usd,
+        seconds=settings.run_max_seconds,
+    )
+
+
+async def main(settings: Settings) -> None:
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, stop.set)
 
-    pool = create_pool(settings.database_url.get_secret_value(), max_size=2)
+    database_url = settings.database_url.get_secret_value()
+    pool = create_pool(database_url, max_size=settings.worker_concurrency * 2 + 2)
     await pool.open(wait=False)
+    provider = trace.get_tracer_provider()
+    outer = [instrumentation(provider)] if isinstance(provider, TracerProvider) else []
+    rt = Runtime(
+        pool=pool,
+        config_dir=settings.config_dir,
+        models=ModelGateway(settings.models),
+        tools=ToolGateway({}),
+        chat=FakeChat(),
+        limits=limits(settings),
+        max_attempts=settings.job_max_attempts,
+        outer=outer,
+    )
     try:
-        log.info("worker started")
-        while not stop.is_set():
-            if await ping(pool):
-                settings.worker_heartbeat_file.touch()
-            else:
-                log.warning("database unreachable")
-            with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(stop.wait(), timeout=settings.worker_heartbeat_seconds)
+        await run_worker(
+            rt,
+            database_url=database_url,
+            concurrency=settings.worker_concurrency,
+            lease_seconds=settings.job_lease_seconds,
+            poll_seconds=min(settings.job_poll_seconds, settings.worker_heartbeat_seconds),
+            stop=stop,
+            heartbeat_file=settings.worker_heartbeat_file,
+        )
     finally:
         await pool.close()
-        log.info("worker stopped")
