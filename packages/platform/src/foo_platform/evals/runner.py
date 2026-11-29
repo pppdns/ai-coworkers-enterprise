@@ -4,14 +4,16 @@
 bootstrap's parts run against it (they reuse the shared agent accounts and adopt the scenario
 seed), the real MCP servers, the real model gateway, and a worker in this process. Writes a
 case made are undone after it is graded, so the next case and the next run see the same data:
-tickets and issues it filed are deleted or closed, review requests withdrawn. Comments stay.
+tickets and issues it filed are deleted or closed, comments deleted, review requests withdrawn.
 """
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import html
 import logging
+import re
 import shutil
 import tempfile
 import uuid
@@ -42,6 +44,8 @@ from foo_platform.tool_gateway import ToolGateway, build_servers
 
 log = logging.getLogger(__name__)
 
+# The tools whose writes are comments; undone by deleting the newest one the call matches.
+COMMENTS = ("redmine.add_comment", "gitea.comment", "bookstack.comment_on_page")
 PASS_RATE = 0.8  # each agent's bar (M27); a canary case must pass whatever the rate
 SETTLED = ("done", "waiting", "failed")
 
@@ -150,6 +154,13 @@ class EvalEnv:
                             "redmine.api_key",
                         ),
                         ("gitea", "Authorization", "token {}", settings.gitea_url, "gitea.token"),
+                        (
+                            "bookstack",
+                            "Authorization",
+                            "Token {}",
+                            settings.bookstack_url,
+                            "bookstack.token",
+                        ),
                     ):
                         value = await store.get(conn, secret, kind="api_key")
                         if url and value:
@@ -325,9 +336,13 @@ class EvalEnv:
             try:
                 if e.tool == "redmine.create_issue" and isinstance(result, dict) and "id" in result:
                     await self.admin["redmine"].delete(f"/issues/{result['id']}.json")
-                elif e.tool == "redmine.add_comment" and isinstance(result, dict):
-                    # Cases may run on the provided seed's tickets, which must keep no trace.
-                    await self._uncomment(int(args["issue_id"]), str(args["text"]))
+                elif e.tool in COMMENTS and isinstance(result, dict):
+                    # Cases may run on the provided seed's objects, which must keep no trace.
+                    if not await self._uncomment(e.tool, args):
+                        log.warning(
+                            "found no comment of the case's to delete; check it by hand",
+                            extra={"tool": e.tool, "run_id": str(run_id)},
+                        )
                 elif (
                     e.tool == "gitea.create_issue"
                     and isinstance(result, dict)
@@ -349,20 +364,47 @@ class EvalEnv:
                     "couldn't undo an eval write", extra={"tool": e.tool, "run_id": str(run_id)}
                 )
 
-    async def _uncomment(self, issue_id: int, text: str) -> None:
-        """Delete the newest comment on the ticket that starts with ``text`` (the server adds a
-        footer). Redmine deletes a journal entry whose notes are emptied, if it changed nothing
-        else, as a plain comment doesn't."""
-        redmine = self.admin["redmine"]
-        resp = await redmine.get(f"/issues/{issue_id}.json", params={"include": "journals"})
-        resp.raise_for_status()
-        journals = resp.json()["issue"].get("journals") or []
-        mine = [j for j in journals if (j.get("notes") or "").startswith(text)]
-        if mine:
-            done = await redmine.put(
-                f"/journals/{mine[-1]['id']}.json", json={"journal": {"notes": ""}}
+    async def _uncomment(self, tool: str, args: dict[str, Any]) -> bool:
+        """Delete the comment the call wrote: on its ticket, issue or page, the newest whose
+        text starts with the call's (each server adds a footer). False when there's none."""
+        text = str(args["text"])
+        if tool == "redmine.add_comment":
+            client = self.admin["redmine"]
+            resp = await client.get(
+                f"/issues/{int(args['issue_id'])}.json", params={"include": "journals"}
             )
-            done.raise_for_status()
+            journals = resp.raise_for_status().json()["issue"].get("journals") or []
+            ids = [j["id"] for j in journals if (j.get("notes") or "").startswith(text)]
+            if ids:
+                # Redmine deletes a journal entry whose notes are emptied, if it changed
+                # nothing else, as a plain comment doesn't.
+                done = await client.put(
+                    f"/journals/{ids[-1]}.json", json={"journal": {"notes": ""}}
+                )
+                done.raise_for_status()
+        elif tool == "gitea.comment":
+            client, repo = self.admin["gitea"], args["repo"]
+            resp = await client.get(f"/api/v1/repos/{repo}/issues/{int(args['number'])}/comments")
+            ids = [c["id"] for c in resp.raise_for_status().json() if c["body"].startswith(text)]
+            if ids:
+                done = await client.delete(f"/api/v1/repos/{repo}/issues/comments/{ids[-1]}")
+                done.raise_for_status()
+        else:  # bookstack.comment_on_page, written as HTML paragraphs
+            client = self.admin["bookstack"]
+            filters = {
+                "filter[commentable_type]": "page",
+                "filter[commentable_id]": args["page_id"],
+            }
+            resp = await client.get("/api/comments", params=filters | {"count": 500})
+            first = text.strip().splitlines()[0].strip()
+            ids = []
+            for c in resp.raise_for_status().json()["data"]:
+                got = (await client.get(f"/api/comments/{c['id']}")).raise_for_status().json()
+                if html.unescape(re.sub(r"<[^>]+>", "", got.get("html") or "")).startswith(first):
+                    ids.append(c["id"])
+            if ids:
+                (await client.delete(f"/api/comments/{max(ids)}")).raise_for_status()
+        return bool(ids)
 
 
 def _rendered(expect: Expect, refs: dict[tuple[str, str], str]) -> Expect:
