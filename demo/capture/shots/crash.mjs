@@ -8,9 +8,9 @@ import { spawnSync } from "node:child_process";
 import { Recorder } from "../lib/record.mjs";
 import { sleep, textBoxes } from "../lib/ui.mjs";
 import { threadAsk, FRAME } from "../lib/shotkit.mjs";
-import { runsSince, runForPost } from "../lib/db.mjs";
+import { runForPost } from "../lib/db.mjs";
 import { otherActiveJobs, restartWorker, workerLog } from "../lib/worker.mjs";
-import { issuesSince } from "../lib/redmine.mjs";
+import { issuesSince, madeByTake } from "../lib/redmine.mjs";
 import { ledger } from "../lib/ledger.mjs";
 import { REPO } from "../lib/paths.mjs";
 import { URLS } from "../lib/config.mjs";
@@ -50,10 +50,15 @@ export default async function crash({ dir }) {
       restart.done = (await restartWorker()) && new Date();
     },
   });
-  const run = runsSince("ada.tanaka", started).find((x) => x.agent === "helpdesk");
+  const run = runForPost(r.requestPostId);
 
   // Redmine: the one ticket the run filed.
-  const filed = await issuesSince("ada.tanaka", started, ledger.read().posts);
+  let filed = await issuesSince("ada.tanaka", started, ledger.read().posts);
+  // A ticket whose text doesn't link the thread is still the take's if Ada filed it during the
+  // take and the reply links it.
+  const linked = Number(r.reply.match(/\/issues\/(\d+)/)?.[1]);
+  if (linked && !filed.includes(linked) && (await madeByTake(linked, "ada.tanaka", started))) filed = [...filed, linked];
+  for (const id of filed) ledger.add("issues", id);
   if (filed.length) {
     const page = await r.ctx.newPage();
     await page.goto(`${URLS.redmine}/issues?set_filter=1&f[]=subject&op[subject]=~&v[subject][]=Cyberdyne%20Analytics&f[]=status_id&op[status_id]=*`);

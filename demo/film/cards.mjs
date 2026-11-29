@@ -136,7 +136,7 @@ export function crashCard(dir) {
   const restart = command("docker compose -p takehome restart platform-worker", t);
   rows.push(restart);
   t += restart.type.dur + 0.5;
-  const logs = command("docker compose -p takehome logs platform-worker  # this run", t);
+  const logs = command("docker compose -p takehome logs platform-worker  # around the restart", t);
   rows.push(logs);
   t += logs.type.dur + 0.3;
   for (const p of pick) {

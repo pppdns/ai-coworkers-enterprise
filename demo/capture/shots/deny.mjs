@@ -15,7 +15,6 @@ import { REPO } from "../lib/paths.mjs";
 import { FRAME } from "../lib/shotkit.mjs";
 
 export default async function deny({ dir }) {
-  const started = Date.now();
   const ticket = await fileTicketAs("ada.tanaka", {
     project_id: "it",
     subject: "Laptop dock flickers on the external monitor",

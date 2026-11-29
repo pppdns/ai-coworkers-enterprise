@@ -21,9 +21,9 @@ export async function restartWorker() {
   return startedAt;
 }
 
-// The worker's log lines since `since` that mention the run: the platform logs one JSON
-// object per line (telemetry), already redacted.
-export function workerLog(since, runId) {
+// Every worker log line since `since` (one JSON object per line, already redacted by the
+// platform). Not filtered to a run: the crash card picks the lines it shows from these.
+export function workerLog(since) {
   const out = execFileSync(
     "docker",
     ["compose", "-p", "takehome", "logs", "--no-color", "--no-log-prefix", "--since", since.toISOString(), "platform-worker"],

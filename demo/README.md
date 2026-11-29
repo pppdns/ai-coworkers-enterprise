@@ -30,7 +30,7 @@ The video is made from code, so it can be made again after the platform changes:
 
 ## Re-record it
 
-Needs the running stack with a model key ([install](../README.md#install)), Node 22+ with npm 11 (for `.npmrc`'s minimum release age), and ffmpeg. Rebuild the platform's api and worker from the commit you're recording (`docker compose -p takehome up -d --wait --build --no-deps platform-api platform-worker`). From `demo/`:
+Needs the running stack with a model key ([install](../README.md#install)), Node 22+ with npm 11 (for `.npmrc`'s minimum release age), and ffmpeg. Rebuild the platform's api and worker from the commit you're recording (`docker compose -p takehome up -d --wait --build --no-deps platform-api platform-worker`). That restarts the shared api and worker for every checkout: first check no run is in progress (`select status, count(*) from jobs group by 1` in `foo_platform`). From `demo/`:
 
 ```sh
 npm ci
@@ -51,7 +51,7 @@ ffmpeg -i ../.build/master.mp4 -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420
 ```
 
 - **Writes are real.** A take posts threads and the agents file, chase and close real tickets. `cleanup` deletes what the takes made and puts the api-gateway PR's reviewers back as seeded.
-- **The `crash` shot restarts the shared worker** (`docker compose -p takehome restart platform-worker`), and only when no other session's run holds a job. It interrupts nothing else, but run it alone.
+- **The `crash` shot restarts the shared worker** (`docker compose -p takehome restart platform-worker`), and only when no other session's run holds a job, checked just before. A job claimed in that moment would still be cut, and resumes when its lease runs out (about 30 s). Run it alone.
 - **The pasted key is fake.** The `secret` shot makes up an AWS-style key ID at record time, so nothing token-shaped is committed. The take fails if the raw key is in any span of the run's trace in Phoenix.
 - **Cost.** A take costs a few cents of model calls; `terminal --eval` runs the full evals (under a dollar).
 - **Takes and renders** go in the gitignored `.build/`.

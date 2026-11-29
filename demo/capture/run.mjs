@@ -15,7 +15,7 @@ import { BUILD } from "./lib/paths.mjs";
 import { close } from "./lib/browser.mjs";
 import { ledger } from "./lib/ledger.mjs";
 import { redmine, issuesSince } from "./lib/redmine.mjs";
-import { deleteAgentComments } from "./lib/bookstack.mjs";
+import { deleteComments } from "./lib/bookstack.mjs";
 import { api, login, getPreferences, setPreferences, calmPreferences, deletePost } from "./lib/mattermost.mjs";
 import { URLS, ADMIN_PASSWORD, USER_PASSWORD } from "./lib/config.mjs";
 
@@ -94,7 +94,7 @@ async function cleanup() {
     console.log(`deleted ticket #${id}`);
   }
   for (const c of l.comments) {
-    const gone = deleteAgentComments(c.pageId, c.login, c.since, c.thread);
+    const gone = deleteComments(c.pageId, c.ids);
     console.log(`deleted BookStack comments ${gone.join(", ") || "(none)"} on page ${c.pageId}`);
   }
   for (const id of [...l.posts].reverse()) {

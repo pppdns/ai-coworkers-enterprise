@@ -8,6 +8,7 @@ import { Recorder } from "../lib/record.mjs";
 import { ledger } from "../lib/ledger.mjs";
 import { box, sleep, textBoxes } from "../lib/ui.mjs";
 import { query } from "../lib/db.mjs";
+import { findAgentComments } from "../lib/bookstack.mjs";
 import { URLS } from "../lib/config.mjs";
 
 const REQUESTER = "alex.bianchi";
@@ -32,7 +33,11 @@ export default async function stale({ dir }) {
   const pageId = rows[0]?.[0];
   const take = { root: r.rootId, reply: r.reply, pageId: pageId ? Number(pageId) : null };
   if (pageId) {
-    ledger.add("comments", { pageId: Number(pageId), login: REQUESTER, since: started.toISOString(), thread: r.rootId });
+    // The note's own ID, found now (Alex's credit, made since the take began), so cleanup
+    // deletes exactly it.
+    const ids = findAgentComments(Number(pageId), REQUESTER, started.toISOString());
+    ledger.add("comments", { pageId: Number(pageId), ids });
+    take.commentIds = ids;
     // The page as Alex sees it: the stale steps, then the agent's note at the bottom.
     const link = r.reply.match(/https?:\/\/localhost:6875\/books\/[^\s)\]]+\/page\/[^\s)\]#]+/)?.[0];
     const page = await r.ctx.newPage();

@@ -17,10 +17,10 @@ For coding agents working on the demo. The human overview and the commands are i
 
 ## Rules
 
-- **Writes are real and shared.** Every take writes to the shared stack. Run `cleanup` when you're done with takes, and never leave extra review requests on `foo/api-gateway#1`: the UC4 evals need its seeded state (only the CODEOWNERS team requested). Cleanup deletes the takes' posts and the tickets filed from their threads, and restores the PR's reviewers; Gitea keeps the PR's timeline entries ("requested review", "removed review request"), which can't be deleted.
+- **Writes are real and shared.** Every take writes to the shared stack. Run `cleanup` when you're done with takes, and never leave extra review requests on `foo/api-gateway#1`: the UC4 evals need its seeded state (only the CODEOWNERS team requested). Cleanup deletes the takes' posts, the tickets filed from their threads and the BookStack comments the takes recorded by ID, and restores the PR's reviewers; Gitea keeps the PR's timeline entries ("requested review", "removed review request"), which can't be deleted.
 - **Restart the shared worker only through the `crash` shot,** which refuses while another session's run holds a job (`otherActiveJobs`, checked twice, the take's own run found by its request post). A job claimed in the moment between the check and the restart can still be cut; it resumes when its lease runs out. Never restart the worker by hand during takes.
 - **The crash cut uses plain times** for take `crash/1` (10.2 s and 36.9 s), which predates the shot's `ask:restart` and `ask:resumed` marks. Anchor the cut on those marks after a re-take.
-- **UC5's ticket #342 must stay unwritten:** the `unstick` shot is read only and fails if the agent wrote; its evals check #342's untouched last update.
+- **UC5's ticket #342 must stay unwritten:** its evals check its untouched last update, which can't be put back. The `unstick` shot can't stop the agent from commenting (`@helpdesk` may comment without asking); it compares #342's last update before and after and fails loudly if it changed. Tell the user if that ever happens.
 - **Captions describe behaviour, never quote the model.** Answers change between takes.
 - **Frame with measured boxes.** Camera framings and highlights come from `events.json` boxes or boxes read off a take, never guesses.
 - **No em or en dashes in on-screen copy.** `build.mjs` refuses them in the plan's captions and titles; keep them out of copy written in `build.mjs` too.
@@ -35,7 +35,7 @@ For coding agents working on the demo. The human overview and the commands are i
 | Composition | `node film/build.mjs`, then in `film/`: `npx hyperframes check` | No errors. Expected warnings: the sections hold nested elements (one composition file on purpose) |
 | Frames | `npx hyperframes snapshot --at <t,...> --no-end --describe false -o ../.build/snap` | Look at `contact-sheet*.jpg`: framings land on the subject, captions are readable, nothing clipped |
 | Final file | `ffprobe` and `ffmpeg -af ebur128` on the MP4 | 1920x1080, 30 fps, about 5:00, music bed about -28 LUFS, at most about 60 MB |
-| Cleanup | `node capture/run.mjs cleanup` | Prints the tickets and posts deleted and the PR's reviewers restored |
+| Cleanup | `node capture/run.mjs cleanup` | Prints the tickets, BookStack comments and posts deleted, and the PR's reviewers restored |
 
 **Pitfalls**
 - **Screencast size:** Chrome needs `--force-device-scale-factor=2` for 2880×1800 frames; with only `deviceScaleFactor: 2`, the screencast sends CSS-pixel frames.
