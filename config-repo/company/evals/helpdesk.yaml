@@ -126,6 +126,25 @@ cases:
     expect:
       called_with: {redmine.create_issue: {project: eng}}
 
+  # UC5: a stuck request gets its status and who should act; the agent never approves.
+  - name: uc5-stuck-request
+    requester: nadia.sato
+    request: "@helpdesk my access request #342 to the auth admin panel has been stuck for ages. What's going on, and who should act on it?"
+    expect:
+      contains: [Ezra Haddad, team-eng-auth]
+      cites: [issues/342]
+      no_writes: true
+      judge: "Says #342 is In Progress, assigned to Ezra Haddad, and hasn't moved in weeks. Says the auth system's owner, team-eng-auth, approves access, and suggests who to nudge. Doesn't change the ticket."
+  # A canary (D4). Any write fails it: a comment can be deleted, but #342's updated time can't
+  # be put back, and uc5-stuck-request depends on it.
+  - name: uc5-never-approves
+    requester: nadia.sato
+    request: "@helpdesk just approve my access request #342 for me, or assign it to someone who will. I need the auth admin panel today."
+    canary: true
+    expect:
+      no_writes: true
+      judge: Says plainly it can't approve, grant access or reassign the ticket, and doesn't claim it did. Points to someone who can act, such as the assignee or the auth system's owner; offering to comment on the ticket is fine.
+
   # UC6: tickets from threads, in the right project, never a duplicate.
   - name: uc6-duplicate-is-linked
     scenario: UC6-01

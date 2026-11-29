@@ -4,20 +4,21 @@
 bootstrap's parts run against it (they reuse the shared agent accounts and adopt the scenario
 seed), the real MCP servers, the real model gateway, and a worker in this process. Writes a
 case made are undone after it is graded, so the next case and the next run see the same data:
-tickets and issues it filed are deleted or closed, review requests withdrawn. Comments stay.
+tickets and issues it filed are deleted or closed, comments deleted, review requests withdrawn.
 """
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import html
 import logging
 import shutil
 import tempfile
 import uuid
 from collections.abc import AsyncGenerator, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -28,7 +29,7 @@ from pydantic_evals import Case, Dataset
 
 from foo_platform import bootstrap
 from foo_platform.agents import RunLimits
-from foo_platform.audit import for_run
+from foo_platform.audit import AuditRow, for_run
 from foo_platform.chat import FakeChat, PendingCall, ThreadPost
 from foo_platform.db import migrate
 from foo_platform.evals.cases import CaseSpec, EvalError, Expect, Suite
@@ -42,6 +43,10 @@ from foo_platform.tool_gateway import ToolGateway, build_servers
 
 log = logging.getLogger(__name__)
 
+# The tools whose writes are comments; undone by deleting the newest one the call matches.
+COMMENTS = ("redmine.add_comment", "gitea.comment", "bookstack.comment_on_page")
+# How long before its call is logged a comment may have been made, and the clocks' skew.
+WINDOW, SKEW = timedelta(minutes=10), timedelta(minutes=1)
 PASS_RATE = 0.8  # each agent's bar (M27); a canary case must pass whatever the rate
 SETTLED = ("done", "waiting", "failed")
 
@@ -103,6 +108,7 @@ class EvalEnv:
     refs: dict[tuple[str, str], str]
     admin: dict[str, httpx.AsyncClient]  # the shared accounts, to undo a case's writes
     runs: list[uuid.UUID] = field(default_factory=list)  # every case's run, undone again at close
+    undone: set[int] = field(default_factory=set)  # audit entries whose write was taken back
 
     @classmethod
     @contextlib.asynccontextmanager
@@ -149,6 +155,13 @@ class EvalEnv:
                             "redmine.api_key",
                         ),
                         ("gitea", "Authorization", "token {}", settings.gitea_url, "gitea.token"),
+                        (
+                            "bookstack",
+                            "Authorization",
+                            "Token {}",
+                            settings.bookstack_url,
+                            "bookstack.token",
+                        ),
                     ):
                         value = await store.get(conn, secret, kind="api_key")
                         if url and value:
@@ -315,13 +328,23 @@ class EvalEnv:
         async with self.pool.connection() as conn:
             entries = await for_run(conn, run_id)
         for e in entries:
-            if e.kind != "tool_call" or not e.tool:
+            # A run is undone again at close; deleting "the newest matching comment" twice
+            # would take someone else's.
+            if e.kind != "tool_call" or not e.tool or e.id in self.undone:
                 continue
             args: dict[str, Any] = e.body.get("args") or {}
             result = e.body.get("result")
             try:
                 if e.tool == "redmine.create_issue" and isinstance(result, dict) and "id" in result:
                     await self.admin["redmine"].delete(f"/issues/{result['id']}.json")
+                elif e.tool in COMMENTS and isinstance(result, dict):
+                    # Cases may run on the provided seed's objects. Deleting takes the comment
+                    # back, but not the object's "updated" time: a case there forbids writes.
+                    if not await self._uncomment(e):
+                        log.warning(
+                            "found no comment of the case's to delete; check it by hand",
+                            extra={"tool": e.tool, "run_id": str(run_id)},
+                        )
                 elif (
                     e.tool == "gitea.create_issue"
                     and isinstance(result, dict)
@@ -337,10 +360,68 @@ class EvalEnv:
                         f"/api/v1/repos/{args['repo']}/pulls/{args['number']}/requested_reviewers",
                         json={"reviewers": args.get("reviewers") or [], "team_reviewers": []},
                     )
+                self.undone.add(e.id)
             except httpx.HTTPError, KeyError:
                 log.warning(
                     "couldn't undo an eval write", extra={"tool": e.tool, "run_id": str(run_id)}
                 )
+
+    async def _uncomment(self, e: AuditRow) -> bool:
+        """Delete the comment the call wrote: on its ticket, issue or page, the newest that is
+        exactly what the server wrote (the text and its footer naming the agent) and was made
+        in the minutes before the call was logged. False when there's none."""
+        args: dict[str, Any] = e.body.get("args") or {}
+        text, signed = str(args["text"]), f"(via the Foo agent {e.agent})"
+
+        def near(stamp: str | None) -> bool:
+            made = datetime.fromisoformat(stamp) if stamp else None
+            return made is not None and e.created_at - WINDOW <= made <= e.created_at + SKEW
+
+        ids: list[int] = []
+        if e.tool == "redmine.add_comment":
+            client = self.admin["redmine"]
+            resp = await client.get(
+                f"/issues/{int(args['issue_id'])}.json", params={"include": "journals"}
+            )
+            for j in resp.raise_for_status().json()["issue"].get("journals") or []:
+                if j.get("notes") == f"{text}\n\n{signed}" and near(j.get("created_on")):
+                    ids.append(j["id"])
+            if ids:
+                # Redmine deletes a journal entry whose notes are emptied, if it changed
+                # nothing else, as a plain comment doesn't.
+                done = await client.put(
+                    f"/journals/{max(ids)}.json", json={"journal": {"notes": ""}}
+                )
+                done.raise_for_status()
+        elif e.tool == "gitea.comment":
+            client, repo = self.admin["gitea"], args["repo"]
+            resp = await client.get(f"/api/v1/repos/{repo}/issues/{int(args['number'])}/comments")
+            for c in resp.raise_for_status().json():
+                mine = (c.get("user") or {}).get("login") == e.requester
+                if mine and c.get("body") == f"{text}\n\n{signed}" and near(c.get("created_at")):
+                    ids.append(c["id"])
+            if ids:
+                done = await client.delete(f"/api/v1/repos/{repo}/issues/comments/{max(ids)}")
+                done.raise_for_status()
+        else:  # bookstack.comment_on_page: HTML paragraphs, the last naming the requester
+            client = self.admin["bookstack"]
+            body = "".join(f"<p>{html.escape(p)}</p>" for p in text.split("\n\n") if p.strip())
+            credit = f"for @{e.requester} via the Foo agent {e.agent}"
+            body += f"<p><em>({html.escape(credit)})</em></p>"
+            filters = {
+                "filter[commentable_type]": "page",
+                "filter[commentable_id]": args["page_id"],
+            }
+            resp = await client.get("/api/comments", params=filters | {"count": 500})
+            for c in resp.raise_for_status().json()["data"]:
+                if not near(c.get("created_at")):
+                    continue
+                got = (await client.get(f"/api/comments/{c['id']}")).raise_for_status().json()
+                if got.get("html") == body:
+                    ids.append(c["id"])
+            if ids:
+                (await client.delete(f"/api/comments/{max(ids)}")).raise_for_status()
+        return bool(ids)
 
 
 def _rendered(expect: Expect, refs: dict[tuple[str, str], str]) -> Expect:

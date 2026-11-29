@@ -2,26 +2,27 @@
 
 A platform for "agentic coworkers" that any team at Foo Corp can set up and use. Teams create agents and reach them in Mattermost; agents work across Gitea, Redmine and BookStack, only ever with the permissions of the person who asked. The task is in [TAKEHOME_TASK.md](TAKEHOME_TASK.md).
 
+## Demo
+
+[![The demo video: a ticket filed from a Mattermost thread, a team agent with an approval, and the traces, redaction, audit log and evals behind it](demo/poster.jpg)](demo/foo-platform-demo.mp4)
+
+A 2:43 [video](demo/foo-platform-demo.mp4), recorded from the live stack with a real model. How it's made, and how to re-record it: [demo/](demo/README.md).
+
 ## Status
 
 | Part | State |
 |---|---|
 | Foo Corp's internal systems, with seed data | Works: see [Install](#install) |
 | Design: decisions, assumptions, open questions | In progress: [docs/](docs/) |
-| The platform | The app, its database and Arize Phoenix start with the stack, with fast checks and redacted logs and traces ([MS0](docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks)). Its execution core is built and tested with fakes: runs that resume after a crash or a wait, a job queue, an audit log and run limits ([MS1](docs/MILESTONES.md#ms1-execution-core)). Every tool call is checked by layered policy, runs as the person who asked, and isn't repeated; hard-to-undo writes wait for their approval. The first real tools work against Redmine ([MS2](docs/MILESTONES.md#ms2-policy-identity-and-the-tool-gateway)). People ask an agent in Mattermost and a real model answers in the thread; approvals are buttons in the conversation ([MS3](docs/MILESTONES.md#ms3-mattermost-and-the-first-real-conversation)). Agents work across all four systems: a company-wide `@helpdesk`, `@deal-desk` and `@gateway-triage`, on a scenario seed with evals they pass ([MS4](docs/MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases)). Next: configuration as code and scheduled work |
+| The platform | The app, its database and Arize Phoenix start with the stack, with fast checks and redacted logs and traces ([MS0](docs/MILESTONES.md#ms0-project-skeleton-and-fast-checks)). Its execution core is built and tested with fakes: runs that resume after a crash or a wait, a job queue, an audit log and run limits ([MS1](docs/MILESTONES.md#ms1-execution-core)). Every tool call is checked by layered policy, runs as the person who asked, and isn't repeated; hard-to-undo writes wait for their approval. The first real tools work against Redmine ([MS2](docs/MILESTONES.md#ms2-policy-identity-and-the-tool-gateway)). People ask an agent in Mattermost and a real model answers in the thread; approvals are buttons in the conversation ([MS3](docs/MILESTONES.md#ms3-mattermost-and-the-first-real-conversation)). Agents work across all four systems: a company-wide `@helpdesk`, `@deal-desk` and `@gateway-triage`, on a scenario seed with evals they pass ([MS4](docs/MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases)). Next: teams set up agents through PRs in Gitea ([MS5](docs/MILESTONES.md#ms5-configuration-as-code)), thread summaries and a support agent ([MS12](docs/MILESTONES.md#ms12-thread-summaries-and-a-support-agent)), then model benchmarks and tuning ([MS11](docs/MILESTONES.md#ms11-model-benchmarks-and-a-second-provider)) |
 
-## What the platform will do
+## How it works
 
-- **Meet people where they work:** mention an agent or DM it in Mattermost. Agents can also run on a schedule, for example to chase stale PR reviews.
-- **Respect permissions:** an agent only sees and does what the person who asked could do themselves.
-- **Ask only when it matters:** reads and easy-to-undo actions just happen; risky or hard-to-undo ones ask for approval in the conversation.
-- **Show progress and leave a trail:** reactions and a progress message show what's happening, and every action is audited, traced and costed.
-- **Survive failures:** runs resume after a crash from their last saved step, without repeating writes that already finished.
+People ask agents in Mattermost; each call an agent makes is checked by policy, runs as the person who asked, and waits for their approval when it's hard to undo. The full list is in [Features](#features).
 
 ```mermaid
 flowchart LR
     P[People in Mattermost] --> PL[Platform]
-    E[Schedules] --> PL
     PL -->|policy check, approval if needed| T[Tools: Gitea, Redmine, BookStack, Mattermost]
     PL --> J[(Postgres: run state and audit log)]
 ```
@@ -102,3 +103,19 @@ scripts/verify                 # all of the above, before merging (--live adds t
 - [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md): decisions, assumptions with confidence levels, simplifications and open questions.
 - [docs/FUTURE_WORK.md](docs/FUTURE_WORK.md): features cut for now, and how each fits later.
 - [AGENTS.md](AGENTS.md): instructions for coding agents working on this repo.
+
+## Features
+
+What's built today, each with the decision behind it:
+
+- **Agents in Mattermost:** mention one or DM it; it reacts to show progress and answers in the thread, which is its memory for follow-ups ([H3](docs/ASSUMPTIONS.md#high-confidence), [M35](docs/ASSUMPTIONS.md#triggers), [M20](docs/ASSUMPTIONS.md#memory-and-knowledge)).
+- **Company-wide and team agents:** `@helpdesk` for everyone, run by IT; `@deal-desk` and `@gateway-triage` for their teams. Each is a YAML spec with its own bot, model, instructions and tools ([M44](docs/ASSUMPTIONS.md#composition), [config-repo/](config-repo/README.md)).
+- **Work across four systems** through MCP servers for Gitea, Redmine, BookStack and Mattermost, behind one tool gateway ([M4](docs/ASSUMPTIONS.md#composition)). Answers cite their sources ([M21](docs/ASSUMPTIONS.md#memory-and-knowledge)) and say which one they trust when sources disagree ([why](docs/USE_CASES.md#what-the-data-asks-of-the-platform)).
+- **Never more than the person could do:** every call runs as the requester. Gitea and Redmine enforce their own permissions; for BookStack and Mattermost, which can't act as another user, the platform's servers check the requester's ([D4](docs/ASSUMPTIONS.md#decided), [S4](docs/ASSUMPTIONS.md#simplifications), [M11](docs/ASSUMPTIONS.md#identity-and-policy)). Permission canaries check that restricted content doesn't leak ([M38](docs/ASSUMPTIONS.md#verification)).
+- **Layered, default-deny policy:** an agent's grants, the requester's access and the team's policy all have to allow a call ([M8](docs/ASSUMPTIONS.md#identity-and-policy), [M9](docs/ASSUMPTIONS.md#identity-and-policy)).
+- **Approval when it matters:** reads and easy-to-undo writes just happen; hard-to-undo ones, such as closing a ticket or merging a PR, wait for Approve and Decline buttons only the requester can use ([M10](docs/ASSUMPTIONS.md#identity-and-policy), [D28](docs/ASSUMPTIONS.md#decided)).
+- **Answers where asked,** with a note when they draw on a restricted source ([D27](docs/ASSUMPTIONS.md#decided)). Text read from tickets, pages and messages is data, never instructions ([M22](docs/ASSUMPTIONS.md#guardrails)).
+- **Runs that survive crashes and waits:** saved at every step, resumed in a new process, without repeating a write that already finished, and stopped at their limits ([M14](docs/ASSUMPTIONS.md#execution), [M15](docs/ASSUMPTIONS.md#execution), [M17](docs/ASSUMPTIONS.md#execution)).
+- **A full trail:** every model call, tool call and policy decision in an append-only audit log, readable by the requester and platform admins, and traced in Arize Phoenix with secrets redacted ([S3](docs/ASSUMPTIONS.md#simplifications), [M25](docs/ASSUMPTIONS.md#observability-and-quality), [D13](docs/ASSUMPTIONS.md#decided)).
+- **Evals with a real model:** each agent's cases run on the scenario seed through the real pipeline, with a pass bar and canary cases; each agent's model was picked from those runs ([M27](docs/ASSUMPTIONS.md#observability-and-quality), [M28](docs/ASSUMPTIONS.md#observability-and-quality)).
+- **One command to start, one to verify:** the stack, its seed data, bots and credentials come up with `docker compose up` ([D18](docs/ASSUMPTIONS.md#decided)); `scripts/verify` runs every module and layer check, and `scripts/eval` the evals ([M39](docs/ASSUMPTIONS.md#verification)).

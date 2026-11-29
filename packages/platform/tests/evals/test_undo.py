@@ -1,0 +1,90 @@
+"""Undoing a case's writes (M27): a comment the case made is deleted once, and only that one,
+though a run is undone twice; anyone else's comment with the same text stays, older or newer
+(D19)."""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import logging
+import uuid
+from collections.abc import AsyncGenerator
+from datetime import UTC, datetime
+from types import SimpleNamespace
+from typing import Any, cast
+
+import httpx
+import pytest
+
+from foo_platform.evals import runner
+
+LOGGED = datetime(2026, 11, 29, 12, 0, 30, tzinfo=UTC)  # when the case's call was logged
+
+
+class _Pool:
+    @contextlib.asynccontextmanager
+    async def connection(self) -> AsyncGenerator[None]:
+        yield None
+
+
+def _entry(id_: int, tool: str, args: dict[str, Any]) -> SimpleNamespace:
+    body = {"args": args, "result": {"commented": True}}
+    return SimpleNamespace(
+        id=id_, kind="tool_call", tool=tool, body=body, agent="helpdesk",
+        requester="lena.rossi", created_at=LOGGED,
+    )  # fmt: skip
+
+
+async def test_only_the_cases_own_comment_is_undone_and_only_once(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    signed = "Out of date.\n\n(via the Foo agent helpdesk)"
+    journals = [
+        {"id": 1, "notes": "Out of date.", "created_on": "2026-11-29T11:00:00Z"},  # a person's
+        {"id": 2, "notes": signed, "created_on": "2026-11-29T12:00:29Z"},  # the case's
+        {"id": 3, "notes": "Out of date.", "created_on": "2026-11-29T12:00:40Z"},  # newer
+    ]
+    deleted: list[int] = []
+
+    def redmine(request: httpx.Request) -> httpx.Response:
+        if request.method == "PUT":
+            assert json.loads(request.content) == {"journal": {"notes": ""}}
+            jid = int(request.url.path.split("/")[-1].removesuffix(".json"))
+            journals[:] = [j for j in journals if j["id"] != jid]
+            deleted.append(jid)
+            return httpx.Response(204)
+        return httpx.Response(200, json={"issue": {"journals": journals}})
+
+    def gitea(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET", "nothing of the case's on the issue to delete"
+        # The case's text, but another author's: not the case's.
+        theirs = {"id": 9, "user": {"login": "someone.else"}, "body": "Ping.\n\n(via the Foo "
+                  "agent helpdesk)", "created_at": "2026-11-29T12:00:29Z"}  # fmt: skip
+        return httpx.Response(200, json=[theirs])
+
+    entries = [
+        _entry(10, "redmine.add_comment", {"issue_id": 342, "text": "Out of date."}),
+        _entry(11, "gitea.comment", {"repo": "foo/auth", "number": 3, "text": "Ping."}),
+    ]
+
+    async def for_run(_conn: Any, _run_id: uuid.UUID) -> list[Any]:
+        return entries
+
+    monkeypatch.setattr(runner, "for_run", for_run)
+    clients = {
+        name: httpx.AsyncClient(base_url="http://x", transport=httpx.MockTransport(handle))
+        for name, handle in (("redmine", redmine), ("gitea", gitea))
+    }
+    env = runner.EvalEnv(
+        **cast(Any, dict.fromkeys(("settings", "chat", "models", "tools", "config_dir"))),
+        pool=cast(Any, _Pool()),
+        refs={},
+        admin=clients,
+    )
+    run_id = uuid.uuid4()
+    with caplog.at_level(logging.WARNING):
+        await env._undo(run_id)
+        await env._undo(run_id)  # the pass at close
+    assert deleted == [2]
+    assert [j["id"] for j in journals] == [1, 3]
+    assert [getattr(r, "tool", None) for r in caplog.records] == ["gitea.comment"]  # once

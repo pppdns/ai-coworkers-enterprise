@@ -13,8 +13,8 @@ Each entry covers:
 | Execution and infrastructure | [F1](#f1-temporal-for-durable-execution) · [F2](#f2-tamper-evident-audit-store) · [F3](#f3-splitting-into-services) · [F4](#f4-high-availability-and-multi-region) · [F24](#f24-exactly-once-writes) · [F27](#f27-per-team-fairness-and-budgets) · [F35](#f35-stopping-runs-by-hand) · [F36](#f36-retention-of-run-data) |
 | Policy and identity | [F5](#f5-cedar-or-opa-policy-engine) · [F6](#f6-richer-approval-routing) · [F7](#f7-per-agent-accounts-in-gitea-and-redmine) · [F8](#f8-secrets-vault-and-rotation) · [F25](#f25-prompt-injection-detector) · [F26](#f26-postgres-row-level-security) · [F31](#f31-trace-access-by-reader) · [F34](#f34-per-team-keys) · [F38](#f38-team-membership-from-the-company-directory) · [F39](#f39-company-wide-deny-on-restricted-sources) · [F40](#f40-precise-audience-check) |
 | Knowledge and memory | [F9](#f9-permission-aware-search-index) · [F10](#f10-semantic-long-term-memory) · [F11](#f11-personal-data-redaction-for-the-model) |
-| Triggers and interface | [F12](#f12-passive-channel-listening) · [F13](#f13-web-console) · [F14](#f14-company-wide-agents) · [F23](#f23-catch-up-for-missed-events) · [F28](#f28-more-entry-points) · [F29](#f29-delegation-and-a-front-door-bot) · [F33](#f33-usage-reports) |
-| Extensibility and models | [F15](#f15-code-execution) · [F16](#f16-team-supplied-mcp-servers) · [F17](#f17-self-hosted-models) · [F20](#f20-mattermost-agents-as-a-chat-front-end) · [F21](#f21-coding-agent-backends) · [F22](#f22-self-service-tool-grants) · [F30](#f30-model-routing-fallback-and-circuit-breakers) |
+| Triggers and interface | [F12](#f12-passive-channel-listening) · [F13](#f13-web-console) · [F14](#f14-company-wide-agents) · [F23](#f23-catch-up-for-missed-events) · [F28](#f28-more-entry-points) · [F29](#f29-delegation-and-a-front-door-bot) · [F33](#f33-usage-reports) · [F41](#f41-scheduled-work) · [F42](#f42-setup-form) · [F43](#f43-run-status-in-mattermost) |
+| Extensibility and models | [F15](#f15-code-execution) · [F16](#f16-team-supplied-mcp-servers) · [F17](#f17-self-hosted-models) · [F20](#f20-mattermost-agents-as-a-chat-front-end) · [F21](#f21-coding-agent-backends) · [F22](#f22-self-service-tool-grants) · [F30](#f30-model-routing-fallback-and-circuit-breakers) · [F44](#f44-skills) |
 | Quality and rollout | [F18](#f18-online-evals) · [F19](#f19-staged-rollouts) · [F32](#f32-eval-checks-on-spec-prs) · [F37](#f37-recorded-model-tests) |
 
 ---
@@ -62,7 +62,7 @@ Each entry covers:
 - **How it fits:**
   - Postgres with replicas and failover.
   - Several app instances behind a load balancer.
-  - Leader election for the scheduler, so scheduled scans run once.
+  - Leader election for the scheduler ([F41](#f41-scheduled-work)), so scheduled scans run once.
   - Region choice, if a data residency rule appears. Today hosted APIs are allowed ([D22](ASSUMPTIONS.md#decided)).
 
 ### F24. Exactly-once writes
@@ -98,7 +98,7 @@ Each entry covers:
 - **Replaces:** keeping run state, the audit log and traces indefinitely.
 - **Why not now:** nothing in a demo lives long enough to expire, and the answer was to skip retention unless it's really simple ([D26](ASSUMPTIONS.md#decided)). Only traces are: Phoenix has a retention setting. Run state needs a scheduled job, and trimming old audit entries has to work around the append-only rule ([S3](ASSUMPTIONS.md#simplifications)).
 - **Adopt when:** going to production.
-- **How it fits:** a scheduled maintenance job, on the scheduler built in [MS6](MILESTONES.md#ms6-scheduled-work), applies Foo's 2-year rule for chat.
+- **How it fits:** a scheduled maintenance job, on the scheduler from [F41](#f41-scheduled-work), applies Foo's 2-year rule for chat.
   - Run state is deleted after 2 years. Traces use Phoenix's own retention policy.
   - Older audit entries keep their metadata and drop message and tool-result text.
 
@@ -176,7 +176,7 @@ Each entry covers:
 - **Why not now:**
   - **The platform is the only client of its own tables,** so row-level security would only catch the platform's own missed filters. The permission canaries already test what people see ([M38](ASSUMPTIONS.md#verification)).
   - **A filter by team guards the wrong boundary.** The rule is per person ([D4](ASSUMPTIONS.md#decided)): a teammate mustn't see what a run read from a private source.
-  - **Much of the platform reads across teams:** the queue, the scheduler and admin views would need a role that skips it.
+  - **Much of the platform reads across teams:** the queue and admin views, and a scheduler ([F41](#f41-scheduled-work)), would need a role that skips it.
 - **Adopt when:**
   - a second client reads the database directly, such as the web console ([F13](#f13-web-console)) or an analytics tool
   - security wants isolation enforced by the database itself
@@ -245,9 +245,9 @@ Each entry covers:
 
 ### F12. Passive channel listening
 
-- **Replaces:** mentions, DMs, slash commands and schedules, with proactive behaviour from scheduled scans ([S8](ASSUMPTIONS.md#simplifications)).
+- **Replaces:** mentions, DMs and slash commands only; agents act when asked ([S8](ASSUMPTIONS.md#simplifications)). Scheduled scans would add some proactive behaviour first ([F41](#f41-scheduled-work)).
 - **Why not now:** reading every message needs a filter before the LLM, per-team budgets ([F27](#f27-per-team-fairness-and-budgets)), and agreement from teams that agents may read everything in their channels.
-- **Adopt when:** teams want agents to step in without being asked, beyond what scheduled scans catch.
+- **Adopt when:** teams want agents to step in without being asked, beyond what scheduled scans ([F41](#f41-scheduled-work)) would catch.
 - **How it fits:** a trigger adapter that subscribes to Mattermost's WebSocket events in channels where the agent has been added.
   - Messages first pass rules, then a small classifier model, before the full agent runs.
   - Listening uses the same event format and its own budget.
@@ -263,7 +263,7 @@ Each entry covers:
 
 ### F14. Company-wide agents
 
-**Built in MS4** as [M44](ASSUMPTIONS.md#composition). Still deferred from it: cost charged back to the requester's team ([F27](#f27-per-team-fairness-and-budgets), [F33](#f33-usage-reports)), the owner team's metadata view of its agent's runs (with `/agent runs`, MS5), and scheduled runs for company-wide agents, which need their own actor.
+**Built in MS4** as [M44](ASSUMPTIONS.md#composition). Still deferred from it: cost charged back to the requester's team ([F27](#f27-per-team-fairness-and-budgets), [F33](#f33-usage-reports)), the owner team's metadata view of its agent's runs (with `/agent runs`, [F43](#f43-run-status-in-mattermost)), and scheduled runs for company-wide agents, which need their own actor ([F41](#f41-scheduled-work)).
 
 ### F23. Catch-up for missed events
 
@@ -276,7 +276,7 @@ Each entry covers:
 
 ### F28. More entry points
 
-- **Replaces:** Mattermost mentions, DMs, slash commands and schedules only ([S18](ASSUMPTIONS.md#simplifications)).
+- **Replaces:** Mattermost mentions, DMs and slash commands only ([S18](ASSUMPTIONS.md#simplifications)). Schedules are [F41](#f41-scheduled-work).
 - **Why not now:** the Mattermost flow is what the demo needs. Each new entry point needs its own intake, a mapping from that system's user to a person, a way to pick the agent through the shared account ([S12](ASSUMPTIONS.md#simplifications)), and replies in that system. Redmine 6.0.12 in this environment has no webhooks, and message actions need a Mattermost plugin.
 - **Adopt when:** people want to hand work to agents where it lives, by assigning a ticket or requesting a PR review.
 - **How it fits:** each source is one more trigger adapter producing the same event format ([M19](ASSUMPTIONS.md#triggers)), so runs don't change.
@@ -306,6 +306,31 @@ Each entry covers:
   - Cost and latency broken down by team, agent and user.
   - A `/agent usage` command in Mattermost, and later the web console's cost dashboard ([F13](#f13-web-console)).
   - Reports per team show only metadata, such as agent, cost and status, never a run's content.
+
+### F41. Scheduled work
+
+- **Replaces:** agents start only when someone asks in Mattermost ([S18](ASSUMPTIONS.md#simplifications)). Chasing a stale review ([UC4](USE_CASES.md#uc4-chase-a-stale-pr-review)) or checking a stuck request ([UC5](USE_CASES.md#uc5-check-on-and-unstick-a-request)) works on request.
+- **Why not now:** cut with the user on 2026-11-29, as the milestone MS6. Stale PRs, stuck tickets and digests only show their worth over days and weeks, and a reviewer looks at the build for minutes. Scheduled runs also have no requester, so they need permission design of their own: writes through the shared agent account ([S12](ASSUMPTIONS.md#simplifications)), and an actor narrower than the owner team for company-wide agents ([M44](ASSUMPTIONS.md#composition)).
+- **Adopt when:** teams want agents to watch for work instead of waiting to be asked.
+- **How it fits:**
+  - **A schedule trigger adapter:** specs declare schedules (a cron expression, a prompt and the channel to post in). One scheduler, with a leader when there are several instances ([F4](#f4-high-availability-and-multi-region)), turns each due slot into an event with `source` and `kind` `schedule` and a dedup key of agent and slot, through the same queue ([M19](ASSUMPTIONS.md#triggers), [M15](ASSUMPTIONS.md#execution)).
+  - **The principal:** no requester, and the owning team stands in ([M8](ASSUMPTIONS.md#identity-and-policy)). Tools act as the shared agent account, which policy limits to the team's own repos and projects. The MCP servers' refusal of calls with no requester ([M4](ASSUMPTIONS.md#composition)) gives way to that check. Such runs are visible to platform admins only ([M13](ASSUMPTIONS.md#identity-and-policy)).
+  - **What the seed suggests:** stale PRs per owning team, stuck tickets, docs past their review date and the month-end close status ([UC13](USE_CASES.md#uc13-scheduled-digests)), posted to the team's channel.
+  - **Maintenance jobs** such as retention ([F36](#f36-retention-of-run-data)) run on the same scheduler.
+
+### F42. Setup form
+
+- **Replaces:** teams set up and change agents by editing YAML in the config repo, through a reviewed PR ([S7](ASSUMPTIONS.md#simplifications), [MS5](MILESTONES.md#ms5-configuration-as-code)).
+- **Why not now:** cut with the user on 2026-11-29, from the milestone MS9. The PR flow already shows how a team sets up an agent and who reviews it; a form is a second way to write the same files, with its own validation and UI.
+- **Adopt when:** teams with nobody who edits YAML want agents.
+- **How it fits:** a slash command opens a Mattermost interactive dialog with the spec's fields: name, description, instructions, a model-list entry ([M2](ASSUMPTIONS.md#composition)) and tools from the catalog ([M7](ASSUMPTIONS.md#composition)). The platform turns the answers into a spec file and opens a PR in the config repo as the requester, so review and merge stay as they are.
+
+### F43. Run status in Mattermost
+
+- **Replaces:** a run's audit log, read with `foo-platform runs show` by its requester or a platform admin ([M13](ASSUMPTIONS.md#identity-and-policy)), and its trace in Phoenix.
+- **Why not now:** cut from MS5 with the user on 2026-11-29. The reply in the thread already shows what a run did, and reviewers read the trail through the CLI and Phoenix.
+- **Adopt when:** people want to check on their runs without asking an admin.
+- **How it fits:** `/agent runs` answers ephemerally with the caller's recent runs and their status, read through the module that filters run data by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)). For an agent's owner team it adds a metadata view of the agent's runs, never their content ([M44](ASSUMPTIONS.md#composition)).
 
 ---
 
@@ -362,7 +387,7 @@ Each entry covers:
 - **How it fits:** the platform's Gitea, Redmine and BookStack MCP servers are exposed over Streamable HTTP with OAuth, so each user signs in separately.
   - **Calls still go through the tool gateway,** so policy, approvals, the audit log and redaction apply to every call, whichever client makes it.
   - **Approval settings are aligned with the gateway's:** the plugin's own approval settings for these tools stay at least as strict, so neither layer quietly overrides the other.
-  - **Background work stays on the platform:** scheduled scans, other triggers ([F28](#f28-more-entry-points)) and runs that resume after a crash are still started and run there.
+  - **Background work stays on the platform:** other triggers ([F28](#f28-more-entry-points), [F41](#f41-scheduled-work)) and runs that resume after a crash are still started and run there.
 
 ### F21. Coding-agent backends
 
@@ -387,6 +412,13 @@ Each entry covers:
   - **Read tools** from the catalog are approved automatically, within company policy.
   - **Write and external tools** still need platform-team review.
   - **Unused grants expire** after a set time.
+
+### F44. Skills
+
+- **Replaces:** everything an agent knows is in its spec's instructions ([M2](ASSUMPTIONS.md#composition)).
+- **Why not now:** cut from MS5 with the user on 2026-11-29. Each agent's instructions are short, and no use case needs know-how loaded only on demand.
+- **Adopt when:** instructions grow long, or several agents need the same procedure.
+- **How it fits:** `SKILL.md` packages in the config repo ([M5](ASSUMPTIONS.md#composition)), named in a spec and loaded by the agent loop when needed, reviewed through the same PRs ([S7](ASSUMPTIONS.md#simplifications)).
 
 ### F30. Model routing, fallback and circuit breakers
 

@@ -61,7 +61,7 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
   - [MS2](docs/MILESTONES.md#ms2-policy-identity-and-the-tool-gateway) is done: every tool call is checked by policy and runs as the requester, and the Redmine MCP server works against the seeded Redmine.
   - [MS3](docs/MILESTONES.md#ms3-mattermost-and-the-first-real-conversation) is done: people ask an agent in Mattermost (a mention or a DM) and a real model answers in the thread, through Vercel AI Gateway or Anthropic directly; hard writes wait for an approval button.
   - [MS4](docs/MILESTONES.md#ms4-knowledge-and-the-seed-data-use-cases) is done: MCP servers for all four systems, a company-wide helpdesk agent and two team agents, the scenario seed, and evals with a real model (`scripts/eval`) that every agent passes.
-  - Next: [MS5](docs/MILESTONES.md#ms5-configuration-as-code) or [MS6](docs/MILESTONES.md#ms6-scheduled-work), in either order.
+  - Next, re-planned with the user on 2026-11-29: [MS5](docs/MILESTONES.md#ms5-configuration-as-code) (teams set up agents through PRs), then [MS12](docs/MILESTONES.md#ms12-thread-summaries-and-a-support-agent) (thread summaries and a support agent), then [MS11](docs/MILESTONES.md#ms11-model-benchmarks-and-a-second-provider) (benchmarks and tuning), then MS10. Scheduled work and the setup form are cut ([F41](docs/FUTURE_WORK.md#f41-scheduled-work), [F42](docs/FUTURE_WORK.md#f42-setup-form)).
 - **Open questions** that would change scope: [docs/ASSUMPTIONS.md#open-questions](docs/ASSUMPTIONS.md#open-questions). Until they're answered, the defaults listed there apply.
 - **Not designed yet:** see the section labels and the open design questions in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#open-design-questions).
 
@@ -88,6 +88,7 @@ Read a doc when the task needs it, not up front.
 | [packages/mcp-gitea/AGENTS.md](packages/mcp-gitea/AGENTS.md) | The Gitea MCP server: the same, for Gitea. |
 | [packages/mcp-bookstack/AGENTS.md](packages/mcp-bookstack/AGENTS.md) | The BookStack MCP server, which checks the requester's permissions itself. |
 | [packages/mcp-mattermost/AGENTS.md](packages/mcp-mattermost/AGENTS.md) | The Mattermost read server. |
+| [demo/README.md](demo/README.md), [demo/AGENTS.md](demo/AGENTS.md) | The demo video: how it's recorded from the live stack and rendered with HyperFrames, and how to re-record it. |
 
 ## Environment
 
@@ -145,7 +146,7 @@ For building the platform only; platform agents never use them. Versions, setup,
 
 High level only; see [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) for each part. One app with separate modules ([S1](docs/ASSUMPTIONS.md#simplifications)):
 
-- **Triggers:** Mattermost mentions, DMs and commands, and schedules, all turned into one event format ([M19](docs/ASSUMPTIONS.md#triggers)).
+- **Triggers:** Mattermost mentions, DMs and commands, all turned into one event format ([M19](docs/ASSUMPTIONS.md#triggers)). Schedules are deferred ([F41](docs/FUTURE_WORK.md#f41-scheduled-work)).
 - **Management:** platform-agent specs, policies and skills, stored in the Gitea config repo ([S7](docs/ASSUMPTIONS.md#simplifications)).
 - **Execution:** Pydantic AI's agent loop; runs save their state in Postgres and resume after a crash or a wait ([M14](docs/ASSUMPTIONS.md#execution), [M32](docs/ASSUMPTIONS.md#delivery)).
 - **Policy:** default-deny YAML rules in layers; effective permissions are the overlap of platform agent, requester and team ([M8](docs/ASSUMPTIONS.md#identity-and-policy), [M9](docs/ASSUMPTIONS.md#identity-and-policy)).

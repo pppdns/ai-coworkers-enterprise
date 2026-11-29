@@ -47,7 +47,8 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         e2e_ready = MATTERMOST_URL and REDMINE_URL and REDMINE_KEY and ADMIN_URL and APP_URL
         if "mattermost" in item.keywords and not e2e_ready:
             item.add_marker(no_mattermost)
-        if "evals" in item.keywords and not (EVALS and ADMIN_URL and APP_URL):
+        # The marker, not the keyword: tests/evals/ also holds free tests of the runner.
+        if item.get_closest_marker("evals") and not (EVALS and ADMIN_URL and APP_URL):
             item.add_marker(pytest.mark.skip(reason="calls a real model, paid: run scripts/eval"))
 
 
