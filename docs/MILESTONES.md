@@ -42,7 +42,7 @@ Re-planned with the user on 2026-11-29: the build is close to the task, and revi
 | MS2 | Policy, identity and the tool gateway | Done |
 | MS3 | Mattermost and the first real conversation | Done |
 | MS4 | Knowledge and the seed-data use cases | Done |
-| MS5 | Configuration as code | Not started |
+| MS5 | Configuration as code | In progress: [M45](ASSUMPTIONS.md#composition) built |
 | MS6 | Scheduled work | Cut: [F41](FUTURE_WORK.md#f41-scheduled-work) |
 | MS7 | Agents working together | Cut: [F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot) |
 | MS8 | Coding-agent handoff | Cut: [F21](FUTURE_WORK.md#f21-coding-agent-backends) |
@@ -115,7 +115,8 @@ Re-planned with the user on 2026-11-29: the build is close to the task, and revi
 - **Goal:** a team sets up or changes its agent through a reviewed PR in Gitea, and the bot picks it up without a restart.
 - **Scope** (slimmed with the user on 2026-11-29):
   - the bootstrap creates the config repo in Gitea and pushes `config-repo/` once, which replaces the image's copy as the source ([S7](ASSUMPTIONS.md#simplifications), [M41](ASSUMPTIONS.md#delivery));
-  - a `CODEOWNERS` file there: each team's folder reviewed by that team, company files by platform admins ([M7](ASSUMPTIONS.md#composition));
+  - **built first:** teams add remote MCP servers by config, `teams/<team>/mcp/<name>.yaml`, with DeepWiki for the Architecture team's new `research` agent and examples to copy ([M45](ASSUMPTIONS.md#composition), added with the user on 2026-11-29);
+  - a `CODEOWNERS` file there: each team's folder reviewed by that team, company files, and each team's `policy.yaml` and `mcp/` folder, by platform admins ([M7](ASSUMPTIONS.md#composition), [M45](ASSUMPTIONS.md#composition));
   - the worker and api reload after a merge; a commit that doesn't load is refused whole and the last good config stays;
   - a new agent's bot is made on reload, so a merged spec can be asked at once ([H3](ASSUMPTIONS.md#high-confidence));
   - the config commit recorded per run ([M2](ASSUMPTIONS.md#composition));

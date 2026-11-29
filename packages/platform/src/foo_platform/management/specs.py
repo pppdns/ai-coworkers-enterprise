@@ -21,8 +21,10 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
-# "<server>.<tool>", the name the policy layer and the tool gateway use (M9, M4).
-_TOOL = re.compile(r"^[a-z0-9_-]+\.[a-z0-9_]+$")
+# "<server>.<tool>", the name the policy layer and the tool gateway use (M9, M4). A remote
+# server's tool names may have hyphens (M45).
+TOOL_PART = re.compile(r"^[a-z0-9_-]+$")
+_TOOL = re.compile(r"^[a-z0-9_-]+\.[a-z0-9_-]+$")
 # Mattermost's rule for usernames, bots included: a letter, then 2 to 21 of [a-z0-9._-].
 BOT = re.compile(r"^[a-z][a-z0-9._-]{2,21}$")
 

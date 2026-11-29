@@ -236,7 +236,8 @@ limits:                   # optional; can only lower the platform's defaults (M1
 
 - **Decided:** four paths, because MS1 and MS2 read them: `teams/<team>/agents/<name>.yaml`, `teams/<team>/policy.yaml`, `company/policy.yaml` and `company/teams.yaml`, the team file ([H4](ASSUMPTIONS.md#high-confidence)). MS4 added `company/agents/<name>.yaml`, a company-wide agent with an `owner` team ([M44](ASSUMPTIONS.md#composition)).
 - **Decided (MS4):** eval suites at `company/evals/<agent>.yaml` and `teams/<team>/evals/<agent>.yaml`; once the repo is in Gitea, the Gitea MCP server refuses to read it ([M27](ASSUMPTIONS.md#observability-and-quality)).
-- **Not designed:** the rest of the config repo layout: skills, the tool catalog ([AQ12](#open-design-questions)).
+- **Decided (MS5):** `teams/<team>/mcp/<name>.yaml`, a remote MCP server the team adds, and `examples/mcp/`, examples the loader never reads ([M45](ASSUMPTIONS.md#composition)).
+- **Not designed:** the rest of the config repo layout: skills, a shared catalog of remote servers ([AQ12](#open-design-questions)).
 
 ## Tools and integrations
 
@@ -247,6 +248,14 @@ limits:                   # optional; can only lower the platform's defaults (M1
 - **Decided (MS2):** Redmine's server is built ([packages/mcp-redmine](../packages/mcp-redmine/AGENTS.md)). The gateway gives it its key from the secrets store when the worker starts (`tool_gateway.build_servers`, the one list of servers). A server's error reaches the model as a failed call. The coding agents' `redmine` server is the same package, read-only, over stdio.
 - **Decided (MS3):** the chat adapter, not a tool, posts everything a run says to Mattermost ([AQ11](ASSUMPTIONS.md#delivery), M43). Each server marks every object in a result `public` or `restricted`, and the gateway logs it with the result ([S22](ASSUMPTIONS.md#simplifications)). Since MS4 the answer goes where it was asked, with a note when it drew on a restricted source ([D27](ASSUMPTIONS.md#decided)).
 - **Decided (MS4):** servers for Gitea, BookStack and Mattermost (reads), each in its own package with contract tests ([packages/mcp-gitea](../packages/mcp-gitea/AGENTS.md), [packages/mcp-bookstack](../packages/mcp-bookstack/AGENTS.md), [packages/mcp-mattermost](../packages/mcp-mattermost/AGENTS.md)). Gitea acts as the requester through `Sudo`; BookStack and Mattermost can't, so their servers check the requester's own permissions first ([M11](ASSUMPTIONS.md#identity-and-policy)). Each system has a shared `foo-agents` account the bootstrap makes ([S12](ASSUMPTIONS.md#simplifications)).
+- **Decided (MS5):** teams' remote MCP servers ([M45](ASSUMPTIONS.md#composition)). For each server a spec names that isn't the platform's, the gateway reads the team's config and reaches it over HTTPS. A remote call carries no `_meta`. One prepare step keeps only the tools both the config and the spec list, and stamps the config's risk class and audience over the server's own `meta`, so policy, the repeat check and the audience note work unchanged. A server that can't be reached leaves the run without its tools.
+
+```mermaid
+flowchart LR
+  exec["runs.execute<br/>spec, policy, teams/T/mcp/*.yaml"] --> gw[ToolGateway]
+  gw -->|"in process, _meta: requester and run"| own["Redmine, Gitea,<br/>BookStack, Mattermost"]
+  gw -->|"HTTPS, no _meta;<br/>risk and audience from config"| ext[("remote MCP server,<br/>such as DeepWiki")]
+```
 
 ## Model access
 
