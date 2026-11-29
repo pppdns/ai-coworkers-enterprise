@@ -23,7 +23,7 @@ const MEDIA = join(DEMO, "film", "media");
 // Music plays only at the edges: under the open, each chapter title and the end card, fading in
 // just before and out into the next scene. The walkthroughs keep only their UI sounds.
 const MUSIC_LUFS = -22; // the bed where it plays
-const SFX_LUFS_REF = -20; // the UI sounds' level, as a gain relative to the bed stem's own loudness
+const SFX_PEAK_DB = -6; // the UI sounds' loudest peak, set from their own stem (not the music's)
 const FADE_IN = 0.6;
 const FADE_OUT = 1.5;
 
@@ -114,7 +114,11 @@ const measure = (f) => {
 };
 const musicNow = measure(music);
 const gain = MUSIC_LUFS - musicNow;
-const sfxGain = SFX_LUFS_REF - musicNow;
+const sfxPeak = (() => {
+  const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", fx, "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" });
+  return Number(/max_volume:\s+(-?[\d.]+) dB/.exec(r.stderr)[1]);
+})();
+const sfxGain = SFX_PEAK_DB - sfxPeak;
 // The bed's envelope: for each edge item a trapezoid (fade in, hold, fade out), their max.
 const edges = items.filter((i) => ["open", "chapter", "end"].includes(i.kind)).map((i) => [i.start, i.start + i.dur]);
 const trap = ([a, b]) =>

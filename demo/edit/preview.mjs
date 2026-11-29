@@ -33,7 +33,8 @@ const MOMENTS = [
 const { items } = JSON.parse(readFileSync(join(DEMO, "film", "media", "timeline.json"), "utf8"));
 const byId = Object.fromEntries(items.map((i) => [i.id, i]));
 const seconds = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", VIDEO], { encoding: "utf8" }));
-const length = `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
+const whole = Math.round(seconds);
+const length = `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 
 // The overlay: a soft scrim, a play button and the label, drawn once in the film's type.
 mkdirSync(WORK, { recursive: true });

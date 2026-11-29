@@ -48,8 +48,9 @@ export default async function research({ dir }) {
 
   const run1 = runForPost(first.requestPostId);
   const run2 = runForPost(second.requestPostId);
-  const a1 = run1 ? audit(run1.id) : "";
-  const a2 = run2 ? audit(run2.id) : "";
+  if (!run1 || !run2) throw new Error(`no run found for the ${run1 ? "second" : "first"} ask; was the worker running?`);
+  const a1 = audit(run1.id);
+  const a2 = audit(run2.id);
   writeFileSync(join(dir, "audit.txt"), a1);
   writeFileSync(join(dir, "audit-foo.txt"), a2);
   const take = {
@@ -57,8 +58,8 @@ export default async function research({ dir }) {
     reply: first.reply,
     replyFoo: second.run.reply?.message ?? "",
     // From the audit log itself: runs show cuts long summaries short.
-    deepwiki: run1 ? deepwikiCalls(run1.id, true) > 0 : false,
-    fooCalledDeepwiki: run2 ? deepwikiCalls(run2.id, false) > 0 : true,
+    deepwiki: deepwikiCalls(run1.id, true) > 0,
+    fooCalledDeepwiki: deepwikiCalls(run2.id, false) > 0,
   };
   writeFileSync(join(dir, "take.json"), JSON.stringify(take, null, 2) + "\n");
   if (!take.deepwiki) throw new Error("the first run made no successful deepwiki.ask_wiki_question call; check the worker reaches mcp.deepwiki.com");
