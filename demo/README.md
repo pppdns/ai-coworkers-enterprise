@@ -1,6 +1,6 @@
 # Demo video
 
-[foo-platform-demo.mp4](foo-platform-demo.mp4) is a demo of about 5 minutes, in five chapters:
+[foo-platform-demo.mp4](foo-platform-demo.mp4) is a demo of about 5½ minutes, in five chapters:
 1. **A ticket from a thread:** `@helpdesk` files a support escalation as the person who asked, then finds it instead of filing a duplicate.
 2. **One helpdesk, many questions:**
    - A policy answer from the wiki.
@@ -8,6 +8,7 @@
    - A stuck access request: who needs to act.
 3. **Team agents:**
    - `@deal-desk` applies its Contract Playbook.
+   - `@arch-research` asks DeepWiki, the Architecture team's remote MCP server, about open-source code, and answers questions about Foo's own repos without it.
    - `@gateway-triage` chases a stale review in Gitea.
    - It closes a ticket only after the requester approves; someone else's click is refused.
 4. **Guardrails:**
@@ -37,7 +38,8 @@ npm ci
 npx playwright install chromium      # the browser the capture drives (Playwright's own build)
 node capture/run.mjs prep            # dark theme, no tours, a custom status for the people on camera
 node capture/run.mjs hero            # then: wiki, stale, unstick, dealdesk, triage, approval,
-                                     # permissions, deny, injection, crash, secret, phoenix, terminal [--eval]
+                                     # research, permissions, deny, injection, crash, secret, phoenix,
+                                     # terminal [--eval]
 node capture/run.mjs cleanup --restore-users
 ```
 
@@ -55,4 +57,6 @@ ffmpeg -i ../.build/master.mp4 -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420
 - **The pasted key is fake.** The `secret` shot makes up an AWS-style key ID at record time, so nothing token-shaped is committed. The take fails if the raw key is in any span of the run's trace in Phoenix.
 - **Cost.** A take costs a few cents of model calls; `terminal --eval` runs the full evals (under a dollar).
 - **Takes and renders** go in the gitignored `.build/`.
-- **The score** ([film/assets/score.m4a](film/assets/score.m4a)) is original music synthesised in code. Rebuilding it (`node edit/score.mjs`) needs the motion-director skill, which isn't part of this repo.
+- **The score** ([film/assets/score.m4a](film/assets/score.m4a)) is original music synthesised in code, playing only under the opening, the chapter titles and the end card; the walkthroughs keep just their UI sounds. Rebuilding it (`node edit/score.mjs`) needs the motion-director skill, which isn't part of this repo.
+- **The research shot needs the internet:** its agent calls DeepWiki (`mcp.deepwiki.com`) from the worker container. On a Mac with a per-program firewall, the first connection may need approving.
+- **The README's preview** ([preview.gif](preview.gif)) is cut from the final video: `node edit/preview.mjs` after the video is in place.
