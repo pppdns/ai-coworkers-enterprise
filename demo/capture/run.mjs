@@ -20,7 +20,7 @@ import { api, login, getPreferences, setPreferences, calmPreferences, deletePost
 import { URLS, ADMIN_PASSWORD, USER_PASSWORD } from "./lib/config.mjs";
 
 const SHOTS = [
-  "hero", "wiki", "stale", "unstick", "dealdesk", "triage", "approval",
+  "hero", "wiki", "stale", "unstick", "dealdesk", "research", "triage", "approval",
   "permissions", "deny", "injection", "crash", "phoenix", "secret", "terminal",
 ];
 
@@ -33,6 +33,7 @@ const CAST = {
   "alex.bianchi": { emoji: "computer", text: "Webhooks" },
   "jordan.hughes": { emoji: "handshake", text: "Sales" },
   "nadia.sato": { emoji: "wave", text: "Sales" },
+  "lena.singh": { emoji: "triangular_ruler", text: "Architecture" },
 };
 // Who is filmed in Gitea, in its dark theme like Mattermost.
 const GITEA_CAST = ["harper.petrov"];

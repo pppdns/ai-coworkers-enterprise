@@ -30,6 +30,7 @@ export const CARD_SOURCES = {
   spec: "config-repo/company/agents/helpdesk.yaml",
   deny: "deny/1",
   crash: "crash/1",
+  mcp: "config-repo/teams/eng-architecture/mcp/deepwiki.yaml",
 };
 
 export const PLAN = [
@@ -137,6 +138,32 @@ export const PLAN = [
       { at: 0, box: THREAD },
       { at: "ask:reply+0.2", event: "ask:reply", pad: 24, dur: 1.0 },
     ],
+  },
+  {
+    kind: "shot", id: "research", scene: "research", tool: "mattermost", minX: THREAD.x, chapter: 3,
+    captions: [
+      { at: 0, text: "Teams bring their own tools. The Architecture team's agent can ask DeepWiki." },
+      { at: "ask:reply", text: "It answers from DeepWiki's docs of the public Envoy project." },
+    ],
+    camera: [
+      { at: 0, box: THREAD },
+      { at: "ask:reply+0.2", event: "ask:reply", pad: 24, dur: 1.0 },
+    ],
+  },
+  {
+    kind: "shot", id: "research-foo", scene: "research-foo", tool: "mattermost", minX: THREAD.x, chapter: 3,
+    captions: [
+      { at: 0, text: "Then a question about Foo's own repo." },
+      { at: "foo:reply", text: "Answered from Gitea. Foo's names never go to DeepWiki." },
+    ],
+    camera: [
+      { at: 0, box: THREAD },
+      { at: "foo:reply+0.2", event: "foo:reply", pad: 24, dur: 1.0 },
+    ],
+  },
+  {
+    kind: "card", id: "research-config", card: "mcp", chapter: 3, hold: 5.0, markDelay: 0.8,
+    captions: [{ at: 0, text: "A remote MCP server is a few lines of team config, behind the same policy checks." }],
   },
   {
     kind: "shot", id: "triage-chase", scene: "triage-chase", tool: "mattermost", minX: THREAD.x, chapter: 3,

@@ -20,8 +20,12 @@ const PROJECT = join(DEMO, ".build", "score");
 const MEDIA = join(DEMO, "film", "media");
 
 // Levels: the bed sits low; the UI sounds sit clearly over it.
-const MUSIC_LUFS = -28;
-const SFX_GAIN_DB = 8; // keeps the UI sounds where they were when the bed sat at -24 // on top of synth.mjs's own balance (about 5 dB over the bed)
+// Music plays only at the edges: under the open, each chapter title and the end card, fading in
+// just before and out into the next scene. The walkthroughs keep only their UI sounds.
+const MUSIC_LUFS = -22; // the bed where it plays
+const SFX_LUFS_REF = -20; // the UI sounds' level, as a gain relative to the bed stem's own loudness
+const FADE_IN = 0.6;
+const FADE_OUT = 1.5;
 
 const { total, items } = JSON.parse(readFileSync(join(MEDIA, "timeline.json"), "utf8"));
 const scenes = JSON.parse(readFileSync(join(MEDIA, "scenes.json"), "utf8"));
@@ -35,7 +39,7 @@ const bpm = r3((bars * 240) / (total - tail));
 const byId = Object.fromEntries(items.map((i) => [i.id, i]));
 const at = (id) => byId[id].start;
 const sections = [
-  { name: "open", from: 0, to: at("hero-ask"), energy: 0.35 },
+  { name: "open", from: 0, to: at("hero-ask"), energy: 0.6 },
   { name: "ask", from: at("hero-ask"), to: at("hero-redmine"), energy: 0.5, riser: true },
   { name: "ticket", from: at("hero-redmine"), to: at("ch2"), energy: 0.6, drop: true },
   { name: "helpdesk", from: at("ch2"), to: at("ch3"), energy: 0.55 },
@@ -105,11 +109,17 @@ const measure = (f) => {
 };
 const musicNow = measure(music);
 const gain = MUSIC_LUFS - musicNow;
+const sfxGain = SFX_LUFS_REF - musicNow;
+// The bed's envelope: for each edge item a trapezoid (fade in, hold, fade out), their max.
+const edges = items.filter((i) => ["open", "chapter", "end"].includes(i.kind)).map((i) => [i.start, i.start + i.dur]);
+const trap = ([a, b]) =>
+  `clip((t-${r3(a - FADE_IN)})/${FADE_IN},0,1)*clip((${r3(b + FADE_OUT)}-t)/${FADE_OUT},0,1)`;
+const envelope = edges.map(trap).reduce((acc, e) => (acc ? `max(${acc},${e})` : e), "");
 mkdirSync(join(DEMO, "film", "assets"), { recursive: true });
 const out = join(DEMO, "film", "assets", "score.m4a");
 execFileSync("ffmpeg", [
   "-y", "-loglevel", "error", "-i", music, "-i", fx,
-  "-filter_complex", `[0:a]volume=${gain.toFixed(2)}dB[m];[1:a]volume=${(gain + SFX_GAIN_DB).toFixed(2)}dB[s];[m][s]amix=inputs=2:normalize=0,alimiter=limit=0.89[a]`,
+  "-filter_complex", `[0:a]volume=${gain.toFixed(2)}dB,volume='${envelope}':eval=frame[m];[1:a]volume=${sfxGain.toFixed(2)}dB[s];[m][s]amix=inputs=2:normalize=0,alimiter=limit=0.89[a]`,
   "-map", "[a]", "-c:a", "aac", "-b:a", "160k", out,
 ], { stdio: "inherit" });
-console.log(`score: ${bars} bars at ${bpm} BPM, ${placed.length} UI sounds; music ${musicNow} -> ${MUSIC_LUFS} LUFS; film mix ${measure(out)} LUFS -> ${out}`);
+console.log(`score: ${bars} bars at ${bpm} BPM, ${placed.length} UI sounds; music ${musicNow} -> ${MUSIC_LUFS} LUFS at ${edges.length} edges, silent between; film mix ${measure(out)} LUFS -> ${out}`);

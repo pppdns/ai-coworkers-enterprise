@@ -73,17 +73,26 @@ export function evalCard(dir) {
   return { name: "Terminal", host: "platform-agent evals, real model", rows, end: t };
 }
 
-export function specCard(file) {
+// A YAML file from the config repo, shown whole; `mark` picks the lines to light.
+export function yamlCard(file, { host, mark }) {
   const lines = readFileSync(file, "utf8").trimEnd().split("\n");
   const rows = lines.map((l, i) => {
-    let html = esc(cut(l))
-      .replace(/^([a-z_]+):/, '<span class="key">$1</span>:')
+    const html = esc(cut(l))
+      .replace(/^(\s*)([a-z_]+):/, '$1<span class="key">$2</span>:')
       .replace(/^(\s+- )([a-z]+)\.([a-z_]+)/, '$1<span class="str">$2</span>.$3')
       .replace(/(#.*)$/, '<span class="dim">$1</span>');
-    const mark = /^(model|bot|owner):/.test(l) || /^tools:/.test(l);
-    return { html, at: 0.4 + i * 0.025, mark };
+    return { html, at: 0.4 + i * 0.025, mark: mark(l) };
   });
-  return { name: "config-repo", host: "company/agents/helpdesk.yaml", rows, end: 0.4 + lines.length * 0.025 };
+  return { name: "config-repo", host, rows, end: 0.4 + lines.length * 0.025 };
+}
+
+export function specCard(file) {
+  return yamlCard(file, { host: "company/agents/helpdesk.yaml", mark: (l) => /^(model|bot|owner):/.test(l) || /^tools:/.test(l) });
+}
+
+// A team's remote MCP server (M45): where it is, what its answers are, and the tools agents see.
+export function mcpCard(file, host) {
+  return yamlCard(file, { host, mark: (l) => /^(url|audience):/.test(l) || /^\s+[a-z_]+:\s+read\b/.test(l) });
 }
 
 // The audit lines of a `runs show` output, from "HH:MM:SS" on, coloured; `mark` lights rows.

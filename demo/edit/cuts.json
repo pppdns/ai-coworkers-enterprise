@@ -458,6 +458,62 @@
           "to": "end"
         }
       ]
+    },
+    "research": {
+      "take": "research/1",
+      "clip": "ask",
+      "segments": [
+        {
+          "from": 0.6,
+          "to": "ask:type"
+        },
+        {
+          "from": "ask:type",
+          "to": "ask:send",
+          "speed": 2.5
+        },
+        {
+          "from": "ask:send",
+          "to": "ask:reaction:eyes+0.6"
+        },
+        {
+          "from": "ask:reaction:eyes+0.6",
+          "to": "ask:reply-0.3",
+          "speed": 5
+        },
+        {
+          "from": "ask:reply-0.3",
+          "to": "ask:settled+3.0"
+        }
+      ]
+    },
+    "research-foo": {
+      "take": "research/1",
+      "clip": "foo",
+      "segments": [
+        {
+          "from": "foo:rhs-0.3",
+          "to": "foo:type"
+        },
+        {
+          "from": "foo:type",
+          "to": "foo:send",
+          "speed": 1.6
+        },
+        {
+          "from": "foo:send",
+          "to": "foo:reaction:eyes+0.6"
+        },
+        {
+          "from": "foo:reaction:eyes+0.6",
+          "to": "foo:reply-0.3",
+          "speed": 4
+        },
+        {
+          "from": "foo:reply-0.3",
+          "to": "foo:settled+3.0"
+        }
+      ]
     }
   }
 }

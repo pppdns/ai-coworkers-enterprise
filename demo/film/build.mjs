@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PLAN, CHAPTERS, TOOLS, CARD_SOURCES } from "./plan.mjs";
-import { auditCard, evalCard, specCard, denyCard, crashCard } from "./cards.mjs";
+import { auditCard, evalCard, specCard, denyCard, crashCard, mcpCard } from "./cards.mjs";
 
 const FILM = dirname(fileURLToPath(import.meta.url));
 const DEMO = dirname(FILM);
@@ -18,6 +18,7 @@ const CARDS = {
   spec: () => specCard(join(DEMO, "..", CARD_SOURCES.spec)),
   deny: () => denyCard(join(TAKES, CARD_SOURCES.deny)),
   crash: () => crashCard(join(TAKES, CARD_SOURCES.crash)),
+  mcp: () => mcpCard(join(DEMO, "..", CARD_SOURCES.mcp), CARD_SOURCES.mcp.replace(/^config-repo\//, "")),
 };
 const ROW_H = 31; // px per row in a card (film.css .card .body line-height)
 const VISIBLE = 26; // rows that fit the card's body
