@@ -47,7 +47,7 @@ Where a part has checks in several tiers, the table says which. Test files are u
 - **Module checks:**
   - [agents/test_agents.py](../packages/platform/tests/agents/test_agents.py): resuming from saved state repeats nothing that finished ([M14](ASSUMPTIONS.md#execution)); a spec's limits only lower the platform's ([M17](ASSUMPTIONS.md#execution)).
   - [events/test_events.py](../packages/platform/tests/events/test_events.py): the event envelope ([M19](ASSUMPTIONS.md#triggers)).
-  - [db/test_migrations.py](../packages/platform/tests/db/test_migrations.py): migration order, skips, an inconsistent history refused.
+  - [db/test_migrations.py](../packages/platform/tests/db/test_migrations.py): migration order, skips, bad file names and an inconsistent history refused.
 - **Layer checks** (`runs`: throwaway databases on the shared Postgres):
   - [runs/test_runs.py](../packages/platform/tests/runs/test_runs.py): duplicate events, limits across a pause, giving up after the attempts, the worker's job cap ([M15](ASSUMPTIONS.md#execution), [M17](ASSUMPTIONS.md#execution), [M18](ASSUMPTIONS.md#execution)); a refusal fails the run without retries; a failed post is retried without rerunning the run; the run records the requester's team; a restricted answer is flagged ([S22](ASSUMPTIONS.md#simplifications)); a secret in an error reaches no record or post ([D13](ASSUMPTIONS.md#decided)).
   - [runs/test_crash_and_resume.py](../packages/platform/tests/runs/test_crash_and_resume.py): real worker processes killed at a chosen step; the next one finishes the run, and the fake Redmine counts each write once; waits that end in another process ([M38](ASSUMPTIONS.md#verification), [M14](ASSUMPTIONS.md#execution)).

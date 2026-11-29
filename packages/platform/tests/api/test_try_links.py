@@ -1,5 +1,6 @@
-"""The README's links to the scenario seed's threads: a scenario with a thread redirects to its
-permalink on the public Mattermost URL; one without a thread, or an unknown one, is a 404."""
+"""The README's links to the scenario seed's threads: a scenario redirects to its thread's
+permalink on the public Mattermost URL, the thread even when it has other Mattermost objects; one
+without a thread, or an unknown one, is a 404."""
 
 import psycopg
 import pytest
@@ -16,7 +17,7 @@ pytestmark = pytest.mark.db
     ("scenario", "public_url", "location"),
     [
         ("UC2-01", "http://localhost:8065/", "http://localhost:8065/foo/pl/post2"),
-        ("UC4-01", "http://localhost:8065", None),  # only a review, no thread
+        ("UC4-01", "http://localhost:8065", None),  # only a Gitea object, no thread
         ("UC9-01", "http://localhost:8065", None),  # not in the ledger
         ("UC2-01", None, None),  # no Mattermost
     ],
@@ -28,7 +29,7 @@ def test_a_scenario_link_reaches_its_thread(
         conn.execute(
             "INSERT INTO scenario_objects (scenario, key, system, ref) VALUES"
             " ('UC2-01', 'page', 'bookstack', '7'), ('UC2-01', 'thread', 'mattermost', 'post2'),"
-            " ('UC4-01', 'review', 'gitea', '3')"
+            " ('UC2-01', 'answer', 'mattermost', 'post1'), ('UC4-01', 'review', 'gitea', '3')"
         )
     settings = Settings(database_url=SecretStr(db_url), mattermost_public_url=public_url)
     with TestClient(create_app(settings), follow_redirects=False) as client:

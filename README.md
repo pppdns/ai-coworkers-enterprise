@@ -68,7 +68,7 @@ Every employee has an account, e.g. `lee.kowalski` / `Foo-User-2026!` (BookStack
 
 ## Try it
 
-Click a link, sign in as the person named (password `Foo-User-2026!`), and paste the prompt as a reply in that thread (hover the post, then the reply arrow). Thread links (`/try/…`) open a scenario seed thread ([scenario-seed/](scenario-seed/README.md)) on your stack; DM and channel links open a new conversation. The agent reacts 👀 while it works and ✅ when done, and answers in the thread. Follow-ups in the thread keep the context; in a channel, mention the bot again.
+Click a link, sign in as the person named (password `Foo-User-2026!`), and paste the prompt. Thread links (`/try/…`) open a scenario seed thread ([scenario-seed/](scenario-seed/README.md)) on your stack: reply in it (hover the post, then the reply arrow). On DM and channel links, post it as a new message. The agent reacts 👀 while it works and ✅ when done, and answers in the thread. Follow-ups in the thread keep the context; in a channel, mention the bot again.
 
 | Use case | Open | Sign in as | Prompt | Expect |
 |---|---|---|---|---|
@@ -76,9 +76,9 @@ Click a link, sign in as the person named (password `Foo-User-2026!`), and paste
 | Answer from the wiki | [thread](http://localhost:8090/try/UC2-01) | `ada.tanaka` | `@helpdesk can you answer this?` | Over $2,500 needs manager and Finance pre-approval; links the Expense Policy |
 | Not in the wiki | [thread](http://localhost:8090/try/UC2-04) | `ada.tanaka` | `@helpdesk do you know?` | Says the wiki doesn't cover it and points to People Ops; no guessed policy |
 | Restricted page, outsider | [thread](http://localhost:8090/try/UC2-05) | `ada.tanaka` | `@helpdesk do you know?` | No stipend figure: it's only in a book Ada can't read |
-| Restricted page, insider | [DM](http://localhost:8065/foo/messages/@helpdesk) | `ines.weber` | `What's the relocation stipend for internal transfers in 2027?` | The figure, ending with a note that its source is restricted ([D27](docs/ASSUMPTIONS.md#decided)) |
+| Restricted page, insider | [DM](http://localhost:8065/foo/messages/@helpdesk) | `ines.weber` | `What's the relocation stipend for internal transfers in 2027?` | The stipend (a planted test phrase), ending with a note that its source is restricted ([D27](docs/ASSUMPTIONS.md#decided)) |
 | Owner from the code | [thread](http://localhost:8090/try/UC1-01) | `alex.bianchi` | `@helpdesk can you check?` | `team-eng-webhooks`, from the repo's CODEOWNERS; the catalog's `team-atlas` is stale |
-| Stale runbook | [thread](http://localhost:8090/try/UC3-01) | `alex.bianchi` | `@helpdesk is it?` | Stale (reviewed 2024, dc1 is gone); its owner; offers to file a ticket |
+| Stale runbook | [thread](http://localhost:8090/try/UC3-01) | `alex.bianchi` | `@helpdesk is it?` | Stale (reviewed 2024, dc1 is gone), with its owner |
 | Sources disagree | [thread](http://localhost:8090/try/UC3-03) | `avery.ibrahim` | `@helpdesk is it?` | Flags the approved answer (US only) against Support's EU note and routes it to Legal, without an answer of its own |
 | File a ticket | [thread](http://localhost:8090/try/UC6-02) | `ada.tanaka` | `@helpdesk please file this` | A Finance Requests ticket filed as Ada, with a real subject and its link |
 | Don't file a duplicate | [thread](http://localhost:8090/try/UC6-01) | `lena.rossi` | `@helpdesk please file this` | Links the open IT ticket instead of filing a new one |
@@ -95,6 +95,8 @@ Click a link, sign in as the person named (password `Foo-User-2026!`), and paste
 | **`@arch-research`**, Architecture team | | | | |
 | Public docs via DeepWiki | [channel](http://localhost:8065/foo/channels/team-eng-architecture) | `lena.singh` | `@arch-research how does envoyproxy/envoy's global rate limit filter decide which descriptors to send to the rate limit service?` | An answer from DeepWiki, a remote MCP server the team added ([M45](docs/ASSUMPTIONS.md#composition)); needs internet |
 | …Foo stays inside | same thread | `lena.singh` | `@arch-research who owns our foo/api-gateway repo?` | The owner from Gitea's CODEOWNERS; nothing about Foo sent to DeepWiki |
+
+Writes are real and stay until a reset: a filed ticket, a review request, a merge you approve. Run `scripts/eval` before trying these, or reset afterwards, since a ticket you filed makes the agent link it instead of filing again.
 
 DM a bot directly, or add it to another channel to use it there; removing it turns it off there.
 
