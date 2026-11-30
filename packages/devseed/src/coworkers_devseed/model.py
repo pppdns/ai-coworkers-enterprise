@@ -257,8 +257,8 @@ class Thread(Strict):
     def _one_place(self) -> Self:
         if (self.channel is None) == (self.dm is None):
             raise ValueError("a thread has either `channel` or `dm`")
-        if self.dm is not None and len(set(self.dm)) < 2:
-            raise ValueError("a direct conversation has at least two people")
+        if self.dm is not None and not 2 <= len(set(self.dm)) <= 8:
+            raise ValueError("a direct conversation has two to eight people, as chat allows")
         return self
 
 

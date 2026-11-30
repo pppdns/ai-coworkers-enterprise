@@ -194,7 +194,7 @@ def _snapshot(tools: list[Tool]) -> int:
         current = {f"{STRUCTURE}:{p.structure_digest[tool.connector]}"}
         if tool.connector in p.content_digest:
             current.add(f"{CONTENT}:{p.content_digest[tool.connector]}")
-        if tool.connector not in WRITERS and held is None:
+        if tool.connector not in WRITERS:
             held = f"{STRUCTURE}:{p.structure_digest[tool.connector]}"  # reconciled in place (R6)
         if held not in current:
             raise stack.StackError(

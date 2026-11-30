@@ -170,8 +170,8 @@ def _expected(c: Content, t: Thread) -> list[tuple[str, int, str, list[tuple[str
 
 def _actual(
     http: httpx.Client, channel: str, names: dict[str, str]
-) -> dict[int, list[tuple[str, int, str, list[tuple[str, str]]]]]:
-    """The channel's user posts as threads keyed by the root's time: (login, create_at,
+) -> dict[tuple[int, str], list[tuple[str, int, str, list[tuple[str, str]]]]]:
+    """The channel's user posts as threads keyed by the root's time and author: (login, create_at,
     message, reactions) per post, root first."""
     posts: dict[str, Any] = {}
     page = 0
@@ -198,7 +198,8 @@ def _actual(
     out = {}
     for root_id, items in roots.items():
         items.sort(key=lambda p: (p["id"] != root_id, p["create_at"]))
-        out[items[0]["create_at"]] = [one(p) for p in items]
+        posts_ = [one(p) for p in items]
+        out[(posts_[0][1], posts_[0][0])] = posts_
     return out
 
 
@@ -207,13 +208,17 @@ def verify(c: Content, s: Structure) -> tuple[list[str], list[Probe]]:
     diffs: list[str] = []
     http = _login(ADMIN_LOGIN, ADMIN_PASSWORD)
     try:
-        users = {u["username"]: u["id"] for u in _pages(http, "/users")}
+        # by name, so deactivated people (who left) are found too
+        logins = [p.login for p in s.accounts("chat")]
+        found = check(http.post("/users/usernames", json=logins), "users").json()
+        users = {u["username"]: u["id"] for u in found}
         names = {uid: login for login, uid in users.items()}
         team = check(http.get(f"/teams/name/{s.org}"), "team").json()["id"]
-        want: dict[str, dict[int, Any]] = {}
+        want: dict[str, dict[tuple[int, str], Any]] = {}
         for t in _threads(c):
             place = t.channel or "dm:" + ",".join(sorted(t.dm or ()))
-            want.setdefault(place, {})[ms(c.day, t.posts[0].at)] = (t.key, _expected(c, t))
+            root = (ms(c.day, t.posts[0].at), t.posts[0].by)
+            want.setdefault(place, {})[root] = (t.key, _expected(c, t))
         places = {ch.key for ch in s.channels} | set(want)
         dms = _direct_channels(http, users, names, want)
         for place in sorted(places):
@@ -226,13 +231,13 @@ def verify(c: Content, s: Structure) -> tuple[list[str], list[Probe]]:
                 diffs.append(f"- {place}: no such channel")
                 continue
             have = _actual(http, channel, names)
-            for at, (key, posts) in want.get(place, {}).items():
-                got = have.pop(at, None)
+            for root, (key, posts) in want.get(place, {}).items():
+                got = have.pop(root, None)
                 if got is None:
                     diffs.append(f"- thread {key} in {place}: missing")
                 elif got != posts:
                     diffs.append(f"~ thread {key} in {place}: {_first_difference(posts, got)}")
-            for at, posts in have.items():
+            for (at, _), posts in have.items():
                 diffs.append(f"+ {place}: a thread nobody wrote, by {posts[0][0]} at {at}")
         probes = _probes(c, s, dms)
     finally:

@@ -38,7 +38,7 @@ The development seed's format and its offline check ([R5](../../docs/MILESTONES.
   - Iterate on one seeder without the CLI: `Changes(dry_run=True)`, `SEEDERS["gitea"].seed(structure.load(Path("dev/seed")), changes)`, then `changes.diff`.
   - `scripts/seed restore gitea`: one tool alone, about 20 s, most of it its healthcheck's interval.
   - Sign in to each at its URL as `sysadmin` / `Seed-Admin-2026!` (BookStack: `sysadmin@meterwise.example`).
-- **Read the seed through the platform's own servers:** `.agents/mcp/run.sh seed-mattermost` (and `seed-gitea`, `seed-redmine`, `seed-bookstack`), in `.mcp.json`. Each signs in with the seed's dev admin at launch. Mattermost's reads as `SEED_MATTERMOST_AS` (default `rosa.lindqvist`), so team channels she isn't in stay hidden.
+- **Read the seed through the platform's own servers:** `.agents/mcp/run.sh seed-mattermost` (and `seed-gitea`, `seed-redmine`, `seed-bookstack`), in `.mcp.json`. Each signs in with the seed's dev admin at launch; `seed-gitea` mints a token per launch and never deletes one, since others may use it (a content rebuild drops them). Mattermost's reads as `SEED_MATTERMOST_AS` (default `rosa.lindqvist`), so team channels she isn't in stay hidden.
 - **Pitfalls:**
   - **The seed day moves every Monday:** `verify` then reports every post as different until `up` writes the content for the new week.
   - **A hand edit to a tool with content isn't repaired by `up`,** which trusts the state marker and says `content up to date`. `verify` shows it; `scripts/seed restore <connector>` puts the content snapshot back.
