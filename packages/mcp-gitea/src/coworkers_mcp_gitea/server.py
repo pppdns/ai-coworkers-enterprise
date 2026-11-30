@@ -324,7 +324,7 @@ def build_server(
 
     @tool("team_members", title="List a team's members")
     async def team_members(
-        org: Annotated[str, Field(description="The organisation, e.g. foo")],
+        org: Annotated[str, Field(description="The organisation, e.g. eng")],
         team: Annotated[str, Field(min_length=1, description="The team name, e.g. team-billing")],
         ctx: Context,
     ) -> dict[str, Any]:

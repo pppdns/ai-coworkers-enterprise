@@ -24,7 +24,7 @@ Every file starts with `version: 1`. Unknown fields are errors.
 ## Shared rules
 
 - **Keys and logins.** Teams, places, storylines and content objects have a lowercase `key` (`incident-ticket`); people a `login` (`grace.oduya`), which is their username in every tool and gives the email `<login>@meterwise.example`. A team's key is its name everywhere: the git team, `@meterwise/<key>` in `CODEOWNERS`, the channel `team-<key>`.
-- **Dates** are offsets from the seed day, the day the seeder runs: `"-21d"` (a date) or `"-21d 14:05"`, in **UTC**, at `-1d` or earlier (the seed day itself may still be ahead). A time of day falls in the author's working hours, 07:00–21:00 in their `tz`, either side of daylight saving time. Weekdays aren't fixed yet ([R6](../../docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure) decides how the seed day is anchored).
+- **Dates** are offsets from the seed day, the day the seeder runs: `"-21d"` (a date) or `"-21d 14:05"`, in **UTC**, at `-1d` or earlier (the seed day itself may still be ahead). A time of day falls in the author's working hours, 07:00–21:00 in their `tz`, either side of daylight saving time; `00:00` counts as a bare date and isn't checked. Weekdays aren't fixed yet ([R6](../../docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure) decides how the seed day is anchored).
 - **Text** is Markdown in YAML block scalars (`|`). Two placeholders are rendered by the seeder:
   - `{ref:<key>}` links another content object: a ticket number, a PR, a page or a thread's link. The object must exist and be created before the text that links it.
   - `{date:-21d}` (or `+14d`) renders a date, so text can name days without fixed dates.
@@ -35,7 +35,7 @@ Every file starts with `version: 1`. Unknown fields are errors.
 - **People's lifetimes.** Nothing is written by, assigned to or waiting on someone before they joined or after they left. Current people aren't in a dissolved team, their manager hasn't left, and managers form no cycle. A current team's lead hasn't left.
 - **Dissolved teams** own no place, appear in no `codeowners` and no audience; people who left appear in no audience.
 - **One post per person, place and minute:** chat imports merge a person's posts in one place at the same time.
-- **CODEOWNERS** in a repo's history ends where `places.yaml`'s `codeowners` says, as `@<company>/<team>`.
+- **CODEOWNERS** sits at a repo's root, and its last version on the main branch says what `places.yaml`'s `codeowners` says, with teams only, as `@<company>/<team>`.
 
 ## Content objects
 

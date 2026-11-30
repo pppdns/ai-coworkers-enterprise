@@ -73,12 +73,13 @@ async def main(settings: Settings, enabled: connectors.Enabled) -> None:
                 store = SecretsStore(settings.secrets_key.get_secret_value())
                 servers = await connectors.build_servers(conn, store, enabled)
                 if isinstance(mm := enabled.get("mattermost"), connectors.MattermostSettings):
-                    setup = connectors.Setup(settings, connectors.catalog(enabled))
+                    setup = connectors.Setup(settings, connectors.catalog(servers))
                     chat = await connectors.load_mattermost(conn, store, mm, setup)
         except SecretsError:
             log.exception("the secrets store can't be read; running without MCP servers")
-    # Runs resolve against the connectors whose servers were built: one enabled but without
-    # its credential is off, so an agent that only uses it optionally still runs.
+    # Runs resolve against the connectors whose servers were built (`connectors.ready`, as the
+    # api does): one enabled but without its credential is off, so an agent that only uses it
+    # optionally still runs, and one that needs it gets no run from the api.
     catalog = connectors.catalog(servers)
     log_agents(settings, catalog)
     provider = trace.get_tracer_provider()

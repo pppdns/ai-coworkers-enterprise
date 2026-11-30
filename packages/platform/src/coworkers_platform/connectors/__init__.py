@@ -93,17 +93,14 @@ def secret_values() -> list[tuple[str, str]]:
     return out
 
 
-async def build_servers(
-    conn: AsyncConnection, store: SecretsStore, enabled: Enabled
-) -> dict[str, Any]:
-    """Connector name → its MCP server, built in this process (S21) with its credential from
-    the secrets store (M12), which never travels in a call. One without a credential yet is
-    left out; runs resolve specs against ``catalog(servers)``, so it counts as off: an agent
-    that uses it optionally runs without it, and one that needs it is off with a reason."""
-    servers: dict[str, Any] = {}
+async def ready(conn: AsyncConnection, store: SecretsStore, enabled: Enabled) -> dict[str, str]:
+    """Each enabled connector whose credential is in the secrets store, with that credential.
+    The api and the worker resolve agents against ``catalog(ready)``, so they agree: a connector
+    whose setup failed or hasn't run counts as off, and an agent that needs it is off with a
+    reason while one that only uses it optionally runs without it."""
+    out: dict[str, str] = {}
     for c in CONNECTORS:
-        cfg = enabled.get(c.name)
-        if cfg is None:
+        if c.name not in enabled:
             continue
         token = await store.get(conn, c.secret, kind="api_key")
         if token is None:
@@ -112,6 +109,19 @@ async def build_servers(
                 extra={"connector": c.name},
             )
             continue
+        out[c.name] = token
+    return out
+
+
+async def build_servers(
+    conn: AsyncConnection, store: SecretsStore, enabled: Enabled
+) -> dict[str, Any]:
+    """Connector name → its MCP server, built in this process (S21) with its credential from
+    the secrets store (M12), which never travels in a call. One without a credential yet is
+    left out (``ready``)."""
+    servers: dict[str, Any] = {}
+    for name, token in (await ready(conn, store, enabled)).items():
+        c, cfg = BY_NAME[name], enabled[name]
         servers[c.name] = c.server(
             cfg.base_url, token, public_url=cfg.public_url, **cfg.server_options()
         )
@@ -152,5 +162,6 @@ __all__ = [
     "ensure_all",
     "load",
     "load_mattermost",
+    "ready",
     "secret_values",
 ]

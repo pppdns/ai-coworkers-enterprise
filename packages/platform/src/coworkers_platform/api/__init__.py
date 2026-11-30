@@ -32,7 +32,6 @@ def create_app(settings: Settings, enabled: connectors.Enabled) -> FastAPI:
     """``enabled`` holds the enabled connectors' settings (``connectors.load``)."""
     pool = create_pool(settings.database_url.get_secret_value())
     intake: MattermostIntake | None = None
-    catalog = connectors.catalog(enabled)
     mattermost = enabled.get("mattermost")
     assert mattermost is None or isinstance(mattermost, connectors.MattermostSettings)
 
@@ -41,10 +40,14 @@ def create_app(settings: Settings, enabled: connectors.Enabled) -> FastAPI:
             log.info("no Mattermost or no secrets key; no intake")
             return None
         try:
-            agents = {s.bot: s for s in list_specs(settings.config_dir, catalog) if s.off is None}
             store = SecretsStore(settings.secrets_key.get_secret_value())
-            setup = connectors.Setup(settings, catalog)
             async with pool.connection() as conn:
+                # The same connectors the worker builds servers for, so both agree on what's on.
+                catalog = connectors.catalog(await connectors.ready(conn, store, enabled))
+                agents = {
+                    s.bot: s for s in list_specs(settings.config_dir, catalog) if s.off is None
+                }
+                setup = connectors.Setup(settings, catalog)
                 chat = await connectors.load_mattermost(conn, store, mattermost, setup)
                 key = await store.get(conn, ACTIONS_KEY_SECRET, kind="secret")
         except SpecError, SecretsError:

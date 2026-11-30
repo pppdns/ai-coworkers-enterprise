@@ -151,6 +151,13 @@ def _unlisted_canary(data: Any) -> None:
             lambda d: d["repos"][0]["commits"][0]["files"][1].update(text="* @meterwise/sales\n"),
             "differs from places.yaml's codeowners",
         ),
+        (
+            GIT,
+            lambda d: d["repos"][0]["commits"][0]["files"][1].update(
+                text="* @meterwise/eng-ingest @yuki.harrington  # @other/x in a comment\n"
+            ),
+            "owners must be teams",
+        ),
         (TICKETS, lambda d: d["tickets"][0].update(subject="CANARY-TEST-3"), "in public content"),
         (
             TICKETS,

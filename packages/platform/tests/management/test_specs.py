@@ -51,23 +51,24 @@ def test_a_spec_loads_with_its_team_agent_and_version(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("body", "reason"),
     [
-        (GOOD | {"tool": {"redmine": ["search_issues"]}}, "tool\n  Extra inputs"),  # a typo
+        (GOOD | {"tool": {"redmine": ["search_issues"]}}, "\ntool\n"),  # a typo
         (GOOD | {"version": 1}, "spec v1 isn't supported"),
-        (GOOD | {"tools": ["redmine.search_issues"]}, "tools\n  Input should be a valid dict"),
+        (GOOD | {"tools": ["redmine.search_issues"]}, "\ntools\n"),
         (GOOD | {"tools": {"deepwiki": ["ask"]}}, "no built-in connector"),  # D29
         (GOOD | {"tools": {"redmine": []}}, "lists no tools"),
         (GOOD | {"tools": {"redmine": ["search issues"]}}, "isn't a tool name"),
         (GOOD | {"needs": ["docs"]}, "needs a docs connector but has no tools"),
-        (GOOD | {"needs": ["wiki"]}, "needs.0\n  Input should be"),  # not a connector type
-        (GOOD | {"limits": {"steps": 0}}, "greater than 0"),
-        (GOOD | {"limits": {"step": 5}}, "limits.step\n  Extra inputs"),
+        (GOOD | {"needs": ["wiki"]}, "\nneeds.0\n"),  # not a connector type
+        (GOOD | {"limits": {"steps": 0}}, "\nlimits.steps\n"),
+        (GOOD | {"limits": {"step": 5}}, "\nlimits.step\n"),
         (GOOD | {"bot": "9lives"}, "isn't a Mattermost username"),  # starts with a letter
         (GOOD | {"bot": "a-name-longer-than-22-chars"}, "isn't a Mattermost username"),
-        ({k: v for k, v in GOOD.items() if k != "instructions"}, "instructions\n  Field required"),
-        ("not a mapping", "valid dictionary or instance of Spec"),
+        ({k: v for k, v in GOOD.items() if k != "instructions"}, "\ninstructions\n"),
+        ("not a mapping", "validation error for Spec"),
     ],
 )
 def test_a_bad_spec_is_refused_for_its_reason(tmp_path: Path, body: object, reason: str) -> None:
+    """The reason is the platform's own message, or the field Pydantic names, not its wording."""
     _write(tmp_path, body)
     with pytest.raises(SpecError, match=re.escape(reason)):
         load_spec(tmp_path, "t", "agent", ALL)

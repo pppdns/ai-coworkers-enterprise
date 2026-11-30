@@ -502,7 +502,7 @@ class _Checker:
             for repo, here, commits in on_main:
                 for j, c in enumerate(commits):
                     for k, change in enumerate(c.files):
-                        if change.path in ("CODEOWNERS", ".gitea/CODEOWNERS", "docs/CODEOWNERS"):
+                        if change.path == "CODEOWNERS":  # the seed keeps it at the root
                             path = f"{here}.commits[{j}].files[{k}]"
                             if repo not in latest or c.at >= latest[repo][0]:
                                 latest[repo] = (c.at, change.text or "", rel, path)
@@ -513,10 +513,12 @@ class _Checker:
             found: dict[str, list[str]] = {}
             for line in text.splitlines():
                 parts = line.split("#", 1)[0].split()
-                if len(parts) >= 2:
-                    found[parts[0]] = [t for o, t in CODEOWNER.findall(" ".join(parts[1:]))]
-                    if any(o != org for o, _ in CODEOWNER.findall(line)):
-                        self.problem(rel, path, f"owners must be @{org}/<team>")
+                if len(parts) < 2:
+                    continue
+                owners = [CODEOWNER.fullmatch(o) for o in parts[1:]]
+                if not all(m and m[1] == org for m in owners):
+                    self.problem(rel, path, f"owners must be teams, as @{org}/<team>")
+                found[parts[0]] = [m[2] for m in owners if m]
             if found != place.codeowners:
                 self.problem(rel, path, f"differs from places.yaml's codeowners for {repo}")
 

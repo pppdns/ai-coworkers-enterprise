@@ -188,7 +188,7 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
   - **R8b agents:** the three existing agents' specs and policies for the new company's teams, renamed as decided in R5: `helpdesk` → `help-bot`, `triage` → `triage-bot`, `deal-desk` → `deal-bot`, with their bots (owners proposed in [the bible](../dev/seed/BIBLE.md#teams)); the support team's policy, ready for `support-bot` in R14; the team file; eval cases rewritten from the storylines, the scenario cases folded into them; [USE_CASES.md](USE_CASES.md) gets its evidence from the new seed.
   - **R8c tests:** the MCP contract tests, the end-to-end tests and `scripts/test-layer` on the new people and places.
   - **R8d tooling:** `.agents/mcp/tokens.sh` and the `dev-env` skill.
-- **Fast check:** `scripts/check`, then one eval case per agent (`scripts/eval <agent> --case <name>`); for R8a, `grep -rn foo packages/*/src` finds nothing outside `bootstrap/scenarios.py`, which R9 deletes.
+- **Fast check:** `scripts/check`, then one eval case per agent (`scripts/eval <agent> --case <name>`); for R8a, `grep -rniE '\bfoo\b|foo[-.]' packages/*/src` finds nothing outside `bootstrap/scenarios.py`, which R9 deletes, and the past names the CLI warns about.
 - **Done when:** `scripts/verify` and `scripts/eval` pass on the new stack, every canary included.
 
 ### R9. Remove the old seed
