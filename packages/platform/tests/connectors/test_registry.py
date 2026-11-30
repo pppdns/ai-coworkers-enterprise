@@ -123,7 +123,9 @@ async def test_setup_skips_the_disabled_and_goes_on_past_a_failure(
         ),
     )
     enabled = {
-        name: connectors.BY_NAME[name].settings(enabled=True, url=f"http://{name}")
+        name: connectors.BY_NAME[name].settings(
+            enabled=True, url=f"http://{name}", email_domain="x.example"
+        )
         for name in ("redmine", "gitea", "bookstack")  # mattermost is off
     }
     failed = await connectors.ensure_all(cast(Any, None), enabled)

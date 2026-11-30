@@ -47,8 +47,12 @@ class Stub:
         return httpx.Response(404, json={})
 
 
-async def _call(stub: Stub, tool: str, args: dict[str, Any], meta: dict | None = LENA) -> Any:
-    server = build_server("http://mm", "admin-token", transport=httpx.MockTransport(stub.handle))
+async def _call(
+    stub: Stub, tool: str, args: dict[str, Any], meta: dict | None = LENA, team: str | None = None
+) -> Any:
+    server = build_server(
+        "http://mm", "admin-token", team=team, transport=httpx.MockTransport(stub.handle)
+    )
     async with Client(server) as client:
         result = await client.call_tool(tool, args, meta=meta)
     return result.structured_content
@@ -90,3 +94,25 @@ async def test_a_call_without_a_requester_is_refused() -> None:
     with pytest.raises(ToolError, match="only acts for a named requester"):
         await _call(stub, "get_user", {"login": "ada.tanaka"}, meta={"agent": "x"})
     assert stub.requests == []
+
+
+@pytest.mark.parametrize(
+    ("server_team", "args", "asked"),
+    [
+        ("acme", {"channel": "ch"}, "/teams/name/acme/channels/name/ch"),  # the server's team
+        ("acme", {"channel": "ch", "team": "other"}, "/teams/name/other/channels/name/ch"),
+        (None, {"channel": "ch"}, None),  # no team anywhere: refused before any call
+    ],
+)
+async def test_channel_members_uses_the_named_team_or_the_servers(
+    server_team: str | None, args: dict[str, Any], asked: str | None
+) -> None:
+    stub = Stub()
+    if asked is None:
+        with pytest.raises(ToolError, match="name the Mattermost team"):
+            await _call(stub, "channel_members", args, team=server_team)
+        assert stub.requests == []
+        return
+    with pytest.raises(ToolError):  # the stub has no such channel; only the path matters
+        await _call(stub, "channel_members", args, team=server_team)
+    assert asked in [r.url.path.removeprefix("/api/v4") for r in stub.requests]

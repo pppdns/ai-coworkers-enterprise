@@ -146,6 +146,7 @@ def build_server(
     token: str,
     *,
     public_url: str | None = None,
+    team: str | None = None,
     default_requester: str | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> FastMCP:
@@ -155,8 +156,10 @@ def build_server(
       short-lived search token.
     - ``default_requester``: who a call naming nobody reads as (the coding-agent stdio mode);
       without it, such a call is refused.
+    - ``team``: the team a tool uses when the call names none (the deployment's own).
     """
     links = (public_url or base_url).rstrip("/")
+    default_team = team
     server = FastMCP("mattermost", mask_error_details=True)
 
     def mattermost(ctx: Context) -> _Mattermost:
@@ -212,10 +215,10 @@ def build_server(
             try:
                 posts: list[dict[str, Any]] = []
                 async with client:
-                    for team in teams or []:
+                    for each in teams or []:
                         found = await m.call(
                             "POST",
-                            f"/teams/{team['id']}/posts/search",
+                            f"/teams/{each['id']}/posts/search",
                             json={"terms": terms, "is_or_search": False, "per_page": limit},
                             what="the search",
                             client=client,
@@ -254,7 +257,7 @@ def build_server(
     @tool("get_user", title="Look a person up")
     async def get_user(
         login: Annotated[
-            str, Field(pattern=r"^[a-z0-9._-]+$", description="Their username, e.g. lena.rossi")
+            str, Field(pattern=r"^[a-z0-9._-]+$", description="Their username, e.g. jane.doe")
         ],
         ctx: Context,
     ) -> dict[str, Any]:
@@ -280,15 +283,22 @@ def build_server(
             str,
             Field(
                 pattern=r"^[a-z0-9_-]+$",
-                description="The channel's name, e.g. team-eng-api-gateway",
+                description="The channel's name, e.g. team-billing",
             ),
         ],
         ctx: Context,
         team: Annotated[
-            str, Field(pattern=r"^[a-z0-9_-]+$", description="The Mattermost team, e.g. foo")
-        ] = "foo",
+            str | None,
+            Field(
+                pattern=r"^[a-z0-9_-]+$",
+                description="The Mattermost team's name; leave it out for the company's team",
+            ),
+        ] = None,
     ) -> dict[str, Any]:
         """Who is in a channel the requester may read, such as a team's own channel."""
+        team = team or default_team
+        if team is None:
+            raise ToolError("name the Mattermost team: this server has no default team")
         async with mattermost(ctx) as m:
             found = await m.call(
                 "GET", f"/teams/name/{team}/channels/name/{channel}", what=f"channel {channel}"

@@ -112,7 +112,9 @@ async def build_servers(
                 extra={"connector": c.name},
             )
             continue
-        servers[c.name] = c.server(cfg.base_url, token, public_url=cfg.public_url)
+        servers[c.name] = c.server(
+            cfg.base_url, token, public_url=cfg.public_url, **cfg.server_options()
+        )
     log.info("MCP servers ready", extra={"servers": sorted(servers)})
     return servers
 

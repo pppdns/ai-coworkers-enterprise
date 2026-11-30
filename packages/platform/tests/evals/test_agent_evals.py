@@ -45,7 +45,9 @@ async def env(session_db_url: str) -> AsyncIterator[EvalEnv]:
         "bookstack": "http://localhost:6875",
     }
     enabled = {
-        name: BY_NAME[name].settings(enabled=True, url=url, admin_password=ADMIN_PASSWORD)
+        name: BY_NAME[name].settings(
+            enabled=True, url=url, admin_password=ADMIN_PASSWORD, email_domain="foo.example"
+        )
         for name, url in urls.items()
     } | {
         "mattermost": MattermostSettings(

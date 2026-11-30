@@ -26,7 +26,9 @@ def _as(login: str) -> dict[str, Any]:
 
 async def _call(tool: str, args: dict[str, Any], login: str) -> Any:
     server = build_server(
-        os.environ["COWORKERS_TEST_BOOKSTACK_URL"], os.environ["COWORKERS_TEST_BOOKSTACK_TOKEN"]
+        os.environ["COWORKERS_TEST_BOOKSTACK_URL"],
+        os.environ["COWORKERS_TEST_BOOKSTACK_TOKEN"],
+        email_domain="foo.example",  # the seed's
     )
     async with Client(server) as client:
         result = await client.call_tool(tool, args, meta=_as(login))

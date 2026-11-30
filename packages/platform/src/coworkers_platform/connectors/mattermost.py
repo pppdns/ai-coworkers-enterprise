@@ -60,6 +60,9 @@ class MattermostSettings(ConnectorSettings):
     team: str | None = None  # the Mattermost team bots join (H3)
     actions_url: str | None = None  # where Mattermost calls when someone clicks an approval button
 
+    def server_options(self) -> dict[str, Any]:
+        return {"team": self.team}
+
 
 class MattermostSetupError(ConnectorSetupError):
     pass

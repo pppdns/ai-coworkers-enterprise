@@ -37,7 +37,7 @@ class _BookStack:
         base_url: str,
         token: str,
         login: str | None,
-        email_domain: str,
+        email_domain: str | None,
         public_role: str,
         transport: httpx.AsyncBaseTransport | None,
     ) -> None:
@@ -48,6 +48,8 @@ class _BookStack:
             timeout=20.0,
         )
         self.login = login
+        if login and not email_domain:
+            raise ToolError("the server has no email domain to find the requester's account by")
         self._email = f"{login}@{email_domain}" if login else None
         self._public_role = public_role
         self.user: dict[str, Any] | None = None  # id and role IDs, once looked up
@@ -201,7 +203,7 @@ def build_server(
     token: str,
     *,
     public_url: str | None = None,
-    email_domain: str = "foo.example",
+    email_domain: str | None = None,
     public_role: str = "Editor",
     read_only: bool = False,
     own_account: bool = False,
@@ -211,7 +213,8 @@ def build_server(
 
     - ``token`` is ``<id>:<secret>`` of an admin account, which must see everything so it can
       check the requester's permissions.
-    - A requester's login maps to the BookStack user with email ``<login>@<email_domain>``.
+    - A requester's login maps to the BookStack user with email ``<login>@<email_domain>``;
+      without ``email_domain`` the server can only read as its own account (``own_account``).
     - ``public_role``: the role every employee has; content it can view is ``public`` (S22).
     - ``read_only``, ``own_account`` and ``transport`` as in the Redmine server.
     """

@@ -32,7 +32,7 @@ RISKS = {
 # platform treats a result without one as restricted.
 Audience = Literal["public", "restricted"]
 Repo = Annotated[
-    str, Field(pattern=r"^[\w.-]+/[\w.-]+$", description="owner/name, e.g. foo/api-gateway")
+    str, Field(pattern=r"^[\w.-]+/[\w.-]+$", description="owner/name, e.g. eng/billing-api")
 ]
 MAX_FILE_CHARS = 20_000
 
@@ -325,9 +325,7 @@ def build_server(
     @tool("team_members", title="List a team's members")
     async def team_members(
         org: Annotated[str, Field(description="The organisation, e.g. foo")],
-        team: Annotated[
-            str, Field(min_length=1, description="The team name, e.g. team-eng-api-gateway")
-        ],
+        team: Annotated[str, Field(min_length=1, description="The team name, e.g. team-billing")],
         ctx: Context,
     ) -> dict[str, Any]:
         """The members of one team, as named in CODEOWNERS (@org/team). Gitea shows them only to

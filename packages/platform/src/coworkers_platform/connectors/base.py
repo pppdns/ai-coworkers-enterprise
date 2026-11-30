@@ -41,6 +41,10 @@ class ConnectorSettings(BaseSettings):
                 raise ValueError(f"enabled, but {', '.join(missing)} isn't set")
         return self
 
+    def server_options(self) -> dict[str, Any]:
+        """Extra keyword arguments for the connector's ``build_server``."""
+        return {}
+
     @property
     def base_url(self) -> str:
         assert self.url is not None  # checked when enabled

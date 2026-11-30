@@ -302,7 +302,7 @@ def build_server(
         subject: Annotated[str | None, Field(max_length=255)] = None,
         description: str | None = None,
         status: Annotated[str | None, Field(description="A status name, e.g. In Progress")] = None,
-        assignee: Annotated[str | None, Field(description="A login, e.g. lena.rossi")] = None,
+        assignee: Annotated[str | None, Field(description="A login, e.g. jane.doe")] = None,
         priority: Annotated[str | None, Field(description="A priority name, e.g. High")] = None,
         comment: str = "",
     ) -> dict[str, Any]:

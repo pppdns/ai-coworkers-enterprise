@@ -83,6 +83,7 @@ def _server(stub: StubBookStack, **kwargs: Any) -> Any:
         "http://wiki",
         "id:secret",
         public_url="http://localhost:6875",
+        email_domain="foo.example",
         transport=httpx.MockTransport(stub.handle),
         **kwargs,
     )

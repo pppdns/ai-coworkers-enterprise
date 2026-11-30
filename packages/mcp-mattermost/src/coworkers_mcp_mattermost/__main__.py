@@ -3,7 +3,8 @@ a requester for every call (``MATTERMOST_AS``), because Mattermost has no accoun
 everything as itself.
 
 Environment: ``MATTERMOST_URL`` (default http://localhost:8065), ``MATTERMOST_TOKEN`` (a system
-admin's) and ``MATTERMOST_AS`` (the login to read as).
+admin's), ``MATTERMOST_AS`` (the login to read as) and ``MATTERMOST_TEAM`` (the default team, if
+any).
 """
 
 from __future__ import annotations
@@ -19,7 +20,8 @@ def main() -> None:
     if not token or not login:
         sys.exit("MATTERMOST_TOKEN and MATTERMOST_AS must be set")
     url = os.environ.get("MATTERMOST_URL", "http://localhost:8065")
-    build_server(url, token, default_requester=login).run("stdio", show_banner=False)
+    team = os.environ.get("MATTERMOST_TEAM")
+    build_server(url, token, team=team, default_requester=login).run("stdio", show_banner=False)
 
 
 if __name__ == "__main__":
