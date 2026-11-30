@@ -1,6 +1,6 @@
 # packages/devseed
 
-The development seed's format and its offline check ([R5](../../docs/MILESTONES.md#r5-seed-design-the-company-and-the-format), [D34](../../docs/ASSUMPTIONS.md#decided)). The seed's files are in [dev/seed/](../../dev/seed/README.md), which documents the format; R6 adds the seeders here.
+The development seed's format and its offline check ([R5](../../docs/MILESTONES.md#r5-seed-design-the-company-and-the-format), [D34](../../docs/ASSUMPTIONS.md#decided)). The seed's files are in [dev/seed/](../../dev/seed/README.md), which documents the format. Since R6 it also runs the seed's tools: the `coworkers-seed` Compose project ([dev/compose.yaml](../../dev/compose.yaml)), their first admins and their snapshots.
 
 ## Modules
 
@@ -8,12 +8,17 @@ The development seed's format and its offline check ([R5](../../docs/MILESTONES.
 |---|---|
 | `model.py` | Pydantic models for every seed file (strict: unknown fields are errors), the offset dates (`"-21d 14:05"`, UTC) and audiences. |
 | `check.py` | `check(dir) -> Report`: parses every file, then the rules across files. Each `Problem` names its file and the path inside it. |
-| `__main__.py` | `python -m coworkers_devseed check [dir]`, wrapped by `scripts/seed`. |
+| `stack.py` | The `coworkers-seed` project: each connector's tool (by the registry's names), its services, the volumes a snapshot saves and its URL from the host; `compose`, `up`, `exec_in`; the dev logins and passwords. |
+| `admins.py` | Each tool's first admin through its own CLI ([R6b](../../docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure)): `ready` signs in through the API, `ensure` runs the CLI only when that fails. BookStack's admin gets a fixed dev API token through tinker, since BookStack makes tokens only in its UI. |
+| `redmine_setup.rb` | What Redmine has no API for, piped to `rails runner -`: the admin, the REST API, sign-in required, default data, the `Task` and `Request` trackers. |
+| `snapshot.py` | Snapshots per connector and stage in `~/.cache/coworkers/seed/<connector>-<stage>-<hash>/` (machine-wide, shared by worktrees, [D35](../../docs/ASSUMPTIONS.md#decided)): `fingerprint` (the tool's services as Compose resolves them, the stage's code, the seed files it reads), `save` (stops the tool, tars its volumes), `load` (replaces its volumes, leaving it stopped), pruning older ones. |
+| `__main__.py` | `python -m coworkers_devseed <command>`, wrapped by `scripts/seed`: `check`, `up`, `snapshot`, `restore`, `down`. |
 
 ## Rules
 
 - **Development only.** The platform and the MCP servers never import this package (the import-linter contract "The product never imports the dev seed"), and the app image doesn't install it. Nothing it knows about the company may move into product code.
 - **Offline and fast.** The check reads only the seed folder: no network, no tools, well under a second, so it runs on every edit and in `scripts/check`.
+- **Only the seed's own stack.** The live commands work on the `coworkers-seed` project and never touch the shared `coworkers-dev` stack. It's one per machine, like `coworkers-dev`: every worktree uses the same one, and `down` removes it for all of them (snapshots stay).
 - **A new rule gets a case** in `tests/test_seed_check.py`'s table: a small edit to a copy of the seed and the message it must produce.
 
 ## Verify
@@ -21,4 +26,12 @@ The development seed's format and its offline check ([R5](../../docs/MILESTONES.
 - **Fast loop:** `scripts/seed check` (the real seed; prints the counts or one line per problem), and `scripts/check devseed` (lint, types, import contracts, the tests in an environment with only this package, the seed check, docs).
 - **What a pass looks like:** `seed ok: 50 people, 9 teams, …`; `all checks passed`.
 - **The test:** `uv run --no-sync pytest packages/devseed`: the real seed has no problems, and each broken copy fails with its message. Break a rule in `check.py` on purpose to see its case fail.
-- **No live check yet:** R6 adds seeding the tools, and with it the second Compose project and the snapshot checks.
+- **Live loop** (Docker; check `uptime` first: Mattermost runs emulated on Apple silicon):
+  - `scripts/seed up`: starts the tools; each says `ready`, `restored from its snapshot` or `set up`, and `snapshot saved` when none matched. A second `up` says `ready` for each and saves nothing.
+  - `scripts/seed down`, then `scripts/seed up`: every tool `restored from its snapshot`, then healthy (`docker compose -p coworkers-seed ps`). About 25 s on the maintainer's Mac; 90 s from scratch, when a changed input means no snapshot matches.
+  - `scripts/seed restore gitea`: one tool alone, about 20 s, most of it its healthcheck's interval.
+  - Sign in to each at its URL as `sysadmin` / `Seed-Admin-2026!` (BookStack: `sysadmin@meterwise.example`).
+- **Pitfalls:**
+  - Changing `stack.py`, `admins.py`, `redmine_setup.rb` or a tool's services changes its hash, so the next `up` on empty volumes sets the tool up from scratch and saves a new snapshot. That's intended.
+  - Mattermost's image has no shell: its healthcheck is `mmctl --local system status`, which needs local mode on. Its prepackaged plugins, the Agents plugin among them, are off ([D15](../../docs/ASSUMPTIONS.md#decided)).
+  - BookStack's `artisan tinker` fails as `abc` unless `HOME` points somewhere writable; `admins.py` passes `HOME=/tmp`.

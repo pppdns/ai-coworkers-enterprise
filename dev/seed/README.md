@@ -5,6 +5,7 @@ Meterwise, the platform's fictional company for development, tests, evals and de
 - **Status:** R5 made the company, the format, the storylines and one worked example (the double charge). R6 writes it into empty tools; R7 writes the rest of the content.
 - **Development only.** Nothing in the product reads these files or names the company: the platform and the MCP servers can't import `coworkers_devseed` (an import-linter contract), and the app image leaves `dev/` out.
 - **Check it:** `scripts/seed check` (under a second). `scripts/check` runs it too. The checker is [packages/devseed](../../packages/devseed/AGENTS.md).
+- **Run it:** `scripts/seed up` starts the seed's own tools in a second Compose project, `coworkers-seed`, beside the shared stack: Mattermost on 18065, Gitea on 13000, BookStack on 16875, Redmine on 13080, admin `sysadmin` / `Seed-Admin-2026!`. Empty tools are restored from local snapshots in seconds. `scripts/seed` lists the other commands.
 
 ## Files
 

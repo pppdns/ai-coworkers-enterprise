@@ -109,6 +109,8 @@ docker compose -p coworkers-dev down -v        # reset; only when needed, every 
 
 Old `FOO`-prefixed variables in a `.env` or shell are ignored since R2; give them the `COWORKERS_` prefix (the CLI and `scripts/eval` warn). `scripts/rename-project --from coworkers --to <name>` renames the project when it gets its final name ([D36](docs/ASSUMPTIONS.md#decided)); recreate the stack afterwards.
 
+**The development seed's tools** run beside it in a second Compose project, `coworkers-seed` ([dev/compose.yaml](dev/compose.yaml)), on other ports, empty until `scripts/seed up` sets them up or restores them from local snapshots ([R6](docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure)). Like the shared stack, it's one per machine; `scripts/seed down` removes it for every worktree. Details: [packages/devseed](packages/devseed/AGENTS.md).
+
 An unnamed `up` from a worktree other than the one that created the containers restarts `postgres` and `wiki-db`; naming the services you need spares `wiki-db`, not `postgres` ([LEARNINGS](.agents/LEARNINGS.md#up-from-another-checkout-recreates-postgres-and-wiki-db)).
 
 ## Coding-agent skills and MCP servers

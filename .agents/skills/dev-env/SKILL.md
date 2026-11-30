@@ -19,6 +19,17 @@ When to reset: ([AGENTS.md](../../../AGENTS.md#coding-agent-workflow)). `.agents
 
 The same stack runs the platform: `platform-api` (http://localhost:8090/healthz), `platform-worker` and Arize Phoenix (http://localhost:6006), set up on every start by `platform-init` and `platform-bootstrap`. Its checks: [packages/platform/AGENTS.md](../../../packages/platform/AGENTS.md#verify). From a worktree, name the services you start ([LEARNINGS](../../LEARNINGS.md#up-from-another-checkout-recreates-postgres-and-wiki-db)). Postgres has no host port; the dev-only `db-port` service (profile `dev`) forwards `127.0.0.1:55432` to it for DB-backed tests: `docker compose -p coworkers-dev up -d --no-deps db-port`. `--no-deps` keeps `postgres` from being recreated.
 
+### The development seed's own tools
+
+R6 adds a second Compose project, `coworkers-seed`, with Meterwise's tools (empty but for their admins until R6c, content from R7). `scripts/seed up` starts it or restores it from snapshots, `scripts/seed down` removes it; details in [packages/devseed](../../../packages/devseed/AGENTS.md#verify). It never touches `coworkers-dev`, and its tokens aren't in `.agents/mcp/.env`.
+
+| System | URL | Admin | API auth |
+|---|---|---|---|
+| Mattermost | http://localhost:18065 | `sysadmin` / `Seed-Admin-2026!` | `POST /api/v4/users/login`, then `Authorization: Bearer <its Token response header>` |
+| Gitea | http://localhost:13000 | `sysadmin` / `Seed-Admin-2026!` | basic auth |
+| Redmine | http://localhost:13080 | `sysadmin` / `Seed-Admin-2026!` | basic auth (`.json` suffix) |
+| BookStack | http://localhost:16875 | `sysadmin@meterwise.example` / `Seed-Admin-2026!` | `Authorization: Token <id>:<secret>`, the dev token in `admins.py` |
+
 ## Calling the APIs
 
 Load tokens with `set -a; . .agents/mcp/.env; set +a`. Quote URLs that contain `?` (zsh globbing), and pass `-g` to curl when a URL has `[]`, as Redmine's filters do (`f[]=status_id`): curl reads them as a glob otherwise. Never print token values. A 401 with a dev token means it's stale, for example after a reset elsewhere: rerun `.agents/mcp/tokens.sh` (it replaces other worktrees' tokens too), or for a one-off read, sign in with the admin login from README.

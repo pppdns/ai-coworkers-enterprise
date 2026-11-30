@@ -47,7 +47,7 @@ flowchart LR
 | R3 | Remove team self-service | Done |
 | R4 | Connector registry and agent resolution | Done |
 | R5 | Seed design: the company and the format | Done |
-| R6 | CI, and the seed engine: from empty tools to the company's structure | In progress: R6a done |
+| R6 | CI, and the seed engine: from empty tools to the company's structure | In progress: R6a and R6b done |
 | R7 | Seed content, one connector type at a time | Not started |
 | R8 | Move agents, tests and evals to the new seed | Not started |
 | R9 | Remove the old seed | Not started |
@@ -152,6 +152,13 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 
 - **Status:** in progress.
   - **R6a done on 2026-11-30.** Decided with the user: GitHub Actions, running `scripts/check` with uv and Node, so the Mermaid check runs too. [check.yml](../.github/workflows/check.yml) runs on every push and pull request, actions pinned by commit, read-only permissions; a probe branch with an unused import failed it before the real run passed.
+  - **R6b done on 2026-11-30.** Decided with the user:
+    - **First admins** through each tool's CLI: `mmctl --local` (local mode on), `gitea admin user create`, a `rails runner` script for Redmine (it also turns on the REST API, loads the default data and adds the `Task` and `Request` trackers), `bookstack:create-admin --initial` plus a fixed dev API token through tinker. Everything after goes through the APIs.
+    - **The second project** is `coworkers-seed` ([dev/compose.yaml](../dev/compose.yaml)), tools only, on ports 18065, 13000, 16875 and 13080, one database container per tool so each connector saves and restores alone, and no bind mounts.
+    - **Mattermost Team Edition** 11.5.0. Neither it nor the Enterprise image ships arm64 (checked on Docker Hub through 12.2.0-rc1), so it stays emulated on Apple silicon. Its prepackaged plugins, the Agents plugin among them, are turned off ([D15](ASSUMPTIONS.md#decided)).
+    - **Snapshots** in a machine-wide cache, `~/.cache/coworkers/seed/`, shared by every worktree, keyed per connector by its Compose services, setup code and seed files ([D35](ASSUMPTIONS.md#decided)).
+    - **Seeders live in [packages/devseed](../packages/devseed/AGENTS.md),** keyed by the registry's connector names; the product never imports them.
+    - **Measured:** from empty volumes `scripts/seed up` restores all four and they're healthy in about 25 s; from scratch about 90 s; a second `up` changes nothing; the shared stack's containers never restarted.
 - **Goal:** checks run on every push, and one command takes empty tools to the company's structure, with resets in seconds ([D35](ASSUMPTIONS.md#decided)).
 - **Scope:** three steps that each merge on their own:
   - **R6a CI:** `scripts/check` on every push and pull request (uv and Node, no Docker), so the many worktrees pushing to `main` get caught before R18. The layer checks stay local until the stack can run in CI.
