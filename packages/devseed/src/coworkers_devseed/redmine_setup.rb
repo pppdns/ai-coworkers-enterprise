@@ -27,10 +27,9 @@ Redmine::DefaultData::Loader.load("en") if Redmine::DefaultData::Loader.no_data?
 
 bug = Tracker.find_by!(name: "Bug")
 ENV.fetch("SEED_TRACKERS").split.each do |name|
-  next if Tracker.exists?(name: name)
-
-  tracker = Tracker.create!(name: name, default_status: bug.default_status)
-  WorkflowRule.copy(bug, nil, tracker, nil)
+  tracker = Tracker.find_by(name: name) || Tracker.create!(name: name, default_status: bug.default_status)
+  # also when a run stopped between making the tracker and copying its workflows
+  WorkflowRule.copy(bug, nil, tracker, nil) unless WorkflowRule.exists?(tracker_id: tracker.id)
 end
 
 puts "redmine setup done"

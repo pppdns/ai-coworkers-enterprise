@@ -72,16 +72,16 @@ class StackError(Exception):
     pass
 
 
-def compose(*args: str, input: str | None = None, capture: bool = True) -> str:
+def compose(*args: str, input: str | None = None) -> str:
     """Run ``docker compose`` on the seed project; its output, or ``StackError`` with it."""
     cmd = ["docker", "compose", "-p", PROJECT, "-f", str(COMPOSE_FILE), *args]
     done = subprocess.run(  # noqa: S603 - docker with our own arguments
-        cmd, input=input, capture_output=capture, text=True, check=False
+        cmd, input=input, capture_output=True, text=True, check=False
     )
     if done.returncode != 0:
-        detail = (done.stderr or done.stdout or "").strip() if capture else ""
+        detail = (done.stderr or done.stdout or "").strip()
         raise StackError(f"`{' '.join(cmd[2:])}` failed: {detail[-2000:]}")
-    return done.stdout if capture else ""
+    return done.stdout
 
 
 def up(services: Sequence[str] = ()) -> None:

@@ -78,13 +78,23 @@ def ensure(tool: Tool, domain: str, *, again: bool = False) -> bool:
             }
             exec_in(tool.app, "bundle", "exec", "rails", "runner", "-", env=env, input=script)
         case "gitea":
-            exec_in(
-                tool.app,
-                "gitea", "admin", "user", "create", "--admin",
-                "--username", ADMIN_LOGIN, "--fullname", ADMIN_NAME, "--email", email,
-                "--password", ADMIN_PASSWORD, "--must-change-password=false",
-                user="git",
-            )  # fmt: skip
+            try:
+                exec_in(
+                    tool.app,
+                    "gitea", "admin", "user", "create", "--admin",
+                    "--username", ADMIN_LOGIN, "--fullname", ADMIN_NAME, "--email", email,
+                    "--password", ADMIN_PASSWORD, "--must-change-password=false",
+                    user="git",
+                )  # fmt: skip
+            except StackError as e:  # the admin exists but its password was changed
+                if "already exists" not in str(e):
+                    raise
+                exec_in(
+                    tool.app,
+                    "gitea", "admin", "user", "change-password", "--username", ADMIN_LOGIN,
+                    "--password", ADMIN_PASSWORD, "--must-change-password=false",
+                    user="git",
+                )  # fmt: skip
         case "bookstack":
             artisan = ("php", "/app/www/artisan")
             # --initial takes over BookStack's default admin@admin.com instead of adding one. It
@@ -118,12 +128,19 @@ def ensure(tool: Tool, domain: str, *, again: bool = False) -> bool:
             }
             exec_in(tool.app, *artisan, "tinker", "--execute", php, user="abc", env=env)
         case "mattermost":
-            exec_in(
-                tool.app,
-                "/mattermost/bin/mmctl", "--local", "user", "create", "--system-admin",
-                "--email-verified", "--username", ADMIN_LOGIN, "--email", email,
-                "--password", ADMIN_PASSWORD,
-            )  # fmt: skip
+            mmctl = ("/mattermost/bin/mmctl", "--local", "user")
+            try:
+                exec_in(
+                    tool.app,
+                    *mmctl, "create", "--system-admin", "--email-verified",
+                    "--username", ADMIN_LOGIN, "--email", email, "--password", ADMIN_PASSWORD,
+                )  # fmt: skip
+            except StackError as e:  # the admin exists but its password was changed
+                if "already exists" not in str(e) and "already taken" not in str(e):
+                    raise
+                exec_in(
+                    tool.app, *mmctl, "change-password", ADMIN_LOGIN, "--password", ADMIN_PASSWORD
+                )
         case other:
             raise ValueError(f"no such tool: {other}")
     if not ready(tool):

@@ -13,6 +13,7 @@ from pathlib import Path
 
 import httpx
 import yaml
+from pydantic import ValidationError
 
 from coworkers_devseed import admins, snapshot, stack
 from coworkers_devseed.check import check
@@ -63,7 +64,7 @@ def _up(tools: list[Tool]) -> int:
     restored: set[str] = set()
     for tool in tools:
         snap = snapshot.find(tool, "admin", digests[tool.connector])
-        if snap is not None and not stack.has_volumes(tool):
+        if snap is not None and (not stack.has_volumes(tool) or snapshot.interrupted(tool)):
             snapshot.load(tool, snap)
             restored.add(tool.connector)
     stack.up([s for t in tools for s in t.services])
@@ -140,6 +141,9 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
     except stack.StackError as e:
         sys.stderr.write(f"error: {e}\n")
+        return 1
+    except (ValidationError, yaml.YAMLError) as e:
+        sys.stderr.write(f"error: {SEED_DIR}/company.yaml: {e}\n")
         return 1
     except httpx.HTTPError as e:
         sys.stderr.write(f"error: a tool didn't answer: {e!r}\n")

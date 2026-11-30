@@ -36,6 +36,7 @@ Offset = Annotated[int, BeforeValidator(_offset)]
 Login = Annotated[str, Field(pattern=r"^[a-z]+(\.[a-z]+)+$")]
 Key = Annotated[str, Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
 Canary = Annotated[str, Field(pattern=r"^CANARY-[A-Z0-9]+(-[A-Z0-9]+)*$")]
+ConnectorType = Literal["chat", "git", "tickets", "docs"]
 AgentName = Literal["help-bot", "triage-bot", "deal-bot", "support-bot", "standup-bot"]
 
 
@@ -120,6 +121,7 @@ class Person(Strict):
     joined: Offset
     left: Offset | None = None
     voice: str
+    no_access: list[ConnectorType] = []  # tools they have no account in (R6c)
 
 
 class People(Strict):
@@ -318,11 +320,14 @@ class PullRequest(Strict):
     comments: list[PRComment] = []
     state: Literal["open", "merged", "closed"] = "open"
     closed_at: Offset | None = None
+    merged_by: Login | None = None
 
     @model_validator(mode="after")
     def _closed(self) -> Self:
         if (self.state == "open") != (self.closed_at is None):
             raise ValueError("`closed_at` is set exactly when the PR is merged or closed")
+        if (self.state == "merged") != (self.merged_by is not None):
+            raise ValueError("`merged_by` is set exactly when the PR is merged")
         return self
 
 
@@ -364,7 +369,9 @@ class Ticket(Strict):
     status: Status = "new"
     priority: Literal["low", "normal", "high", "urgent"] = "normal"
     assignee: Login | None = None
-    audience: Visibility = "public"
+    # The project's audience, or Redmine's private flag: the owner team, the author and the
+    # assignees (R6c). Tickets can't name other audiences: the tool has no way to show them.
+    audience: Literal["project", "private"] = "project"
     journal: list[JournalEntry] = []
     links: list[Link] = []
 
