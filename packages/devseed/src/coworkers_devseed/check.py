@@ -28,10 +28,8 @@ from coworkers_devseed.model import (
     GitFile,
     People,
     Places,
-    Repo,
     Storyline,
     Teams,
-    Ticket,
     TicketFile,
     Visibility,
     show,
@@ -44,7 +42,6 @@ MENTION = re.compile(r"(?<![\w.@/])@([a-z]+(?:\.[a-z]+)+)\b")
 EMAIL_HOST = re.compile(r"[\w.+-]+@([\w-]+(?:\.[\w-]+)+)")
 URL_HOST = re.compile(r"\bhttps?://([^/\s:)>\]\"'`]+)", re.IGNORECASE)
 WORKDAY = (7 * 60, 21 * 60)  # local minutes a person writes in: 07:00 to 21:00
-PLACE_TYPES = {"channels": "chat", "repos": "git", "projects": "tickets", "books": "docs"}
 CODEOWNER = re.compile(r"@([\w.-]+)/([a-z0-9-]+)")
 BARE_DOMAIN = re.compile(
     r"(?<![\w.@/-])(?:[\w-]+\.)+(?:com|net|org|io|co|dev|app|ai|cloud|biz|info)(?![\w.-])",
@@ -96,7 +93,6 @@ class _Checker:
         self.content: dict[str, Content] = {}
         self.canaries: dict[str, tuple[str, str]] = {}  # canary → where restricted text has it
         self.posted: dict[tuple[str, str, int], str] = {}  # (place, by, at) → the post's path
-        self.kind: str | None = None  # the connector type being checked, for `no_access`
 
     # Reading
 
@@ -201,7 +197,7 @@ class _Checker:
                 entries.append((pr.key, f"pull_requests[{i}]", "pr", pr.at, aud))
         elif isinstance(parsed, TicketFile):
             for i, t in enumerate(parsed.tickets):
-                entries.append((t.key, f"tickets[{i}]", "ticket", t.at, org.ticket_audience(t)))
+                entries.append((t.key, f"tickets[{i}]", "ticket", t.at, org.members(t.audience)))
         elif isinstance(parsed, DocsFile):
             for i, p in enumerate(parsed.pages):
                 aud = org.members(p.audience)
@@ -214,7 +210,6 @@ class _Checker:
                 self.content[key] = Content(rel, path, kind, created, aud, story)
 
     def check_content(self, rel: str, parsed: BaseModel) -> None:
-        self.kind = next(k for k, model in CONTENT_KINDS.items() if isinstance(parsed, model))
         if isinstance(parsed, ChatFile):
             self.check_chat(rel, parsed)
         elif isinstance(parsed, GitFile):
@@ -297,14 +292,6 @@ class _Checker:
             if pr.closed_at is not None:
                 latest = max([pr.at, *(r.at for r in pr.reviews), *(c.at for c in pr.commits)])
                 self.after(rel, f"{here}.closed_at", pr.closed_at, latest, "its last activity")
-            if pr.merged_by is not None and pr.closed_at is not None:
-                org.author(rel, f"{here}.merged_by", pr.merged_by, pr.closed_at, aud, field=None)
-                if pr.merged_by not in org.writers(repo):
-                    self.problem(
-                        rel,
-                        f"{here}.merged_by",
-                        f"{pr.merged_by} isn't in a team that writes to it",
-                    )
 
     def commits(self, rel: str, here: str, commits: list[Any], aud: frozenset[str] | None) -> None:
         last = None
@@ -327,8 +314,10 @@ class _Checker:
             if project is None:
                 self.problem(rel, f"{here}.project", f"no project {t.project!r}")
                 continue
-            aud = org.ticket_audience(t)
-            org.author(rel, here, t.by, t.at, org.members(project.audience))
+            aud = org.members(t.audience)
+            org.audience(rel, f"{here}.audience", t.audience)
+            self.within(rel, f"{here}.audience", aud, org.members(project.audience), "its project")
+            org.author(rel, here, t.by, t.at, aud)
             self.text(rel, f"{here}.subject", t.subject, t.at, aud)
             self.text(rel, f"{here}.description", t.description, t.at, aud)
             status, assignee, last = "new", None, t.at
@@ -415,8 +404,6 @@ class _Checker:
             for login in MENTION.findall(text):
                 if login not in self.org.people:
                     self.problem(rel, path, f"mentions @{login}, who doesn't exist")
-                elif self.kind in self.org.people[login].no_access:
-                    self.problem(rel, path, f"mentions @{login}, who has no account in {self.kind}")
 
     def after(self, rel: str, path: str, at: int, earliest: int, what: str) -> None:
         if at < earliest:
@@ -599,23 +586,6 @@ class _Org:
         team_members = {p.login for p in self._people_list if p.team in visibility.teams}
         return frozenset(team_members | set(visibility.people))
 
-    def ticket_audience(self, t: Ticket) -> frozenset[str] | None:
-        """Who sees a ticket: its project's audience, or for a private one (Redmine's flag) the
-        owner team, the author and whoever is assigned it."""
-        project = self.projects.get(t.project)
-        if project is None:
-            return None
-        if t.audience == "project":
-            return self.members(project.audience)
-        owners = {p.login for p in self._people_list if p.team == project.owner}
-        assignees = {e.assignee for e in t.journal if e.assignee} | {t.assignee} - {None}
-        return frozenset(owners | {t.by} | {a for a in assignees if a})
-
-    def writers(self, repo: Repo) -> frozenset[str]:
-        """Who may merge into a repo: its owner team and the teams in its CODEOWNERS."""
-        teams = {repo.owner} | {t for owners in repo.codeowners.values() for t in owners}
-        return frozenset(p.login for p in self._people_list if p.team in teams)
-
     def person(self, rel: str, path: str, login: str) -> bool:
         if login not in self.people:
             self.c.problem(rel, path, f"no person {login!r}")
@@ -640,21 +610,14 @@ class _Org:
         if not self.person(rel, who, login):
             return
         p = self.people[login]
-        if self.c.kind in p.no_access:
-            self.c.problem(rel, who, f"{login} has no account in {self.c.kind}")
         if at < p.joined:
             self.c.problem(rel, when, f"{login} joined at {show(p.joined)}, after this")
         elif p.left is not None and at >= p.left + MINUTES_PER_DAY:
             self.c.problem(rel, when, f"{login} left at {show(p.left)}, before this")
         if aud is not None and login not in aud:
             self.c.problem(rel, who, f"{login} isn't in this place's audience")
-        if hours and at % MINUTES_PER_DAY:
-            if not _in_workday(at, p.tz):
-                self.c.problem(
-                    rel, when, f"{show(at)} UTC is outside {login}'s working hours ({p.tz})"
-                )
-            elif not _on_weekday(at, p.tz):
-                self.c.problem(rel, when, f"{show(at)} UTC falls on a weekend for {login}")
+        if hours and at % MINUTES_PER_DAY and not _in_workday(at, p.tz):
+            self.c.problem(rel, when, f"{show(at)} UTC is outside {login}'s working hours ({p.tz})")
 
     def audience(self, rel: str, path: str, visibility: Visibility) -> None:
         if not isinstance(visibility, Audience):
@@ -731,15 +694,6 @@ class _Org:
                 elif self.teams[x.owner].dissolved is not None:
                     c.problem("places.yaml", f"{kind}[{i}].owner", f"{x.owner} is dissolved")
                 self.audience("places.yaml", f"{kind}[{i}].audience", x.audience)
-                if isinstance(x.audience, Audience):
-                    for j, login in enumerate(x.audience.people):
-                        who = self.people.get(login)
-                        if who is not None and PLACE_TYPES[kind] in who.no_access:
-                            c.problem(
-                                "places.yaml",
-                                f"{kind}[{i}].audience.people[{j}]",
-                                f"{login} has no account in {PLACE_TYPES[kind]}",
-                            )
         for i, repo in enumerate(places.repos):
             for pattern, owners in repo.codeowners.items():
                 for j, team in enumerate(owners):
@@ -774,15 +728,6 @@ def _offsets(tz: str) -> tuple[int, ...]:
         delta = datetime(2026, month, 15, 12, tzinfo=zone).utcoffset()
         out.add(int(delta.total_seconds() // 60) if delta is not None else 0)
     return tuple(sorted(out))
-
-
-def _on_weekday(at: int, tz: str) -> bool:
-    """The seed day is a Monday (R6c), so an offset's weekday is fixed: day 0 is a Monday."""
-    try:
-        offsets = _offsets(tz)
-    except ZoneInfoNotFoundError, ValueError:
-        return True
-    return any(((at + off) // MINUTES_PER_DAY) % 7 < 5 for off in offsets)
 
 
 def _in_workday(at: int, tz: str) -> bool:
