@@ -13,6 +13,5 @@ Background behind decisions: reports, notes and throwaway test scripts. Nothing 
 | [pydantic-ai-loop/](pydantic-ai-loop/README.md) | Can Pydantic AI's loop carry the platform's checks, approvals and crash recovery, and does Arize Phoenix show its traces well | 2026-11-28 | Current. Backs [decisions/agent-loop.md](../decisions/agent-loop.md) and [decisions/tracing-ui.md](../decisions/tracing-ui.md) |
 | [eval-tool/](eval-tool/README.md) | Which eval tool: pydantic-evals, Promptfoo, Phoenix experiments, Inspect AI or DeepEval | 2026-11-28 | Current. Backs [decisions/eval-tool.md](../decisions/eval-tool.md) |
 | [model-gateway/](model-gateway/README.md) | Which hosted gateway sits in front of the LLM providers, and whether a Claude plan can pay for local evals | 2026-11-28 | Current. Backs [D20](../ASSUMPTIONS.md#decided) and [M27](../ASSUMPTIONS.md#observability-and-quality) |
-| [team-file/](team-file/README.md) | Where a person's team comes from: the script that generated the team file once, and what it found | 2026-11-29 | Current. Backs [H4](../ASSUMPTIONS.md#high-confidence) |
 
 **Adding research:** one folder per question, with a short README or report on top that states the question, the date and the outcome. Link it from the decision it backs, and mark it superseded here when the decision changes.

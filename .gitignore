@@ -18,13 +18,3 @@ node_modules/
 __pycache__/
 .pytest_cache/
 .ruff_cache/
-
-# The demo video's takes, frames, clips and renders (demo/README.md)
-demo/.build/
-demo/film/media/
-demo/film/vendor/
-demo/film/index.html
-demo/film/.hyperframes/
-
-# The submission zip (scripts/build-zip)
-dist/
