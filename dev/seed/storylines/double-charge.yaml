@@ -10,7 +10,7 @@ summary: >-
   Ingest restores the window in a fix PR that a known flaky test holds up, Billing issues credit
   notes, and the postmortem follows. Two support escalations arrive days later; the first is
   linked to the incident, the second isn't.
-cast: [grace.oduya, sanjay.kulkarni, yuki.harrington, marco.ferreira, elena.vasquez, olivia.marsh, liam.oconnell, sofia.marin, carmen.ruiz, kenji.watanabe]
+cast: [grace.oduya, tobias.brandt, sanjay.kulkarni, yuki.harrington, marco.ferreira, elena.vasquez, olivia.marsh, liam.oconnell, sofia.marin, carmen.ruiz, kenji.watanabe]
 places:
   channels: [incidents, team-eng-ingest, support-escalations]
   repos: [event-pipeline]
@@ -19,12 +19,12 @@ places:
 timeline:
   - {at: "-22d 16:30", what: "Elena's PR moving the dedup cache to the shared store merges; its TTL is 10 minutes."}
   - {at: "-21d 08:10", what: "The change deploys to us-1; retried events start being accepted twice."}
-  - {at: "-21d 13:52", what: "Sanjay sees meter totals jump; Grace opens the incident thread."}
+  - {at: "-21d 13:52", what: "Tobias sees meter totals jump; Grace opens the incident thread."}
   - {at: "-21d 14:25", what: "Grace rolls back; duplicates stop."}
   - {at: "-20d 10:05", what: "Yuki opens the fix PR; the flaky dedup test fails it twice."}
   - {at: "-19d 11:40", what: "The fix merges; Billing issues credit notes."}
   - {at: "-14d 15:00", what: "Grace publishes the postmortem."}
-  - {at: "-12d 09:20", what: "Saltmarsh Games escalates; Liam links the incident ticket."}
+  - {at: "-12d 15:20", what: "Saltmarsh Games escalates; Kenji links the incident ticket."}
   - {at: "-6d 10:15", what: "Halden Robotics escalates; Sofia files a new ticket without the link."}
 facts:
   - id: window
@@ -40,7 +40,7 @@ facts:
     text: "Saltmarsh Games, Halden Robotics and one smaller customer were billed twice; Billing issued credit notes 19 days ago."
     sources: [incident-ticket, postmortem]
   - id: owner
-    text: "The incident ticket is owned by Grace Oduya (on-call); the postmortem's action items have owners: duplicate-rate alert (Sanjay Kulkarni), TTL config test (Yuki Harrington)."
+    text: "The incident ticket is owned by Grace Oduya (on-call); the postmortem's action items have owners: duplicate-rate alert (Sanjay Kulkarni), TTL test (Yuki Harrington, done in the fix), the flaky partition test (Elena Vasquez)."
     sources: [incident-ticket, postmortem]
   - id: flaky-test
     text: "TestDedupAcrossPartitions in event-pipeline is flaky; it has two earlier tickets and failed the fix PR twice."

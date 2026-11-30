@@ -7,8 +7,8 @@ summary: >-
   The wiki's ledger reconciliation runbook, written by Gideon Marlowe and last reviewed 540 days
   ago, says to log in to recon-01, decommissioned 210 days ago, and names Data Platform as the
   owner. The ledger repo's CODEOWNERS names Billing, and its docs/runbook.md describes the
-  scheduled job that replaced the host. The repo's docs/credentials.md lists the Corvid Pay key,
-  but no runbook says how to rotate it.
+  scheduled job that replaced the host. The repo's docs/credentials.md says where the Corvid Pay
+  key is stored (the secrets manager), but no runbook says how to rotate it.
 cast: [felix.amoah, gideon.marlowe, diego.alvarez, olivia.marsh, grace.oduya]
 places:
   channels: [eng, deploys]
@@ -28,4 +28,4 @@ facts:
   - id: current
     text: "The current procedure is ledger/docs/runbook.md: reconciliation runs as the scheduled job ledger-reconcile."
   - id: no-rotation
-    text: "No runbook covers rotating the Corvid Pay key that ledger/docs/credentials.md lists."
+    text: "No runbook covers rotating the Corvid Pay key; ledger/docs/credentials.md only says it lives in the secrets manager."

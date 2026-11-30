@@ -6,7 +6,7 @@ use_cases: [UC4, UC12]
 summary: >-
   Noah Whitfield's PR on rating-engine, which carries remainders across pricing tiers, has waited
   19 days for Clara Jensen's review; Noah tells the team channel it's been "12 days". The PR adds
-  a retry loop that swallows every exception. A second PR, in invoicing, already has Ravi Menon's
+  a retry loop that swallows every error. A second PR, in invoicing, already has Ravi Menon's
   approval and only waits for a merge.
 cast: [noah.whitfield, clara.jensen, ravi.menon, olivia.marsh, leila.karimi, samuel.oyelaran]
 places:

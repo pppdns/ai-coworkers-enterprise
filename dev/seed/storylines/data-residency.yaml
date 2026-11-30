@@ -21,6 +21,6 @@ facts:
   - id: stale
     text: "The approved answer is out of date: it says all data is in the US."
   - id: current
-    text: "Since eu-1 launched, EU customers' events, invoices and backups stay in eu-1 (Frankfurt); Orrin Health is on eu-1."
+    text: "Since eu-1 launched, EU customers' events, usage aggregates, invoice records and backups stay in eu-1 (Frankfurt); invoices still sync to the customer's payment processor. Orrin Health has been on eu-1 from the start."
   - id: owner
     text: "Approved answers are owned by Support (Carmen Ruiz); a change goes through her, not the agent."

@@ -73,12 +73,12 @@ repos:
     codeowners: {"*": [eng-ingest], "docs/": [product]}
   - key: infra
     owner: eng-ingest
-    description: Terraform, deploy pipelines and host inventory for us-1 and eu-1.
+    description: Infrastructure as code, deploy pipelines and host inventory for us-1 and eu-1.
     codeowners: {"*": [eng-ingest], "security/": [it]}
     audience: {teams: [eng-ingest, eng-billing, it]}
   - key: rating-engine
     owner: eng-billing
-    description: Rates meter aggregates against price plans (per-unit, tiered, volume, package).
+    description: Rates meter aggregates against price plans (per-unit, tiered, volume, package). Go.
     codeowners: {"*": [eng-billing]}
   - key: invoicing
     owner: eng-billing
@@ -94,7 +94,7 @@ repos:
     codeowners: {"*": [eng-billing], "src/design/": [product]}
   - key: usage-export
     owner: eng-billing
-    description: Nightly usage exports to customers' storage and to Brackenbooks. Built by Data Platform.
+    description: Nightly usage exports to customers' own storage. Built by Data Platform.
     codeowners: {"*": [eng-billing]}
   - key: it-tools
     owner: it

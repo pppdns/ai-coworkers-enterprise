@@ -7,7 +7,7 @@ summary: >-
   A long working thread plans the prepaid credits launch. It decides that credits expire 12 months
   after purchase and that the launch is in two weeks, leaves revenue recognition of unused credits
   open for Finance, and assigns action items. The bonus-credit pricing is argued in leadership.
-cast: [nora.castellanos, isaac.feld, meera.pillai, ruth.abernathy, julia.becker, samuel.oyelaran, naomi.fischer, victor.lindgren, rosa.lindqvist, theo.vandermeer]
+cast: [nora.castellanos, isaac.feld, meera.pillai, ravi.menon, ruth.abernathy, julia.becker, samuel.oyelaran, naomi.fischer, victor.lindgren, rosa.lindqvist, theo.vandermeer]
 places:
   channels: [launch-prepaid-credits, leadership]
   books: [product]
@@ -24,7 +24,7 @@ facts:
   - id: open
     text: "Open: how unused credits are recognized as revenue; Naomi Fischer (Finance) owes the answer."
   - id: actions
-    text: "Action items: API changes (Isaac Feld), docs (Ruth Abernathy), customer emails (Julia Becker), Corvid Pay sync for purchases (Samuel Oyelaran)."
+    text: "Action items: credit balances in rating and the API (Ravi Menon), docs and launch copy (Ruth Abernathy), customer emails (Julia Becker), Corvid Pay sync for purchases (Samuel Oyelaran); Meera Pillai owns the launch."
 restricted:
   - what: The bonus-credit pricing in leadership.
     audience:

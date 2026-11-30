@@ -58,5 +58,6 @@ teams:
     lead: petra.novak
     dissolved: -340d
     purpose: >-
-      Owned the usage export and the analytics warehouse. Dissolved in the reorg; its services
+      Owned the usage export, the analytics warehouse and the ledger reconciliation jobs. Dissolved
+      in the reorg; its services
       moved to Billing, and some wiki pages still name it.

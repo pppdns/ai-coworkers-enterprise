@@ -17,15 +17,15 @@ pages:
 
           From 08:10 to 14:25 UTC, event-pipeline accepted retried events as new ones in us-1, and
           three customers' usage was metered twice for that window: Saltmarsh Games, Halden Robotics
-          and one growth-plan account. Billing issued credit notes two days later. No invoice was
-          finalized with the duplicates.
+          and one growth-plan account. Billing held invoice drafting during the incident and issued
+          credit notes two days later, as separate lines on the affected invoices.
 
           ## What happened
 
           - **08:10** event-pipeline 2.31 deploys, including {ref:dedup-shared-store}. Idempotency
             keys move from the in-process cache (24-hour window) to the shared store with its
             default 10-minute expiry.
-          - **13:52** Sanjay notices doubled meter totals; the incident starts.
+          - **13:52** Tobias notices doubled meter totals; the incident starts.
           - **14:04** The 10-minute expiry is identified.
           - **14:25** Rolled back to 2.30; duplicates stop.
           - **Next day** {ref:restore-dedup-window} restores the 24-hour window. A flaky test delays the merge by a day.
@@ -52,15 +52,15 @@ pages:
 
           From 08:10 to 14:25 UTC, event-pipeline accepted retried events as new ones in us-1, and
           three customers' usage was metered twice for that window: Saltmarsh Games, Halden Robotics
-          and one growth-plan account. Billing issued credit notes two days later. No invoice was
-          finalized with the duplicates.
+          and one growth-plan account. Billing held invoice drafting during the incident and issued
+          credit notes two days later, as separate lines on the affected invoices.
 
           ## What happened
 
           - **08:10** event-pipeline 2.31 deploys, including {ref:dedup-shared-store}. Idempotency
             keys move from the in-process cache (24-hour window) to the shared store with its
             default 10-minute expiry.
-          - **13:52** Sanjay notices doubled meter totals; the incident starts.
+          - **13:52** Tobias notices doubled meter totals; the incident starts.
           - **14:04** The 10-minute expiry is identified.
           - **14:25** Rolled back to 2.30; duplicates stop.
           - **Next day** {ref:restore-dedup-window} restores the 24-hour window. A flaky test delays the merge by a day.

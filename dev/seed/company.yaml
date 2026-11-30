@@ -41,7 +41,7 @@ organizations:
     kind: customer
     domain: orrinhealth.example
     plan: enterprise
-    since: -400d
+    since: -190d
     about: A telehealth API in the EU, billed per consultation; its data must stay in the EU.
     contacts:
       - {name: Katrin Vogel, title: Head of Compliance, email: katrin.vogel@orrinhealth.example}

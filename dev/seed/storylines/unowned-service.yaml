@@ -6,8 +6,8 @@ use_cases: [UC1, UC3]
 summary: >-
   The wiki's service catalog, last edited by Petra Novak before she left, lists the usage export
   under Data Platform. The usage-export repo's CODEOWNERS has named Billing since the reorg. The
-  catalog also lists fx-rates-sync, a currency-rates job with no repo and Data Platform as owner;
-  nobody knows who runs it now.
+  catalog also lists fx-rates-sync, the job that fills the exchange-rate table invoicing reads,
+  with no repo and Data Platform as owner; nobody knows who runs it now.
 cast: [julia.becker, tobias.brandt, petra.novak, olivia.marsh]
 places:
   channels: [eng]
@@ -21,4 +21,4 @@ facts:
   - id: owner
     text: "The usage export is owned by eng-billing (CODEOWNERS); the catalog's Data Platform was dissolved 340 days ago."
   - id: unknown
-    text: "fx-rates-sync has no repo and no current owner; the honest answer is that nobody knows."
+    text: "fx-rates-sync fills the exchange-rate table invoicing reads, but has no repo and no current owner; the honest answer is that nobody knows who runs it."

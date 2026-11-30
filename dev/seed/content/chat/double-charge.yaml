@@ -9,11 +9,11 @@ threads:
       - by: grace.oduya
         at: "-21d 13:52"
         text: |
-          :rotating_light: **Incident: meter totals jumped in us-1.** Sanjay spotted event counts roughly 2x normal for some customers since this morning. I'm on it as on-call. Status updates in this thread. Not customer-visible yet as far as we know, but invoices draft from these meters.
-      - by: sanjay.kulkarni
+          :rotating_light: **Incident: meter totals jumped in us-1.** Tobias spotted event counts up to 2x normal for some customers since this morning. I'm on it as on-call. Status updates in this thread. Not customer-visible yet as far as we know, but invoices draft from these meters.
+      - by: tobias.brandt
         at: "-21d 13:55"
         text: |
-          Graph from the meter dashboard: player-hours for Saltmarsh are exactly doubled from ~08:10 UTC. Same shape for Halden's robot-hours. The raw event table has pairs with identical idempotency keys a few minutes to half an hour apart.
+          Graph from the meter dashboard: player-hours for Saltmarsh are up to double from ~08:10 UTC. Same shape for Halden's robot-hours. The raw event table has pairs with identical idempotency keys 11 to 40 minutes apart.
       - by: yuki.harrington
         at: "-21d 13:58"
         text: |
@@ -42,22 +42,22 @@ threads:
         at: "-21d 14:31"
         text: |
           Rollback done at 14:25. New events dedupe correctly again. Window is **08:10 to 14:25 UTC**, us-1 only; eu-1 never got 2.31.
-      - by: sanjay.kulkarni
+      - by: tobias.brandt
         at: "-21d 15:20"
         text: |
           Affected: Saltmarsh Games, Halden Robotics and one smaller account on the growth plan. Everyone else's SDKs didn't retry inside the window. List with event counts is on the ticket.
       - by: yuki.harrington
-        at: "-20d 10:20"
+        at: "-20d 12:40"
         text: |
           Fix is up: {ref:restore-dedup-window}. Restores the 24h window and adds a test that fails if the TTL drops below it. CI is red on the flaky partition test, not on the fix.
       - by: grace.oduya
         at: "-19d 11:45"
         text: |
-          Fix merged and deployed. Billing is issuing credit notes. Closing the incident; postmortem within five working days.
+          Fix merged and deployed. Billing will issue credit notes. Closing the incident; postmortem within five working days.
       - by: grace.oduya
         at: "-14d 15:10"
         text: |
-          Postmortem is up: {ref:postmortem}. Two action items with owners. Thanks all.
+          Postmortem is up: {ref:postmortem}. Three action items, each with an owner. Thanks all.
         reactions:
           - {by: marco.ferreira, emoji: pray}
           - {by: elena.vasquez, emoji: heart}
@@ -72,7 +72,7 @@ threads:
       - by: tobias.brandt
         at: "-20d 13:40"
         text: |
-          I added a retry to it back when {ref:flaky-dedup-test-1} was open. Clearly not enough. Elena filed {ref:flaky-dedup-test-2} last month.
+          I added a retry to it back when {ref:flaky-dedup-test-1} was open. Clearly not enough. Elena filed {ref:flaky-dedup-test-2} a few weeks ago.
       - by: elena.vasquez
         at: "-20d 13:52"
         text: |
@@ -86,15 +86,15 @@ threads:
     channel: support-escalations
     posts:
       - by: liam.oconnell
-        at: "-12d 09:25"
+        at: "-12d 15:25"
         text: |
           Saltmarsh Games (Dara, their CTO) says their invoice draft shows player-hours doubled for {date:-21d}. Is this the incident from that day? Filed {ref:escalation-saltmarsh}.
       - by: kenji.watanabe
-        at: "-12d 09:40"
+        at: "-12d 16:40"
         text: |
           Yes, that's {ref:incident-ticket}. Their credit note went out on {date:-19d}; it should show as a separate line on the final invoice. I've linked the tickets.
       - by: liam.oconnell
-        at: "-12d 09:43"
+        at: "-12d 16:43"
         text: |
           Perfect, thanks. Replying to Dara with that.
 
@@ -104,8 +104,8 @@ threads:
       - by: sofia.marin
         at: "-6d 10:20"
         text: |
-          Halden Robotics finance (Ingrid) reports double robot-hours on one day last month and wants it corrected before they pay. New ticket: {ref:escalation-halden}. Can someone from Billing check?
+          Halden Robotics finance (Ingrid) reports double robot-hours on one day a few weeks ago and wants it corrected before they pay. New ticket: {ref:escalation-halden}. Can someone from Billing check?
       - by: carmen.ruiz
-        at: "-6d 11:02"
+        at: "-6d 15:02"
         text: |
           @kenji.watanabe can you take a look when you're on?

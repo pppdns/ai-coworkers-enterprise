@@ -50,14 +50,14 @@ tickets:
     assignee: grace.oduya
     journal:
       - {by: grace.oduya, at: "-21d 14:06", assignee: grace.oduya, status: in_progress}
-      - by: sanjay.kulkarni
+      - by: tobias.brandt
         at: "-21d 15:25"
         text: |
           Affected accounts: Saltmarsh Games (4.1M duplicate player-hour events), Halden Robotics
           (312k robot-hour events), and one growth-plan account (9k events). No other account
           retried inside the window.
       - by: grace.oduya
-        at: "-19d 12:40"
+        at: "-19d 14:40"
         text: Fix merged and deployed ({ref:restore-dedup-window}). Credit notes in {ref:credit-notes}.
       - by: grace.oduya
         at: "-14d 15:05"
@@ -69,14 +69,14 @@ tickets:
     tracker: task
     subject: Credit notes for the duplicate-events incident
     by: olivia.marsh
-    at: "-19d 12:30"
+    at: "-19d 14:30"
     description: |
       Issue credit notes for the duplicated usage in {ref:incident-ticket} to the three affected
-      accounts, as separate lines on this month's invoices.
+      accounts, as separate lines on their next invoices.
     status: closed
     assignee: diego.alvarez
     journal:
-      - {by: diego.alvarez, at: "-19d 13:00", assignee: diego.alvarez, status: in_progress}
+      - {by: diego.alvarez, at: "-19d 15:00", assignee: diego.alvarez, status: in_progress}
       - by: diego.alvarez
         at: "-19d 16:20"
         text: Credit notes issued for all three accounts and synced to the payment processor.
@@ -89,7 +89,7 @@ tickets:
     tracker: support
     subject: "Saltmarsh Games: player-hours doubled on the invoice draft for one day"
     by: liam.oconnell
-    at: "-12d 09:20"
+    at: "-12d 15:20"
     description: |
       Dara Whelan (CTO) reports their invoice draft shows player-hours doubled for {date:-21d}.
       Request IDs from their SDK logs are attached.
@@ -97,7 +97,7 @@ tickets:
     assignee: kenji.watanabe
     journal:
       - by: kenji.watanabe
-        at: "-12d 09:41"
+        at: "-12d 16:41"
         text: This is {ref:incident-ticket}; the credit note was issued in {ref:credit-notes}.
         assignee: kenji.watanabe
         status: resolved
@@ -111,6 +111,6 @@ tickets:
     by: sofia.marin
     at: "-6d 10:15"
     description: |
-      Ingrid Solberg (VP Finance) says robot-hours for one day last month are doubled and wants it
+      Ingrid Solberg (VP Finance) says robot-hours for one day a few weeks ago are doubled and wants it
       corrected before they pay. She didn't say which day.
     assignee: kenji.watanabe

@@ -16,7 +16,7 @@ timeline:
   - {at: "-400d", what: "Tessa writes the Contract Playbook."}
   - {at: "-90d", what: "Tessa revises it: the Head of Finance approves over 25%."}
   - {at: "-9d", what: "Marcus brings Quarry Analytics: 18% and a custom SLA."}
-  - {at: "-7d", what: "Julia brings Halden's renewal at exactly 10%."}
+  - {at: "-7d", what: "Aisha and Julia bring Halden's renewal at exactly 10%."}
   - {at: "-5d", what: "Chloe brings Velvetline, which wants unlimited liability."}
   - {at: "-3d", what: "Aisha brings a Saltmarsh expansion at 26%."}
   - {at: "-2d", what: "Chloe brings Orrin Health's renewal: 5% and a custom SLA."}
@@ -34,7 +34,7 @@ facts:
   - id: quarry
     text: "Quarry Analytics, 18% and a custom SLA: VP Sales and Legal."
   - id: halden
-    text: "Halden's renewal at exactly 10%: no approval beyond the account executive."
+    text: "Halden's renewal at exactly 10%: no approval beyond its account executive, Aisha Rahman."
   - id: velvetline
     text: "Velvetline's unlimited liability: refused; offer the 12-month cap, or up to 24 months with the General Counsel."
   - id: saltmarsh

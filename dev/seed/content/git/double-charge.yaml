@@ -114,10 +114,19 @@ pull_requests:
               	}
               	return !added, nil
               }
+          - path: internal/consumer/dedup.go
+            text: |
+              package consumer
+
+              import "git.meterwise.example/eng/event-pipeline/internal/dedup"
+
+              // newDeduper picks where idempotency keys are remembered: the shared store, so a
+              // restarted consumer still knows the keys it saw.
+              func newDeduper(kv dedup.KV) *dedup.Store { return dedup.NewStore(kv) }
     reviewers: [sanjay.kulkarni]
     reviews:
       - by: sanjay.kulkarni
-        at: "-22d 14:00"
+        at: "-22d 09:00"
         state: approved
         body: Nice, this fixes the restart duplicates we saw last month. LGTM.
     state: merged

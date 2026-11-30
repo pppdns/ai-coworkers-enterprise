@@ -41,7 +41,7 @@ people:
     title: Staff Engineer
     team: eng-ingest
     manager: marco.ferreira
-    tz: America/Los_Angeles
+    tz: Europe/Lisbon
     joined: -1800d
     voice: Dry humour, terse review comments; knows the event pipeline better than anyone.
   - login: sanjay.kulkarni
@@ -194,12 +194,12 @@ people:
     voice: Visual; shares mockups before words.
   - login: ruth.abernathy
     name: Ruth Abernathy
-    title: Technical Writer
+    title: Docs and Product Marketing Manager
     team: product
     manager: nora.castellanos
     tz: America/Chicago
     joined: -450d
-    voice: Pedantic about terms; owns the API reference and the glossary.
+    voice: Pedantic about terms; owns the API reference, the glossary and the launch copy.
 
   # Support
   - login: carmen.ruiz
@@ -286,15 +286,15 @@ people:
     voice: Organised; follows the playbook to the letter.
   - login: tessa.morgan
     name: Tessa Morgan
-    title: Deal Desk Manager
+    title: Revenue Operations Manager
     team: sales
     manager: victor.lindgren
     tz: America/New_York
     joined: -1100d
-    voice: Firm on approvals; quotes the Contract Playbook by section.
+    voice: Firm on approvals; runs the deal desk and quotes the Contract Playbook by section.
   - login: omar.saleh
     name: Omar Saleh
-    title: Deal Desk Analyst
+    title: Sales Operations Analyst
     team: sales
     manager: tessa.morgan
     tz: Europe/Lisbon
