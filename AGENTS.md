@@ -64,7 +64,7 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
   - **Phase A is done** (2026-11-30): the docs describe the new direction ([R1](docs/MILESTONES.md#r1-direction-roadmap-and-doc-cleanup)), the code carries the working name `coworkers` ([R2](docs/MILESTONES.md#r2-rename-to-a-neutral-working-name)), and teams' remote MCP servers are gone ([R3](docs/MILESTONES.md#r3-remove-team-self-service)).
   - **Phase B is done** (2026-11-30): connectors are one list in code, each turned on by its own settings, and agents resolve against the enabled ones ([R4](docs/MILESTONES.md#r4-connector-registry-and-agent-resolution)).
   - **Phase C has started** (2026-11-30): the development seed's company, Meterwise, its storylines and its format are designed and checked offline ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)).
-  - **Next: [R6](docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure),** the seed engine: from empty tools to the company's structure.
+  - **In progress: [R6](docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure).** CI runs the module checks on every push (R6a, 2026-11-30); next the seed engine: an empty second stack (R6b), then the company's structure in it (R6c).
   - **Work one milestone per session.** Each milestone in [MILESTONES.md](docs/MILESTONES.md) lists its goal, scope, what to decide first with the user, its fast check and when it's done.
 - **Open questions:** each milestone's *Decide first* list ([MILESTONES.md](docs/MILESTONES.md)).
 - **Not designed yet:** see the section labels and the open design questions in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#open-design-questions).

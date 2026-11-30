@@ -279,6 +279,7 @@ platform-init/       one-shot setup of the platform's database, roles and genera
 Dockerfile           the app image, one per role (S1)
 scripts/             project-wide scripts: check, test-layer, verify, eval, seed, check-docs, setup-git-hooks
 .githooks/           the pre-commit hook (scripts/check --staged)
+.github/workflows/   CI: scripts/check on every push and pull request (R6a)
 .agents/             coding-agent tooling only
 dev/seed/            the development seed: Meterwise, its storylines and content (D34)
 scenario-seed/       eval scenarios on top of seed/ (D19), until R9

@@ -433,7 +433,7 @@ Removed on 2026-11-30 with the move to a fixed, developer-maintained set of agen
 ### F32. Eval checks on spec PRs
 
 - **Replaces:** a developer running a spec's suite with the eval command before merging ([M27](ASSUMPTIONS.md#observability-and-quality)).
-- **Why not now:** evals call a real model, so a required check needs CI with a model key and a budget; CI itself comes with the first release ([R18](MILESTONES.md#r18-first-public-release)).
+- **Why not now:** evals call a real model, so a required check needs CI with a model key and a budget; CI runs only the module checks since [R6](MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure); CI with the stack and a model key comes with the first release ([R18](MILESTONES.md#r18-first-public-release)).
 - **Adopt when:** contributors change agents' specs or prompts often enough that running suites by hand slips.
 - **How it fits:** the check runs the changed agents' suites on the PR and blocks the merge when one fails.
 
