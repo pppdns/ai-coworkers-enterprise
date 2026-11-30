@@ -51,6 +51,7 @@ services:
       # mmctl --local over a socket inside the container, for the first admin (R6b)
       MM_SERVICESETTINGS_ENABLELOCALMODE: "true"
       MM_TEAMSETTINGS_ENABLEOPENSERVER: "false"
+      MM_TEAMSETTINGS_MAXUSERSPERTEAM: "1000"  # the default, 50, is below the seed's headcount
       # no telemetry or calls home
       MM_LOGSETTINGS_ENABLEDIAGNOSTICS: "false"
       MM_LOGSETTINGS_ENABLESENTRY: "false"
