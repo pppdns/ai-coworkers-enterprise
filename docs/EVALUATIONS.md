@@ -33,7 +33,7 @@ Where a part has checks in several tiers, the table says which. Test files are u
 | [Secrets, logs and traces](#secrets-logs-and-traces) | redaction, pipeline, secrets store | `runs` (secrets store) | `trace-check` in Phoenix |
 | [Start automation](#start-automation) | connector setup, scenario files | `runs` (connector setup) | Healthy and idempotent start |
 | [Platform agents](#platform-agents) | | | `scripts/eval`: three suites |
-| [Development seed](#development-seed) | `scripts/seed check`, its table test | | `scripts/seed up`: set up, snapshot, restore |
+| [Development seed](#development-seed) | `scripts/seed check`, its table tests | | `scripts/seed up` and `verify`: seed, snapshot, restore, probes |
 
 ### Whole repo
 
@@ -149,7 +149,8 @@ The evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality); to
 - **Module checks** (`scripts/check devseed`, and `scripts/check` runs both):
   - `scripts/seed check`: every file in [dev/seed/](../dev/seed/README.md) parses, and the seed is consistent across files: people, places and references exist, nobody writes, reviews or is assigned before joining or after leaving or where they can't see, times fall in the author's working hours on a weekday (the seed day is a Monday), nobody appears in a tool they have no account in (`no_access`), a merged PR names a merger who writes to the repo, dates are in order and before the seed day, canaries stay in restricted content (titles and messages included) and each is listed in one storyline, fact sources are the storyline's own, CODEOWNERS matches `places.yaml`, dissolved teams own nothing, domains are `.example`, and no denylisted name appears ([D34](ASSUMPTIONS.md#decided)). Offline, under a second. The table test also checks each storyline's use cases exist in [USE_CASES.md](USE_CASES.md).
   - [test_seed_check.py](../packages/devseed/tests/test_seed_check.py): the real seed passes, and each kind of broken copy fails with its message.
-- **Live checks** on the seed's own stack, `coworkers-seed` ([how](../packages/devseed/AGENTS.md#verify)): `scripts/seed up` makes each tool's first admin and saves a snapshot, a second `up` changes nothing, and from deleted volumes `up` restores every tool and it comes back healthy with its admin signing in.
+- **Live checks** on the seed's own stack, `coworkers-seed` ([how](../packages/devseed/AGENTS.md#verify)): `scripts/seed up` makes each tool's first admin, seeds the company's structure and saves a snapshot, a second `up` changes nothing, and from deleted volumes `up` restores every tool and it comes back healthy. `scripts/seed verify`: each seeder's dry run finds nothing to change, and probes ask each tool, as a person in a restricted place's audience and one outside it, who sees it (61 probes across the four tools).
+  - [test_structure.py](../packages/devseed/tests/test_structure.py): a permission table of who must be in and who must stay out of each restricted place, derived from the real seed.
 
 ## By property
 
@@ -169,7 +170,7 @@ The rules that must hold ([AGENTS.md](../AGENTS.md#platform-rules-that-must-hold
 ## Not built yet
 
 - **CI beyond the module checks:** the layer checks and evals need the development stack and run only locally; CI gets them with the first release ([R18](MILESTONES.md#r18-first-public-release)). Eval checks on spec PRs are deferred ([F32](FUTURE_WORK.md#f32-eval-checks-on-spec-prs)).
-- **The structure seeders' checks:** a second run changes nothing, and the tools' members and permissions match the files ([R6](MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure)); each storyline's facts found through the platform's MCP servers ([R7](MILESTONES.md#r7-seed-content-one-connector-type-at-a-time)).
+- **The content seeders' checks:** each storyline's facts found through the platform's MCP servers ([R7](MILESTONES.md#r7-seed-content-one-connector-type-at-a-time)).
 - **Connector checks:** the contract-test template for new connectors ([R13](MILESTONES.md#r13-connector-kit-and-the-first-new-connector)).
 - **Thread-summary and support-agent evals,** with a permission canary ([R14](MILESTONES.md#r14-more-agent-skills)).
 - **Planted instructions in wiki pages and messages:** M27's red-team cases; only the ticket one exists ([UC8](USE_CASES.md#uc8-keep-restricted-content-restricted)).

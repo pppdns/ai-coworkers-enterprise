@@ -47,8 +47,8 @@ flowchart LR
 | R3 | Remove team self-service | Done |
 | R4 | Connector registry and agent resolution | Done |
 | R5 | Seed design: the company and the format | Done |
-| R6 | CI, and the seed engine: from empty tools to the company's structure | In progress: R6a and R6b done |
-| R7 | Seed content, one connector type at a time | Not started |
+| R6 | CI, and the seed engine: from empty tools to the company's structure | Done |
+| R7 | Seed content, one connector type at a time | Next |
 | R8 | Move agents, tests and evals to the new seed | Not started |
 | R9 | Remove the old seed | Not started |
 | R10 | Chat as a connector type | Not started |
@@ -150,20 +150,31 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 
 ### R6. Seed engine: from empty tools to the company's structure
 
-- **Status:** in progress.
+- **Status:** done on 2026-11-30, in three merges.
   - **R6a done on 2026-11-30.** Decided with the user: GitHub Actions, running `scripts/check` with uv and Node, so the Mermaid check runs too. [check.yml](../.github/workflows/check.yml) runs on every push and pull request, actions pinned by commit, read-only permissions; a probe branch with an unused import failed it before the real run passed.
   - **R6b done on 2026-11-30.** Decided with the user:
     - **First admins** through each tool's CLI: `mmctl --local` (local mode on), `gitea admin user create`, a `rails runner` script for Redmine (it also turns on the REST API, loads the default data and adds the `Task` and `Request` trackers), `bookstack:create-admin --initial` plus a fixed dev API token through tinker. Everything after goes through the APIs.
     - **The second project** is `coworkers-seed` ([dev/compose.yaml](../dev/compose.yaml)), tools only, on ports 18065, 13000, 16875 and 13080, one database container per tool so each connector saves and restores alone, and no bind mounts.
     - **Mattermost Team Edition** 11.5.0. Neither it nor the Enterprise image ships arm64 (checked on Docker Hub through 12.2.0-rc1), so it stays emulated on Apple silicon. Its prepackaged plugins, the Agents plugin among them, are turned off ([D15](ASSUMPTIONS.md#decided)).
-    - **Snapshots** in a machine-wide cache, `~/.cache/coworkers/seed/`, shared by every worktree, keyed per connector by its Compose services, setup code and seed files ([D35](ASSUMPTIONS.md#decided)).
+    - **Snapshots** in a machine-wide cache, `~/.cache/coworkers/seed/`, shared by every worktree, keyed per connector by its Compose services, setup code and what it writes ([D35](ASSUMPTIONS.md#decided)).
     - **Seeders live in [packages/devseed](../packages/devseed/AGENTS.md),** keyed by the registry's connector names; the product never imports them.
     - **Measured:** from empty volumes `scripts/seed up` restores all four and they're healthy in about 25 s; from scratch about 90 s; a second `up` changes nothing; the shared stack's containers never restarted.
+  - **R6c done on 2026-11-30.** Decided with the user:
+    - **Membership:** restricted places get exactly their audience; every current person is in every public channel except other teams' `team-<key>`; whoever posts in a channel joins it; the owner team and the CODEOWNERS teams write to a repo and a restricted repo's other audience reads it; in tickets the owner team is Developer, a restricted project's other audience Reporter and outside assignees Assignee; everyone edits public books. People who left keep an account, locked or deactivated, with no memberships; dissolved teams aren't made.
+    - **The format:** `no_access` per person (Julia Becker has no git account, for the permission tests that need one); a ticket's audience is its project's or `private` (the owner team, the author, the assignees); a merged PR names `merged_by`; BookStack gets one role per restricted audience.
+    - **Idempotency by natural key,** reconciling both ways; the ledger comes with R7's content, which has no natural keys, kept in the seed project's own database so it snapshots with the tools.
+    - **Built:** `structure.py` derives each tool's members from the seed (a permission table tests it), one seeder per connector, `scripts/seed up` seeding and snapshotting the structure, and `scripts/seed verify`: a dry run that must find nothing to change, and probes that ask each tool, as a person inside and one outside, who sees each restricted place.
+    - **Measured:** from deleted volumes and an empty cache, `scripts/seed up` seeds all four tools in 167 s (on a loaded machine); a second `up` changes nothing; `verify` finds no difference and 61 probes pass; `down` and `up` restore everything in 25 s, healthy and verified. A hand-made break in each tool fails its probe, shows in the dry run and is repaired by the next `up`.
+  - **Decided for R7,** because the format depended on it:
+    - **Backdating per object kind:** chat by bulk import; git by commit dates, then PRs, reviews and comments through `gitea restore-repo`, whose migration format keeps their times; Redmine tickets and journals by a `rails runner` script with explicit times; BookStack pages through the API, then a narrow SQL update of page and revision times.
+    - **Links by planned IDs:** ticket and PR numbers are fixed by creation order on the structure; page links come from slugs; chat is imported first and its root post IDs go into the ledger, then tickets, PRs and pages render. Each connector still seeds alone, given the ledger.
+    - **The seed day is the Monday** of the week the seeder runs, 00:00 UTC: every offset has a fixed weekday, the checker rejects timed entries on weekends, content snapshots are keyed by that Monday, and facts name dates (`{date:-19d}`), not ages.
+    - **A repo's history across content files** is merged by time per repo.
 - **Goal:** checks run on every push, and one command takes empty tools to the company's structure, with resets in seconds ([D35](ASSUMPTIONS.md#decided)).
 - **Scope:** three steps that each merge on their own:
   - **R6a CI:** `scripts/check` on every push and pull request (uv and Node, no Docker), so the many worktrees pushing to `main` get caught before R18. The layer checks stay local until the stack can run in CI.
   - **R6b the empty stack:** a second Compose project with empty volumes, so the shared stack and its interview seed keep working for other sessions until R9; each tool's first admin made by automation on a fresh install; a snapshot script that saves the seeded volumes locally (gitignored), keyed by a hash of the seed files, and restores them.
-  - **R6c structure per connector:** each connector's dev seeder (behind the R4 registry) creates users, groups and teams, channels, repos, projects and books, and their permissions. Idempotent: a second run changes nothing; reuse the ledger and look-up-before-create pattern of `bootstrap/scenarios.py` and `db/migrations/0007_scenario_objects.sql` ([D19](ASSUMPTIONS.md#decided)). `scripts/seed <connector>` seeds one connector alone.
+  - **R6c structure per connector:** each connector's dev seeder (behind the R4 registry) creates users, groups and teams, channels, repos, projects and books, and their permissions. Idempotent: a second run changes nothing; reuse the ledger and look-up-before-create pattern of `bootstrap/scenarios.py` and `db/migrations/0007_scenario_objects.sql` ([D19](ASSUMPTIONS.md#decided)). `scripts/seed <connector>` seeds one connector alone (built as `scripts/seed up <connector>`; the ledger moved to R7).
 - **Decide first:**
   - **R6a:** the CI host (the repo is on GitHub today, so GitHub Actions) and whether `scripts/check-docs`'s Node step runs there.
   - **R6b:** how each tool gets its first admin without a dump (Mattermost's `mmctl --local`, Gitea's CLI, Redmine's rake tasks, BookStack's first-run account); the second project's name and ports; whether Mattermost moves from the Enterprise Edition image to the open source Team Edition (no license tiers in the dev stack; check it runs natively on arm64, which would drop the amd64 emulation).
@@ -185,7 +196,8 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
   - **R7b git:** repos with real files and commit history, branches, PRs with reviews and comments, CODEOWNERS.
   - **R7c tickets:** projects, trackers, tickets with journals, status changes, assignees and links.
   - **R7d docs:** books, chapters and pages, with revisions, some stale and some contradicting newer ones on purpose.
-- **Backdating** ([D34](ASSUMPTIONS.md#decided)): as decided per object kind in R6. Mattermost's bulk import and git commit dates are known to work; Gitea's PRs, reviews and comments, Redmine's journals and BookStack's revisions need an import or a timestamp update.
+- **Backdating** ([D34](ASSUMPTIONS.md#decided)), links and the seed day: as decided in [R6](#r6-seed-engine-from-empty-tools-to-the-companys-structure)'s status. Each step builds its content stage on its connector's structure snapshot, and the ledger with the first step.
+- **Before writing a storyline's content:** twenty storyline beats written before the Monday anchor fall on a Saturday or Sunday (for example the stale review's "12 days" message at `-2d`); shift them to weekdays and keep their facts in step. The checker flags the content, not the beats.
 - **Fast check:** `scripts/seed check`, then seeding that connector from its snapshot of R6's structure.
 - **Done when (each step):** counts in the tool match the files; a fresh subagent that reads the tool through the platform's MCP server finds every storyline's facts and reports anything that reads as fake or inconsistent, and those reports are fixed.
 
@@ -286,8 +298,8 @@ Shorter on purpose: each gets its full scope, fast check and done-when from the 
 ## Risks to keep in view
 
 - **Native tools per connector multiply the work per agent** (tool blocks, policy grants and eval cases for every connector). Revisit at R13, when a type first has two connectors.
-- **Backdating PRs, tickets and wiki pages** may have no supported path; R6 decides per object kind rather than assuming.
-- **Cross-tool links** need IDs that exist only after the target is created; R6 decides the order or a ledger of IDs before R7 writes content.
+- **Backdating PRs, tickets and wiki pages** rests on paths R6 chose but didn't try (`gitea restore-repo`, a `rails runner` script, SQL on BookStack's tables); R7 proves each in its step.
+- **Cross-tool links** rest on planned IDs (creation order, slugs) and chat first; a tool that numbers differently than planned breaks them, so R7 checks every rendered link.
 - **Authoring the seed is the largest piece of work.** Storylines first, background life last; R7's steps can run in parallel.
 - **The shared stack:** R2 and R9 recreate it, so other sessions must be idle and rerun their tokens afterwards.
 

@@ -273,7 +273,7 @@ packages/
   mcp-redmine/
   mcp-bookstack/
   mcp-mattermost/
-  devseed/           the dev seed's models, offline check and seed stack (admins, snapshots); dev only, never imported by the product (D34)
+  devseed/           the dev seed's models, offline check, seeders and seed stack (admins, snapshots); dev only, never imported by the product (D34)
 agents/         the built-in agents, policies, team file and eval suites, shipped in the image (M41)
 platform-init/       one-shot setup of the platform's database, roles and generated secrets (M30)
 Dockerfile           the app image, one per role (S1)
