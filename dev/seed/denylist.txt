@@ -1,6 +1,7 @@
-# Words the seed must never contain, matched as whole words in every text value: a term in
-# lowercase in any case (logins, domains), one with capitals only as written ("Visa" the brand,
-# not a work visa). One per line; `#` starts a comment. Add a name whenever one slips in.
+# Words the seed must never contain, matched as whole words in any case in every text value. A
+# term written `=Term` matches only as written: for brands that are also ordinary words, so
+# "=Visa" doesn't catch a work visa. One per line; `#` starts a comment. Add a name whenever one
+# slips in.
 
 # The interview seed, which this seed replaces (R9 removes it)
 Foo Corp
@@ -34,15 +35,15 @@ Redmine
 BookStack
 
 # Real companies and products most likely to slip into a billing company's history
-Stripe
+=Stripe
 Chargebee
 Recurly
 Zuora
-Paddle
+=Paddle
 PayPal
 Adyen
 Braintree
-Visa
+=Visa
 Mastercard
 QuickBooks
 Xero
@@ -50,22 +51,22 @@ NetSuite
 Salesforce
 HubSpot
 AWS
-Amazon
-Google
+=Amazon
+=Google
 GCP
-Azure
+=Azure
 Microsoft
-Slack
+=Slack
 GitHub
 GitLab
 Jira
-Confluence
-Notion
+=Confluence
+=Notion
 Okta
-Zoom
+=Zoom
 Figma
 Twilio
 Datadog
 PagerDuty
-Snowflake
+=Snowflake
 Shopify

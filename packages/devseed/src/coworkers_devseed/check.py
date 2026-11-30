@@ -499,13 +499,19 @@ class _Checker:
                 for i, pr in enumerate(parsed.pull_requests)
                 if pr.state == "merged"
             ]
+            landed = {
+                f"pull_requests[{i}]": pr.closed_at
+                for i, pr in enumerate(parsed.pull_requests)
+                if pr.state == "merged" and pr.closed_at is not None
+            }
             for repo, here, commits in on_main:
                 for j, c in enumerate(commits):
                     for k, change in enumerate(c.files):
                         if change.path == "CODEOWNERS":  # the seed keeps it at the root
                             path = f"{here}.commits[{j}].files[{k}]"
-                            if repo not in latest or c.at >= latest[repo][0]:
-                                latest[repo] = (c.at, change.text or "", rel, path)
+                            at = landed.get(here, c.at)  # a merged PR's change lands at its merge
+                            if repo not in latest or at >= latest[repo][0]:
+                                latest[repo] = (at, change.text or "", rel, path)
         for repo, (_, text, rel, path) in latest.items():
             place = self.org.repos.get(repo)
             if place is None:
@@ -734,8 +740,8 @@ def _in_workday(at: int, tz: str) -> bool:
 
 
 def _denylist(path: Path) -> re.Pattern[str] | None:
-    """A term in lowercase matches in any case (a login, a domain); one with capitals only as
-    written, so the brand "Visa" doesn't catch a work visa."""
+    """Terms match in any case, except one written ``=Term``, which matches only as written:
+    for brands that are also ordinary words, so "=Visa" doesn't catch a work visa."""
     try:
         lines = path.read_text().splitlines()
     except OSError:
@@ -745,7 +751,7 @@ def _denylist(path: Path) -> re.Pattern[str] | None:
     if not terms:
         return None
     parts = [
-        re.escape(t) if t != t.lower() else f"(?i:{re.escape(t)})"
+        re.escape(t[1:]) if t.startswith("=") else f"(?i:{re.escape(t)})"
         for t in sorted(terms, key=len, reverse=True)
     ]
     return re.compile(rf"(?<!\w)(?:{'|'.join(parts)})(?!\w)")

@@ -182,6 +182,7 @@ def _unlisted_canary(data: Any) -> None:
         ("storylines/double-charge.yaml", _restricted_without_source, "has content; name it"),
         (CHAT, _post(_append_text(" Her work visa came through.")), None),  # not the brand
         (CHAT, _post(_append_text(" Paid by Visa.")), "denylist"),
+        (CHAT, _post(_append_text(" Ping me on mattermost.")), "denylist"),  # tools, any case
     ],
 )
 def test_a_broken_seed_fails(tmp_path: Path, file: str, edit: Edit, message: str | None) -> None:
