@@ -8,7 +8,7 @@
 
 - **pydantic-evals** provides the eval cases, the checks and the LLM grader.
 - **pytest runs them.** Its standard options then give one-case runs (`-k`) locally, and an exit code and a JUnit report (`--junitxml`) in CI. The wrapper isn't built or tested yet.
-- **Teams write cases as YAML** next to each platform agent's spec in the config repo ([M41](../ASSUMPTIONS.md#delivery)). They can use the built-in checks by name. Custom checks are Python and live in the platform, not in the config repo.
+- **Teams write cases as YAML** next to each platform agent's spec in `config-repo/` ([M41](../ASSUMPTIONS.md#delivery)). They can use the built-in checks by name. Custom checks are Python and live in the platform, not in `config-repo/`.
 - **The run calls the platform's own runner,** so an eval goes through the same spec compiler, capabilities, policy and tool gateway as a real run.
 
 ## Why

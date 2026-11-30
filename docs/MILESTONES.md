@@ -230,7 +230,7 @@ Short on purpose; each gets its scope when it's next.
 ### R18. First public release
 
 - **Goal:** others can install, use and contribute.
-- **Scope:** CI running the module checks on every push; a contribution guide; a new demo recorded on the development seed; a tagged version.
+- **Scope:** CI running the module checks on every push; a contribution guide; a new demo recorded on the development seed; a license check of everything shipped (the copyright line in `LICENSE`, a `NOTICE` if needed, and the copied coding-agent skills: `phoenix-tracing` is under the Elastic License 2.0, the rest Apache-2.0 or MIT); a tagged version.
 - **Decide first:** which git history to publish. The interview's task statement and seed dumps stay in this repo's history; publishing from a fresh root commit avoids shipping them.
 
 ## Risks to keep in view

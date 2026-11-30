@@ -43,7 +43,7 @@ Candidates, not decisions. Each is decided at the milestone that needs it, and r
 | Need | Harness module | Known limit |
 |---|---|---|
 | Secret redaction ([M24](../ASSUMPTIONS.md#guardrails)) | `guardrails` detectors | The ready-made tool-result guard handles text only; structured results need a small guard of our own |
-| Skills ([M5](../ASSUMPTIONS.md#composition)) | `skills` | Loads from a directory, so the config repo must be synced to one. Instructions only |
+| Skills ([M5](../ASSUMPTIONS.md#composition)) | `skills` | Loads from a directory, which `config-repo/` is. Instructions only |
 | Notes, deferred ([F10](../FUTURE_WORK.md#f10-semantic-long-term-memory)) | `memory` | Records the source per file, not per note |
 | Run limits ([M17](../ASSUMPTIONS.md#execution)) | `spend_limits` | Not used: core's `UsageLimits` covers limits per run. `spend_limits` is for budgets across runs, and checks before the next request, so parallel runs can overshoot |
 | Long threads | `compaction`, `tool_output_limits` | Not checked yet |

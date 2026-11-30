@@ -27,7 +27,7 @@ Decided with the user on 2026-11-30, when the project was repurposed. The build 
 - **D29. An open source platform with a fixed, developer-maintained set of agents and connectors.** A company runs it against its own tools; its developers extend it in code. Teams don't add agents, tools or MCP servers themselves.
   - **Built-in agents first:** `helpdesk` (company-wide), and engineering `triage`, `support-desk` and `deal-desk` (team agents, [M44](#composition)).
   - **Why:** reviewed code and specs are simpler and safer than per-team configuration, and the platform's value is in the connectors, the checks and the agents that come with it.
-  - *Replaces:* team self-service through a config repo in Gitea ([S7](#simplifications)), teams' remote MCP servers ([M45](#composition)), the setup form and self-service grants.
+  - *Replaces:* team self-service through a config repo in Gitea (the removed S7), teams' remote MCP servers ([M45](#composition)), the setup form and self-service grants.
   - *Alternatives:* keep the config repo but limit merges to admins; a deployment folder where operators add specs but no tools. Both keep a second way to change agents that this stage doesn't need.
 - **D30. Integrations are connectors, grouped by type, added in code.** The types are `chat`, `git`, `tickets` and `docs`, with more as needed. A deployment enables the connectors for the tools it uses.
   - **The first set is self-hosted and open source:** Mattermost (chat), Gitea (git), Redmine (tickets), BookStack (docs), the four the platform already supports. They run in the development stack, so iteration needs no accounts or network.
