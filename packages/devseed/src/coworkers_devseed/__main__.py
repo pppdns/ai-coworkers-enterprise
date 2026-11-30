@@ -11,6 +11,7 @@ import sys
 import time
 from pathlib import Path
 
+import httpx
 import yaml
 
 from coworkers_devseed import admins, snapshot, stack
@@ -54,7 +55,9 @@ def _tools(names: list[str]) -> list[Tool]:
 
 def _up(tools: list[Tool]) -> int:
     """Start the tools. One without volumes is first restored from its snapshot, if one
-    matches; any not set up then gets its admin; a snapshot is saved where none matches."""
+    matches. A tool with no matching snapshot is set up again (each step only makes what's
+    missing) before one is saved, so a snapshot always reflects its code; one with a matching
+    snapshot only gets its admin if that's missing."""
     started = time.monotonic()
     digests = {t.connector: snapshot.fingerprint(t, "admin") for t in tools}
     restored: set[str] = set()
@@ -66,15 +69,17 @@ def _up(tools: list[Tool]) -> int:
     stack.up([s for t in tools for s in t.services])
     domain = _domain()
     for tool in tools:
+        digest = digests[tool.connector]
         if tool.connector in restored:
             if not admins.ready(tool):
                 raise stack.StackError(f"{tool.connector}: restored, but the admin can't sign in")
             what = "restored from its snapshot"
+        elif snapshot.find(tool, "admin", digest) is None:
+            ran = admins.ensure(tool, domain, again=True)
+            snapshot.save(tool, "admin", digest)
+            what = ("set up" if ran else "ready") + ", snapshot saved"
         else:
             what = "set up" if admins.ensure(tool, domain) else "ready"
-        if snapshot.find(tool, "admin", digests[tool.connector]) is None:
-            snapshot.save(tool, "admin", digests[tool.connector])
-            what += ", snapshot saved"
         say(f"{tool.connector}: {what}, {tool.url}")
     say(f"up in {time.monotonic() - started:.0f} s")
     return 0
@@ -135,6 +140,9 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
     except stack.StackError as e:
         sys.stderr.write(f"error: {e}\n")
+        return 1
+    except httpx.HTTPError as e:
+        sys.stderr.write(f"error: a tool didn't answer: {e!r}\n")
         return 1
     return 2
 

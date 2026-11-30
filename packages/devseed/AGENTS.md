@@ -9,9 +9,9 @@ The development seed's format and its offline check ([R5](../../docs/MILESTONES.
 | `model.py` | Pydantic models for every seed file (strict: unknown fields are errors), the offset dates (`"-21d 14:05"`, UTC) and audiences. |
 | `check.py` | `check(dir) -> Report`: parses every file, then the rules across files. Each `Problem` names its file and the path inside it. |
 | `stack.py` | The `coworkers-seed` project: each connector's tool (by the registry's names), its services, the volumes a snapshot saves and its URL from the host; `compose`, `up`, `exec_in`; the dev logins and passwords. |
-| `admins.py` | Each tool's first admin through its own CLI ([R6b](../../docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure)): `ready` signs in through the API, `ensure` runs the CLI only when that fails. BookStack's admin gets a fixed dev API token through tinker, since BookStack makes tokens only in its UI. |
+| `admins.py` | Each tool's first admin through its own CLI ([R6b](../../docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure)): `ready` signs in through the API; `ensure` sets the tool up when that fails, or always with `again`. Every step only makes what's missing, so a half-finished setup is completed on the next run. BookStack's admin gets a fixed dev API token through tinker, since BookStack makes tokens only in its UI. |
 | `redmine_setup.rb` | What Redmine has no API for, piped to `rails runner -`: the admin, the REST API, sign-in required, default data, the `Task` and `Request` trackers. |
-| `snapshot.py` | Snapshots per connector and stage in `~/.cache/coworkers/seed/<connector>-<stage>-<hash>/` (machine-wide, shared by worktrees, [D35](../../docs/ASSUMPTIONS.md#decided)): `fingerprint` (the tool's services as Compose resolves them, the stage's code, the seed files it reads), `save` (stops the tool, tars its volumes), `load` (replaces its volumes, leaving it stopped), pruning older ones. |
+| `snapshot.py` | Snapshots per connector and stage in `~/.cache/coworkers/seed/<connector>-<stage>-<hash>/` (machine-wide, shared by worktrees, [D35](../../docs/ASSUMPTIONS.md#decided)): `fingerprint` (the tool's services as Compose resolves them, the stage's code, the seed files it reads), `save` (stops the tool, tars its volumes), `load` (replaces its volumes, leaving it stopped); it keeps the newest three per connector and stage, so worktrees on different setup code don't delete each other's. |
 | `__main__.py` | `python -m coworkers_devseed <command>`, wrapped by `scripts/seed`: `check`, `up`, `snapshot`, `restore`, `down`. |
 
 ## Rules
@@ -32,6 +32,9 @@ The development seed's format and its offline check ([R5](../../docs/MILESTONES.
   - `scripts/seed restore gitea`: one tool alone, about 20 s, most of it its healthcheck's interval.
   - Sign in to each at its URL as `sysadmin` / `Seed-Admin-2026!` (BookStack: `sysadmin@meterwise.example`).
 - **Pitfalls:**
-  - Changing `stack.py`, `admins.py`, `redmine_setup.rb` or a tool's services changes its hash, so the next `up` on empty volumes sets the tool up from scratch and saves a new snapshot. That's intended.
+  - Changing `stack.py`, `admins.py`, `redmine_setup.rb` or a tool's services changes its hash. On empty volumes the next `up` sets the tool up from scratch; on a running tool it reruns the setup (each step only makes what's missing) before saving, so a snapshot reflects its code. A step that changes or removes something already made needs `down` first.
+  - `scripts/seed snapshot` saves a tool as it is, hand-made changes included, under its current hash; prefer `up`.
+  - The hash covers the Compose services, which name floating image tags (`gitea/gitea:1.24`, `redmine:6.0`), not digests: a newer patch image pulled later keeps the hash. Same tags as the shared stack.
+  - The connector names in `stack.TOOLS` are the registry's (`connectors.CONNECTORS`) by convention; nothing checks it, since devseed can't import the platform.
   - Mattermost's image has no shell: its healthcheck is `mmctl --local system status`, which needs local mode on. Its prepackaged plugins, the Agents plugin among them, are off ([D15](../../docs/ASSUMPTIONS.md#decided)).
   - BookStack's `artisan tinker` fails as `abc` unless `HOME` points somewhere writable; `admins.py` passes `HOME=/tmp`.

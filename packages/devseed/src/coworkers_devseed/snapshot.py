@@ -4,7 +4,7 @@ One snapshot per connector and stage, in a machine-wide cache shared by every wo
 (``~/.cache/coworkers/seed/<connector>-<stage>-<hash>/``), never in the repo. The hash covers
 what the stage depends on: the tool's Compose services as Compose resolves them, the devseed
 code that sets it up, and the seed files it reads. A changed input gives a new hash, so a stale
-snapshot is never restored; saving one prunes that connector's older snapshots of the stage.
+snapshot is never restored; saving one keeps that connector's newest few of the stage.
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ from coworkers_devseed.stack import Tool
 
 # Runs tar against the volumes; the stack already pulls it for its databases.
 HELPER_IMAGE = "postgres:16-alpine"
+KEEP = 3  # snapshots kept per connector and stage
 PACKAGE = Path(__file__).parent
 # Each stage's own code, besides the tool's services. Later stages add theirs.
 STAGE_CODE: dict[str, tuple[str, ...]] = {
@@ -87,9 +88,11 @@ def save(tool: Tool, stage: str, digest: str) -> Path:
     (work / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     shutil.rmtree(final, ignore_errors=True)
     work.rename(final)
-    for old in cache_root().glob(f"{tool.connector}-{stage}-*"):
-        if old != final:
-            shutil.rmtree(old, ignore_errors=True)
+    # Keep the newest few, so worktrees on different setup code don't delete each other's.
+    others = [p for p in cache_root().glob(f"{tool.connector}-{stage}-*") if p != final]
+    others.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    for old in others[KEEP - 1 :]:
+        shutil.rmtree(old, ignore_errors=True)
     return final
 
 

@@ -1,7 +1,8 @@
 """Each tool's first admin on a fresh install (R6b), made with the tool's own CLI.
 
-``ready`` signs in through the tool's API as the admin; ``ensure`` runs the CLI only when that
-fails, so a rerun changes nothing. Everything after the first admin goes through the APIs.
+``ready`` signs in through the tool's API as the admin. ``ensure`` sets the tool up when that
+fails, or always with ``again``: every step only makes what's missing, so a half-finished setup
+is completed and a rerun changes nothing. Everything after the first admin goes through the APIs.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from coworkers_devseed.stack import (
     ADMIN_NAME,
     ADMIN_PASSWORD,
     TOOLS,
+    StackError,
     Tool,
     exec_in,
 )
@@ -54,9 +56,12 @@ def ready(tool: Tool) -> bool:
                 raise ValueError(f"no such tool: {other}")
 
 
-def ensure(tool: Tool, domain: str) -> bool:
-    """Make the admin unless it already works; True if it was made."""
-    if ready(tool):
+def ensure(tool: Tool, domain: str, *, again: bool = False) -> bool:
+    """Set the tool up unless the admin already works (or always, with ``again``); True if
+    the setup ran. Gitea's and Mattermost's setup is only the admin, so a working admin skips
+    it; Redmine's script and BookStack's token step are safe to rerun."""
+    was_ready = ready(tool)
+    if was_ready and (not again or tool.connector in ("gitea", "mattermost")):
         return False
     email = admin_email(domain)
     match tool.connector:
@@ -82,13 +87,19 @@ def ensure(tool: Tool, domain: str) -> bool:
             )  # fmt: skip
         case "bookstack":
             artisan = ("php", "/app/www/artisan")
-            # --initial takes over BookStack's default admin@admin.com instead of adding one.
-            exec_in(
-                tool.app,
-                *artisan, "bookstack:create-admin", "--initial", "--no-interaction",
-                "--email", email, "--name", ADMIN_NAME, "--password", ADMIN_PASSWORD,
-                user="abc",
-            )  # fmt: skip
+            # --initial takes over BookStack's default admin@admin.com instead of adding one. It
+            # exits 2 when another admin exists already: ours, from a run that stopped before
+            # the token step below.
+            try:
+                exec_in(
+                    tool.app,
+                    *artisan, "bookstack:create-admin", "--initial", "--no-interaction",
+                    "--email", email, "--name", ADMIN_NAME, "--password", ADMIN_PASSWORD,
+                    user="abc",
+                )  # fmt: skip
+            except StackError as e:
+                if "already exists" not in str(e):
+                    raise
             php = (
                 "$u = \\BookStack\\Users\\Models\\User::where('email', getenv('SEED_EMAIL'))"
                 "->firstOrFail();"
@@ -116,7 +127,7 @@ def ensure(tool: Tool, domain: str) -> bool:
         case other:
             raise ValueError(f"no such tool: {other}")
     if not ready(tool):
-        raise RuntimeError(f"{tool.connector}: made the admin, but it can't sign in")
+        raise StackError(f"{tool.connector}: set up, but the admin can't sign in")
     return True
 
 

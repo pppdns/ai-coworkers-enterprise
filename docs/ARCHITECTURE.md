@@ -273,7 +273,7 @@ packages/
   mcp-redmine/
   mcp-bookstack/
   mcp-mattermost/
-  devseed/           the dev seed's models and offline check; dev only, never imported by the product (D34)
+  devseed/           the dev seed's models, offline check and seed stack (admins, snapshots); dev only, never imported by the product (D34)
 agents/         the built-in agents, policies, team file and eval suites, shipped in the image (M41)
 platform-init/       one-shot setup of the platform's database, roles and generated secrets (M30)
 Dockerfile           the app image, one per role (S1)
@@ -282,6 +282,7 @@ scripts/             project-wide scripts: check, test-layer, verify, eval, seed
 .github/workflows/   CI: scripts/check on every push and pull request (R6a)
 .agents/             coding-agent tooling only
 dev/seed/            the development seed: Meterwise, its storylines and content (D34)
+dev/compose.yaml     the seed's own tools, Compose project coworkers-seed, until R9 (R6)
 scenario-seed/       eval scenarios on top of seed/ (D19), until R9
 seed/, *-init/       the interview's seed and its restore, until R9
 ```
