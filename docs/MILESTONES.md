@@ -44,8 +44,8 @@ flowchart LR
 | R2 | Rename to a neutral working name | Done |
 | R3 | Remove team self-service | Done |
 | R4 | Connector registry and agent resolution | Done |
-| R5 | Seed design: the company and the format | Next |
-| R6 | Seed engine: from empty tools to the company's structure | Not started |
+| R5 | Seed design: the company and the format | Done |
+| R6 | Seed engine: from empty tools to the company's structure | Next |
 | R7 | Seed content, one connector type at a time | Not started |
 | R8 | Move agents, tests and evals to the new seed | Not started |
 | R9 | Remove the old seed | Not started |
@@ -129,6 +129,11 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 
 ### R5. Seed design: the company and the format
 
+- **Status:** done on 2026-11-30.
+  - **Decided with the user:** the company is **Meterwise** (`meterwise.example`), a usage-based billing API; Tallyfern was dropped as unnatural, and Pied Piper because it's HBO's brand and the repo is public. The seed lives in `dev/seed/`. The built-in agents get natural names, `help-bot`, `triage-bot`, `deal-bot`, `support-bot` and `standup-bot`, renamed in code in R8.
+  - **Built:** [the bible](../dev/seed/BIBLE.md) (50 people in 8 teams plus leadership, a dissolved Data Platform team, customers and partners, the conventions per tool) with the people, teams and places in YAML; 14 storylines with the facts evals check and their restricted parts and canaries; the double charge written out across all four types as the worked example. The format is in [dev/seed/README.md](../dev/seed/README.md): times are UTC offsets from the seed day, `{ref:key}` and `{date:-21d}` placeholders, audiences as teams plus people, and content that never names the tools.
+  - **The check:** `scripts/seed check`, in a dev-only workspace package ([packages/devseed](../packages/devseed/AGENTS.md)) that the product can't import (an import-linter contract); `scripts/check` runs it. It caught two real slips in the worked example while it was written.
+  - **Left for later:** the content of the other 13 storylines and the background life (R7).
 - **Goal:** an approved description of the fictional company and a seed format that an offline validator checks. No tool code.
 - **Scope:**
   - **The company bible:** a B2B SaaS company with one product; 6–8 teams (engineering split into two or three teams, product, support, sales, IT, people ops, finance); about 50 people with roles, managers, time zones and a voice each; customers and partners; the systems' conventions (channel names, repo names, ticket projects, wiki books).
@@ -167,7 +172,7 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 ### R8. Move agents, tests and evals to the new seed
 
 - **Goal:** everything that ran on the interview seed runs on the new one.
-- **Scope:** the three existing agents' specs and policies (`helpdesk`, `triage`, `deal-desk`) for the new company's teams; the support team's policy, ready for `support-desk` in R14; the team file; the scenario cases folded into the seed's storylines; the MCP contract tests, the end-to-end tests and `scripts/test-layer` on the new people and places; eval cases rewritten from the storylines; `.agents/mcp/tokens.sh` and the `dev-env` skill; [USE_CASES.md](USE_CASES.md) gets its evidence from the new seed; the remaining `foo` names (`foo.example`, team `foo`, `foo-agents` and its "Foo Agents" display names, the passwords) and the "(via the Foo agent …)" signature the MCP servers add to writes, which the eval undo code and contract tests match.
+- **Scope:** the three existing agents' specs and policies for the new company's teams, renamed as decided in R5: `helpdesk` → `help-bot`, `triage` → `triage-bot`, `deal-desk` → `deal-bot`, with their bots (owners proposed in [the bible](../dev/seed/BIBLE.md#teams)); the support team's policy, ready for `support-bot` in R14; the team file; the scenario cases folded into the seed's storylines; the MCP contract tests, the end-to-end tests and `scripts/test-layer` on the new people and places; eval cases rewritten from the storylines; `.agents/mcp/tokens.sh` and the `dev-env` skill; [USE_CASES.md](USE_CASES.md) gets its evidence from the new seed; the remaining `foo` names (`foo.example`, team `foo`, `foo-agents` and its "Foo Agents" display names, the passwords) and the "(via the Foo agent …)" signature the MCP servers add to writes, which the eval undo code and contract tests match.
 - **Fast check:** `scripts/check`, then one eval case per agent (`scripts/eval <agent> --case <name>`).
 - **Done when:** `scripts/verify` and `scripts/eval` pass on the new stack, every canary included.
 
@@ -220,14 +225,14 @@ Shorter on purpose: each gets its full scope, fast check and done-when from the 
 ### R14. More agent skills
 
 - **Goal:** the built-in agents cover the use cases people try first.
-- **Scope:** thread summaries ([UC16](USE_CASES.md#uc16-summarize-a-thread)) in `helpdesk`; a new `support-desk` agent for the support team (spec, grants, bot, eval suite) with customer-reply drafts and escalations linked to known issues ([UC10](USE_CASES.md#uc10-draft-a-customer-reply), [UC9](USE_CASES.md#uc9-is-this-already-known)); each with eval cases and a permission canary.
-- **Decide first:** which seeded team owns `support-desk` and where it's reached.
+- **Scope:** thread summaries ([UC16](USE_CASES.md#uc16-summarize-a-thread)) in `help-bot`; a new `support-bot` agent for the support team (spec, grants, bot, eval suite) with customer-reply drafts and escalations linked to known issues ([UC10](USE_CASES.md#uc10-draft-a-customer-reply), [UC9](USE_CASES.md#uc9-is-this-already-known)); each with eval cases and a permission canary.
+- **Decide first:** which seeded team owns `support-bot` and where it's reached (the bible proposes `support`, in `#support-escalations` and `#team-support`).
 - **Fast check:** one eval case per new skill (`scripts/eval <agent> --case <name>`).
 - **Done when:** both suites pass their bar, canaries included, and each is asked live in a seeded thread.
 
 ### R15. Scheduled work
 
-- **Goal:** agents run on a schedule: stale-review scans, stuck tickets, digests ([F41](FUTURE_WORK.md#f41-scheduled-work)).
+- **Goal:** agents run on a schedule: stale-review scans, stuck tickets, digests ([F41](FUTURE_WORK.md#f41-scheduled-work)), including a `standup-bot` that posts a team's digest to its channel (named in R5).
 - **Decide first:** the principal of a run with no requester; which digests come first ([UC13](USE_CASES.md#uc13-scheduled-digests)).
 - **Done when:** a scheduled scan posts its digest to a team channel once per slot, survives a restart without posting twice, and its writes stay inside the owning team's repos and projects (a canary).
 

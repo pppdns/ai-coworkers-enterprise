@@ -6,14 +6,14 @@ The agents and connectors are a fixed set maintained in this repo. A company ena
 
 ## Status
 
-**Early, and changing fast.** Next: our own development seed, starting with [R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format). The platform's core works end to end on four self-hosted open source tools: Mattermost (chat), Gitea (git), Redmine (tickets) and BookStack (docs). The project started as a take-home exercise for a fictional company, Foo Corp, and is being turned into a general platform; the roadmap is [docs/MILESTONES.md](docs/MILESTONES.md).
+**Early, and changing fast.** Next: our own development seed. Its company is designed ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)), and the engine that writes it into the tools comes next ([R6](docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure)). The platform's core works end to end on four self-hosted open source tools: Mattermost (chat), Gitea (git), Redmine (tickets) and BookStack (docs). The project started as a take-home exercise for a fictional company, Foo Corp, and is being turned into a general platform; the roadmap is [docs/MILESTONES.md](docs/MILESTONES.md).
 
 | Part | State |
 |---|---|
 | Core | Built: runs that resume after a crash or a wait, a job queue, an append-only audit log, run limits, layered default-deny policy, approvals as chat buttons, redacted logs and traces in Arize Phoenix |
 | Connectors | Mattermost, Gitea, Redmine and BookStack, each turned on by its settings; agents use whichever are on ([R4](docs/MILESTONES.md#r4-connector-registry-and-agent-resolution)). Next: chat as a connector type, identity mapping, then new connectors from a kit |
-| Agents | `@helpdesk` (company-wide), `@gateway-triage` and `@deal-desk` (team agents), with eval suites they pass. Next: `support-desk` and thread summaries ([R14](docs/MILESTONES.md#r14-more-agent-skills)) |
-| Development data | The interview's seed with a scenario layer on top, until our own fictional company replaces it ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)–[R9](docs/MILESTONES.md#r9-remove-the-old-seed)) |
+| Agents | `@helpdesk` (company-wide), `@gateway-triage` and `@deal-desk` (team agents), with eval suites they pass. Next: `support-bot` and thread summaries ([R14](docs/MILESTONES.md#r14-more-agent-skills)) |
+| Development data | The interview's seed with a scenario layer on top, until our own fictional company, Meterwise ([dev/seed/](dev/seed/README.md)), replaces it ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)–[R9](docs/MILESTONES.md#r9-remove-the-old-seed)) |
 | Deployment against your own tools | Not yet ([R12](docs/MILESTONES.md#r12-dev-stack-and-deployment-split)) |
 
 ## How it works

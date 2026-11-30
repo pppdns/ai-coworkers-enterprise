@@ -25,7 +25,8 @@ The **Simplifications** (`S`) are decided too. Each trades a small capability fo
 Decided with the user on 2026-11-30, when the project was repurposed. The build order that follows from them is [MILESTONES.md](MILESTONES.md).
 
 - **D29. An open source platform with a fixed, developer-maintained set of agents and connectors.** A company runs it against its own tools; its developers extend it in code. Teams don't add agents, tools or MCP servers themselves.
-  - **Built-in agents first:** `helpdesk` (company-wide), and the team agents ([M44](#composition)) engineering `triage` and `deal-desk`, which exist, and `support-desk`, added in [R14](MILESTONES.md#r14-more-agent-skills).
+  - **Built-in agents first:** `helpdesk` (company-wide), and the team agents ([M44](#composition)) engineering `triage` and `deal-desk`, which exist, and `support-bot`, added in [R14](MILESTONES.md#r14-more-agent-skills), and `standup-bot` for team digests ([R15](MILESTONES.md#r15-scheduled-work)).
+  - **Natural names** (decided in R5): the agents become `help-bot`, `triage-bot` and `deal-bot`, renamed in code and in chat in [R8](MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed).
   - **Why:** reviewed code and specs are simpler and safer than per-team configuration, and the platform's value is in the connectors, the checks and the agents that come with it.
   - *Replaces:* team self-service through a config repo in Gitea (the removed S7), teams' remote MCP servers (M45, removed in R3), the setup form and self-service grants.
   - *Alternatives:* keep the config repo but limit merges to admins; a deployment folder where operators add specs but no tools. Both keep a second way to change agents that this stage doesn't need.
@@ -44,6 +45,7 @@ Decided with the user on 2026-11-30, when the project was repurposed. The build 
 - **D33. Team membership comes from a connector named as the directory, with a YAML file as the fallback.** In development the file is the default. Built in [R11](MILESTONES.md#r11-identity-mapping-and-the-directory); until then the frozen team file applies ([H4](#high-confidence)).
   - *Alternatives:* a file only, which goes stale as people move; no teams, which drops team agents and team policy.
 - **D34. The development seed is our own fictional company,** replacing the interview's seed ([R5](MILESTONES.md#r5-seed-design-the-company-and-the-format)–[R9](MILESTONES.md#r9-remove-the-old-seed)).
+  - **Meterwise** (`meterwise.example`), a usage-based billing API, chosen with the user in R5. Its files are in `dev/seed/` ([format](../dev/seed/README.md), [the company](../dev/seed/BIBLE.md)), checked offline by `scripts/seed check`. *Rejected:* Pied Piper, HBO's brand, in a public repo.
   - **A B2B SaaS company:** one product, about 50 people in 6–8 teams, and a rich history: roughly 1,500 chat posts in real threads, 8–12 repos with commits, PRs and reviews, about 200 tickets and 80 wiki pages.
   - **Authored, committed and deterministic:** the company and every thread, ticket, PR and page are YAML and Markdown files in the repo, drafted with a model once and then reviewed and edited by hand. Every start produces the same data, so tests and evals can rely on exact facts.
   - **Written through each tool's API** by each connector's dev seeder, so a new connector seeds the same company.

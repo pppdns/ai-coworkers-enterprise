@@ -33,12 +33,13 @@ Where a part has checks in several tiers, the table says which. Test files are u
 | [Secrets, logs and traces](#secrets-logs-and-traces) | redaction, pipeline, secrets store | `runs` (secrets store) | `trace-check` in Phoenix |
 | [Start automation](#start-automation) | connector setup, scenario files | `runs` (connector setup) | Healthy and idempotent start |
 | [Platform agents](#platform-agents) | | | `scripts/eval`: three suites |
+| [Development seed](#development-seed) | `scripts/seed check`, its table test | | |
 
 ### Whole repo
 
 - **Lint and format:** ruff ([M42](ASSUMPTIONS.md#verification)).
 - **Types:** ty ([M42](ASSUMPTIONS.md#verification)).
-- **Import layers:** import-linter, two contracts in [pyproject.toml](../pyproject.toml): the core package's module layers ([M43](ASSUMPTIONS.md#delivery)), and MCP servers never import the core ([M40](ASSUMPTIONS.md#delivery)). `scripts/check` also runs each MCP server's tests in an environment with only that package installed (`<server> alone`).
+- **Import layers:** import-linter, three contracts in [pyproject.toml](../pyproject.toml): the core package's module layers ([M43](ASSUMPTIONS.md#delivery)), MCP servers never import the core ([M40](ASSUMPTIONS.md#delivery)), and the product never imports the dev seed ([D34](ASSUMPTIONS.md#decided)). `scripts/check` also runs each MCP server's tests, and the dev seed's, in an environment with only that package installed (`<package> alone`).
 - **Docs:** `scripts/check-docs`: every relative link, anchor and Mermaid diagram in the tracked Markdown, offline.
 
 ### Execution core
@@ -143,6 +144,12 @@ The evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality); to
 | `deal-desk` | [deal-desk-team/evals/deal-desk.yaml](../agents/teams/deal-desk-team/evals/deal-desk.yaml) | [UC7](USE_CASES.md#uc7-route-a-deal-for-approval): approvers by discount and terms | None |
 | `gateway-triage` | [eng-api-gateway/evals/triage.yaml](../agents/teams/eng-api-gateway/evals/triage.yaml) | [UC4](USE_CASES.md#uc4-chase-a-stale-pr-review); a merge waits for approval ([D28](ASSUMPTIONS.md#decided)) | No approval or merge unless asked |
 
+### Development seed
+
+- **Module checks** (`scripts/check devseed`, and `scripts/check` runs both):
+  - `scripts/seed check`: every file in [dev/seed/](../dev/seed/README.md) parses, and the seed is consistent across files: people, places and references exist, nobody writes before joining or after leaving or where they can't see, dates are in order, canaries stay in restricted content, domains are `.example`, and no denylisted name appears ([D34](ASSUMPTIONS.md#decided)). Offline, under a second.
+  - [test_seed_check.py](../packages/devseed/tests/test_seed_check.py): the real seed passes, and each kind of broken copy fails with its message.
+
 ## By property
 
 The rules that must hold ([AGENTS.md](../AGENTS.md#platform-rules-that-must-hold)), and the checks that guard each.
@@ -161,8 +168,8 @@ The rules that must hold ([AGENTS.md](../AGENTS.md#platform-rules-that-must-hold
 ## Not built yet
 
 - **CI:** nothing runs the gates automatically; it comes with the first release ([R18](MILESTONES.md#r18-first-public-release)). Eval checks on spec PRs are deferred ([F32](FUTURE_WORK.md#f32-eval-checks-on-spec-prs)).
-- **The seed's own checks:** the offline validator, `scripts/seed check`, and the seeders' idempotence and snapshot checks ([R5](MILESTONES.md#r5-seed-design-the-company-and-the-format), [R6](MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure)).
-- **Connector checks:** a test that a disabled connector turns off the agents that need its type ([R4](MILESTONES.md#r4-connector-registry-and-agent-resolution)); the contract-test template for new connectors ([R13](MILESTONES.md#r13-connector-kit-and-the-first-new-connector)).
+- **The seeders' checks:** a second run changes nothing, and a snapshot restore brings the tools back healthy ([R6](MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure)); each storyline's facts found through the platform's MCP servers ([R7](MILESTONES.md#r7-seed-content-one-connector-type-at-a-time)).
+- **Connector checks:** the contract-test template for new connectors ([R13](MILESTONES.md#r13-connector-kit-and-the-first-new-connector)).
 - **Thread-summary and support-agent evals,** with a permission canary ([R14](MILESTONES.md#r14-more-agent-skills)).
 - **Planted instructions in wiki pages and messages:** M27's red-team cases; only the ticket one exists ([UC8](USE_CASES.md#uc8-keep-restricted-content-restricted)).
 - **Model benchmarks:** the eval suites run several times per model into one table of quality, cost and latency ([R17](MILESTONES.md#r17-model-benchmarks-and-a-second-provider)).

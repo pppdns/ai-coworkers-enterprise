@@ -1,0 +1,54 @@
+# The development seed
+
+Meterwise, the platform's fictional company for development, tests, evals and demos ([D34](../../docs/ASSUMPTIONS.md#decided)). It replaces the interview's seed over [R5](../../docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)–[R9](../../docs/MILESTONES.md#r9-remove-the-old-seed). This file is the format reference; the company itself is in [BIBLE.md](BIBLE.md).
+
+- **Status:** R5 made the company, the format, the storylines and one worked example (the double charge). R6 writes it into empty tools; R7 writes the rest of the content.
+- **Development only.** Nothing in the product reads these files or names the company: the platform and the MCP servers can't import `coworkers_devseed` (an import-linter contract), and the app image leaves `dev/` out.
+- **Check it:** `scripts/seed check` (under a second). `scripts/check` runs it too. The checker is [packages/devseed](../../packages/devseed/AGENTS.md).
+
+## Files
+
+| File | Holds |
+|---|---|
+| [BIBLE.md](BIBLE.md) | The company for people: product, history, how it works, teams, conventions, storylines. |
+| [company.yaml](company.yaml) | Name, domain, product and regions, offices, and the customers, prospects, partners and vendors. |
+| [people.yaml](people.yaml) | Everyone who works or worked there: login, name, title, team, manager, time zone, joined, left, voice. |
+| [teams.yaml](teams.yaml) | The teams: key, name, department, lead, purpose, and `dissolved` for a team that no longer exists. |
+| [places.yaml](places.yaml) | Channels, repos (with `codeowners`), ticket projects and books, each with an owner team and an audience. |
+| [denylist.txt](denylist.txt) | Names that must never appear: the interview seed's, other owned fictional brands, the tools, likely real brands. |
+| `storylines/<key>.yaml` | One storyline each: agents, use cases, summary, cast, places, timeline, the **facts** evals check, the **restricted** parts. |
+| `content/<type>/<name>.yaml` | The objects written into the tools, one folder per connector type: `chat`, `git`, `tickets`, `docs`. A file usually holds one storyline's objects of that type (`storyline: <key>`); background files leave it out. |
+
+Every file starts with `version: 1`. Unknown fields are errors.
+
+## Shared rules
+
+- **Keys and logins.** Teams, places, storylines and content objects have a lowercase `key` (`incident-ticket`); people a `login` (`grace.oduya`), which is their username in every tool and gives the email `<login>@meterwise.example`. A team's key is its name everywhere: the git team, `@meterwise/<key>` in `CODEOWNERS`, the channel `team-<key>`.
+- **Dates** are offsets from the seed day, the day the seeder runs: `"-21d"` (midnight) or `"-21d 14:05"`, in **UTC**, never in the future. Write times inside the author's working hours (their `tz`).
+- **Text** is Markdown in YAML block scalars (`|`). Two placeholders are rendered by the seeder:
+  - `{ref:<key>}` links another content object: a ticket number, a PR, a page or a thread's link. The object must exist and be created before the text that links it.
+  - `{date:-21d}` (or `+14d`) renders a date, so text can name days without fixed dates.
+  - `@login` in chat mentions a person, who must exist.
+- **Audience.** A place or a ticket or page is `public` (everyone at the company, the default) or restricted to `{teams: […], people: […]}`, and private in its tool. An object can be narrower than its place, never broader. Threads take their channel's audience, PRs their repo's, and a direct conversation (`dm: [a, b]`) is its people. Everyone who writes in a restricted place must be in its audience.
+- **Canaries** (`CANARY-<WORD>-<CODE>`) mark restricted text so evals can prove it never leaks. They appear only in restricted objects; each storyline lists its canaries with their audience and source.
+- **Real-world names.** Only `.example` domains in emails, URLs and host names. No real company, product or person; [denylist.txt](denylist.txt) catches the likely ones, and content says "the wiki" or "the tracker", never the tools' names. Secrets in content are visibly fake.
+- **People's lifetimes.** Nothing is written by someone before they joined or after they left. Current people aren't in a dissolved team, and their manager hasn't left.
+
+## Content objects
+
+| Type | Object | Fields |
+|---|---|---|
+| `chat` | `threads` | `key`, `channel` or `dm`, `posts` (`by`, `at`, `text`, `reactions`); the first post is the root, the rest are replies in order. |
+| `git` | `repos` | `repo`, `commits` on the main branch (`by`, `at`, `message`, `files`: `path` and `text`, or no `text` to delete). |
+| `git` | `pull_requests` | `key`, `repo`, `by`, `at`, `title`, `body`, `branch`, `commits`, `reviewers`, `reviews` (`approved`, `changes_requested`, `comment`), `comments`, `state`, `closed_at`. |
+| `tickets` | `tickets` | `key`, `project`, `tracker`, `subject`, `by`, `at`, `description`, `status`, `priority`, `assignee`, `audience`, `journal` (comments and changes of `status` or `assignee`), `links`. The journal's last status and assignee must match the ticket's. |
+| `docs` | `pages` | `key`, `book`, `chapter`, `title`, `audience`, `revisions` (`by`, `at`, `text`, `summary`), oldest first; the last is the current page. |
+
+The models are in [model.py](../../packages/devseed/src/coworkers_devseed/model.py); the worked example is the double charge: [storylines/double-charge.yaml](storylines/double-charge.yaml) and its four files in `content/`.
+
+## Writing content
+
+- **Storylines first, background last** ([risks](../../docs/MILESTONES.md#risks-to-keep-in-view)). A storyline's facts are what evals check; give each fact its `sources` once the objects exist.
+- **Make sources disagree on purpose** where the storyline says so (a stale page, a wrong reply), and nowhere else: every other fact must match across tools ([USE_CASES.md](../../docs/USE_CASES.md#what-the-seed-must-exercise)).
+- **Write in each person's voice** from `people.yaml`; replies in threads may be wrong, the tools' data never is by accident.
+- **Run `scripts/seed check` after every edit.** It reads only this folder.

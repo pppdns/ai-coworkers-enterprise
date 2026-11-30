@@ -63,7 +63,8 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
   - **Built before the repurpose:** the execution core, policy, approvals, audit, tracing, four MCP servers, three agents with evals ([MS0–MS4](docs/MILESTONES.md#built-before-the-repurpose)).
   - **Phase A is done** (2026-11-30): the docs describe the new direction ([R1](docs/MILESTONES.md#r1-direction-roadmap-and-doc-cleanup)), the code carries the working name `coworkers` ([R2](docs/MILESTONES.md#r2-rename-to-a-neutral-working-name)), and teams' remote MCP servers are gone ([R3](docs/MILESTONES.md#r3-remove-team-self-service)).
   - **Phase B is done** (2026-11-30): connectors are one list in code, each turned on by its own settings, and agents resolve against the enabled ones ([R4](docs/MILESTONES.md#r4-connector-registry-and-agent-resolution)).
-  - **Next: [R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format),** the design of our own development seed (R5–R9).
+  - **Phase C has started** (2026-11-30): the development seed's company, Meterwise, its storylines and its format are designed and checked offline ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)).
+  - **Next: [R6](docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure),** the seed engine: from empty tools to the company's structure.
   - **Work one milestone per session.** Each milestone in [MILESTONES.md](docs/MILESTONES.md) lists its goal, scope, what to decide first with the user, its fast check and when it's done.
 - **Open questions:** each milestone's *Decide first* list ([MILESTONES.md](docs/MILESTONES.md)).
 - **Not designed yet:** see the section labels and the open design questions in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#open-design-questions).
@@ -91,6 +92,8 @@ Read a doc when the task needs it, not up front.
 | [packages/mcp-gitea/AGENTS.md](packages/mcp-gitea/AGENTS.md) | The Gitea MCP server: the same, for Gitea. |
 | [packages/mcp-bookstack/AGENTS.md](packages/mcp-bookstack/AGENTS.md) | The BookStack MCP server, which checks the requester's permissions itself. |
 | [packages/mcp-mattermost/AGENTS.md](packages/mcp-mattermost/AGENTS.md) | The Mattermost read server. |
+| [dev/seed/README.md](dev/seed/README.md) | The development seed's format and rules ([D34](docs/ASSUMPTIONS.md#decided)); [BIBLE.md](dev/seed/BIBLE.md) next to it is the company, Meterwise, and its storylines. |
+| [packages/devseed/AGENTS.md](packages/devseed/AGENTS.md) | The seed's models and its offline check, `scripts/seed check`; dev only. |
 
 ## Environment
 
@@ -202,6 +205,7 @@ A coding agent's task is done only when a check it ran shows the work does what 
 | Logs, traces and redaction | `scripts/check telemetry` (redaction table and pipeline tests) | Find the run's spans in Phoenix: the expected attributes are there, no secret is (`coworkers-platform trace-check`; [how](packages/platform/AGENTS.md#verify)) |
 | Compose and start automation | Run the start step you changed twice: the second run changes nothing | The stack comes up healthy, and again after the reset a from-scratch start needs ([when to reset](#coding-agent-workflow)) |
 | Platform-agent specs and prompts | `scripts/check policy` (every default spec's tools exist and policy grants them), then one eval case: `scripts/eval <agent> --case <name>` (paid, cents) | The full evals, `scripts/eval` ([M27](docs/ASSUMPTIONS.md#observability-and-quality)); read failing traces, not just the score |
+| Development seed (`dev/seed/`) | `scripts/seed check`: formats, references, dates, audiences, canaries, domains, denylist (under a second) | From R6: seed the tools and find each storyline's facts through the platform's MCP servers |
 | Coding-agent tooling | Run the script or hook with sample input | Use the skill or subagent on a real task, in a fresh session or subagent |
 
 ## Verifying platform code
@@ -226,7 +230,7 @@ Three tiers ([M36](docs/ASSUMPTIONS.md#verification), [M39](docs/ASSUMPTIONS.md#
 - **Keep docs current in the same change** as the code or decision they describe. That includes [README.md](README.md) (status, what the platform does, install and usage, the try-it prompts), the docs map in this file, [docs/EVALUATIONS.md](docs/EVALUATIONS.md) when a check is added, moved or removed, and the section labels, open design questions and milestone status in [ARCHITECTURE.md](docs/ARCHITECTURE.md) and [MILESTONES.md](docs/MILESTONES.md).
 - **Run `scripts/check-docs` after changing Markdown.** It checks every relative link, `#anchor` and Mermaid diagram in the tracked `.md` files, offline, in about a second. It needs uv and Node; pass file paths to check only those.
 - **Keep the project reproducible from scratch.** Deleting every Docker volume, or cloning the repo fresh, and running the one-command start must bring back everything the platform, its evals and its demos rely on ([D18](docs/ASSUMPTIONS.md#decided)). Coding-agent tooling may also need its setup scripts in `.agents/`.
-  - **Data goes into the seed,** never made by hand in a running system: whatever evals and demos rely on. Today that's the scenario seed ([D19](docs/ASSUMPTIONS.md#decided)); from R5 it's our own development seed ([D34](docs/ASSUMPTIONS.md#decided)). End-to-end tests create their own data at run time ([M37](docs/ASSUMPTIONS.md#verification)). The interview's `seed/` dumps aren't the place; ask before editing them.
+  - **Data goes into the seed,** never made by hand in a running system: whatever evals and demos rely on. Today that's the scenario seed ([D19](docs/ASSUMPTIONS.md#decided)); our own development seed in [dev/seed/](dev/seed/README.md) replaces it as R6–R8 write it into the tools ([D34](docs/ASSUMPTIONS.md#decided)). End-to-end tests create their own data at run time ([M37](docs/ASSUMPTIONS.md#verification)). The interview's `seed/` dumps aren't the place; ask before editing them.
   - **The development seed is for development only.** No product code, default or prompt names its company or people ([D34](docs/ASSUMPTIONS.md#decided)).
   - **Configuration is automated too:** accounts, tokens, webhooks, plugin and tool settings. Whatever you'd set up again after a reset goes into the start automation: the bootstrap ([M41](docs/ASSUMPTIONS.md#delivery)), or a one-shot Compose service before the bootstrap exists. For coding-agent tooling, it goes into a script in `.agents/`. Start steps only create what's missing, and scripts must be safe to rerun.
   - **Data people create while using the systems may be lost on a reset.** Nothing may depend on it.
