@@ -1,5 +1,5 @@
 """Run data as people read it, filtered by the reader (M13). The audit view, run inspection and,
-from MS5, ``/agent runs`` all go through here.
+later, ``/agent runs`` (F43) all go through here.
 
 The boundary is the person, not the team (D4): a run's content is visible to its requester and
 to platform admins, and to nobody else, because a run can read private sources its requester

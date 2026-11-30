@@ -3,6 +3,7 @@ name = "coworkers-platform"
 version = "0.1.0"
 description = "The agentic coworkers platform: the core app (S1)."
 requires-python = ">=3.14"
+license = "Apache-2.0"
 dependencies = [
     "cryptography==50.0.2",
     "fastapi==0.165.0",

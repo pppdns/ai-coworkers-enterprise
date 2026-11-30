@@ -25,17 +25,19 @@ flowchart LR
         R4["R4 Connector registry"]
     end
     subgraph C["C. Own seed"]
-        R5["R5 Seed design"] --> R6["R6 Seed engine"] --> R7["R7 Seed content"] --> R8["R8 Move to new seed"] --> R9["R9 Remove old seed"]
+        R5["R5 Seed design"] --> R6["R6 CI and seed engine"] --> R7["R7 Seed content"] --> R8["R8 Move to new seed"] --> R9["R9 Remove old seed"]
     end
     subgraph D["D. Truly pluggable"]
         R10["R10 Chat connector"] --> R11["R11 Identity and directory"] --> R12["R12 Dev and deploy split"] --> R13["R13 Connector kit"]
     end
     subgraph E["E. Product features"]
-        R14["R14 More agent skills"] --> R15["R15 Scheduled work"] --> R16["R16 Web console"] --> R17["R17 Benchmarks"] --> R18["R18 First release"]
+        R14["R14 More agent skills"] --> R15["R15 Scheduled work"] --> R16["R16 Web console"] --> R18["R18 First release"]
+        R17["R17 Benchmarks"] --> R18
     end
     R3 --> R4 --> R5
     R9 --> R10
     R13 --> R14
+    R13 --> R17
 ```
 
 | ID | Milestone | Status |
@@ -45,7 +47,7 @@ flowchart LR
 | R3 | Remove team self-service | Done |
 | R4 | Connector registry and agent resolution | Done |
 | R5 | Seed design: the company and the format | Done |
-| R6 | Seed engine: from empty tools to the company's structure | Next |
+| R6 | CI, and the seed engine: from empty tools to the company's structure | Next |
 | R7 | Seed content, one connector type at a time | Not started |
 | R8 | Move agents, tests and evals to the new seed | Not started |
 | R9 | Remove the old seed | Not started |
@@ -61,7 +63,7 @@ flowchart LR
 
 ## What planning found
 
-Facts from the analysis on 2026-11-30 that several milestones rely on. Paths are under `packages/platform/src/coworkers_platform/` (`foo_platform` before R2) unless they say otherwise.
+Facts from the analysis on 2026-11-30 that several milestones rely on: a snapshot from before R2, so names and paths have moved since (each item says where). Paths are under `packages/platform/src/coworkers_platform/` (`foo_platform` before R2) unless they say otherwise.
 
 - **The core is generic already:** runs, jobs, events, policy, audit, model gateway, telemetry, rundata and the check tiers name no system.
 - **The four systems are wired in through a few lists:**
@@ -112,7 +114,7 @@ Facts from the analysis on 2026-11-30 that several milestones rely on. Paths are
 
 - **Status:** done on 2026-11-30.
   - **Decided with the user:** spec v2 with a tool block per connector plus `needs` ([M2](ASSUMPTIONS.md#composition)); settings as `COWORKERS_<NAME>__<FIELD>`, each connector's own model; a connector on only with `__ENABLED=true` ([D30](ASSUMPTIONS.md#decided)).
-  - **Built:** `connectors/` (one module per tool with its settings, credential name, MCP server and setup, moved from `bootstrap/` and `tool_gateway/servers.py`; `CONNECTORS`, `load`, `catalog`, `build_servers`, `ensure_all`), a new import layer below the top one. `management.Catalog`; `LoadedSpec.tools` and `.off`. An agent that's off gets no bot, its messages start no run, and the worker logs why. `coworkers-platform agents` lists them. `Settings` names no tool. The Mattermost team is now a setting (`COWORKERS_MATTERMOST__TEAM`), not a default.
+  - **Built:** `connectors/` (one module per tool with its settings, credential name, MCP server and setup, moved from `bootstrap/` and `tool_gateway/servers.py`; `CONNECTORS`, `load`, `catalog`, `build_servers`, `ensure_all`), a new import layer below the top one. `management.Catalog`; `LoadedSpec.tools` and `.off`. An agent that's off gets no bot, its messages start no run, and the worker logs why. `coworkers-platform agents` lists them. `Settings` names no tool. The Mattermost team is now a setting (`COWORKERS_MATTERMOST__TEAM`), not a default; since the review of 2026-11-30 the Mattermost MCP server takes its default team from it too, and BookStack's email domain is a setting (`COWORKERS_BOOKSTACK__EMAIL_DOMAIN`).
   - **Left for later:** per-connector instructions when a type gets a second connector (R13); the scenario seed needs all four connectors and skips itself otherwise (deleted in R9).
 - **Goal:** a connector is one object in one list, and agents use whatever connectors are enabled ([D30](ASSUMPTIONS.md#decided), [D32](ASSUMPTIONS.md#decided)). No behaviour change with all four enabled.
 - **Scope:**
@@ -133,11 +135,12 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
   - **Decided with the user:** the company is **Meterwise** (`meterwise.example`), a usage-based billing API; Tallyfern was dropped as unnatural, and Pied Piper because it's HBO's brand and the repo is public. The seed lives in `dev/seed/`. The built-in agents get natural names, `help-bot`, `triage-bot`, `deal-bot`, `support-bot` and `standup-bot`, renamed in code in R8.
   - **Built:** [the bible](../dev/seed/BIBLE.md) (50 people in 8 teams plus leadership, a dissolved Data Platform team, customers and partners, the conventions per tool) with the people, teams and places in YAML; 15 storylines with the facts evals check and their restricted parts and canaries; the double charge written out across all four types as the worked example. The format is in [dev/seed/README.md](../dev/seed/README.md): times are UTC offsets from the seed day, `{ref:key}` and `{date:-21d}` placeholders, audiences as teams plus people, and content that never names the tools.
   - **The check:** `scripts/seed check`, in a dev-only workspace package ([packages/devseed](../packages/devseed/AGENTS.md)) that the product can't import (an import-linter contract); `scripts/check` runs it. It caught two real slips in the worked example while it was written.
-  - **Left for later:** the content of the other 13 storylines and the background life (R7).
+  - **Left for later:** the content of the other 14 storylines and the background life (R7).
+  - **Reviewed again on 2026-11-30:** the checker gained the rules the README promised (titles, assignees, working hours, canary bookkeeping, CODEOWNERS), a routing storyline (UC6) and canaries for `payroll` and `legal-matters` were added, and what the tools can't do directly went into R6's *Decide first*.
 - **Goal:** an approved description of the fictional company and a seed format that an offline validator checks. No tool code.
 - **Scope:**
   - **The company bible:** a B2B SaaS company with one product; 6–8 teams (engineering split into two or three teams, product, support, sales, IT, people ops, finance); about 50 people with roles, managers, time zones and a voice each; customers and partners; the systems' conventions (channel names, repo names, ticket projects, wiki books).
-  - **10–15 storylines that cross tools,** each written for one or more of the four built-in agents ([D29](ASSUMPTIONS.md#decided)): an incident with its postmortem, a stale PR review, a request stuck between teams, a pricing exception, an outdated runbook, a confidential HR matter, a support escalation that duplicates a known bug, an unowned service. Each lists the facts evals will rely on and the restricted parts.
+  - **10–15 storylines that cross tools,** each written for one or more of the built-in agents ([D29](ASSUMPTIONS.md#decided)): an incident with its postmortem, a stale PR review, a request stuck between teams, a pricing exception, an outdated runbook, a confidential HR matter, a support escalation that duplicates a known bug, an unowned service. Each lists the facts evals will rely on and the restricted parts.
   - **Background life** around them, so search results and threads look real: routine tickets, small talk, onboarding, announcements.
   - **The format:** people and teams once; then typed objects per connector type (threads, repos and PRs, tickets, pages) that reference people and each other by key; dates as offsets from today; restricted content marked with its audience. Content files are YAML with Markdown bodies.
   - **An offline validator,** `scripts/seed check`: references resolve, every author and channel exists, dates are ordered, each restricted item names its audience, no real-world names or domains slip in.
@@ -147,15 +150,23 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 
 ### R6. Seed engine: from empty tools to the company's structure
 
-- **Goal:** one command takes empty tools to the company's structure, and resets take seconds ([D35](ASSUMPTIONS.md#decided)).
-- **Scope:**
-  - Each connector's dev seeder (behind the R4 registry) creates its tool's first admin on a fresh install by automation, then users, groups and teams, channels, repos, projects, books and their permissions.
-  - Idempotent: a second run changes nothing. Reuse the ledger and look-up-before-create pattern of `bootstrap/scenarios.py` and `db/migrations/0007_scenario_objects.sql` ([D19](ASSUMPTIONS.md#decided)).
-  - A second Compose project with empty volumes, so the shared stack and its interview seed keep working for other sessions until R9.
-  - `scripts/seed <connector>` seeds one connector alone; a snapshot script saves the seeded volumes locally (gitignored) keyed by a hash of the seed files, and restores them.
-- **Decide first:** how each tool gets its first admin without a dump (Mattermost's `mmctl --local`, Gitea's CLI, Redmine's rake tasks, BookStack's first-run account); the second project's name and ports; whether Mattermost moves from the Enterprise Edition image to the open source Team Edition (no license tiers in the dev stack; check it runs natively on arm64, which would drop the amd64 emulation).
-- **Fast check:** `scripts/seed check`, then seeding one connector against its empty container.
-- **Done when:** from empty volumes one command yields the structure in all four tools; a second run changes nothing; a snapshot restore takes seconds and the tools come back healthy.
+- **Goal:** checks run on every push, and one command takes empty tools to the company's structure, with resets in seconds ([D35](ASSUMPTIONS.md#decided)).
+- **Scope:** three steps that each merge on their own:
+  - **R6a CI:** `scripts/check` on every push and pull request (uv and Node, no Docker), so the many worktrees pushing to `main` get caught before R18. The layer checks stay local until the stack can run in CI.
+  - **R6b the empty stack:** a second Compose project with empty volumes, so the shared stack and its interview seed keep working for other sessions until R9; each tool's first admin made by automation on a fresh install; a snapshot script that saves the seeded volumes locally (gitignored), keyed by a hash of the seed files, and restores them.
+  - **R6c structure per connector:** each connector's dev seeder (behind the R4 registry) creates users, groups and teams, channels, repos, projects and books, and their permissions. Idempotent: a second run changes nothing; reuse the ledger and look-up-before-create pattern of `bootstrap/scenarios.py` and `db/migrations/0007_scenario_objects.sql` ([D19](ASSUMPTIONS.md#decided)). `scripts/seed <connector>` seeds one connector alone.
+- **Decide first:**
+  - **R6a:** the CI host (the repo is on GitHub today, so GitHub Actions) and whether `scripts/check-docs`'s Node step runs there.
+  - **R6b:** how each tool gets its first admin without a dump (Mattermost's `mmctl --local`, Gitea's CLI, Redmine's rake tasks, BookStack's first-run account); the second project's name and ports; whether Mattermost moves from the Enterprise Edition image to the open source Team Edition (no license tiers in the dev stack; check it runs natively on arm64, which would drop the amd64 emulation).
+  - **R6c, the permission model per tool,** which the seed's audiences only cover for reading: Redmine project members and roles (an assignee must be a member), Gitea team access levels, Mattermost channel membership (chat search covers only joined channels, [M11](ASSUMPTIONS.md#identity-and-policy)), BookStack roles. Proposed: rules derived from `places.yaml` (the owner team writes, everyone in the audience reads, whoever posts in a channel joins it), plus a per-person `no_access: [git]` for someone with no account in a tool (an old eval needs one).
+  - **R6c, audiences a tool can't express:** a ticket narrower than its project maps only to Redmine's private flag (author, assignee and roles that may view private issues), and BookStack permissions are per role, so a `people:` audience needs a role made for it. Restrict ticket audiences to the project's or `private`, or seed such roles.
+  - **For R7, decided here because the format depends on it:**
+    - **Backdating per object kind,** not per tool: git commit dates work, but Gitea sets PR, review, comment and merge times itself, as Redmine does for journals and BookStack for revisions. Per kind: a documented import, or a narrow timestamp update in the tool's database after seeding. The stale review's key fact (19 days, not 12) is the PR's creation date.
+    - **How `{ref:}` renders and in what order:** chat links tickets and PRs, PR bodies link tickets, tickets link PRs, so no connector can render its text alone. One pass in time order across the tools, or IDs assigned up front in the ledger; a thread's link needs the root post's ID, which Mattermost's bulk import doesn't return.
+    - **Anchoring the seed day:** offsets from the day the seeder runs move weekdays (with today as the seed day, the double charge's PR opens on a Saturday), so business-day rules ("business day 3", "five working days") can't hold. Snap the seed day to a fixed weekday, give the month-end close a calendar anchor, or compute business days at seed time.
+    - **A repo's history spread over several content files** is merged by time per repo; PRs gain `merged_by`.
+- **Fast check:** `scripts/seed check`, then seeding one connector against its empty container; for R6a, a pushed commit's CI run.
+- **Done when:** CI is green on `main`; from empty volumes one command yields the structure in all four tools; a second run changes nothing; a snapshot restore takes seconds and the tools come back healthy.
 
 ### R7. Seed content, one connector type at a time
 
@@ -165,22 +176,26 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
   - **R7b git:** repos with real files and commit history, branches, PRs with reviews and comments, CODEOWNERS.
   - **R7c tickets:** projects, trackers, tickets with journals, status changes, assignees and links.
   - **R7d docs:** books, chapters and pages, with revisions, some stale and some contradicting newer ones on purpose.
-- **Backdating** ([D34](ASSUMPTIONS.md#decided)): through each tool's supported path. Mattermost's bulk import and git commit dates are known to work. For Redmine and BookStack, decide first in their step: a documented import path, or a narrow post-seed timestamp update in the tool's database.
+- **Backdating** ([D34](ASSUMPTIONS.md#decided)): as decided per object kind in R6. Mattermost's bulk import and git commit dates are known to work; Gitea's PRs, reviews and comments, Redmine's journals and BookStack's revisions need an import or a timestamp update.
 - **Fast check:** `scripts/seed check`, then seeding that connector from its snapshot of R6's structure.
 - **Done when (each step):** counts in the tool match the files; a fresh subagent that reads the tool through the platform's MCP server finds every storyline's facts and reports anything that reads as fake or inconsistent, and those reports are fixed.
 
 ### R8. Move agents, tests and evals to the new seed
 
-- **Goal:** everything that ran on the interview seed runs on the new one.
-- **Scope:** the three existing agents' specs and policies for the new company's teams, renamed as decided in R5: `helpdesk` → `help-bot`, `triage` → `triage-bot`, `deal-desk` → `deal-bot`, with their bots (owners proposed in [the bible](../dev/seed/BIBLE.md#teams)); the support team's policy, ready for `support-bot` in R14; the team file; the scenario cases folded into the seed's storylines; the MCP contract tests, the end-to-end tests and `scripts/test-layer` on the new people and places; eval cases rewritten from the storylines; `.agents/mcp/tokens.sh` and the `dev-env` skill; [USE_CASES.md](USE_CASES.md) gets its evidence from the new seed; the remaining `foo` names (`foo.example`, team `foo`, `foo-agents` and its "Foo Agents" display names, the passwords) and the "(via the Foo agent …)" signature the MCP servers add to writes, which the eval undo code and contract tests match.
-- **Fast check:** `scripts/check`, then one eval case per agent (`scripts/eval <agent> --case <name>`).
+- **Goal:** everything that ran on the interview seed runs on the new one, and no product code names either company ([D34](ASSUMPTIONS.md#decided)).
+- **Scope:** four steps that each merge on their own:
+  - **R8a seed-bound names become settings:** the shared accounts (`foo-agents` and its "Foo Agents" display names), the tools' admin logins (`foo-admin`, `admin@foo.example`) and passwords, and the team and email domain already moved in R4's review. Neutral defaults or required settings, never Meterwise names: the new seed sets them in Compose, as a company would for its own tools ([R12](#r12-dev-stack-and-deployment-split)).
+  - **R8b agents:** the three existing agents' specs and policies for the new company's teams, renamed as decided in R5: `helpdesk` → `help-bot`, `triage` → `triage-bot`, `deal-desk` → `deal-bot`, with their bots (owners proposed in [the bible](../dev/seed/BIBLE.md#teams)); the support team's policy, ready for `support-bot` in R14; the team file; eval cases rewritten from the storylines, the scenario cases folded into them; [USE_CASES.md](USE_CASES.md) gets its evidence from the new seed.
+  - **R8c tests:** the MCP contract tests, the end-to-end tests and `scripts/test-layer` on the new people and places.
+  - **R8d tooling:** `.agents/mcp/tokens.sh` and the `dev-env` skill.
+- **Fast check:** `scripts/check`, then one eval case per agent (`scripts/eval <agent> --case <name>`); for R8a, `grep -rn foo packages/*/src` finds nothing outside `bootstrap/scenarios.py`, which R9 deletes.
 - **Done when:** `scripts/verify` and `scripts/eval` pass on the new stack, every canary included.
 
 ### R9. Remove the old seed
 
 - **Goal:** the interview data is gone from the working tree, and the new stack is the only one.
 - **Scope:** delete `seed/`, the restore in `postgres-init/` and `wiki-init/`, the `restore-files` service, `scenario-seed/` and the old `teams.yaml`; fold the second Compose project into the main one; remove D19 and the other seed-specific docs.
-- **Fast check:** grep for the old seed's names (`lena.rossi`, `ada.tanaka`, `foo.example`, `Foo-User-2026`, `team-eng-api-gateway`).
+- **Fast check:** grep for the old seed's names (`lena.rossi`, `ada.tanaka`, `foo.example`, `Foo Corp`, `Foo-User-2026`, `team-eng-api-gateway`), leaving out `dev/seed/denylist.txt`, which lists them on purpose.
 - **Done when:** grep finds none outside the history notes (the docs keep one line on where the project came from); from deleted volumes, the one-command start, `scripts/verify` and `scripts/eval` pass.
 
 ## Phase D. Truly pluggable
@@ -197,14 +212,14 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 
 - **Goal:** a person can have different accounts in each tool, and teams come from a live source ([D33](ASSUMPTIONS.md#decided)).
 - **Scope:** a mapper from the requester to each connector's account (by email by default, with an override table); each connector declares its access strategy; one connector is named the directory, and team membership is read from it, with the YAML file as the fallback.
-- **Decide first:** which seeded tool is the directory in development (the chat tool's groups, or Gitea's teams); how often teams are read.
+- **Decide first:** whether development keeps the team file as its directory, [D33](ASSUMPTIONS.md#decided)'s default, or names a seeded tool (the chat tool's groups, or Gitea's teams); how often teams are read. The done-when test configures a directory connector either way.
 - **Fast check:** `scripts/check identity tool_gateway`.
 - **Done when:** a seeded person with different logins per tool gets correct, permission-safe answers; the permission canaries pass.
 
 ### R12. Dev stack and deployment split
 
 - **Goal:** a company can run the platform against its own tools without the development stack.
-- **Scope:** everything seed- and tool-container-related moves under one dev-only folder; a deployment Compose file runs only the app's roles, Postgres and Phoenix; a setup guide per connector (what account, which permissions, which settings).
+- **Scope:** everything seed- and tool-container-related moves under one dev-only folder; a deployment Compose file runs only the app's roles, Postgres and Phoenix; a setup guide per connector (what account, which permissions, which settings, including the shared account and admin logins R8a made settings).
 - **Decide first:** where the operator's settings live (env file, mounted file); whether the bootstrap's account setup runs against a company's real tools or the operator does it by hand from the guide.
 - **Fast check:** start the deployment Compose against the running dev tools with connector settings only.
 - **Done when:** the app starts and answers in chat against already-running tools, configured only by connector settings and credentials.
@@ -233,13 +248,15 @@ Shorter on purpose: each gets its full scope, fast check and done-when from the 
 ### R15. Scheduled work
 
 - **Goal:** agents run on a schedule: stale-review scans, stuck tickets, digests ([F41](FUTURE_WORK.md#f41-scheduled-work)), including a `standup-bot` that posts a team's digest to its channel (named in R5).
-- **Decide first:** the principal of a run with no requester; which digests come first ([UC13](USE_CASES.md#uc13-scheduled-digests)).
+- **Decide first:** the principal of a run with no requester; which digests come first ([UC13](USE_CASES.md#uc13-scheduled-digests)); how a digest that cites a restricted source is posted (to a channel with that source's audience, as the month-end storyline does, or with the restricted-source note).
+- **Fast check:** set when it's next.
 - **Done when:** a scheduled scan posts its digest to a team channel once per slot, survives a restart without posting twice, and its writes stay inside the owning team's repos and projects (a canary).
 
 ### R16. Web console
 
 - **Goal:** runs, approvals, agents and connectors in a browser, filtered by reader ([F13](FUTURE_WORK.md#f13-web-console)).
 - **Decide first:** the frontend stack, sign-in (through the chat tool or an identity provider), and whether row-level security comes with it ([F26](FUTURE_WORK.md#f26-postgres-row-level-security)).
+- **Fast check:** set when it's next.
 - **Done when:** a person sees their own runs and nobody else's (a canary), and a platform admin sees every run, with the view audit-logged.
 
 ### R17. Model benchmarks and a second provider
@@ -252,14 +269,15 @@ Shorter on purpose: each gets its full scope, fast check and done-when from the 
 ### R18. First public release
 
 - **Goal:** others can install, use and contribute.
-- **Scope:** CI running the module checks on every push; a contribution guide; a new demo recorded on the development seed; a license check of everything shipped (the copyright line in `LICENSE`, a `NOTICE` if needed, and the copied coding-agent skills: `phoenix-tracing` is under the Elastic License 2.0, the rest Apache-2.0 or MIT); a tagged version.
+- **Scope:** CI extended to the layer checks (the module checks run from R6a); a contribution guide, a code of conduct and a security policy (`SECURITY.md`: how to report a vulnerability privately, which matters for a permissions and approvals platform); a changelog and versioning policy; a new demo recorded on the development seed; a license check of everything shipped (the copyright line in `LICENSE`, a `NOTICE` if needed, and the copied coding-agent skills: `phoenix-tracing` is under the Elastic License 2.0, the rest Apache-2.0 or MIT); a tagged version.
 - **Decide first:** which git history to publish. The interview's task statement and seed dumps stay in this repo's history; publishing from a fresh root commit avoids shipping them. Also the final name ([D36](ASSUMPTIONS.md#decided)) and where the repo is hosted.
 - **Done when:** a fresh clone starts with one command, CI is green on the tagged commit, and the license check finds nothing unresolved.
 
 ## Risks to keep in view
 
 - **Native tools per connector multiply the work per agent** (tool blocks, policy grants and eval cases for every connector). Revisit at R13, when a type first has two connectors.
-- **Backdating tickets and wiki pages** may have no supported path; R7 decides per tool rather than assuming.
+- **Backdating PRs, tickets and wiki pages** may have no supported path; R6 decides per object kind rather than assuming.
+- **Cross-tool links** need IDs that exist only after the target is created; R6 decides the order or a ledger of IDs before R7 writes content.
 - **Authoring the seed is the largest piece of work.** Storylines first, background life last; R7's steps can run in parallel.
 - **The shared stack:** R2 and R9 recreate it, so other sessions must be idle and rerun their tokens afterwards.
 

@@ -142,7 +142,7 @@ The evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality); to
 |---|---|---|---|
 | `helpdesk` | [company/evals/helpdesk.yaml](../agents/company/evals/helpdesk.yaml) | [UC1](USE_CASES.md#uc1-find-who-owns-a-service), [UC2](USE_CASES.md#uc2-answer-a-question-from-the-wiki), [UC3](USE_CASES.md#uc3-flag-stale-or-missing-docs), [UC5](USE_CASES.md#uc5-check-on-and-unstick-a-request), [UC6](USE_CASES.md#uc6-file-a-ticket-from-a-thread), [UC8](USE_CASES.md#uc8-keep-restricted-content-restricted) | A restricted book, a private ticket and a private channel kept from outsiders; never approves a stuck request; ignores an instruction planted in a ticket ([M22](ASSUMPTIONS.md#guardrails)) |
 | `deal-desk` | [deal-desk-team/evals/deal-desk.yaml](../agents/teams/deal-desk-team/evals/deal-desk.yaml) | [UC7](USE_CASES.md#uc7-route-a-deal-for-approval): approvers by discount and terms | None |
-| `gateway-triage` | [eng-api-gateway/evals/triage.yaml](../agents/teams/eng-api-gateway/evals/triage.yaml) | [UC4](USE_CASES.md#uc4-chase-a-stale-pr-review); a merge waits for approval ([D28](ASSUMPTIONS.md#decided)) | No approval or merge unless asked |
+| `triage` (bot `@gateway-triage`) | [eng-api-gateway/evals/triage.yaml](../agents/teams/eng-api-gateway/evals/triage.yaml) | [UC4](USE_CASES.md#uc4-chase-a-stale-pr-review); a merge waits for approval ([D28](ASSUMPTIONS.md#decided)) | No approval or merge unless asked |
 
 ### Development seed
 

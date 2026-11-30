@@ -119,7 +119,7 @@ class EvalEnv:
         cls, settings: Settings, enabled: connectors.Enabled, *, model: str | None = None
     ) -> AsyncGenerator[EvalEnv]:
         """``settings`` names a throwaway database; ``enabled``, the connectors with their admin
-        passwords. ``model`` replaces every spec's model-list entry, to compare models (MS11)."""
+        passwords. ``model`` replaces every spec's model-list entry, to compare models (R17)."""
         await migrate(settings.database_url.get_secret_value())
         catalog = connectors.catalog(enabled)
         with tempfile.TemporaryDirectory() as empty:

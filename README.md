@@ -108,7 +108,7 @@ Click a link, sign in as the person named (password `Foo-User-2026!`), and paste
 | Chase a stale review | [thread](http://localhost:8090/try/UC4-01) | `harper.petrov` | `@gateway-triage can you chase this?` | The PR's real age from Gitea; review requested from named team members |
 | A merge asks first | [channel](http://localhost:8065/foo/channels/team-eng-api-gateway) | `harper.petrov` | `@gateway-triage please merge foo/api-gateway pull request 1` | Approve and Decline buttons only Harper can use ([D28](docs/ASSUMPTIONS.md#decided)). Decline, to keep the PR for the row above |
 
-Writes are real and stay until a reset. Every step is in the run's audit log, which the requester and platform admins can read (`docker compose -p coworkers-dev exec -T platform-api coworkers-platform runs show <run> --as lena.rossi`; run IDs are in the worker's logs), and in its trace in Phoenix.
+Writes are real and stay until a reset. Every step is in the run's audit log, which the requester and platform admins can read (`docker compose -p coworkers-dev exec -T platform-api coworkers-platform runs show <run> --as <login>`, as the login you asked with, or `admin`; run IDs are in the worker's logs), and in its trace in Phoenix.
 
 ## Develop
 
@@ -140,4 +140,4 @@ scripts/rename-project --from coworkers --to NAME   # the final rename (D36); th
 
 ## License
 
-[Apache-2.0](LICENSE).
+[Apache-2.0](LICENSE), with two exceptions until the first release sorts them out ([R18](docs/MILESTONES.md#r18-first-public-release)): `seed/` holds the interview's data dumps for the development stack (removed in [R9](docs/MILESTONES.md#r9-remove-the-old-seed)), and the third-party coding-agent skills in `.agents/skills/` keep their own licenses (`phoenix-tracing` is under the Elastic License 2.0).
