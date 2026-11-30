@@ -76,14 +76,14 @@ uv sync --frozen --all-packages --quiet || { echo "uv sync failed" >&2; exit 1; 
 if [ $staged -eq 1 ]; then
   py=() md=() seed=0
   while IFS= read -r f; do
+    case $f in dev/seed/*) seed=1 ;; esac  # deletions too: a removed file can break references
     [ -f "$f" ] || continue
     case $f in
       docs/research/* | .agents/skills/*.py) ;;  # spike scripts and copied skills: not ours to lint
       *.py) py+=("$f") ;;
       *.md) md+=("$f") ;;
-      dev/seed/*) seed=1 ;;
     esac
-  done < <(git diff --cached --name-only --diff-filter=ACMR)
+  done < <(git diff --cached --name-only --diff-filter=ACMRD)
   if [ ${#py[@]} -gt 0 ]; then
     # --force-exclude: ruff otherwise ignores its exclude list for files named on the command line.
     step "ruff check" uv run --no-sync ruff check --force-exclude "${py[@]}"

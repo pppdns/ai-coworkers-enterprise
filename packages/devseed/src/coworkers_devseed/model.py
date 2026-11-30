@@ -17,9 +17,7 @@ _OFFSET = re.compile(r"^-(\d+)d(?: ([01]\d|2[0-3]):([0-5]\d))?$")
 
 def _offset(value: object) -> int:
     """``"-12d"`` or ``"-12d 09:30"`` (UTC) → minutes from the seed day's midnight UTC."""
-    if isinstance(value, int):  # already parsed
-        return value
-    m = _OFFSET.match(str(value))
+    m = _OFFSET.match(value) if isinstance(value, str) else None  # a bare number is a typo
     if m is None:
         raise ValueError('a date is "-<days>d" or "-<days>d HH:MM" (UTC), never in the future')
     days, hours, minutes = int(m[1]), int(m[2] or 0), int(m[3] or 0)

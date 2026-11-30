@@ -51,6 +51,10 @@ def _drop_audience(data: Any) -> None:
     del data["restricted"][0]["audience"]
 
 
+def _link_to_page(data: Any) -> None:
+    data["tickets"][0]["links"] = [{"kind": "relates", "to": "postmortem"}]
+
+
 def _public_people_ticket(data: Any) -> None:
     data["tickets"][0]["project"] = "people"
 
@@ -67,6 +71,8 @@ def _public_people_ticket(data: Any) -> None:
         (CHAT, _private_thread, "noah.whitfield isn't in this place's audience"),
         (CHAT, _post(_append_text(" https://status.vendor.com")), "isn't an .example domain"),
         (CHAT, _post(_append_text(" Like Stripe does.")), "denylist"),
+        (CHAT, _post(_set(at=-21)), 'a date is "-<days>d"'),
+        (TICKETS, _link_to_page, "no ticket 'postmortem'"),
         (TICKETS, _public_people_ticket, "broader than its project's audience"),
         ("storylines/leaked-key.yaml", _drop_audience, "restricted[0].audience: Field required"),
     ],

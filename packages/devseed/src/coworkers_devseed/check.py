@@ -65,6 +65,7 @@ class Content:
 
     file: str
     path: str
+    kind: str  # thread, pr, ticket or page
     created: int
     audience: frozenset[str] | None  # None: everyone at the company
 
@@ -170,7 +171,7 @@ class _Checker:
 
     def index(self, rel: str, parsed: BaseModel) -> None:
         org = self.org
-        entries: list[tuple[str, str, int, frozenset[str] | None]] = []
+        entries: list[tuple[str, str, str, int, frozenset[str] | None]] = []
         if isinstance(parsed, ChatFile):
             for i, t in enumerate(parsed.threads):
                 if t.channel is not None:
@@ -178,24 +179,25 @@ class _Checker:
                     aud = org.members(channel.audience) if channel else None
                 else:
                     aud = frozenset(t.dm or ())
-                entries.append((t.key, f"threads[{i}]", t.posts[0].at, aud))
+                entries.append((t.key, f"threads[{i}]", "thread", t.posts[0].at, aud))
         elif isinstance(parsed, GitFile):
             for i, pr in enumerate(parsed.pull_requests):
                 repo = org.repos.get(pr.repo)
                 aud = org.members(repo.audience) if repo else None
-                entries.append((pr.key, f"pull_requests[{i}]", pr.at, aud))
+                entries.append((pr.key, f"pull_requests[{i}]", "pr", pr.at, aud))
         elif isinstance(parsed, TicketFile):
             for i, t in enumerate(parsed.tickets):
-                entries.append((t.key, f"tickets[{i}]", t.at, org.members(t.audience)))
+                entries.append((t.key, f"tickets[{i}]", "ticket", t.at, org.members(t.audience)))
         elif isinstance(parsed, DocsFile):
             for i, p in enumerate(parsed.pages):
-                entries.append((p.key, f"pages[{i}]", p.revisions[0].at, org.members(p.audience)))
-        for key, path, created, aud in entries:
+                aud = org.members(p.audience)
+                entries.append((p.key, f"pages[{i}]", "page", p.revisions[0].at, aud))
+        for key, path, kind, created, aud in entries:
             if key in self.content:
                 other = self.content[key]
                 self.problem(rel, f"{path}.key", f"{key!r} is already used in {other.file}")
             else:
-                self.content[key] = Content(rel, path, created, aud)
+                self.content[key] = Content(rel, path, kind, created, aud)
 
     def check_content(self, rel: str, parsed: BaseModel) -> None:
         if isinstance(parsed, ChatFile):
@@ -253,6 +255,10 @@ class _Checker:
             self.commits(rel, here, pr.commits, aud)
             for j, login in enumerate(pr.reviewers):
                 org.person(rel, f"{here}.reviewers[{j}]", login)
+                if login == pr.by:
+                    self.problem(
+                        rel, f"{here}.reviewers[{j}]", "an author can't review their own PR"
+                    )
             for j, r in enumerate(pr.reviews):
                 p = f"{here}.reviews[{j}]"
                 org.author(rel, p, r.by, r.at, aud)
@@ -299,7 +305,7 @@ class _Checker:
             for j, e in enumerate(t.journal):
                 p = f"{here}.journal[{j}]"
                 org.author(rel, p, e.by, e.at, aud)
-                self.after(rel, f"{p}.at", e.at, last, "the entry above it")
+                self.after(rel, f"{p}.at", e.at, last, "the entry above it" if j else "filing")
                 last = e.at
                 self.text(rel, f"{p}.text", e.text, e.at, aud)
                 if e.assignee is not None:
@@ -313,8 +319,9 @@ class _Checker:
             if assignee is not None and assignee != t.assignee:
                 self.problem(rel, f"{here}.assignee", f"the journal last assigns {assignee!r}")
             for j, link in enumerate(t.links):
-                if link.to not in self.content:
-                    self.problem(rel, f"{here}.links[{j}].to", f"no content {link.to!r}")
+                target = self.content.get(link.to)
+                if target is None or target.kind != "ticket":
+                    self.problem(rel, f"{here}.links[{j}].to", f"no ticket {link.to!r}")
 
     def check_docs(self, rel: str, f: DocsFile) -> None:
         org = self.org
