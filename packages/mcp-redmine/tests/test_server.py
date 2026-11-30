@@ -113,7 +113,7 @@ async def test_a_write_names_the_agent_that_made_it() -> None:
     server, seen = _server(handler)
     await _call(server, "create_issue", {"project": "it", "subject": "s", "description": "d"})
     sent = json.loads(seen[0].content)["issue"]
-    assert sent["description"] == "d\n\n(via the Foo agent triage)"
+    assert sent["description"] == "d\n\n(via the agent triage)"
 
 
 async def test_a_close_that_redmine_ignored_is_an_error() -> None:

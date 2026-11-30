@@ -33,7 +33,7 @@ Group entries by area. Keep each one to a few lines.
 
 ### The take-home's own stack holds the same ports
 
-- **When:** starting `coworkers-dev` while the original take-home repo's stack runs. That repo (`kraken-takehome-foo`, a separate checkout) still uses Compose project `takehome` with the same ports, so `up` fails on a port, or a `takehome-*` container answers instead of ours. Its `takehome_*` volumes are its data, not ours.
+- **When:** starting `coworkers-dev` while the original take-home repo's stack runs. That repo (a separate checkout of the take-home) still uses Compose project `takehome` with the same ports, so `up` fails on a port, or a `takehome-*` container answers instead of ours. Its `takehome_*` volumes are its data, not ours.
 - **Do:** check `docker ps --format '{{.Names}}'`. Ask the user before touching it; stop it with `docker compose -p takehome stop` from its folder, which keeps its volumes. Never `down -v` it.
 - **Seen:** 2026-11-30, 1x
 

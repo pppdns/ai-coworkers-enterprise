@@ -154,7 +154,7 @@ def build_server(
         """Names the acting agent in what it writes (S12)."""
         meta = dict(ctx.request_context.meta or {}) if ctx.request_context else {}
         agent = meta.get("agent")
-        return f"\n\n(via the Foo agent {agent})" if agent else ""
+        return f"\n\n(via the agent {agent})" if agent else ""
 
     def url(issue_id: int) -> str:
         return f"{links}/issues/{issue_id}"

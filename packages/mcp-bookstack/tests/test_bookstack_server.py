@@ -148,9 +148,7 @@ async def test_an_edit_needs_the_requesters_own_update_permission() -> None:
     stub.page["owned_by"] = 917
     await _call(server, "update_page", args)
     [write] = stub.writes
-    assert (
-        json.loads(write.content)["changelog"] == "fix (for @lena.rossi via the Foo agent helpdesk)"
-    )
+    assert json.loads(write.content)["changelog"] == "fix (for @lena.rossi via the agent helpdesk)"
 
 
 @pytest.mark.parametrize(

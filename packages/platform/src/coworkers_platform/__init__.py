@@ -1,1 +1,1 @@
-"""Foo Corp agent platform core package. Modules and layers: packages/platform/AGENTS.md."""
+"""The agentic coworkers platform's core package. Modules and layers: packages/platform/AGENTS.md."""

@@ -173,7 +173,7 @@ def build_server(
     def footer(ctx: Context) -> str:
         """Names the acting agent in what it writes (S12)."""
         agent = meta_of(ctx).get("agent")
-        return f"\n\n(via the Foo agent {agent})" if agent else ""
+        return f"\n\n(via the agent {agent})" if agent else ""
 
     def link(path: str) -> str:
         return f"{links}/{path}"

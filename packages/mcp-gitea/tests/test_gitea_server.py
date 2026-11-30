@@ -70,7 +70,7 @@ async def test_a_call_acts_as_the_requester_and_writes_name_the_agent() -> None:
         "lena.rossi",
         "token admin-token",
     )
-    assert json.loads(post.content)["body"] == "b\n\n(via the Foo agent triage)"
+    assert json.loads(post.content)["body"] == "b\n\n(via the agent triage)"
 
 
 @pytest.mark.parametrize("meta", [None, {"agent": "triage"}, {"act_as": " ", "agent": "t"}])

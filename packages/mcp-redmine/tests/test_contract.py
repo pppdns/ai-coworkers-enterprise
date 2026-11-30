@@ -54,9 +54,9 @@ async def test_a_ticket_lifecycle_as_a_member() -> None:
     await _call("add_comment", {"issue_id": issue_id, "text": f"Note {token}"}, "lena.rossi")
     got = await _call("get_issue", {"issue_id": issue_id}, "lena.rossi")
     assert (created["audience"], got["audience"]) == ("restricted", "restricted")  # private project
-    assert got["description"].endswith("(via the Foo agent contract-test)")
+    assert got["description"].endswith("(via the agent contract-test)")
     assert [c["text"] for c in got["comments"]] == [
-        f"Note {token}\n\n(via the Foo agent contract-test)"
+        f"Note {token}\n\n(via the agent contract-test)"
     ]
     assert got["comments"][0]["by"] == "Lena Rossi"  # written as her, not the admin (S4)
 

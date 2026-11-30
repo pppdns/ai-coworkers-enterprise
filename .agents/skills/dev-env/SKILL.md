@@ -1,9 +1,9 @@
 ---
 name: dev-env
-description: How a coding agent works with the local Foo Corp environment (Mattermost, Gitea, BookStack, Redmine) while building the platform. Use to start, reset or inspect these systems, call their APIs, act as a seeded employee, get dev tokens, or use the coding-agent MCP servers.
+description: How a coding agent works with the local development environment (Mattermost, Gitea, BookStack, Redmine) while building the platform. Use to start, reset or inspect these systems, call their APIs, act as a seeded employee, get dev tokens, or use the coding-agent MCP servers.
 ---
 
-# Foo Corp environment
+# Development environment
 
 Four seeded systems run in Docker Compose. URLs and logins are in [README.md](../../../README.md); the coding-agent MCP servers are described in [.agents/AGENTS.md](../../../.agents/AGENTS.md).
 

@@ -11,7 +11,7 @@ Instructions for coding agents working on the platform's BookStack MCP server. T
   - for each role, the nearest level with an answer decides: the entity's permission for that role, else its "everyone else" permissions when they don't inherit, going page → chapter → book; else the role's own `page-<action>-all` (or `-own` for the owner);
   - the requester may act if any of their roles may. Search results they may not see are left out, unnamed.
 - **A comment needs the requester's own role permission** (`comment-create-all`); BookStack has none per page. The seed gives it only to Admin; the bootstrap adds it to Editor, every employee's role, so a requester whose roles still lack it is refused.
-- **Writes go through `foo-agents`** and name the requester and agent: the revision's changelog (`… (for @lena.rossi via the Foo agent helpdesk)`), or a line at the end of a comment. A created page is then owned by the requester.
+- **Writes go through `foo-agents`** and name the requester and agent: the revision's changelog (`… (for @lena.rossi via the agent helpdesk)`), or a line at the end of a comment. A created page is then owned by the requester.
 - **Audience:** `public` when the Editor role, which every employee has, may view the page; else `restricted`.
 - **Stdio entry point:** `coworkers-mcp-bookstack`, read-only, as the token's own account (`BOOKSTACK_URL`, `BOOKSTACK_TOKEN`).
 

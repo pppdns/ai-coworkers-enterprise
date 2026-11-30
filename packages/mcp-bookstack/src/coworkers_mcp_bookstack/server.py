@@ -230,8 +230,8 @@ def build_server(
         return _BookStack(base_url, token, act_as, email_domain, public_role, transport)
 
     def credit(ctx: Context, login: str | None) -> str:
-        agent = meta_of(ctx).get("agent") or "a Foo agent"
-        return f"for @{login} via the Foo agent {agent}" if login else f"via {agent}"
+        agent = meta_of(ctx).get("agent") or "an agent"
+        return f"for @{login} via the agent {agent}" if login else f"via {agent}"
 
     async def url(b: _BookStack, page: dict[str, Any]) -> str:
         return f"{links}/books/{await _book_slug(b, page)}/page/{page.get('slug')}"

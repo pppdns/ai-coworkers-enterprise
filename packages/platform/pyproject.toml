@@ -1,7 +1,7 @@
 [project]
 name = "coworkers-platform"
 version = "0.1.0"
-description = "Foo Corp's agent platform: the core app (S1)."
+description = "The agentic coworkers platform: the core app (S1)."
 requires-python = ">=3.14"
 dependencies = [
     "cryptography==50.0.2",

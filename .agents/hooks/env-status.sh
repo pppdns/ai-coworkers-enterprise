@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SessionStart: one line when the shared Foo Corp environment needs action; silent when it's fine.
+# SessionStart: one line when the shared development environment needs action; silent when it's fine.
 # Checks that every service of the `coworkers-dev` stack is running (one-shot jobs may have exited 0)
 # and that this checkout has the coding-agent MCP tokens.
 source "$(dirname "$0")/common.sh"
@@ -9,7 +9,7 @@ start='docker compose -p coworkers-dev up -d --wait'
 msgs=""
 
 if ! command -v docker >/dev/null 2>&1; then
-  msgs="Docker isn't installed, so the Foo Corp systems can't run (README.md, Install)."
+  msgs="Docker isn't installed, so the development tools can't run (README.md, Install)."
 elif ! docker info >/dev/null 2>&1; then
   msgs="Docker isn't running: start it, then \`$start\`."
 else

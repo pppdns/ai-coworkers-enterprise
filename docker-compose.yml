@@ -1,4 +1,4 @@
-# Foo Corp's internal systems. Everything binds to localhost only.
+# The development stack: the company tools (seeded with the interview's Foo Corp until R9) and the platform. Everything binds to localhost only.
 # On first start the databases and file stores are restored from ./seed.
 #   Mattermost  http://localhost:8065   chat
 #   Gitea       http://localhost:3000   code
