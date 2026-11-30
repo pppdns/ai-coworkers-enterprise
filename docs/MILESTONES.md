@@ -1,173 +1,267 @@
 # Milestones
 
-The order in which the platform is built. Each milestone extends the earlier ones; none should need an earlier one reworked. Later milestones are still vague on purpose and get detail as the [architecture](ARCHITECTURE.md) is decided. Milestone IDs are `MS0`… (not the `M` IDs in [ASSUMPTIONS.md](ASSUMPTIONS.md)).
+The roadmap of the open source project: what gets built, in which order, and how each step is checked. Milestone IDs are `R1`, `R2`… (not the `M` IDs in [ASSUMPTIONS.md](ASSUMPTIONS.md)). The direction behind it is [D29](ASSUMPTIONS.md#decided)–[D37](ASSUMPTIONS.md#decided). Features beyond the roadmap are in [FUTURE_WORK.md](FUTURE_WORK.md).
 
-How far the take-home build gets depends on [Q1](ASSUMPTIONS.md#q1-what-is-being-evaluated); the target slice is [M33](ASSUMPTIONS.md#delivery). Features beyond the last milestone are in [FUTURE_WORK.md](FUTURE_WORK.md).
+Re-planned with the user on 2026-11-30, when the project stopped being a take-home exercise and became an open source project. The milestones before that (`MS0`–`MS4`) built the platform's core and are summarized at the end ([Built before the repurpose](#built-before-the-repurpose)); the rest of the old plan is replaced by this one.
 
-## How the order is chosen
+## How to work through it
 
-- **Foundations first:** anything expensive to retrofit is in place from the start (below).
-- **Fakes before real systems:** each milestone is fully testable with the test doubles ([M37](ASSUMPTIONS.md#verification)) before it depends on a real system or model.
-- **Decide when needed:** each milestone lists the design questions to settle before starting it. No need to decide earlier than that.
-- **Done means verified and documented:** the milestone's checks pass ([D17](ASSUMPTIONS.md#decided)) and the docs are current, as [AGENTS.md](../AGENTS.md#working-on-this-repo) lists, including this file.
-
-## In place from the start
-
-Adding these later would mean rewriting earlier work, so they're part of `MS0` and `MS1` even in their simplest form:
-
-- **A team and a requester on every row of run data,** read through one module that filters by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)).
-- **A principal on every run and step:** requester, agent and team ([H8](ASSUMPTIONS.md#high-confidence), [M8](ASSUMPTIONS.md#identity-and-policy)).
-- **Every model call through the model gateway, every tool call through the tool gateway,** even while both are fakes ([M4](ASSUMPTIONS.md#composition), [M28](ASSUMPTIONS.md#observability-and-quality)).
-- **The audit log as the single record of what happened,** with a versioned schema ([S3](ASSUMPTIONS.md#simplifications)).
-- **The platform's checks as capabilities around the agent loop,** with policy outermost ([M32](ASSUMPTIONS.md#delivery)).
-- **A key on every write,** so a finished write isn't made again ([M15](ASSUMPTIONS.md#execution)).
-- **One versioned event format** for every trigger ([M19](ASSUMPTIONS.md#triggers)).
-- **Redaction in the logging and tracing pipeline** ([D13](ASSUMPTIONS.md#decided)).
-- **Fast module checks** ([M36](ASSUMPTIONS.md#verification)).
+- **One milestone at a time, each in its own session.** A milestone is one branch, merged to `main` when its checks pass and the user says yes ([AGENTS.md](../AGENTS.md#coding-agent-workflow)). Large ones are split into lettered steps (`R7a`, `R7b`) that each merge on their own.
+- **Start from this file.** Each milestone lists its goal, scope, what to decide first, its fast check and when it's done, plus the facts found while planning, with file paths. Settle the *decide first* items with the user before writing code.
+- **Fast loop first.** Every milestone names a check that runs in seconds; build it before the change if it doesn't exist ([Verification loops](../AGENTS.md#verification-loops)).
+- **Nothing is deleted before its replacement passes.** The interview seed keeps every check green until [R9](#r9-remove-the-old-seed).
+- **New seed work never breaks other sessions:** it runs in a second Compose project with empty volumes, beside the shared stack ([R6](#r6-seed-engine-from-empty-tools-to-the-companys-structure)).
+- **Decide when needed.** Later milestones stay short on purpose and get detail when they're next.
+- **Done means verified and documented:** the checks pass, and the docs say what's true, including this file's status table.
 
 ## Overview
 
 ```mermaid
 flowchart LR
-    MS0["MS0 Skeleton"] --> MS1["MS1 Execution core"] --> MS2["MS2 Policy and tool gateway"] --> MS3["MS3 Mattermost"] --> MS4["MS4 Knowledge and use cases"]
-    MS4 --> MS5["MS5 Config as code"] --> MS12["MS12 Summaries and a support agent"] --> MS11["MS11 Benchmarks and tuning"] --> MS10["MS10 Submission"]
+    subgraph A["A. Clean slate"]
+        R1["R1 Docs and roadmap"] --> R2["R2 Rename"] --> R3["R3 Remove self-service"]
+    end
+    subgraph B["B. Connector basics"]
+        R4["R4 Connector registry"]
+    end
+    subgraph C["C. Own seed"]
+        R5["R5 Seed design"] --> R6["R6 Seed engine"] --> R7["R7 Seed content"] --> R8["R8 Move to new seed"] --> R9["R9 Remove old seed"]
+    end
+    subgraph D["D. Truly pluggable"]
+        R10["R10 Chat connector"] --> R11["R11 Identity and directory"] --> R12["R12 Dev and deploy split"] --> R13["R13 Connector kit"]
+    end
+    subgraph E["E. Product features"]
+        R14["R14 More agent skills"] --> R15["R15 Scheduled work"] --> R16["R16 Web console"] --> R17["R17 Benchmarks"] --> R18["R18 First release"]
+    end
+    R3 --> R4 --> R5
+    R9 --> R10
+    R13 --> R14
 ```
-
-Re-planned with the user on 2026-11-29: the build is close to the task, and reviewers spend minutes on it, so what's left makes the existing platform usable and polished instead of adding new kinds of features. Scheduled work (MS6) and the setup form (MS9) were cut. `MS5` shows how a team sets up an agent; `MS12` adds the use cases a reviewer expects to try first; `MS11` tunes models, prompts and tool descriptions over every suite, so it runs after the new agents exist.
 
 | ID | Milestone | Status |
 |---|---|---|
-| MS0 | Project skeleton and fast checks | Done |
-| MS1 | Execution core | Done |
-| MS2 | Policy, identity and the tool gateway | Done |
-| MS3 | Mattermost and the first real conversation | Done |
-| MS4 | Knowledge and the seed-data use cases | Done |
-| MS5 | Configuration as code | In progress: [M45](ASSUMPTIONS.md#composition) built |
-| MS6 | Scheduled work | Cut: [F41](FUTURE_WORK.md#f41-scheduled-work) |
-| MS7 | Agents working together | Cut: [F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot) |
-| MS8 | Coding-agent handoff | Cut: [F21](FUTURE_WORK.md#f21-coding-agent-backends) |
-| MS9 | Setup form and full gates | Cut: [F42](FUTURE_WORK.md#f42-setup-form); the gates are built ([M39](ASSUMPTIONS.md#verification)) |
-| MS12 | Thread summaries and a support agent | Not started |
-| MS11 | Model benchmarks and a second provider, with tuning | Not started |
-| MS10 | Submission | Started early: the demo video and the zip script |
+| R1 | Direction, roadmap and doc cleanup | Done |
+| R2 | Rename to a neutral working name | Next |
+| R3 | Remove team self-service | Not started |
+| R4 | Connector registry and agent resolution | Not started |
+| R5 | Seed design: the company and the format | Not started |
+| R6 | Seed engine: from empty tools to the company's structure | Not started |
+| R7 | Seed content, one connector type at a time | Not started |
+| R8 | Move agents, tests and evals to the new seed | Not started |
+| R9 | Remove the old seed | Not started |
+| R10 | Chat as a connector type | Not started |
+| R11 | Identity mapping and the directory | Not started |
+| R12 | Dev stack and deployment split | Not started |
+| R13 | Connector kit and the first new connector | Not started |
+| R14 | More agent skills | Not started |
+| R15 | Scheduled work | Not started |
+| R16 | Web console | Not started |
+| R17 | Model benchmarks and a second provider | Not started |
+| R18 | First public release | Not started |
 
-## MS0. Project skeleton and fast checks
+## What planning found
 
-- **Status:** done on 2026-11-29. What exists and how to check it: [packages/platform/AGENTS.md](../packages/platform/AGENTS.md). Also built: the coding-agent tooling that waited for MS0 ([.agents/AGENTS.md](../.agents/AGENTS.md#installed)).
-- **Goal:** an empty app that runs in the stack and can be checked in seconds.
-- **Scope:** the uv workspace with the core package and the modules MS0 needs ([M40](ASSUMPTIONS.md#delivery), [M43](ASSUMPTIONS.md#delivery)), with Pydantic AI pinned ([M32](ASSUMPTIONS.md#delivery)); one app image with API and worker roles in Docker Compose ([S1](ASSUMPTIONS.md#simplifications)); Postgres migrations; config loading; JSON logs and OpenTelemetry with redaction, sent to Arize Phoenix in Compose ([M25](ASSUMPTIONS.md#observability-and-quality)); the module-check command ([M39](ASSUMPTIONS.md#verification)), with ruff, ty ([M42](ASSUMPTIONS.md#verification)) and import-linter's layer check ([M43](ASSUMPTIONS.md#delivery)); the command also runs the existing `scripts/check-docs`. A one-shot Compose service creates the platform's database and role, and Phoenix's schema and role in it ([M30](ASSUMPTIONS.md#delivery)).
-- **Done when:** one command starts the app healthy beside the four systems; module checks run in seconds; a test shows a secret in a log or span is redacted.
-- **Decide first:** nothing open. The module layout ([AQ2](ARCHITECTURE.md#open-design-questions)) is answered in [M43](ASSUMPTIONS.md#delivery). Also decided: Python 3.14 ([M40](ASSUMPTIONS.md#delivery)), migrations as SQL files ([M43](ASSUMPTIONS.md#delivery)), where the platform's and Phoenix's data live ([M30](ASSUMPTIONS.md#delivery)), and `scripts/check` as the module-check command ([M39](ASSUMPTIONS.md#verification)). Settled while building: how Phoenix's secrets are made and how people sign in to its UI ([tracing-ui.md](decisions/tracing-ui.md#secrets-and-sign-in)).
+Facts from the analysis on 2026-11-30 that several milestones rely on. Paths are under `packages/platform/src/foo_platform/` unless they say otherwise.
 
-## MS1. Execution core
+- **The core is generic already:** runs, jobs, events, policy, audit, model gateway, telemetry, rundata and the check tiers name no system.
+- **The four systems are wired in through a few lists:**
+  - the MCP server list in `tool_gateway/servers.py`, repeated as `PLATFORM_SERVERS` in `management/remote.py`;
+  - per-system fields (`<system>_url`, `<system>_public_url`, admin passwords) in `settings/__init__.py`, set by `FOO_*` variables in `docker-compose.yml`;
+  - the fixed bootstrap sequence in `bootstrap/__init__.py`, with one module per system;
+  - the four `mcp-*` package names in the root `pyproject.toml` (workspace and import-linter contracts), `packages/platform/pyproject.toml` and the `Dockerfile`.
+- **Acting as the requester is different in each MCP server,** all through one admin account per system ([S4](ASSUMPTIONS.md#simplifications), [S12](ASSUMPTIONS.md#simplifications)): Redmine switches user, Gitea uses `Sudo`, BookStack re-implements BookStack's permission rules, Mattermost checks membership and mints a short-lived token. A connector owns its strategy.
+- **Mattermost is the deepest coupling.** `chat/interface.py`'s `ChatInterface` covers only what the worker posts. Intake (`chat/intake.py`, `api/mattermost.py`), the approval callback, bot provisioning (`bootstrap/mattermost.py`), `Event.source` (`events/model.py`), the spec's `bot` rule (`management/specs.py`) and the worker's wiring (`cli/worker.py`) are Mattermost-only.
+- **Identity is implicit:** the Mattermost username is the login in every system (`api/mattermost.py`); BookStack maps it to `<login>@foo.example`.
+- **The interview seed (`seed/`) underlies nearly everything:** the admin logins the bootstrap uses, 6,040 users, the 4,225-line `config-repo/company/teams.yaml`, `scenario-seed/` (which creates no users, channels, projects, books or repos of its own), all four MCP contract suites, the end-to-end tests, the evals, `scripts/test-layer`, `.agents/mcp/tokens.sh` and the `foo-env` skill. Without it the bootstrap can't log in. About 470 references to seed logins sit outside `teams.yaml`; `lena.rossi` and `ada.tanaka` are about 40% of them.
+- **The most seed-coupled code** is `bootstrap/scenarios.py` (typed seed objects per system) and `evals/runner.py` (admin clients and undo per tool), about 1,000 lines.
 
-- **Status:** done on 2026-11-29. What exists and how to check it: [packages/platform/AGENTS.md](../packages/platform/AGENTS.md). Built here rather than in MS2: the repeat check ([M15](ASSUMPTIONS.md#execution)), because the crash-and-resume tests need it. Settled while building: the queue's lease, retry and limit values ([Execution model](ARCHITECTURE.md#execution-model)).
-- **Goal:** runs that survive crashes and waits, built and tested entirely with fakes.
-- **Scope:** events table with a duplicate check; job queue with a cap on runs in parallel ([M18](ASSUMPTIONS.md#execution)); team and requester columns on run data ([M13](ASSUMPTIONS.md#identity-and-policy)); Pydantic AI's agent loop with the scripted fake model and fake tools behind the gateways ([M32](ASSUMPTIONS.md#delivery)); run state saved at each step, with resume after a crash ([M14](ASSUMPTIONS.md#execution)); pausing for an event and resuming; the audit log ([S3](ASSUMPTIONS.md#simplifications)); run limits ([M17](ASSUMPTIONS.md#execution)); a minimal spec loaded from `config-repo/` and compiled for the loop ([M41](ASSUMPTIONS.md#delivery)).
-- **Done when:** crash-and-resume tests pass ([M38](ASSUMPTIONS.md#verification)); a run paused for an approval, or for a tool's late result ([D23](ASSUMPTIONS.md#decided)), resumes in a new process; duplicate events are dropped; a run stops at its limits.
-- **Decide first:** nothing open. Answered on 2026-11-28: the tables and how state is saved ([M14](ASSUMPTIONS.md#execution), [tables](ARCHITECTURE.md#data-and-storage)), the event format ([M19](ASSUMPTIONS.md#triggers), [fields](ARCHITECTURE.md#events)) and the minimal spec schema ([M2](ASSUMPTIONS.md#composition)).
+## Phase A. Clean slate
 
-## MS2. Policy, identity and the tool gateway
+### R1. Direction, roadmap and doc cleanup
 
-- **Status:** done on 2026-11-29. What exists and how to check it: [packages/platform/AGENTS.md](../packages/platform/AGENTS.md) and [packages/mcp-redmine/AGENTS.md](../packages/mcp-redmine/AGENTS.md).
-  - **Settled with the user:** platform admins as a settings list ([M13](ASSUMPTIONS.md#identity-and-policy)), and a private `platform-tests` project in the seeded Redmine for the contract tests.
-  - **Settled while building:** `foo-agents` is a Redmine admin, and the server refuses calls without a requester ([S12](ASSUMPTIONS.md#simplifications); scheduled runs would change that, [F41](FUTURE_WORK.md#f41-scheduled-work)).
-  - **Also built:** `foo-platform runs show` ([M39](ASSUMPTIONS.md#verification)).
-  - **Also built:** the coding agents' `redmine` MCP server is now ours, read-only ([.agents/AGENTS.md](../.agents/AGENTS.md#installed)).
-- **Goal:** every tool call is checked, runs as the requester, and can't be duplicated.
-- **Scope:** principals and team lookup ([H4](ASSUMPTIONS.md#high-confidence)); layered default-deny policy ([M9](ASSUMPTIONS.md#identity-and-policy)); risk classes and approval decisions, using the pause and resume from MS1 ([M10](ASSUMPTIONS.md#identity-and-policy)); secrets store ([M12](ASSUMPTIONS.md#identity-and-policy)); acting as the user ([S4](ASSUMPTIONS.md#simplifications)); no repeated writes within a run, proven against Redmine (the check itself arrived in MS1, [M15](ASSUMPTIONS.md#execution)); the audit view, through the module that filters run data by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)); the first real MCP server, for Redmine, running in-process ([M4](ASSUMPTIONS.md#composition)); the bootstrap's first part, which creates the Redmine credential ([M12](ASSUMPTIONS.md#identity-and-policy)); the team file, generated once from the seed ([H4](ASSUMPTIONS.md#high-confidence)).
-- **Done when:** policy table tests pass; contract tests pass for the first MCP server; a write repeated in the same run never creates a second object.
-- **Decide first:** nothing open. Answered on 2026-11-28: the policy rule format ([M9](ASSUMPTIONS.md#identity-and-policy)), the team lookup source ([H4](ASSUMPTIONS.md#high-confidence)), the MCP transport and the first MCP server ([M4](ASSUMPTIONS.md#composition)), and where the secrets store's key and MS2's credential come from ([M12](ASSUMPTIONS.md#identity-and-policy)).
+- **Status:** done on 2026-11-30.
+- **Goal:** the docs describe the open source project and its roadmap; nothing describes a take-home.
+- **Scope:** this roadmap; the direction as decisions ([D29](ASSUMPTIONS.md#decided)–[D37](ASSUMPTIONS.md#decided)); take-home and team-self-service items removed from [ASSUMPTIONS.md](ASSUMPTIONS.md), [FUTURE_WORK.md](FUTURE_WORK.md), [ARCHITECTURE.md](ARCHITECTURE.md), [EVALUATIONS.md](EVALUATIONS.md) and [USE_CASES.md](USE_CASES.md); the task statement, the submission zip script, the demo video and its pipeline, and the research behind removed decisions deleted; `LICENSE`; README and `AGENTS.md` rewritten.
+- **Not here:** any code, names (R2), the seed (R5–R9).
+- **Fast check:** `scripts/check-docs`.
+- **Done when:** it passes, and no doc describes a take-home, a reviewer or a submission.
 
-## MS3. Mattermost and the first real conversation
+### R2. Rename to a neutral working name
 
-- **Status:** done on 2026-11-29. What exists and how to check it: [packages/platform/AGENTS.md](../packages/platform/AGENTS.md).
-  - **Settled with the user:** the chat adapter posts everything ([AQ11](ASSUMPTIONS.md#delivery)); one bot per agent, named by a `bot` field in the spec ([AQ10](ASSUMPTIONS.md#high-confidence)); end-to-end tests with a scripted model against the real Mattermost.
-  - **Settled while building:** the coarse audience check ([S22](ASSUMPTIONS.md#simplifications)); signed approval buttons ([M10](ASSUMPTIONS.md#identity-and-policy)); message and answer dedup keys that name the agent and the person ([Events](ARCHITECTURE.md#events)); the route switch's names ([D20](ASSUMPTIONS.md#decided)).
-  - **Checked live:** D20's Vercel check and M28's list (`scripts/test-layer model`), and a demo through the app image with the real model: a question with a tool call and a follow-up from the thread, and an approval answered in the DM.
-  - **Also built:** `scripts/verify` ([M39](ASSUMPTIONS.md#verification)).
-  - **Not built here:** slash commands ([H1](ASSUMPTIONS.md#high-confidence)): `/agent help` is MS5's, `/agent runs` is [F43](FUTURE_WORK.md#f43-run-status-in-mattermost).
-- **Goal:** a person asks in a thread and gets a correct, permission-safe answer from a real model.
-- **Scope:** bot accounts, created by the bootstrap ([M41](ASSUMPTIONS.md#delivery)); WebSocket intake; mentions and DMs; the thread as memory ([M20](ASSUMPTIONS.md#memory-and-knowledge)); reactions and progress ([M35](ASSUMPTIONS.md#triggers)); approval buttons; the audience check and DM fallback ([H8](ASSUMPTIONS.md#high-confidence), [M23](ASSUMPTIONS.md#guardrails)); a real provider behind the model gateway, through Vercel AI Gateway with the per-machine switch to Anthropic ([D20](ASSUMPTIONS.md#decided)); the Mattermost test driver ([M37](ASSUMPTIONS.md#verification)).
-- **Done when:** end-to-end tests cover a question, an approval and a DM fallback; the permission canaries pass ([M38](ASSUMPTIONS.md#verification)); a live multi-turn run with tools through Vercel keeps thinking blocks and prompt caching ([D20](ASSUMPTIONS.md#decided)).
-- **Decide first:** [AQ10](ARCHITECTURE.md#open-design-questions) bot provisioning, [AQ11](ARCHITECTURE.md#open-design-questions) who posts to Mattermost. The provider and models are answered, with a list of things to check live ([M28](ASSUMPTIONS.md#observability-and-quality)).
+- **Goal:** the code and the stack carry a neutral name, and the final name is one rerun away ([D36](ASSUMPTIONS.md#decided)).
+- **Scope:** a rerunnable rename script (in `scripts/`) for the package and import names (`foo_platform`, `foo_mcp_*`, `foo-platform` CLI, `foo-platform:dev` image), the `FOO_` env prefix, the `takehome` Compose project name (45 references in 17 files, including `.claude/settings.json`, `.agents/hooks/env-status.sh`, `.agents/mcp/tokens.sh`, `scripts/test-layer`), and the `foo-env` skill's name. Seed-bound names stay until R8: `foo.example`, Mattermost team `foo`, `foo-agents`, `foo-admin`, the `Foo-*-2026!` passwords.
+- **Decide first:** the working name.
+- **Fast check:** `scripts/check` (lint, types, imports, unit tests) after the script runs.
+- **Done when:** `scripts/verify` passes after recreating the stack ([when to recreate](../AGENTS.md#coding-agent-workflow)); grep finds the old names only in seed-bound files; a second run of the script changes nothing.
+- **Watch:** recreating the stack makes other checkouts' MCP tokens stale; they rerun `.agents/mcp/tokens.sh`.
 
-## MS4. Knowledge and the seed-data use cases
+### R3. Remove team self-service
 
-- **Status:** done on 2026-11-29. What exists and how to check it: [packages/platform/AGENTS.md](../packages/platform/AGENTS.md), the three new servers' `AGENTS.md`, and [scenario-seed/README.md](../scenario-seed/README.md).
-  - **Built:** MCP servers for Gitea, BookStack and Mattermost (reads), and Redmine's `update_issue`; company-wide agents ([M44](ASSUMPTIONS.md#composition)) with `helpdesk`, plus `deal-desk` and an extended `triage`; answers where they were asked ([D27](ASSUMPTIONS.md#decided)); PR approvals and merges that ask first ([D28](ASSUMPTIONS.md#decided)); the scenario seed with its ledger ([D19](ASSUMPTIONS.md#decided)); the evals and `scripts/eval` ([M27](ASSUMPTIONS.md#observability-and-quality)), whose UC8 cases are the canary suite ([M38](ASSUMPTIONS.md#verification)).
-  - **Done when, checked:** every Core case in the demo set has seeded scenarios with expected results, and every suite passes its bar on the agents' chosen models, canaries included. Each agent's model was picked from eval runs ([M28](ASSUMPTIONS.md#observability-and-quality)); all of MS4's model calls came to an estimated $4, well under the $50 allowed (agent calls summed from the audit log, the grader's estimated).
-  - **Checked live:** the bootstrap twice through the app image (the second run keeps every credential and seeds nothing); UC2, UC6, UC1 and UC7 asked in seeded threads as seeded users, answered by the real model through the app image.
-  - **Settled while building:** Gitea auto-requests the CODEOWNERS team on every PR, so a stale review asks named members; BookStack has no token API and takes only reads with a session cookie, so its bootstrap uses the web forms; a run's first prompt carries the thread's link.
-  - **Added after the merge:** UC3, in `helpdesk`'s suite. Its scenarios are threads about the seed's own stale runbooks, approved answer and repo docs; the agent's existing instructions passed them, so none changed.
-  - **Added after the merge, too:** UC5, as two `helpdesk` cases on the seed's own stuck request: its status and who should act, and a refusal to approve it.
-  - **Not built here:** the coding agents' Gitea and BookStack MCP servers are still the community ones ([.agents/AGENTS.md](../.agents/AGENTS.md#add-later)).
-- **Goal:** agents do useful work across all four systems.
-- **Scope:** MCP servers for the remaining systems; retrieval through search APIs with citations ([M21](ASSUMPTIONS.md#memory-and-knowledge)); easy-to-undo write tools for the remaining systems; the untrusted-content rule ([M22](ASSUMPTIONS.md#guardrails)); the Core seed-data use cases ([H7](ASSUMPTIONS.md#high-confidence), [USE_CASES.md](USE_CASES.md#core)); the scenario seed, as a bootstrap part ([D19](ASSUMPTIONS.md#decided), [what it needs](USE_CASES.md#scenario-seed)); agent evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality)).
-- **Done when:** each Core use case in the demo set (UC1, UC2, UC4, UC6, UC7, UC8; UC3 and UC5 if time allows, decided with the user) has at least one seeded scenario with its expected result, and its eval passes its threshold.
-- **Decide first:** nothing open. Answered on 2026-11-29 with the user:
-  - the demo set ([USE_CASES.md](USE_CASES.md#questions-this-raises)); the scenario data and its ledger ([D19](ASSUMPTIONS.md#decided)); the eval bar and runner ([M27](ASSUMPTIONS.md#observability-and-quality)), with up to $50 of model calls for MS4 and each agent's model picked from eval runs on smaller entries;
-  - company-wide agents, pulled in from F14 ([M44](ASSUMPTIONS.md#composition)); answers where they were asked ([D27](ASSUMPTIONS.md#decided)); PR approvals and merges, asking first ([D28](ASSUMPTIONS.md#decided));
-  - the write tools: Redmine `update_issue` (asks); Gitea `create_issue`, `comment`, `request_review`, and `close_issue`, `approve_pr`, `merge_pr` (ask); BookStack `comment_on_page`, and `create_page`, `update_page` (ask), through a shared account after checking the requester's permission ([M11](ASSUMPTIONS.md#identity-and-policy)); Mattermost reads only ([AQ11](ASSUMPTIONS.md#delivery)); no new policy condition for untrusted content ([M22](ASSUMPTIONS.md#guardrails)).
+- **Goal:** only the agents and tools in this repo exist; teams can't add servers by config ([D29](ASSUMPTIONS.md#decided)).
+- **Scope:** delete the remote MCP servers ([M45](ASSUMPTIONS.md#composition)): `management/remote.py`, the remote path in `tool_gateway/gateway.py`, `config-repo/teams/eng-architecture/` (the DeepWiki config, the `research` agent and its suite), `config-repo/examples/mcp/`, their tests, the live check and their docs. Remove M45 and its mentions from the docs.
+- **Fast check:** `scripts/check management tool_gateway policy`.
+- **Done when:** `scripts/verify` passes; a spec naming a tool that no built-in server has is refused at load (a test).
 
-## MS5. Configuration as code
+## Phase B. Connector basics
 
-- **Goal:** a team sets up or changes its agent through a reviewed PR in Gitea, and the bot picks it up without a restart.
-- **Scope** (slimmed with the user on 2026-11-29):
-  - the bootstrap creates the config repo in Gitea and pushes `config-repo/` once, which replaces the image's copy as the source ([S7](ASSUMPTIONS.md#simplifications), [M41](ASSUMPTIONS.md#delivery));
-  - **built first:** teams add remote MCP servers by config, `teams/<team>/mcp/<name>.yaml`, with DeepWiki for the Architecture team's new `research` agent and examples to copy ([M45](ASSUMPTIONS.md#composition), added with the user on 2026-11-29);
-  - a `CODEOWNERS` file there: each team's folder reviewed by that team, company files, and each team's `policy.yaml` and `mcp/` folder, by platform admins ([M7](ASSUMPTIONS.md#composition), [M45](ASSUMPTIONS.md#composition));
-  - the worker and api reload after a merge; a commit that doesn't load is refused whole and the last good config stays;
-  - a new agent's bot is made on reload, so a merged spec can be asked at once ([H3](ASSUMPTIONS.md#high-confidence));
-  - the config commit recorded per run ([M2](ASSUMPTIONS.md#composition));
-  - the Gitea MCP server refuses reads of the config repo, with its contract test ([M27](ASSUMPTIONS.md#observability-and-quality));
-  - `/agent help`: the agents in this channel and what each does ([H1](ASSUMPTIONS.md#high-confidence)).
-- **Not built here:** skills ([F44](FUTURE_WORK.md#f44-skills)), `/agent runs` ([F43](FUTURE_WORK.md#f43-run-status-in-mattermost)), and the setup form ([F42](FUTURE_WORK.md#f42-setup-form)).
-- **Decide first:** the rest of [AQ12](ARCHITECTURE.md#open-design-questions), the config repo layout (our proposal: today's `config-repo/` layout, unchanged), and how a merge is noticed (our proposal: polling the default branch, simpler than S7's webhook). *Already answered:* eval suites stay in the config repo, and the Gitea MCP server refuses reads of that repo ([M27](ASSUMPTIONS.md#observability-and-quality)).
+### R4. Connector registry and agent resolution
 
-## MS6. Scheduled work
-
-**Cut** with the user on 2026-11-29: stale PRs and stuck requests only show over days and weeks, and the build is reviewed in minutes. Schedules, scans and digests moved to [F41](FUTURE_WORK.md#f41-scheduled-work); the same use cases work on request ([UC4](USE_CASES.md#uc4-chase-a-stale-pr-review), [UC5](USE_CASES.md#uc5-check-on-and-unstick-a-request)).
-
-## MS7. Agents working together
-
-**Cut.** Delegation and the front-door bot moved to [F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot).
-
-## MS8. Coding-agent handoff
-
-**Cut.** The handoff designed in [D16](ASSUMPTIONS.md#decided) moved to [F21](FUTURE_WORK.md#f21-coding-agent-backends).
-
-## MS9. Setup form and full gates
-
-**Cut** with the user on 2026-11-29. The setup form moved to [F42](FUTURE_WORK.md#f42-setup-form): teams set up agents through PRs ([MS5](#ms5-configuration-as-code)). The one command for every gate, `scripts/verify`, was built in MS3 and grows with each layer ([M39](ASSUMPTIONS.md#verification)). Cost reports and `/agent usage` are [F33](FUTURE_WORK.md#f33-usage-reports).
-
-## MS12. Thread summaries and a support agent
-
-- **Goal:** the first thing a reviewer tries works, and an agent for Support shows the pattern beyond engineering and sales.
-- **Scope** (chosen with the user on 2026-11-29):
-  - [UC16](USE_CASES.md#uc16-summarize-a-thread), "summarize this thread", in `helpdesk`, with eval cases and a permission canary;
-  - a `support-desk` agent for the Support team: customer-reply drafts from the approved macros ([UC10](USE_CASES.md#uc10-draft-a-customer-reply)), and a new escalation linked to the known ticket and incident ([UC9](USE_CASES.md#uc9-is-this-already-known)); its spec, grants, bot, scenario seed and eval suite.
-- **Not built here:** an on-call agent for incidents and first-pass PR reviews ([UC9](USE_CASES.md#uc9-is-this-already-known), [UC12](USE_CASES.md#uc12-first-pass-pr-review-and-coding-handoff)).
-- **Decide first:** which `support-*` team owns `support-desk` (the config repo's team file has several) and where it's reached; the long thread UC16's cases need, which the seed doesn't have, so it goes in the scenario seed.
-- **Done when:** both suites pass their bar, canaries included, on the cheapest entry that meets it ([M28](ASSUMPTIONS.md#observability-and-quality)); both are asked live in seeded threads through the app image.
-
-## MS11. Model benchmarks and a second provider
-
-Runs after `MS12`, so it covers every suite, and before `MS10`.
-
-- **Goal:** the models, prompts and tool descriptions platform agents use are chosen from measurements, across Anthropic and OpenAI models.
+- **Goal:** a connector is one object in one list, and agents use whatever connectors are enabled ([D30](ASSUMPTIONS.md#decided), [D32](ASSUMPTIONS.md#decided)). No behaviour change with all four enabled.
 - **Scope:**
-  - OpenAI models as entries in the model list, by default through the same Vercel gateway ([M28](ASSUMPTIONS.md#observability-and-quality), [AQ17](ARCHITECTURE.md#open-design-questions)), so a Vercel key is needed to run them;
-  - a benchmark command that runs the eval suites ([M27](ASSUMPTIONS.md#observability-and-quality)) several times per model and writes one table of quality, cost and latency per model, with cost and latency read from the audit log ([S3](ASSUMPTIONS.md#simplifications));
-  - tuning between a baseline and the final run: what each agent's model receives (instructions, first prompt, tool schemas) is checked against its traces, and the MCP tools' descriptions get the facts a model needs to pick and call them; each change answers a failure or waste seen in traces, and stays only if the results hold or improve, so prompts don't grow for nothing;
-  - the platform's owner confirms or changes the defaults in the model list from that table. Routing between models during a run stays deferred ([F30](FUTURE_WORK.md#f30-model-routing-fallback-and-circuit-breakers)).
-- **Done when** (our proposal): the table covers the three Anthropic entries and at least one OpenAI model on every suite; the evals run end to end on an OpenAI model, through the same policy checks, approvals and audit entries; [M28](ASSUMPTIONS.md#observability-and-quality) records the chosen defaults, the table behind them and what tuning changed.
-- **Decide first:** [AQ17](ARCHITECTURE.md#open-design-questions). *Answered with the user on 2026-11-29:* 5 runs per case and $60 for all of MS11, asked again before going over. *Still open:* which OpenAI models, picked from the gateway's live list when MS11 starts.
+  - A `Connector` per system: name, type (`chat`, `git`, `tickets`, `docs`), a settings model with `enabled`, its secret names, `build_server` and `ensure` (its bootstrap part). One plain list in code replaces `tool_gateway/servers.py`'s list, `PLATFORM_SERVERS`, the flat settings fields and the fixed bootstrap sequence. No plugin discovery ([M3](ASSUMPTIONS.md#composition)).
+  - Agent specs name the connector types they need and give a tool block per supported connector; they resolve against the enabled connectors at load, and an agent whose needed type has no enabled connector is off, with a log line saying why.
+  - Policy and evals keep today's tool names ([D31](ASSUMPTIONS.md#decided)).
+- **Decide first:** the spec schema change (v2), and where a connector's settings live in the env (`<PREFIX>_<CONNECTOR>__URL` or similar).
+- **Fast check:** `scripts/check tool_gateway management settings bootstrap`.
+- **Done when:** `scripts/verify` passes; a test with one connector disabled shows the platform starting without it and the agents that need its type turned off.
 
-## MS10. Submission
+## Phase C. Own seed
 
-- **Goal:** a reviewer can run it, follow it and judge the trade-offs.
-- **Scope:** finished design docs, trade-offs and what would differ in production ([H10](ASSUMPTIONS.md#high-confidence)); a demo script; the zip, built from tracked files only, with the one-command start checked from a fresh unzip ([D18](ASSUMPTIONS.md#decided), [H9](ASSUMPTIONS.md#high-confidence)).
-- **Started early:**
-  - The demo video ([demo/](../demo/README.md)), recorded from the live stack with a real model on 2026-11-29. Re-record it before submitting if the platform changes what it shows.
-  - The zip: `scripts/build-zip` packages `main` with its history and checks the zip's files and history ([D18](ASSUMPTIONS.md#decided)). The one-command start from a fresh unzip passed on 2026-11-29: empty volumes, a cold image build, three agents answering and `scripts/verify` green ([how](EVALUATIONS.md#demo-and-submission)). Rerun it before submitting.
+The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided)). It's for development, tests, evals and demos only; nothing in the product names it.
+
+### R5. Seed design: the company and the format
+
+- **Goal:** an approved description of the fictional company and a seed format that an offline validator checks. No tool code.
+- **Scope:**
+  - **The company bible:** a B2B SaaS company with one product; 6–8 teams (engineering split into two or three teams, product, support, sales, IT, people ops, finance); about 50 people with roles, managers, time zones and a voice each; customers and partners; the systems' conventions (channel names, repo names, ticket projects, wiki books).
+  - **10–15 storylines that cross tools,** each written for one or more of the four built-in agents ([D29](ASSUMPTIONS.md#decided)): an incident with its postmortem, a stale PR review, a request stuck between teams, a pricing exception, an outdated runbook, a confidential HR matter, a support escalation that duplicates a known bug, an unowned service. Each lists the facts evals will rely on and the restricted parts.
+  - **Background life** around them, so search results and threads look real: routine tickets, small talk, onboarding, announcements.
+  - **The format:** people and teams once; then typed objects per connector type (threads, repos and PRs, tickets, pages) that reference people and each other by key; dates as offsets from today; restricted content marked with its audience. Content files are YAML with Markdown bodies.
+  - **An offline validator,** `scripts/seed check`: references resolve, every author and channel exists, dates are ordered, each restricted item names its audience, no real-world names or domains slip in.
+- **Decide first:** the company's name, product and domain (an `.example` domain); where the seed lives (one dev-only folder, for example `dev/seed/`).
+- **Fast check:** `scripts/seed check` (seconds).
+- **Done when:** the user approves the bible; the validator passes on the seed and fails on a deliberately broken file.
+
+### R6. Seed engine: from empty tools to the company's structure
+
+- **Goal:** one command takes empty tools to the company's structure, and resets take seconds ([D35](ASSUMPTIONS.md#decided)).
+- **Scope:**
+  - Each connector's dev seeder (behind the R4 registry) creates its tool's first admin on a fresh install by automation, then users, groups and teams, channels, repos, projects, books and their permissions.
+  - Idempotent: a second run changes nothing. Reuse the ledger and look-up-before-create pattern of `bootstrap/scenarios.py` and `db/migrations/0007_scenario_objects.sql` ([D19](ASSUMPTIONS.md#decided)).
+  - A second Compose project with empty volumes, so the shared stack and its interview seed keep working for other sessions until R9.
+  - `scripts/seed <connector>` seeds one connector alone; a snapshot script saves the seeded volumes locally (gitignored) keyed by a hash of the seed files, and restores them.
+  - Mattermost runs the Team Edition image.
+- **Decide first:** how each tool gets its first admin without a dump (Mattermost's `mmctl --local`, Gitea's CLI, Redmine's rake tasks, BookStack's first-run account); the second project's name and ports.
+- **Fast check:** `scripts/seed check`, then seeding one connector against its empty container.
+- **Done when:** from empty volumes one command yields the structure in all four tools; a second run changes nothing; a snapshot restore takes seconds and the tools come back healthy.
+
+### R7. Seed content, one connector type at a time
+
+- **Goal:** the storylines and the background life exist in every tool and read like a real company's history.
+- **Scope:** four steps that each merge on their own and can run in parallel worktrees, since they touch different files:
+  - **R7a chat:** threads with replies, mentions, reactions, links to the other tools, DMs and private channels.
+  - **R7b git:** repos with real files and commit history, branches, PRs with reviews and comments, CODEOWNERS.
+  - **R7c tickets:** projects, trackers, tickets with journals, status changes, assignees and links.
+  - **R7d docs:** books, chapters and pages, with revisions, some stale and some contradicting newer ones on purpose.
+- **Backdating** ([D34](ASSUMPTIONS.md#decided)): through each tool's supported path. Mattermost's bulk import and git commit dates are known to work. For Redmine and BookStack, decide first in their step: a documented import path, or a narrow post-seed timestamp update in the tool's database.
+- **Fast check:** `scripts/seed check`, then seeding that connector from its snapshot of R6's structure.
+- **Done when (each step):** counts in the tool match the files; a fresh subagent that reads the tool through the platform's MCP server finds every storyline's facts and reports anything that reads as fake or inconsistent, and those reports are fixed.
+
+### R8. Move agents, tests and evals to the new seed
+
+- **Goal:** everything that ran on the interview seed runs on the new one.
+- **Scope:** the four built-in agents' specs and policies for the new company's teams; the team file; the scenario cases folded into the seed's storylines; the MCP contract tests, the end-to-end tests and `scripts/test-layer` on the new people and places; eval cases rewritten from the storylines; `.agents/mcp/tokens.sh` and the `foo-env` skill; [USE_CASES.md](USE_CASES.md) gets its evidence from the new seed; the remaining `foo` names (`foo.example`, team `foo`, `foo-agents`, the passwords).
+- **Fast check:** `scripts/check`, then one eval case per agent (`scripts/eval <agent> --case <name>`).
+- **Done when:** `scripts/verify` and `scripts/eval` pass on the new stack, every canary included.
+
+### R9. Remove the old seed
+
+- **Goal:** the interview data is gone from the working tree, and the new stack is the only one.
+- **Scope:** delete `seed/`, the restore in `postgres-init/` and `wiki-init/`, the `restore-files` service, `scenario-seed/` and the old `teams.yaml`; fold the second Compose project into the main one; remove D19 and the other seed-specific docs.
+- **Fast check:** grep for the old seed's names (`lena.rossi`, `ada.tanaka`, `api-gateway`, `Foo Corp`).
+- **Done when:** grep finds none; from deleted volumes, the one-command start, `scripts/verify` and `scripts/eval` pass.
+
+## Phase D. Truly pluggable
+
+### R10. Chat as a connector type
+
+- **Goal:** the core names no chat tool; Mattermost is one chat connector.
+- **Scope:** widen the chat interface to intake, user lookup, the approval callback, reactions, thread history and bot provisioning; `Event.source` and the bot-name rule come from the connector; the worker and API pick the chat connector from the registry.
+- **Fast check:** `scripts/check chat api runs`.
+- **Done when:** an import-linter contract shows no core module outside the Mattermost connector imports Mattermost code; `FakeChat` implements the whole interface; `scripts/test-layer mattermost` passes.
+
+### R11. Identity mapping and the directory
+
+- **Goal:** a person can have different accounts in each tool, and teams come from a live source ([D33](ASSUMPTIONS.md#decided)).
+- **Scope:** a mapper from the requester to each connector's account (by email by default, with an override table); each connector declares its access strategy; one connector is named the directory, and team membership is read from it, with the YAML file as the fallback.
+- **Decide first:** which seeded tool is the directory in development (the chat tool's groups, or Gitea's teams); how often teams are read.
+- **Fast check:** `scripts/check identity tool_gateway`.
+- **Done when:** a seeded person with different logins per tool gets correct, permission-safe answers; the permission canaries pass.
+
+### R12. Dev stack and deployment split
+
+- **Goal:** a company can run the platform against its own tools without the development stack.
+- **Scope:** everything seed- and tool-container-related moves under one dev-only folder; a deployment Compose file runs only the app's roles, Postgres and Phoenix; a setup guide per connector (what account, which permissions, which settings).
+- **Fast check:** start the deployment Compose against the running dev tools with connector settings only.
+- **Done when:** the app starts and answers in chat against already-running tools, configured only by connector settings and credentials.
+
+### R13. Connector kit and the first new connector
+
+- **Goal:** adding a connector is a documented, repeatable task.
+- **Scope:** a guide, a package skeleton, and templates for its contract tests, its dev seeder and its tool blocks in the built-in agents; then one new self-hosted connector built only from them. Candidates: Forgejo or GitLab CE (git), Plane (tickets), Outline (docs), Zulip or Rocket.Chat (chat).
+- **Decide first:** which connector; whether native tools per connector still pay off once a type has two ([D31](ASSUMPTIONS.md#decided)).
+- **Done when:** the new connector passes its contract tests and the built-in agents' evals with it enabled instead of the first connector of its type.
+- **After it:** each further connector, hosted ones included (GitHub, GitLab, Slack, Microsoft Teams, Jira, Linear, Notion, Confluence), is its own small milestone, added here when picked ([F45](FUTURE_WORK.md#f45-hosted-connectors)).
+
+## Phase E. Product features
+
+Short on purpose; each gets its scope when it's next.
+
+### R14. More agent skills
+
+- **Goal:** the built-in agents cover the use cases people try first.
+- **Scope:** thread summaries ([UC16](USE_CASES.md#uc16-summarize-a-thread)) in `helpdesk`; customer-reply drafts and escalations linked to known issues ([UC10](USE_CASES.md#uc10-draft-a-customer-reply), [UC9](USE_CASES.md#uc9-is-this-already-known)) in `support-desk`; each with eval cases and a permission canary.
+
+### R15. Scheduled work
+
+- **Goal:** agents run on a schedule: stale-review scans, stuck tickets, digests ([F41](FUTURE_WORK.md#f41-scheduled-work)).
+- **Decide first:** the principal of a run with no requester.
+
+### R16. Web console
+
+- **Goal:** runs, approvals, agents and connectors in a browser, filtered by reader ([F13](FUTURE_WORK.md#f13-web-console)).
+
+### R17. Model benchmarks and a second provider
+
+- **Goal:** the models, prompts and tool descriptions agents use are chosen from measurements across Anthropic and OpenAI models.
+- **Scope:** OpenAI entries in the model list, through the same Vercel gateway ([M28](ASSUMPTIONS.md#observability-and-quality)); a benchmark command that runs every eval suite several times per model and writes one table of quality, cost and latency from the audit log; tuning of instructions and tool descriptions, where each change answers a failure or waste seen in traces and stays only if the results hold.
+- **Decide first:** which OpenAI models, and the budget.
+
+### R18. First public release
+
+- **Goal:** others can install, use and contribute.
+- **Scope:** CI running the module checks on every push; a contribution guide; a new demo recorded on the development seed; a tagged version.
+- **Decide first:** which git history to publish. The interview's task statement and seed dumps stay in this repo's history; publishing from a fresh root commit avoids shipping them.
+
+## Risks to keep in view
+
+- **Native tools per connector multiply the work per agent** (tool blocks, policy grants and eval cases for every connector). Revisit at R13, when a type first has two connectors.
+- **Backdating tickets and wiki pages** may have no supported path; R7 decides per tool rather than assuming.
+- **Authoring the seed is the largest piece of work.** Storylines first, background life last; R7's steps can run in parallel.
+- **The shared stack:** R2 and R9 recreate it, so other sessions must be idle and rerun their tokens afterwards.
+
+## Built before the repurpose
+
+The take-home build's milestones, kept short so their links still land. What they built is described in [packages/platform/AGENTS.md](../packages/platform/AGENTS.md) and the MCP servers' `AGENTS.md` files.
+
+### MS0. Project skeleton and fast checks
+
+Done 2026-11-29: the uv workspace, the app image with API and worker roles, migrations, JSON logs and OpenTelemetry with redaction into Arize Phoenix, and `scripts/check`.
+
+### MS1. Execution core
+
+Done 2026-11-29: events with a duplicate check, the job queue, Pydantic AI's loop behind the gateways, run state saved at every step with resume after a crash or a wait, the audit log, run limits and the repeat check.
+
+### MS2. Policy, identity and the tool gateway
+
+Done 2026-11-29: principals and team lookup, layered default-deny policy, risk classes and approvals, the secrets store, acting as the requester, the audit view, and the Redmine MCP server.
+
+### MS3. Mattermost and the first real conversation
+
+Done 2026-11-29: one bot per agent, WebSocket intake, the thread as memory, reactions and progress, signed approval buttons, real models through Vercel AI Gateway or Anthropic, end-to-end tests and `scripts/verify`.
+
+### MS4. Knowledge and the seed-data use cases
+
+Done 2026-11-29: MCP servers for Gitea, BookStack and Mattermost, company-wide agents, the `helpdesk`, `deal-desk` and `triage` agents, the scenario seed, and evals with a real model (`scripts/eval`).
+
+Of the later old milestones, MS5's remote MCP servers were built and are removed in [R3](#r3-remove-team-self-service); the rest of MS5 and MS10 (the submission) are dropped; MS11 and MS12 became [R17](#r17-model-benchmarks-and-a-second-provider) and [R14](#r14-more-agent-skills); MS6 became [R15](#r15-scheduled-work).
