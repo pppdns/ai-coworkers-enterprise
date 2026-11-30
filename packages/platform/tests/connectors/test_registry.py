@@ -4,9 +4,11 @@ the platform starts without a disabled connector or one with no credential yet."
 
 from __future__ import annotations
 
+import dataclasses
 import os
 from typing import Any, cast
 
+import httpx
 import pytest
 
 from coworkers_platform import connectors
@@ -31,6 +33,12 @@ def _no_connector_env(monkeypatch: pytest.MonkeyPatch) -> None:
         ),
         ({"COWORKERS_GITEA__ENABLED": "true"}, None, "COWORKERS_GITEA__URL"),
         ({"COWORKERS_GITEA__ENABLED": "maybe"}, None, "COWORKERS_GITEA__ENABLED"),
+        ({"COWORKERS_GITEA__ENABLED": ""}, set(), None),  # empty is unset, so off
+        (
+            {"COWORKERS_GITEA__ENABLED": "true", "COWORKERS_GITEA__URL": ""},
+            None,
+            "COWORKERS_GITEA__URL",
+        ),
         (
             {"COWORKERS_MATTERMOST__ENABLED": "1", "COWORKERS_MATTERMOST__URL": "http://mm"},
             None,
@@ -53,7 +61,7 @@ def test_a_connector_is_on_only_when_enabled_with_its_settings(
         assert set(connectors.load()) == enabled
 
 
-def test_every_enabled_connectors_secrets_reach_the_redactor(
+def test_every_connectors_secrets_reach_the_redactor_enabled_or_not(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     for name, value in {
@@ -64,10 +72,11 @@ def test_every_enabled_connectors_secrets_reach_the_redactor(
         "COWORKERS_MATTERMOST__URL": "http://mm",
         "COWORKERS_MATTERMOST__TEAM": "t",
         "COWORKERS_MATTERMOST__ADMIN_PASSWORD": "mm-pw-2",
+        "COWORKERS_GITEA__ADMIN_PASSWORD": "gitea-pw-3",  # off, but still in the environment
     }.items():
         monkeypatch.setenv(name, value)
-    values = {v for v, _ in connectors.secret_values(connectors.load())}
-    assert values == {"redmine-pw-1", "mm-pw-2"}
+    values = {v for v, _ in connectors.secret_values()}
+    assert values == {"redmine-pw-1", "mm-pw-2", "gitea-pw-3"}
 
 
 class _Store:
@@ -84,3 +93,38 @@ async def test_the_platform_builds_the_enabled_connectors_that_have_a_credential
     }
     servers = await connectors.build_servers(cast(Any, None), cast(Any, _Store()), enabled)
     assert sorted(servers) == ["redmine"]
+
+
+async def test_setup_skips_the_disabled_and_goes_on_past_a_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ran: list[str] = []
+
+    def ensure(name: str, error: Exception | None) -> Any:
+        async def run(_setup: Any, _cfg: Any) -> None:
+            ran.append(name)
+            if error is not None:
+                raise error
+
+        return run
+
+    errors: dict[str, Exception | None] = {
+        "redmine": connectors.ConnectorSetupError("no admin"),
+        "gitea": httpx.ConnectError("refused"),
+        "bookstack": None,
+        "mattermost": None,
+    }
+    monkeypatch.setattr(
+        connectors,
+        "CONNECTORS",
+        tuple(
+            dataclasses.replace(c, ensure=ensure(c.name, errors[c.name]))
+            for c in connectors.CONNECTORS
+        ),
+    )
+    enabled = {
+        name: connectors.BY_NAME[name].settings(enabled=True, url=f"http://{name}")
+        for name in ("redmine", "gitea", "bookstack")  # mattermost is off
+    }
+    failed = await connectors.ensure_all(cast(Any, None), enabled)
+    assert (ran, failed) == (["redmine", "gitea", "bookstack"], ["redmine", "gitea"])

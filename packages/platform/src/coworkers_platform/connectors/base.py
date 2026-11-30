@@ -23,7 +23,8 @@ class ConnectorSettings(BaseSettings):
     ``COWORKERS_<NAME>__``; a connector is on only with ``ENABLED=true``, and an enabled one
     must have every field in ``REQUIRED``."""
 
-    model_config = SettingsConfigDict(extra="ignore", frozen=True)
+    # An empty variable means unset, so `ENABLED=` is off and an empty `URL=` is missing.
+    model_config = SettingsConfigDict(extra="ignore", frozen=True, env_ignore_empty=True)
     REQUIRED: ClassVar[tuple[str, ...]] = ("url",)
 
     enabled: bool = False
@@ -66,3 +67,9 @@ class Connector[S: ConnectorSettings]:
     secret: str  # the name of its credential in the secrets store
     server: Callable[..., Any]  # the MCP package's build_server(url, token, public_url=...)
     ensure: Callable[[Setup, S], Awaitable[None]]  # its part of the bootstrap (M41)
+    auth: tuple[str, str]  # the header that carries the credential, and its value's format
+
+    def headers(self, credential: str) -> dict[str, str]:
+        """The shared account's auth header, for the platform's own calls (seeding, undo)."""
+        name, fmt = self.auth
+        return {name: fmt.format(credential)}

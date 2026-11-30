@@ -363,4 +363,5 @@ CONNECTOR = Connector(
     secret=MATTERMOST_READER_SECRET,
     server=build_server,
     ensure=ensure_mattermost_bots,
+    auth=("Authorization", "Bearer {}"),
 )

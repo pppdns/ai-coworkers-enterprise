@@ -35,7 +35,7 @@ def _start(settings: Settings, enabled: connectors.Enabled, role: str, *, tracin
     if settings.redaction_key is not None:
         get_redactor().set_key(settings.redaction_key.get_secret_value().encode())
     register_secrets(settings.secret_values())
-    register_secrets(connectors.secret_values(enabled))
+    register_secrets(connectors.secret_values())
     if tracing:
         api_key = settings.phoenix_api_key.get_secret_value() if settings.phoenix_api_key else None
         setup_tracing(
@@ -165,8 +165,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ignoring variables with the old prefix {old}: {', '.join(stale)}", file=sys.stderr)  # noqa: T201
     # Before R4 a connector's settings had one underscore (COWORKERS_REDMINE_URL); they'd now be
     # ignored and leave the connector off without a word.
+    # Settings read names in any case, so the check does too.
     names = "|".join(name.upper() for name in connectors.BY_NAME)
-    if old_style := sorted(n for n in os.environ if re.match(rf"COWORKERS_({names})_[A-Z]", n)):
+    pre_r4 = re.compile(rf"COWORKERS_({names})_[A-Z]", re.IGNORECASE)
+    if old_style := sorted(n for n in os.environ if pre_r4.match(n)):
         print(  # noqa: T201
             f"ignoring connector settings named before R4: {', '.join(old_style)}; "
             "use COWORKERS_<NAME>__<FIELD>",

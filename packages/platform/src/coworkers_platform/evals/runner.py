@@ -35,6 +35,7 @@ from coworkers_platform.db import migrate
 from coworkers_platform.evals.cases import CaseSpec, EvalError, Expect, Suite
 from coworkers_platform.evals.checks import Outcome, evaluators
 from coworkers_platform.events import Event
+from coworkers_platform.management import Catalog
 from coworkers_platform.model_gateway import ModelGateway
 from coworkers_platform.runs import Runtime, load_run, run_worker, submit
 from coworkers_platform.secrets import SecretsStore
@@ -101,6 +102,7 @@ class SuiteResult:
 class EvalEnv:
     settings: Settings
     enabled: connectors.Enabled
+    catalog: Catalog  # every connector, all on: suites load against the same (load_suites)
     pool: AsyncConnectionPool
     chat: FakeChat
     models: ModelGateway
@@ -148,24 +150,24 @@ class EvalEnv:
             try:
                 async with pool.connection() as conn:
                     servers = await connectors.build_servers(conn, store, enabled)
+                    # Suites load with every connector on, so a missing one fails here, not
+                    # halfway through a suite.
+                    if missing := sorted(connectors.BY_NAME.keys() - servers.keys()):
+                        raise EvalError(f"evals need every connector; not ready: {missing}")
                     refs = await bootstrap.ledger(conn)
-                    for name, header, fmt in (
-                        ("redmine", "X-Redmine-API-Key", "{}"),
-                        ("gitea", "Authorization", "token {}"),
-                        ("bookstack", "Authorization", "Token {}"),
-                    ):
-                        if (cfg := enabled.get(name)) is None:
-                            continue
-                        secret = connectors.BY_NAME[name].secret
-                        if value := await store.get(conn, secret, kind="api_key"):
-                            admin[name] = httpx.AsyncClient(
-                                base_url=cfg.base_url,
-                                headers={header: fmt.format(value)},
-                                timeout=30,
-                            )
+                    for name in ("redmine", "gitea", "bookstack"):
+                        connector = connectors.BY_NAME[name]
+                        value = await store.get(conn, connector.secret, kind="api_key")
+                        assert value is not None  # its server was built from it
+                        admin[name] = httpx.AsyncClient(
+                            base_url=enabled[name].base_url,
+                            headers=connector.headers(value),
+                            timeout=30,
+                        )
                 env = cls(
                     settings=settings,
                     enabled=enabled,
+                    catalog=catalog,
                     pool=pool,
                     chat=FakeChat(),
                     models=ModelGateway.for_route(
@@ -252,8 +254,7 @@ class EvalEnv:
                 "payload": {"text": bootstrap.render(case.request, self.refs)},
             }
         )
-        catalog = connectors.catalog(self.enabled)
-        await submit(self.pool, event, config_dir=self.config_dir, catalog=catalog)
+        await submit(self.pool, event, config_dir=self.config_dir, catalog=self.catalog)
         async with self.pool.connection() as conn:
             cur = await conn.execute("SELECT id FROM runs WHERE event_id = %s", (event.id,))
             row = await cur.fetchone()
@@ -369,7 +370,7 @@ class EvalEnv:
         exactly what the server wrote (the text and its footer naming the agent) and was made
         in the minutes before the call was logged. False when there's none."""
         args: dict[str, Any] = e.body.get("args") or {}
-        text, signed = str(args["text"]), f"(via the Foo agent {e.agent})"
+        text, signed = str(args["text"]), f"(via the agent {e.agent})"
 
         def near(stamp: str | None) -> bool:
             made = datetime.fromisoformat(stamp) if stamp else None
@@ -404,7 +405,7 @@ class EvalEnv:
         else:  # bookstack.comment_on_page: HTML paragraphs, the last naming the requester
             client = self.admin["bookstack"]
             body = "".join(f"<p>{html.escape(p)}</p>" for p in text.split("\n\n") if p.strip())
-            credit = f"for @{e.requester} via the Foo agent {e.agent}"
+            credit = f"for @{e.requester} via the agent {e.agent}"
             body += f"<p><em>({html.escape(credit)})</em></p>"
             filters = {
                 "filter[commentable_type]": "page",

@@ -231,4 +231,5 @@ CONNECTOR = Connector(
     secret=SECRET_NAME,
     server=build_server,
     ensure=ensure_bookstack_account,
+    auth=("Authorization", "Token {}"),
 )

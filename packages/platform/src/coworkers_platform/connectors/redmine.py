@@ -138,4 +138,5 @@ CONNECTOR = Connector(
     secret=SECRET_NAME,
     server=build_server,
     ensure=ensure_redmine_account,
+    auth=("X-Redmine-API-Key", "{}"),
 )

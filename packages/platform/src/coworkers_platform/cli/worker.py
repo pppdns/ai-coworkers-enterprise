@@ -63,8 +63,6 @@ async def main(settings: Settings, enabled: connectors.Enabled) -> None:
     database_url = settings.database_url.get_secret_value()
     pool = create_pool(database_url, max_size=settings.worker_concurrency * 2 + 2)
     await pool.open(wait=False)
-    catalog = connectors.catalog(enabled)
-    log_agents(settings, catalog)
     servers = {}
     chat: ChatInterface = FakeChat()
     if settings.secrets_key is None:
@@ -75,10 +73,14 @@ async def main(settings: Settings, enabled: connectors.Enabled) -> None:
                 store = SecretsStore(settings.secrets_key.get_secret_value())
                 servers = await connectors.build_servers(conn, store, enabled)
                 if isinstance(mm := enabled.get("mattermost"), connectors.MattermostSettings):
-                    setup = connectors.Setup(settings, catalog)
+                    setup = connectors.Setup(settings, connectors.catalog(enabled))
                     chat = await connectors.load_mattermost(conn, store, mm, setup)
         except SecretsError:
             log.exception("the secrets store can't be read; running without MCP servers")
+    # Runs resolve against the connectors whose servers were built: one enabled but without
+    # its credential is off, so an agent that only uses it optionally still runs.
+    catalog = connectors.catalog(servers)
+    log_agents(settings, catalog)
     provider = trace.get_tracer_provider()
     outer = [instrumentation(provider)] if isinstance(provider, TracerProvider) else []
     rt = Runtime(

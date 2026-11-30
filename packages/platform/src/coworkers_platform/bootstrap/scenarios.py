@@ -395,23 +395,14 @@ class _Systems:
         return root_id
 
 
-# How each connector's shared account authenticates; the scenario seed writes through all four.
-_AUTH = {
-    "redmine": ("X-Redmine-API-Key", "{}"),
-    "gitea": ("Authorization", "token {}"),
-    "bookstack": ("Authorization", "Token {}"),
-    "mattermost": ("Authorization", "Bearer {}"),
-}
-
-
 async def _systems(conn: Any, store: SecretsStore, enabled: connectors.Enabled) -> _Systems:
     async def client(name: str) -> httpx.AsyncClient | None:
-        value = await store.get(conn, connectors.BY_NAME[name].secret, kind="api_key")
+        connector = connectors.BY_NAME[name]
+        value = await store.get(conn, connector.secret, kind="api_key")
         if value is None:
             return None
-        header, fmt = _AUTH[name]
         return httpx.AsyncClient(
-            base_url=enabled[name].base_url, headers={header: fmt.format(value)}, timeout=30
+            base_url=enabled[name].base_url, headers=connector.headers(value), timeout=30
         )
 
     mattermost = enabled["mattermost"]
@@ -435,7 +426,7 @@ async def ensure_scenarios(
     if settings.scenario_dir is None or not settings.scenario_dir.is_dir():
         log.info("no scenario seed configured; skipping it")
         return {}
-    if off := sorted(_AUTH.keys() - enabled.keys()):
+    if off := sorted(connectors.BY_NAME.keys() - enabled.keys()):
         log.info("the scenario seed needs every connector; skipping it", extra={"off": off})
         return {}
     if settings.secrets_key is None:

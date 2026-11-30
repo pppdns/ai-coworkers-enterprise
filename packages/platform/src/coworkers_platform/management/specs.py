@@ -131,7 +131,13 @@ def _parse(config_dir: Path, path: Path) -> tuple[bytes, Spec]:
     except FileNotFoundError:
         raise SpecError(f"no spec at {path.relative_to(config_dir)}") from None
     try:
-        return raw, Spec.model_validate(yaml.safe_load(raw))
+        body = yaml.safe_load(raw)
+        if isinstance(body, dict) and body.get("version") == 1:
+            raise SpecError(
+                f"{path.relative_to(config_dir)}: spec v1 isn't supported since R4; "
+                "use version 2, with tools in a block per connector (agents/README.md)"
+            )
+        return raw, Spec.model_validate(body)
     except (yaml.YAMLError, ValidationError) as e:
         raise SpecError(f"{path.relative_to(config_dir)}: {e}") from e
 

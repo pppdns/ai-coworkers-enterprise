@@ -157,4 +157,5 @@ CONNECTOR = Connector(
     secret=SECRET_NAME,
     server=build_server,
     ensure=ensure_gitea_account,
+    auth=("Authorization", "token {}"),
 )

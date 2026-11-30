@@ -74,11 +74,16 @@ def catalog(enabled: Iterable[str]) -> Catalog:
     return Catalog(types={c.name: c.type for c in CONNECTORS}, enabled=on)
 
 
-def secret_values(enabled: Enabled) -> list[tuple[str, str]]:
-    """``(value, kind)`` for every secret setting of each enabled connector, for the redactor
-    (D13): any ``SecretStr`` field, so a connector's new secret is covered too."""
+def secret_values() -> list[tuple[str, str]]:
+    """``(value, kind)`` for every secret setting of every connector, enabled or not, for the
+    redactor (D13): any ``SecretStr`` field, so a connector's new secret is covered too. A
+    disabled connector's password can still sit in the environment."""
     out: list[tuple[str, str]] = []
-    for cfg in enabled.values():
+    for c in CONNECTORS:
+        try:
+            cfg = c.settings()
+        except ValidationError:
+            continue  # `load` reports it
         for name in type(cfg).model_fields:
             value = getattr(cfg, name)
             if isinstance(value, SecretStr):
@@ -93,7 +98,8 @@ async def build_servers(
 ) -> dict[str, Any]:
     """Connector name → its MCP server, built in this process (S21) with its credential from
     the secrets store (M12), which never travels in a call. One without a credential yet is
-    left out, so its tools fail the run that names them, with a clear reason."""
+    left out; runs resolve specs against ``catalog(servers)``, so it counts as off: an agent
+    that uses it optionally runs without it, and one that needs it is off with a reason."""
     servers: dict[str, Any] = {}
     for c in CONNECTORS:
         cfg = enabled.get(c.name)
@@ -113,8 +119,8 @@ async def build_servers(
 
 async def ensure_all(setup: Setup, enabled: Enabled) -> list[str]:
     """Each enabled connector's setup, in list order; returns the ones that failed. A failure
-    is logged and the others go on: the platform starts without that connector's tools, and
-    runs that need them fail with a clear reason until the next start fixes it."""
+    is logged and the others go on: with no credential stored, the worker treats that
+    connector as off (``build_servers``) until the next start fixes it."""
     failed: list[str] = []
     for c in CONNECTORS:
         cfg = enabled.get(c.name)

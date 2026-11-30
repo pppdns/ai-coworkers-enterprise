@@ -1,6 +1,7 @@
 """Spec schema v2: a typo or an unexpected value fails loudly (M2), the repo's own specs load,
 and an agent resolves against the enabled connectors (D32)."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -48,27 +49,27 @@ def test_a_spec_loads_with_its_team_agent_and_version(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "body",
+    ("body", "reason"),
     [
-        GOOD | {"tool": {"redmine": ["search_issues"]}},  # a typo of a field name
-        GOOD | {"version": 1},
-        GOOD | {"tools": ["redmine.search_issues"]},  # v1's list
-        GOOD | {"tools": {"deepwiki": ["ask_wiki_question"]}},  # not a built-in connector (D29)
-        GOOD | {"tools": {"redmine": []}},  # an empty block
-        GOOD | {"tools": {"redmine": ["search issues"]}},  # not a tool name
-        GOOD | {"needs": ["docs"]},  # needs a type it has no block for
-        GOOD | {"needs": ["wiki"]},  # not a connector type
-        GOOD | {"limits": {"steps": 0}},
-        GOOD | {"limits": {"step": 5}},
-        GOOD | {"bot": "9lives"},  # Mattermost usernames start with a letter
-        GOOD | {"bot": "a-name-longer-than-22-chars"},
-        {k: v for k, v in GOOD.items() if k != "instructions"},
-        "not a mapping",
+        (GOOD | {"tool": {"redmine": ["search_issues"]}}, "tool\n  Extra inputs"),  # a typo
+        (GOOD | {"version": 1}, "spec v1 isn't supported"),
+        (GOOD | {"tools": ["redmine.search_issues"]}, "tools\n  Input should be a valid dict"),
+        (GOOD | {"tools": {"deepwiki": ["ask"]}}, "no built-in connector"),  # D29
+        (GOOD | {"tools": {"redmine": []}}, "lists no tools"),
+        (GOOD | {"tools": {"redmine": ["search issues"]}}, "isn't a tool name"),
+        (GOOD | {"needs": ["docs"]}, "needs a docs connector but has no tools"),
+        (GOOD | {"needs": ["wiki"]}, "needs.0\n  Input should be"),  # not a connector type
+        (GOOD | {"limits": {"steps": 0}}, "greater than 0"),
+        (GOOD | {"limits": {"step": 5}}, "limits.step\n  Extra inputs"),
+        (GOOD | {"bot": "9lives"}, "isn't a Mattermost username"),  # starts with a letter
+        (GOOD | {"bot": "a-name-longer-than-22-chars"}, "isn't a Mattermost username"),
+        ({k: v for k, v in GOOD.items() if k != "instructions"}, "instructions\n  Field required"),
+        ("not a mapping", "valid dictionary or instance of Spec"),
     ],
 )
-def test_a_bad_spec_is_refused(tmp_path: Path, body: object) -> None:
+def test_a_bad_spec_is_refused_for_its_reason(tmp_path: Path, body: object, reason: str) -> None:
     _write(tmp_path, body)
-    with pytest.raises(SpecError):
+    with pytest.raises(SpecError, match=re.escape(reason)):
         load_spec(tmp_path, "t", "agent", ALL)
 
 

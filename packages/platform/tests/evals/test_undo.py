@@ -38,7 +38,7 @@ def _entry(id_: int, tool: str, args: dict[str, Any]) -> SimpleNamespace:
 async def test_only_the_cases_own_comment_is_undone_and_only_once(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    signed = "Out of date.\n\n(via the Foo agent helpdesk)"
+    signed = "Out of date.\n\n(via the agent helpdesk)"
     journals = [
         {"id": 1, "notes": "Out of date.", "created_on": "2026-11-29T11:00:00Z"},  # a person's
         {"id": 2, "notes": signed, "created_on": "2026-11-29T12:00:29Z"},  # the case's
@@ -58,7 +58,7 @@ async def test_only_the_cases_own_comment_is_undone_and_only_once(
     def gitea(request: httpx.Request) -> httpx.Response:
         assert request.method == "GET", "nothing of the case's on the issue to delete"
         # The case's text, but another author's: not the case's.
-        theirs = {"id": 9, "user": {"login": "someone.else"}, "body": "Ping.\n\n(via the Foo "
+        theirs = {"id": 9, "user": {"login": "someone.else"}, "body": "Ping.\n\n(via the "
                   "agent helpdesk)", "created_at": "2026-11-29T12:00:29Z"}  # fmt: skip
         return httpx.Response(200, json=[theirs])
 
@@ -77,7 +77,10 @@ async def test_only_the_cases_own_comment_is_undone_and_only_once(
     }
     env = runner.EvalEnv(
         **cast(
-            Any, dict.fromkeys(("settings", "enabled", "chat", "models", "tools", "config_dir"))
+            Any,
+            dict.fromkeys(
+                ("settings", "enabled", "catalog", "chat", "models", "tools", "config_dir")
+            ),
         ),
         pool=cast(Any, _Pool()),
         refs={},
