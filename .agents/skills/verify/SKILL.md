@@ -10,7 +10,7 @@ The tiers and their rules are in [AGENTS.md](../../../AGENTS.md#verification-loo
 ## 1. Module checks, after every change (seconds)
 
 ```sh
-scripts/check <module> [...]   # core modules you touched: cli api bootstrap db telemetry settings ...
+scripts/check <module> [...]   # core modules you touched: cli api bootstrap connectors db settings ...
 scripts/check                  # everything; also for docs-only, config or cross-module changes
 ```
 
@@ -27,6 +27,7 @@ Check the load first (`uptime`) and run these one at a time.
 |---|---|
 | A migration or the runner (`db`) | `docker compose -p coworkers-dev build platform-api`, then `scripts/test-layer db`: it runs the built image, not your working tree. Then `scripts/test-layer runs` for the tables |
 | Events, jobs, audit, runs, the gateways, agents (anything with a `db` test) | `scripts/test-layer runs` (host pytest on throwaway databases through the dev-only `db-port`, `127.0.0.1:55432`); pass `-k <name>` to narrow it. These tests are skipped by `scripts/check`, so it alone isn't enough |
+| A connector (`connectors/`), its settings, or which connector types an agent needs | `scripts/check connectors management runs`, then `scripts/test-layer runs -k setup` (each connector's setup against a stub). With the stack up, the "Agents and connectors" live check in [packages/platform/AGENTS.md](../../../packages/platform/AGENTS.md#verify): `coworkers-platform agents` with a connector turned off |
 | Compose, the Dockerfile, `platform-init/`, the bootstrap, settings | `docker compose -p coworkers-dev up -d --wait --build platform-init phoenix platform-bootstrap platform-api platform-worker`, twice: the second run recreates nothing but the one-shots. Then the live checks in [packages/platform/AGENTS.md](../../../packages/platform/AGENTS.md#verify) |
 | Logging, tracing or redaction (`telemetry`) | `scripts/check telemetry`, then the "Redaction reaches Phoenix" live check |
 | An MCP server | `scripts/test-layer mcp-<system>` (`mcp-redmine`, `mcp-gitea`, `mcp-bookstack`, `mcp-mattermost`): contract tests as test users against the seeded system |

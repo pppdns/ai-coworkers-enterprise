@@ -4,7 +4,7 @@ Instructions for coding agents working on the platform's Gitea MCP server. The r
 
 ## What it is
 
-- **Package:** import name `coworkers_mcp_gitea`, code in `src/`. `build_server(base_url, token, …)` returns a FastMCP server; the worker builds it in-process with the shared agent account's token from the secrets store (`gitea.token`, made by the bootstrap's `gitea` part): `coworkers_platform.tool_gateway.build_servers`.
+- **Package:** import name `coworkers_mcp_gitea`, code in `src/`. `build_server(base_url, token, …)` returns a FastMCP server; the worker builds it in-process with the shared agent account's token from the secrets store (`gitea.token`, made by the `gitea` connector's setup, `coworkers_platform.connectors.gitea`): `coworkers_platform.connectors.build_servers`.
 - **Tools and their risk classes** (`meta.risk`, [M10](../../docs/ASSUMPTIONS.md#identity-and-policy)):
   - read: `search_repos`, `get_file`, `list_dir`, `list_pull_requests`, `get_pull_request` (with `age_days`, reviews, requested reviewers and teams), `team_members`
   - write: `create_issue`, `comment` (issues and PRs), `request_review` (people or teams)

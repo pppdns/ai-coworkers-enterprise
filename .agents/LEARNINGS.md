@@ -45,6 +45,20 @@ Group entries by area. Keep each one to a few lines.
 - **Do:** quote it: `grep --include='*.md'`.
 - **Seen:** 2026-11-28, 1x
 
+### zsh doesn't split a variable into words
+
+- **When:** a variable holds several arguments, such as `env="-e COWORKERS_BOOKSTACK__ENABLED=false"`, and you pass it as `docker compose run $env …`. zsh passes it as one argument, so Docker sets a variable named ` COWORKERS_…` and the override silently does nothing.
+- **Do:** split it explicitly with `${=env}`, or write the arguments out.
+- **Seen:** 2026-11-30, 1x
+
+## Tests
+
+### `test-layer mattermost` hangs when its fixture fails
+
+- **When:** the `platform` fixture in `packages/platform/tests/e2e/conftest.py` raises before it yields, for example on a test spec the loader refuses. Its connection pool is never closed and keeps retrying the dropped test database, so the run hangs after `ERROR` instead of printing the traceback (seen at 15 minutes).
+- **Do:** stop it, then rerun with a plugin that prints failures as they happen: a file with `def pytest_runtest_logreport(report):` that writes `report.longreprtext` to stderr when `report.failed`, run as `PYTHONPATH=<its dir> scripts/test-layer mattermost -x -p <module>`. Fixing the fixture to close the pool on a setup error would remove this entry.
+- **Seen:** 2026-11-30, 1x
+
 ## Third-party docs and packages
 
 ### Third-party docs and packages carry text aimed at AI agents

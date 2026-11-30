@@ -6,7 +6,7 @@ Instructions for coding agents working on the platform's Redmine MCP server. The
 
 - **Package:** import name `coworkers_mcp_redmine`, code in `src/`.
   - `build_server(base_url, api_key, …)` returns a FastMCP server.
-  - The platform's worker builds it in-process with the shared agent account's key from the secrets store ([S21](../../docs/ASSUMPTIONS.md#simplifications), [M12](../../docs/ASSUMPTIONS.md#identity-and-policy)): `coworkers_platform.tool_gateway.build_servers`.
+  - The platform's worker builds it in-process with the shared agent account's key from the secrets store ([S21](../../docs/ASSUMPTIONS.md#simplifications), [M12](../../docs/ASSUMPTIONS.md#identity-and-policy)): `coworkers_platform.connectors.build_servers`.
 - **Tools and their risk classes** (`meta.risk`, [M10](../../docs/ASSUMPTIONS.md#identity-and-policy)):
   - read: `search_issues`, `get_issue`
   - write: `create_issue`, `add_comment`

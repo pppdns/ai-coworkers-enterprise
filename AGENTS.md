@@ -62,7 +62,8 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
 - **Phase:** repurposing the take-home build into the open source project, on the roadmap re-planned with the user on 2026-11-30 ([MILESTONES.md](docs/MILESTONES.md)).
   - **Built before the repurpose:** the execution core, policy, approvals, audit, tracing, four MCP servers, three agents with evals ([MS0–MS4](docs/MILESTONES.md#built-before-the-repurpose)).
   - **Phase A is done** (2026-11-30): the docs describe the new direction ([R1](docs/MILESTONES.md#r1-direction-roadmap-and-doc-cleanup)), the code carries the working name `coworkers` ([R2](docs/MILESTONES.md#r2-rename-to-a-neutral-working-name)), and teams' remote MCP servers are gone ([R3](docs/MILESTONES.md#r3-remove-team-self-service)).
-  - **Next: [R4](docs/MILESTONES.md#r4-connector-registry-and-agent-resolution),** the connector registry; then our own development seed (R5–R9).
+  - **Phase B is done** (2026-11-30): connectors are one list in code, each turned on by its own settings, and agents resolve against the enabled ones ([R4](docs/MILESTONES.md#r4-connector-registry-and-agent-resolution)).
+  - **Next: [R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format),** the design of our own development seed (R5–R9).
   - **Work one milestone per session.** Each milestone in [MILESTONES.md](docs/MILESTONES.md) lists its goal, scope, what to decide first with the user, its fast check and when it's done.
 - **Open questions:** each milestone's *Decide first* list ([MILESTONES.md](docs/MILESTONES.md)).
 - **Not designed yet:** see the section labels and the open design questions in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#open-design-questions).
@@ -151,7 +152,7 @@ High level only; see [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) for each part. O
 
 - **Triggers:** Mattermost mentions, DMs and commands, all turned into one event format ([M19](docs/ASSUMPTIONS.md#triggers)). Schedules are deferred ([F41](docs/FUTURE_WORK.md#f41-scheduled-work)).
 - **Management:** platform-agent specs and policies in `agents/`, shipped in the app image ([M41](docs/ASSUMPTIONS.md#delivery)).
-- **Connectors:** one per company tool, grouped by type (chat, git, tickets, docs), each with its own MCP tools ([D30](docs/ASSUMPTIONS.md#decided), [D31](docs/ASSUMPTIONS.md#decided)). A registry comes in [R4](docs/MILESTONES.md#r4-connector-registry-and-agent-resolution).
+- **Connectors:** one per company tool, grouped by type (chat, git, tickets, docs), each with its own MCP tools ([D30](docs/ASSUMPTIONS.md#decided), [D31](docs/ASSUMPTIONS.md#decided)). They're one list in code (`connectors`), each on only with `COWORKERS_<NAME>__ENABLED=true` and its settings ([R4](docs/MILESTONES.md#r4-connector-registry-and-agent-resolution)).
 - **Execution:** Pydantic AI's agent loop; runs save their state in Postgres and resume after a crash or a wait ([M14](docs/ASSUMPTIONS.md#execution), [M32](docs/ASSUMPTIONS.md#delivery)).
 - **Policy:** default-deny YAML rules in layers; effective permissions are the overlap of platform agent, requester and team ([M8](docs/ASSUMPTIONS.md#identity-and-policy), [M9](docs/ASSUMPTIONS.md#identity-and-policy)).
 - **Tool gateway:** every platform-agent tool call goes through it for policy, credentials and the repeat check ([M4](docs/ASSUMPTIONS.md#composition), [M15](docs/ASSUMPTIONS.md#execution)).

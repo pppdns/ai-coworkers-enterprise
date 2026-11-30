@@ -6,12 +6,12 @@ The agents and connectors are a fixed set maintained in this repo. A company ena
 
 ## Status
 
-**Early, and changing fast.** Next: [R4](docs/MILESTONES.md#r4-connector-registry-and-agent-resolution), the connector registry. The platform's core works end to end on four self-hosted open source tools: Mattermost (chat), Gitea (git), Redmine (tickets) and BookStack (docs). The project started as a take-home exercise for a fictional company, Foo Corp, and is being turned into a general platform; the roadmap is [docs/MILESTONES.md](docs/MILESTONES.md).
+**Early, and changing fast.** Next: our own development seed, starting with [R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format). The platform's core works end to end on four self-hosted open source tools: Mattermost (chat), Gitea (git), Redmine (tickets) and BookStack (docs). The project started as a take-home exercise for a fictional company, Foo Corp, and is being turned into a general platform; the roadmap is [docs/MILESTONES.md](docs/MILESTONES.md).
 
 | Part | State |
 |---|---|
 | Core | Built: runs that resume after a crash or a wait, a job queue, an append-only audit log, run limits, layered default-deny policy, approvals as chat buttons, redacted logs and traces in Arize Phoenix |
-| Connectors | Mattermost, Gitea, Redmine and BookStack, wired in as a fixed list. Next: a connector registry ([R4](docs/MILESTONES.md#r4-connector-registry-and-agent-resolution)), chat as a connector type, identity mapping, then new connectors from a kit |
+| Connectors | Mattermost, Gitea, Redmine and BookStack, each turned on by its settings; agents use whichever are on ([R4](docs/MILESTONES.md#r4-connector-registry-and-agent-resolution)). Next: chat as a connector type, identity mapping, then new connectors from a kit |
 | Agents | `@helpdesk` (company-wide), `@gateway-triage` and `@deal-desk` (team agents), with eval suites they pass. Next: `support-desk` and thread summaries ([R14](docs/MILESTONES.md#r14-more-agent-skills)) |
 | Development data | The interview's seed with a scenario layer on top, until our own fictional company replaces it ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)–[R9](docs/MILESTONES.md#r9-remove-the-old-seed)) |
 | Deployment against your own tools | Not yet ([R12](docs/MILESTONES.md#r12-dev-stack-and-deployment-split)) |
@@ -58,6 +58,12 @@ docker compose -p coworkers-dev up -d --wait
 Agents need an LLM key ([D20](docs/ASSUMPTIONS.md#decided)). Put a Vercel AI Gateway key in a `.env` file next to `docker-compose.yml` (`AI_GATEWAY_API_KEY=…`), or, with only an Anthropic key, set `COWORKERS_LLM_ROUTE=anthropic` and `COWORKERS_ANTHROPIC_API_KEY=…` there or in your shell. Without one, everything starts, and agents reply that no model is configured.
 
 The first start restores the development data from `seed/` (under a minute), builds the platform's image and starts it beside the four tools: its database, generated secrets, Arize Phoenix for traces, the app, and a chat bot for each agent. Nothing needs configuring by hand ([D18](docs/ASSUMPTIONS.md#decided)).
+
+Each tool is a connector, configured in [docker-compose.yml](docker-compose.yml) as `COWORKERS_<NAME>__ENABLED`, `__URL`, `__PUBLIC_URL` and `__ADMIN_PASSWORD` (Mattermost also `__TEAM` and `__ACTIONS_URL`). An agent whose needed tool type has no connector on is off; to see which agents are on:
+
+```sh
+docker compose -p coworkers-dev run --rm --no-deps platform-worker agents
+```
 
 To reset everything to the development data:
 

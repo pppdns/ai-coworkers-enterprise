@@ -51,7 +51,7 @@ flowchart TB
     EX --> MG
     EX --> TG
     TG -->|"allow, deny or needs approval"| PO
-    TG --> MCP["MCP servers, inside the worker: Gitea, Redmine, BookStack, Mattermost"]
+    TG --> MCP["MCP servers of the enabled connectors, inside the worker: Gitea, Redmine, BookStack, Mattermost"]
     MG --> LLM["LLM provider or scripted fake"]
     EX --> DB[("Postgres: events, jobs, run state, audit log, secrets")]
     EV --> DB
@@ -61,7 +61,7 @@ flowchart TB
 | Component | Does | Status | Refs |
 |---|---|---|---|
 | Chat adapter | Mattermost intake, reactions, progress, approval cards, replies, the restricted-source note; built in MS3 | Outline | [H1](ASSUMPTIONS.md#high-confidence), [M23](ASSUMPTIONS.md#guardrails), [M35](ASSUMPTIONS.md#triggers), [S22](ASSUMPTIONS.md#simplifications) |
-| Connectors | One object per tool: its type, settings, MCP server and bootstrap part ([R4](MILESTONES.md#r4-connector-registry-and-agent-resolution)) | Not designed | [D30](ASSUMPTIONS.md#decided), [D31](ASSUMPTIONS.md#decided) |
+| Connectors | One object per tool in one list: its type, settings, MCP server and setup; agents resolve against the enabled ones ([R4](MILESTONES.md#r4-connector-registry-and-agent-resolution)) | Decided | [D30](ASSUMPTIONS.md#decided), [D31](ASSUMPTIONS.md#decided), [D32](ASSUMPTIONS.md#decided) |
 | Trigger adapter | Schedules, including scheduled scans ([R15](MILESTONES.md#r15-scheduled-work)) | Not designed | [M19](ASSUMPTIONS.md#triggers) |
 | Events and jobs | One event format, duplicate check, one queue | Outline | [S2](ASSUMPTIONS.md#simplifications), [M18](ASSUMPTIONS.md#execution) |
 | Execution | Pydantic AI's agent loop, runs that resume, waits, budgets | Outline | [M14](ASSUMPTIONS.md#execution), [M17](ASSUMPTIONS.md#execution), [M32](ASSUMPTIONS.md#delivery) |
@@ -208,26 +208,28 @@ rules:
 
 **Outline.** Versioned specs and policies per team in `agents/`, in this repo, shipped in the app image and read by the loader ([M2](ASSUMPTIONS.md#composition), [M41](ASSUMPTIONS.md#delivery)). Developers change them in code, reviewed like any change ([D29](ASSUMPTIONS.md#decided)).
 
-- **Decided:** spec schema v1 ([M2](ASSUMPTIONS.md#composition)). The folder gives the team and the file name gives the agent's name; unknown fields are rejected.
+- **Decided (R4):** spec schema v2 ([M2](ASSUMPTIONS.md#composition), [D32](ASSUMPTIONS.md#decided)). The folder gives the team and the file name gives the agent's name; unknown fields are rejected. `tools` has a block per connector the agent supports, and `needs` the connector types it can't work without. A spec loads against the enabled connectors: a block for no built-in connector is refused; a disabled connector's block is dropped; an agent a needed type has no enabled connector for is off, with a log line saying why, and gets no bot or runs.
 
 ```yaml
 # agents/teams/eng-api-gateway/agents/triage.yaml
-version: 1
+version: 2
 description: Files and follows up tickets for the API Gateway team.
 model: default            # an entry in the platform's model list, not a provider
 bot: gateway-triage       # optional: its Mattermost bot's username, else the file name (MS3)
 instructions: |
   You are the API Gateway team's triage coworker.
-tools:                    # also the agent's policy layer (M9)
-  - redmine.search_issues
-  - redmine.create_issue
+needs: [tickets, git]     # connector types it can't work without; else it's off
+tools:                    # a block per connector; resolved, also the agent's policy layer (M9)
+  redmine: [search_issues, create_issue]   # the model sees redmine_search_issues (D31)
+  gitea: [get_pull_request]
+  bookstack: [search]     # docs isn't needed: with BookStack off, only this block drops
 limits:                   # optional; can only lower the platform's defaults (M17)
   steps: 20
 ```
 
 - **Decided:** four paths, because MS1 and MS2 read them: `teams/<team>/agents/<name>.yaml`, `teams/<team>/policy.yaml`, `company/policy.yaml` and `company/teams.yaml`, the team file ([H4](ASSUMPTIONS.md#high-confidence)). MS4 added `company/agents/<name>.yaml`, a company-wide agent with an `owner` team ([M44](ASSUMPTIONS.md#composition)).
 - **Decided (MS4):** eval suites at `company/evals/<agent>.yaml` and `teams/<team>/evals/<agent>.yaml` ([M27](ASSUMPTIONS.md#observability-and-quality)).
-- **Not designed:** spec v2, with the connector types an agent needs and a tool block per connector ([D32](ASSUMPTIONS.md#decided), [R4](MILESTONES.md#r4-connector-registry-and-agent-resolution)); skills ([F44](FUTURE_WORK.md#f44-skills)).
+- **Not designed:** instructions per connector, for an agent whose prompt names one tool's ways (CODEOWNERS, a wiki's layout) once a type has a second connector ([R13](MILESTONES.md#r13-connector-kit-and-the-first-new-connector)); skills ([F44](FUTURE_WORK.md#f44-skills)).
 
 ## Tools and integrations
 
@@ -235,10 +237,11 @@ limits:                   # optional; can only lower the platform's defaults (M1
 - The tool gateway is a Pydantic AI capability around every tool call, plus the MCP client that carries the requester's identity to each server on every call ([M32](ASSUMPTIONS.md#delivery)).
 - **Decided:** the servers run inside the worker process ([M4](ASSUMPTIONS.md#composition), [S21](ASSUMPTIONS.md#simplifications)). Identity travels in each call's MCP metadata, set by the gateway and never by the model. A server gets its credential when the gateway builds it.
 - **Decided:** each tool declares its risk class in its MCP metadata (`meta.risk`: `read`, `write`, `hard_write` or `external`), and a tool with none is denied (built in MS1). Redmine's server comes first, with five tools ([M4](ASSUMPTIONS.md#composition)).
-- **Decided (MS2):** Redmine's server is built ([packages/mcp-redmine](../packages/mcp-redmine/AGENTS.md)). The gateway gives it its key from the secrets store when the worker starts (`tool_gateway.build_servers`, the one list of servers). A server's error reaches the model as a failed call. The coding agents' `redmine` server is the same package, read-only, over stdio.
+- **Decided (MS2):** Redmine's server is built ([packages/mcp-redmine](../packages/mcp-redmine/AGENTS.md)). The gateway gives it its key from the secrets store when the worker starts (today `connectors.build_servers`). A server's error reaches the model as a failed call. The coding agents' `redmine` server is the same package, read-only, over stdio.
 - **Decided (MS3):** the chat adapter, not a tool, posts everything a run says to Mattermost ([AQ11](ASSUMPTIONS.md#delivery), M43). Each server marks every object in a result `public` or `restricted`, and the gateway logs it with the result ([S22](ASSUMPTIONS.md#simplifications)). Since MS4 the answer goes where it was asked, with a note when it drew on a restricted source ([D27](ASSUMPTIONS.md#decided)).
 - **Decided (MS4):** servers for Gitea, BookStack and Mattermost (reads), each in its own package with contract tests ([packages/mcp-gitea](../packages/mcp-gitea/AGENTS.md), [packages/mcp-bookstack](../packages/mcp-bookstack/AGENTS.md), [packages/mcp-mattermost](../packages/mcp-mattermost/AGENTS.md)). Gitea acts as the requester through `Sudo`; BookStack and Mattermost can't, so their servers check the requester's own permissions first ([M11](ASSUMPTIONS.md#identity-and-policy)). Each system has a shared `foo-agents` account the bootstrap makes ([S12](ASSUMPTIONS.md#simplifications)).
-- **Not designed:** the connector registry that replaces `tool_gateway.build_servers`' fixed list ([R4](MILESTONES.md#r4-connector-registry-and-agent-resolution)); chat as a connector type ([R10](MILESTONES.md#r10-chat-as-a-connector-type)); hosted connectors with per-user sign-in ([F45](FUTURE_WORK.md#f45-hosted-connectors)).
+- **Decided (R4):** the connector registry ([D30](ASSUMPTIONS.md#decided)). A connector is one object in one list in code (`connectors.CONNECTORS`): its name, type (`chat`, `git`, `tickets`, `docs`), settings model, credential name, MCP server and setup, its part of the bootstrap. No plugin discovery ([M3](ASSUMPTIONS.md#composition)). A deployment turns one on with `COWORKERS_<NAME>__ENABLED=true` and its settings (`COWORKERS_<NAME>__URL`, `__PUBLIC_URL`, `__ADMIN_PASSWORD`; Mattermost also `__TEAM` and `__ACTIONS_URL`); an enabled one missing a required setting stops the start. The worker builds only the enabled connectors' servers, and the bootstrap sets up only those; one whose setup fails is left out with a log line, so the platform starts without it. `coworkers-platform agents` lists each agent, on or off, and why.
+- **Not designed:** chat as a connector type ([R10](MILESTONES.md#r10-chat-as-a-connector-type)); hosted connectors with per-user sign-in ([F45](FUTURE_WORK.md#f45-hosted-connectors)).
 
 ## Model access
 
@@ -285,12 +288,13 @@ seed/, *-init/       the interview's seed and its restore, until R9
 ```
 packages/platform/
   src/coworkers_platform/
-    cli/            entry point: api, worker and bootstrap roles; run inspection (runs show, M39)
+    cli/            entry point: api, worker and bootstrap roles; run inspection (runs show, M39); agents
     api/            HTTP: health; Mattermost callbacks (MS3)
-    bootstrap/      one-shot first-start setup, a part per milestone (M41)
+    bootstrap/      one-shot first-start setup: migrations, Phoenix, each connector's setup (M41)
+    connectors/     the connector registry: one module per tool, its settings, server and setup (R4)
     runs/           workers: saved state, resume, waits (M14)
     agents/         compiles a spec into a Pydantic AI agent with the platform checks (M32)
-    tool_gateway/   MCP client, credentials, acting as the requester, repeat check (M4, S4, M15)
+    tool_gateway/   MCP client, acting as the requester, repeat check (M4, S4, M15)
     model_gateway/  provider access, token accounting (M28)
     chat/           chat interface and Mattermost adapter: intake, posts, approvals (MS3)
     rundata/        run data as people read it, filtered by the reader (M13)

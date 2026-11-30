@@ -31,7 +31,7 @@ Where a part has checks in several tiers, the table says which. Test files are u
 | [Model gateway](#model-gateway) | route switch | `model` (paid) | |
 | [Specs and config](#specs-and-config) | spec schema, built-in servers only | | |
 | [Secrets, logs and traces](#secrets-logs-and-traces) | redaction, pipeline, secrets store | `runs` (secrets store) | `trace-check` in Phoenix |
-| [Start automation](#start-automation) | bootstrap parts, scenario files | `runs` (bootstrap parts) | Healthy and idempotent start |
+| [Start automation](#start-automation) | connector setup, scenario files | `runs` (connector setup) | Healthy and idempotent start |
 | [Platform agents](#platform-agents) | | | `scripts/eval`: three suites |
 
 ### Whole repo
@@ -98,8 +98,11 @@ Each server has unit tests with its system's HTTP stubbed, and contract tests ag
 
 ### Specs and config
 
-- [management/test_specs.py](../packages/platform/tests/management/test_specs.py): spec schema v1 fails loudly on a typo or unexpected value, a tool of no built-in server is refused ([D29](ASSUMPTIONS.md#decided)), and the repo's own specs load ([M2](ASSUMPTIONS.md#composition)).
+- [management/test_specs.py](../packages/platform/tests/management/test_specs.py): spec schema v2 fails loudly on a typo or unexpected value, a block for no built-in connector is refused ([D29](ASSUMPTIONS.md#decided)), the repo's own specs load and are on with every connector, and an agent resolves against the enabled connectors: a disabled connector's tools drop, and an agent a needed type has no enabled connector for is off, with why ([M2](ASSUMPTIONS.md#composition), [D32](ASSUMPTIONS.md#decided)).
+- [connectors/test_registry.py](../packages/platform/tests/connectors/test_registry.py): a connector is on only with `COWORKERS_<NAME>__ENABLED`, an enabled one without its required settings stops the start, and only the enabled connectors' MCP servers are built ([D30](ASSUMPTIONS.md#decided)).
+- [runs/test_runs.py](../packages/platform/tests/runs/test_runs.py), marked `db`: a message for an agent that's off starts no run and says why.
 - The default agents against policy and tool lists: [policy/test_repo_agents.py](#policy-and-identity).
+- **Live check:** `coworkers-platform agents` with a connector turned off lists which agents are off and why ([packages/platform/AGENTS.md](../packages/platform/AGENTS.md#verify)).
 
 ### Secrets, logs and traces
 
@@ -113,9 +116,9 @@ Each server has unit tests with its system's HTTP stubbed, and contract tests ag
 
 ### Start automation
 
-- **Module checks:** [bootstrap/test_bookstack_bootstrap.py](../packages/platform/tests/bootstrap/test_bookstack_bootstrap.py) (Editors' comment permissions, added once) and [bootstrap/test_scenario_files.py](../packages/platform/tests/bootstrap/test_scenario_files.py) (the scenario seed loads and every reference resolves, [D19](ASSUMPTIONS.md#decided)).
+- **Module checks:** [connectors/test_bookstack_setup.py](../packages/platform/tests/connectors/test_bookstack_setup.py) (Editors' comment permissions, added once) and [bootstrap/test_scenario_files.py](../packages/platform/tests/bootstrap/test_scenario_files.py) (the scenario seed loads and every reference resolves, [D19](ASSUMPTIONS.md#decided)).
 - **Layer checks** (`runs`):
-  - the Gitea, Mattermost and Redmine parts of the bootstrap against stubbed systems: accounts and bots made once, a working credential kept, a rejected one replaced ([bootstrap/](../packages/platform/tests/bootstrap/); [M12](ASSUMPTIONS.md#identity-and-policy), [M41](ASSUMPTIONS.md#delivery));
+  - the Gitea, Mattermost and Redmine connectors' setup against stubbed systems: accounts and bots made once, a working credential kept, a rejected one replaced ([connectors/](../packages/platform/tests/connectors/); [M12](ASSUMPTIONS.md#identity-and-policy), [M41](ASSUMPTIONS.md#delivery));
   - [api/test_try_links.py](../packages/platform/tests/api/test_try_links.py): the README's `/try/<scenario>` links reach the scenario's thread, and a scenario without one is a 404.
 - **Live checks:** the app is healthy, and a second `up` changes nothing ([packages/platform/AGENTS.md](../packages/platform/AGENTS.md#verify)).
 

@@ -43,8 +43,8 @@ flowchart LR
 | R1 | Direction, roadmap and doc cleanup | Done |
 | R2 | Rename to a neutral working name | Done |
 | R3 | Remove team self-service | Done |
-| R4 | Connector registry and agent resolution | Next |
-| R5 | Seed design: the company and the format | Not started |
+| R4 | Connector registry and agent resolution | Done |
+| R5 | Seed design: the company and the format | Next |
 | R6 | Seed engine: from empty tools to the company's structure | Not started |
 | R7 | Seed content, one connector type at a time | Not started |
 | R8 | Move agents, tests and evals to the new seed | Not started |
@@ -68,6 +68,7 @@ Facts from the analysis on 2026-11-30 that several milestones rely on. Paths are
   - the MCP server list in `tool_gateway/servers.py`, repeated as `SERVERS` in `management/specs.py` since R3 (`PLATFORM_SERVERS` in `management/remote.py` before);
   - per-system fields (`<system>_url`, `<system>_public_url`, admin passwords) in `settings/__init__.py`, set by `FOO_*` variables in `docker-compose.yml`;
   - the fixed bootstrap sequence in `bootstrap/__init__.py`, with one module per system;
+  - (R4 replaced these three with the connector registry, `connectors/`;)
   - the four `mcp-*` package names in the root `pyproject.toml` (workspace and import-linter contracts), `packages/platform/pyproject.toml` and the `Dockerfile`.
 - **Acting as the requester is different in each MCP server,** all through one admin account per system ([S4](ASSUMPTIONS.md#simplifications), [S12](ASSUMPTIONS.md#simplifications)): Redmine switches user, Gitea uses `Sudo`, BookStack re-implements BookStack's permission rules, Mattermost checks membership and mints a short-lived token. A connector owns its strategy.
 - **Mattermost is the deepest coupling.** `chat/interface.py`'s `ChatInterface` covers only what the worker posts. Intake (`chat/intake.py`, `api/mattermost.py`), the approval callback, bot provisioning (`bootstrap/mattermost.py`), `Event.source` (`events/model.py`), the spec's `bot` rule (`management/specs.py`) and the worker's wiring (`cli/worker.py`) are Mattermost-only.
@@ -98,7 +99,7 @@ Facts from the analysis on 2026-11-30 that several milestones rely on. Paths are
 
 ### R3. Remove team self-service
 
-- **Status:** done on 2026-11-30. Teams' remote MCP servers, the `research` agent and DeepWiki are gone; a spec naming a tool of no built-in server is refused at load (`management.SERVERS`, until R4's registry).
+- **Status:** done on 2026-11-30. Teams' remote MCP servers, the `research` agent and DeepWiki are gone; a spec naming a tool of no built-in server is refused at load (`management.SERVERS` then; the connector registry since R4).
 - **Goal:** only the agents and tools in this repo exist; teams can't add servers by config ([D29](ASSUMPTIONS.md#decided)).
 - **Scope:** delete the remote MCP servers (M45): `management/remote.py`, the remote path in `tool_gateway/gateway.py`, `agents/teams/eng-architecture/` (the DeepWiki config, the `research` agent and its suite), `agents/examples/mcp/`, their tests, the live check and their docs. Remove M45 and its mentions from the docs.
 - **Decide first:** nothing open.
@@ -109,6 +110,10 @@ Facts from the analysis on 2026-11-30 that several milestones rely on. Paths are
 
 ### R4. Connector registry and agent resolution
 
+- **Status:** done on 2026-11-30.
+  - **Decided with the user:** spec v2 with a tool block per connector plus `needs` ([M2](ASSUMPTIONS.md#composition)); settings as `COWORKERS_<NAME>__<FIELD>`, each connector's own model; a connector on only with `__ENABLED=true` ([D30](ASSUMPTIONS.md#decided)).
+  - **Built:** `connectors/` (one module per tool with its settings, credential name, MCP server and setup, moved from `bootstrap/` and `tool_gateway/servers.py`; `CONNECTORS`, `load`, `catalog`, `build_servers`, `ensure_all`), a new import layer below the top one. `management.Catalog`; `LoadedSpec.tools` and `.off`. An agent that's off gets no bot, its messages start no run, and the worker logs why. `coworkers-platform agents` lists them. `Settings` names no tool. The Mattermost team is now a setting (`COWORKERS_MATTERMOST__TEAM`), not a default.
+  - **Left for later:** per-connector instructions when a type gets a second connector (R13); the scenario seed needs all four connectors and skips itself otherwise (deleted in R9).
 - **Goal:** a connector is one object in one list, and agents use whatever connectors are enabled ([D30](ASSUMPTIONS.md#decided), [D32](ASSUMPTIONS.md#decided)). No behaviour change with all four enabled.
 - **Scope:**
   - A `Connector` per system: name, type (`chat`, `git`, `tickets`, `docs`), a settings model with `enabled`, its secret names, `build_server` and `ensure` (its bootstrap part). One plain list in code replaces `tool_gateway/servers.py`'s list, `management.SERVERS`, the flat settings fields and the fixed bootstrap sequence. No plugin discovery ([M3](ASSUMPTIONS.md#composition)).

@@ -4,7 +4,7 @@ Instructions for coding agents working on the platform's BookStack MCP server. T
 
 ## What it is
 
-- **Package:** import name `coworkers_mcp_bookstack`. `build_server(base_url, token, …)`, where `token` is `<id>:<secret>` of the shared `foo-agents` account (Admin role), from the secrets store (`bookstack.token`, made by the bootstrap's `bookstack` part).
+- **Package:** import name `coworkers_mcp_bookstack`. `build_server(base_url, token, …)`, where `token` is `<id>:<secret>` of the shared `foo-agents` account (Admin role), from the secrets store (`bookstack.token`, made by the `bookstack` connector's setup, `coworkers_platform.connectors.bookstack`).
 - **Tools and risk classes:** read `search`, `get_page`; write `comment_on_page`; hard_write `create_page`, `update_page` (the card shows the new text).
 - **BookStack can't act as another user,** so the server checks the requester's own permission before every read and write (M11):
   - the requester is the BookStack user with email `<login>@foo.example`, and their roles;
