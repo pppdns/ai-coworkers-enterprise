@@ -208,6 +208,7 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
     - `.agents/mcp/run.sh seed-<tool>`.
     - Personal access tokens on in the seed's Mattermost, which the platform's server needs for a requester's search.
     - **Measured:** content from the structure snapshot in about 50 s on a loaded machine; a second `up` takes 2 s; a hand-deleted reply fails `verify`, and `restore` repairs it.
+  - **R7b done on 2026-12-01.** The git writer builds each repo's history locally: commits on the main branch merged by time across files, each PR's branch cut from the main branch at its first commit, and a merge commit for each merged PR, all dated in the author's time zone. It writes that in Gitea's own dump format and runs `gitea restore-repo` over the structure's empty repo. The restore keeps PR, review and comment times, and their authors too, since the dump's `original_url` is the tool's own. The structure seeder then gives the new repo back its privacy, teams and collaborators, and one SQL update sets each merger (the restore records the admin) and the repo's creation time. `verify` builds the history again and compares branch tips, PRs, reviews and comments.
 - **Goal:** the storylines and the background life exist in every tool and read like a real company's history.
 - **Scope:** steps that each merge on their own:
   - **R7a content stage and chat:** threads with replies, mentions, reactions and DMs, backdated.

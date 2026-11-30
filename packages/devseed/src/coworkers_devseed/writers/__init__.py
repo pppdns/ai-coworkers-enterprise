@@ -7,8 +7,9 @@ from __future__ import annotations
 
 from types import ModuleType
 
-from coworkers_devseed.writers import mattermost
+from coworkers_devseed.writers import gitea, mattermost
 
 WRITERS: dict[str, ModuleType] = {
+    "gitea": gitea,
     "mattermost": mattermost,
 }
