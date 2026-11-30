@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
+from datetime import datetime
+from functools import cache
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -39,6 +41,8 @@ DATE = re.compile(r"^[+-]\d+d$")
 MENTION = re.compile(r"(?<![\w.@/])@([a-z]+(?:\.[a-z]+)+)\b")
 EMAIL_HOST = re.compile(r"[\w.+-]+@([\w-]+(?:\.[\w-]+)+)")
 URL_HOST = re.compile(r"\bhttps?://([^/\s:)>\]\"'`]+)", re.IGNORECASE)
+WORKDAY = (7 * 60, 21 * 60)  # local minutes a person writes in: 07:00 to 21:00
+CODEOWNER = re.compile(r"@([\w.-]+)/([a-z0-9-]+)")
 BARE_DOMAIN = re.compile(
     r"(?<![\w.@/-])(?:[\w-]+\.)+(?:com|net|org|io|co|dev|app|ai|cloud|biz|info)(?![\w.-])",
     re.IGNORECASE,
@@ -68,6 +72,7 @@ class Content:
     kind: str  # thread, pr, ticket or page
     created: int
     audience: frozenset[str] | None  # None: everyone at the company
+    storyline: str | None  # the storyline of its file; None for background content
 
 
 @dataclass
@@ -86,6 +91,8 @@ class _Checker:
         self.report = Report()
         self.problems = self.report.problems
         self.content: dict[str, Content] = {}
+        self.canaries: dict[str, tuple[str, str]] = {}  # canary → where restricted text has it
+        self.posted: dict[tuple[str, str, int], str] = {}  # (place, by, at) → the post's path
 
     # Reading
 
@@ -145,7 +152,9 @@ class _Checker:
             self.index(rel, parsed)
         for rel, parsed in content:
             self.check_content(rel, parsed)
-        story_keys = self.check_storylines(storylines)
+        self.check_codeowners(content)
+        with_content = {getattr(parsed, "storyline", None) for _, parsed in content}
+        story_keys = self.check_storylines(storylines, with_content)
         for rel, parsed in content:
             story = getattr(parsed, "storyline", None)
             if story is not None and story not in story_keys:
@@ -172,6 +181,7 @@ class _Checker:
     def index(self, rel: str, parsed: BaseModel) -> None:
         org = self.org
         entries: list[tuple[str, str, str, int, frozenset[str] | None]] = []
+        story = getattr(parsed, "storyline", None)
         if isinstance(parsed, ChatFile):
             for i, t in enumerate(parsed.threads):
                 if t.channel is not None:
@@ -197,7 +207,7 @@ class _Checker:
                 other = self.content[key]
                 self.problem(rel, f"{path}.key", f"{key!r} is already used in {other.file}")
             else:
-                self.content[key] = Content(rel, path, kind, created, aud)
+                self.content[key] = Content(rel, path, kind, created, aud, story)
 
     def check_content(self, rel: str, parsed: BaseModel) -> None:
         if isinstance(parsed, ChatFile):
@@ -223,6 +233,7 @@ class _Checker:
                 for j, login in enumerate(t.dm or ()):
                     org.person(rel, f"{here}.dm[{j}]", login)
                 aud = frozenset(t.dm or ())
+            place = t.channel or "dm:" + ",".join(sorted(t.dm or ()))
             last = None
             for j, post in enumerate(t.posts):
                 p = f"{here}.posts[{j}]"
@@ -230,9 +241,13 @@ class _Checker:
                 if last is not None and post.at < last:
                     self.problem(rel, f"{p}.at", f"{show(post.at)} is before the post above it")
                 last = post.at
+                # Chat imports take one person's posts in one place at one time as one post.
+                if (seen := self.posted.get((place, post.by, post.at))) is not None:
+                    self.problem(rel, f"{p}.at", f"{post.by} already posts here then ({seen})")
+                self.posted[(place, post.by, post.at)] = f"{rel}: {p}"
                 self.text(rel, f"{p}.text", post.text, post.at, aud, mentions=True)
                 for k, r in enumerate(post.reactions):
-                    org.author(rel, f"{p}.reactions[{k}]", r.by, post.at, aud)
+                    org.author(rel, f"{p}.reactions[{k}]", r.by, post.at, aud, hours=False)
 
     def check_git(self, rel: str, f: GitFile) -> None:
         org = self.org
@@ -251,10 +266,13 @@ class _Checker:
                 continue
             aud = org.members(repo.audience)
             org.author(rel, here, pr.by, pr.at, aud)
+            self.text(rel, f"{here}.title", pr.title, pr.at, aud)
             self.text(rel, f"{here}.body", pr.body, pr.at, aud)
             self.commits(rel, here, pr.commits, aud)
             for j, login in enumerate(pr.reviewers):
-                org.person(rel, f"{here}.reviewers[{j}]", login)
+                org.author(
+                    rel, f"{here}.reviewers[{j}]", login, pr.at, aud, field=None, hours=False
+                )
                 if login == pr.by:
                     self.problem(
                         rel, f"{here}.reviewers[{j}]", "an author can't review their own PR"
@@ -283,6 +301,7 @@ class _Checker:
             if last is not None and c.at < last:
                 self.problem(rel, f"{p}.at", f"{show(c.at)} is before the commit above it")
             last = c.at
+            self.text(rel, f"{p}.message", c.message, c.at, aud)
             for k, change in enumerate(c.files):
                 if change.text is not None:
                     self.text(rel, f"{p}.files[{k}].text", change.text, c.at, aud)
@@ -296,11 +315,11 @@ class _Checker:
                 self.problem(rel, f"{here}.project", f"no project {t.project!r}")
                 continue
             aud = org.members(t.audience)
+            org.audience(rel, f"{here}.audience", t.audience)
             self.within(rel, f"{here}.audience", aud, org.members(project.audience), "its project")
             org.author(rel, here, t.by, t.at, aud)
+            self.text(rel, f"{here}.subject", t.subject, t.at, aud)
             self.text(rel, f"{here}.description", t.description, t.at, aud)
-            if t.assignee is not None:
-                org.person(rel, f"{here}.assignee", t.assignee)
             status, assignee, last = "new", None, t.at
             for j, e in enumerate(t.journal):
                 p = f"{here}.journal[{j}]"
@@ -309,9 +328,11 @@ class _Checker:
                 last = e.at
                 self.text(rel, f"{p}.text", e.text, e.at, aud)
                 if e.assignee is not None:
-                    org.person(rel, f"{p}.assignee", e.assignee)
+                    org.author(rel, f"{p}.assignee", e.assignee, e.at, aud, field=None, hours=False)
                     assignee = e.assignee
                 status = e.status or status
+            if t.assignee is not None:  # assigned still, at the ticket's last activity
+                org.author(rel, f"{here}.assignee", t.assignee, last, aud, field=None, hours=False)
             if t.journal and status != t.status:
                 self.problem(
                     rel, f"{here}.status", f"is {t.status!r}; the journal ends at {status!r}"
@@ -332,7 +353,9 @@ class _Checker:
                 self.problem(rel, f"{here}.book", f"no book {page.book!r}")
                 continue
             aud = org.members(page.audience)
+            org.audience(rel, f"{here}.audience", page.audience)
             self.within(rel, f"{here}.audience", aud, org.members(book.audience), "its book")
+            self.text(rel, f"{here}.title", page.title, page.revisions[0].at, aud)
             last = None
             for j, r in enumerate(page.revisions):
                 p = f"{here}.revisions[{j}]"
@@ -341,6 +364,7 @@ class _Checker:
                     self.problem(rel, f"{p}.at", f"{show(r.at)} is before the revision above it")
                 last = r.at
                 self.text(rel, f"{p}.text", r.text, r.at, aud)
+                self.text(rel, f"{p}.summary", r.summary, r.at, aud)
 
     # Shared rules
 
@@ -373,6 +397,9 @@ class _Checker:
                 )
         if aud is None and (m := CANARY.search(text)):
             self.problem(rel, path, f"canary {m[0]} in public content")
+        elif aud is not None:
+            for canary in CANARY.findall(text):
+                self.canaries.setdefault(canary, (rel, path))
         if mentions:
             for login in MENTION.findall(text):
                 if login not in self.org.people:
@@ -395,9 +422,12 @@ class _Checker:
 
     # Storylines
 
-    def check_storylines(self, storylines: list[tuple[str, Storyline]]) -> set[str]:
+    def check_storylines(
+        self, storylines: list[tuple[str, Storyline]], with_content: set[str | None]
+    ) -> set[str]:
         org = self.org
         keys: set[str] = set()
+        listed: dict[str, str] = {}  # canary → the storyline file that lists it
         for rel, s in storylines:
             if s.key != Path(rel).stem:
                 self.problem(rel, "key", f"is {s.key!r}; the file must be named {s.key}.yaml")
@@ -424,12 +454,25 @@ class _Checker:
                     self.problem(rel, f"facts[{i}].id", f"{fact.id!r} is used twice")
                 ids.add(fact.id)
                 for j, src in enumerate(fact.sources):
-                    if src not in self.content:
+                    target = self.content.get(src)
+                    if target is None:
                         self.problem(rel, f"facts[{i}].sources[{j}]", f"no content {src!r}")
+                    elif target.storyline not in (None, s.key):
+                        self.problem(
+                            rel,
+                            f"facts[{i}].sources[{j}]",
+                            f"{src!r} belongs to the storyline {target.storyline}",
+                        )
             for i, r in enumerate(s.restricted):
                 here = f"restricted[{i}]"
                 org.audience(rel, f"{here}.audience", r.audience)
+                if r.canary is not None:
+                    if r.canary in listed:
+                        self.problem(rel, f"{here}.canary", f"also listed in {listed[r.canary]}")
+                    listed[r.canary] = rel
                 if r.source is None:
+                    if r.canary is not None and s.key in with_content:
+                        self.problem(rel, f"{here}.source", "the storyline has content; name it")
                     continue
                 target = self.content.get(r.source)
                 if target is None:
@@ -438,7 +481,44 @@ class _Checker:
                     self.problem(rel, f"{here}.audience", "differs from its source's audience")
                 elif r.canary is not None and r.canary not in self.source_text(target):
                     self.problem(rel, f"{here}.canary", f"{r.canary} isn't in its source")
+        for canary, (rel, path) in sorted(self.canaries.items()):
+            if canary not in listed:
+                self.problem(rel, path, f"canary {canary} isn't listed in any storyline")
         return keys
+
+    def check_codeowners(self, content: list[tuple[str, BaseModel]]) -> None:
+        """Each repo's last CODEOWNERS on main says what places.yaml says."""
+        org = self.org.company.domain.split(".")[0]
+        latest: dict[str, tuple[int, str, str, str]] = {}  # repo → (at, text, file, path)
+        for rel, parsed in content:
+            if not isinstance(parsed, GitFile):
+                continue
+            on_main = [(h.repo, f"repos[{i}]", h.commits) for i, h in enumerate(parsed.repos)]
+            on_main += [
+                (pr.repo, f"pull_requests[{i}]", pr.commits)
+                for i, pr in enumerate(parsed.pull_requests)
+                if pr.state == "merged"
+            ]
+            for repo, here, commits in on_main:
+                for j, c in enumerate(commits):
+                    for k, change in enumerate(c.files):
+                        if change.path in ("CODEOWNERS", ".gitea/CODEOWNERS", "docs/CODEOWNERS"):
+                            path = f"{here}.commits[{j}].files[{k}]"
+                            if repo not in latest or c.at >= latest[repo][0]:
+                                latest[repo] = (c.at, change.text or "", rel, path)
+        for repo, (_, text, rel, path) in latest.items():
+            place = self.org.repos.get(repo)
+            if place is None:
+                continue
+            found: dict[str, list[str]] = {}
+            for line in text.splitlines():
+                parts = line.split("#", 1)[0].split()
+                if len(parts) >= 2:
+                    found[parts[0]] = [t for o, t in CODEOWNER.findall(" ".join(parts[1:]))]
+                    if any(o != org for o, _ in CODEOWNER.findall(line)):
+                        self.problem(rel, path, f"owners must be @{org}/<team>")
+            if found != place.codeowners:
+                self.problem(rel, path, f"differs from places.yaml's codeowners for {repo}")
 
     def source_text(self, target: Content) -> str:
         raw = yaml.safe_load((self.root / target.file).read_text())
@@ -504,17 +584,32 @@ class _Org:
             return False
         return True
 
-    def author(self, rel: str, path: str, login: str, at: int, aud: frozenset[str] | None) -> None:
-        """``login`` exists, worked at the company at ``at``, and can see where they write."""
-        if not self.person(rel, f"{path}.by", login):
+    def author(
+        self,
+        rel: str,
+        path: str,
+        login: str,
+        at: int,
+        aud: frozenset[str] | None,
+        *,
+        field: str | None = "by",
+        hours: bool = True,
+    ) -> None:
+        """``login`` exists, worked at the company at ``at``, and can see where they write; a
+        time of day (not a bare date) falls in their working hours. ``field=None`` checks a
+        person named at ``path`` itself, such as an assignee."""
+        who, when = (f"{path}.{field}", f"{path}.at") if field else (path, path)
+        if not self.person(rel, who, login):
             return
         p = self.people[login]
         if at < p.joined:
-            self.c.problem(rel, f"{path}.at", f"{login} joined at {show(p.joined)}, after this")
+            self.c.problem(rel, when, f"{login} joined at {show(p.joined)}, after this")
         elif p.left is not None and at >= p.left + MINUTES_PER_DAY:
-            self.c.problem(rel, f"{path}.at", f"{login} left at {show(p.left)}, before this")
+            self.c.problem(rel, when, f"{login} left at {show(p.left)}, before this")
         if aud is not None and login not in aud:
-            self.c.problem(rel, f"{path}.by", f"{login} isn't in this place's audience")
+            self.c.problem(rel, who, f"{login} isn't in this place's audience")
+        if hours and at % MINUTES_PER_DAY and not _in_workday(at, p.tz):
+            self.c.problem(rel, when, f"{show(at)} UTC is outside {login}'s working hours ({p.tz})")
 
     def audience(self, rel: str, path: str, visibility: Visibility) -> None:
         if not isinstance(visibility, Audience):
@@ -522,8 +617,11 @@ class _Org:
         for i, team in enumerate(visibility.teams):
             if team not in self.teams:
                 self.c.problem(rel, f"{path}.teams[{i}]", f"no team {team!r}")
+            elif self.teams[team].dissolved is not None:
+                self.c.problem(rel, f"{path}.teams[{i}]", f"{team} is dissolved")
         for i, login in enumerate(visibility.people):
-            self.person(rel, f"{path}.people[{i}]", login)
+            if self.person(rel, f"{path}.people[{i}]", login) and self.people[login].left:
+                self.c.problem(rel, f"{path}.people[{i}]", f"{login} has left")
 
     def check(self) -> None:
         c, company = self.c, self.company
@@ -558,6 +656,15 @@ class _Org:
                     c.problem("people.yaml", f"{here}.manager", "manages themselves")
                 elif p.left is None and boss.left is not None:
                     c.problem("people.yaml", f"{here}.manager", f"{p.manager} has left")
+            chain, boss_login = [p.login], p.manager
+            while boss_login is not None and boss_login in self.people:
+                if boss_login in chain:
+                    if boss_login == p.login and len(chain) > 1:
+                        cycle = " → ".join([*chain, boss_login])
+                        c.problem("people.yaml", f"{here}.manager", f"a manager cycle: {cycle}")
+                    break
+                chain.append(boss_login)
+                boss_login = self.people[boss_login].manager
 
         _unique(c, "teams.yaml", "teams", [t.key for t in self._teams_list])
         for i, t in enumerate(self._teams_list):
@@ -566,6 +673,8 @@ class _Org:
                 c.problem("teams.yaml", f"teams[{i}].lead", f"no person {t.lead!r}")
             elif lead.team != t.key:
                 c.problem("teams.yaml", f"teams[{i}].lead", f"{t.lead} isn't in this team")
+            elif t.dissolved is None and lead.left is not None:
+                c.problem("teams.yaml", f"teams[{i}].lead", f"{t.lead} has left")
 
         places = self._places
         for kind in ("channels", "repos", "projects", "books"):
@@ -574,13 +683,17 @@ class _Org:
             for i, x in enumerate(items):
                 if x.owner not in self.teams:
                     c.problem("places.yaml", f"{kind}[{i}].owner", f"no team {x.owner!r}")
+                elif self.teams[x.owner].dissolved is not None:
+                    c.problem("places.yaml", f"{kind}[{i}].owner", f"{x.owner} is dissolved")
                 self.audience("places.yaml", f"{kind}[{i}].audience", x.audience)
         for i, repo in enumerate(places.repos):
             for pattern, owners in repo.codeowners.items():
                 for j, team in enumerate(owners):
+                    path = f"repos[{i}].codeowners[{pattern!r}][{j}]"
                     if team not in self.teams:
-                        path = f"repos[{i}].codeowners[{pattern!r}][{j}]"
                         c.problem("places.yaml", path, f"no team {team!r}")
+                    elif self.teams[team].dissolved is not None:
+                        c.problem("places.yaml", path, f"{team} is dissolved")
 
 
 def _unique(c: _Checker, rel: str, kind: str, keys: list[str], *, field: str = "key") -> None:
@@ -598,7 +711,29 @@ def _tz(c: _Checker, rel: str, path: str, tz: str) -> None:
         c.problem(rel, path, f"{tz!r} isn't a time zone")
 
 
+@cache
+def _offsets(tz: str) -> tuple[int, ...]:
+    """The zone's UTC offsets in minutes, winter and summer (the seed day's date isn't known)."""
+    zone = ZoneInfo(tz)
+    out = set()
+    for month in (1, 7):
+        delta = datetime(2026, month, 15, 12, tzinfo=zone).utcoffset()
+        out.add(int(delta.total_seconds() // 60) if delta is not None else 0)
+    return tuple(sorted(out))
+
+
+def _in_workday(at: int, tz: str) -> bool:
+    try:
+        offsets = _offsets(tz)
+    except ZoneInfoNotFoundError, ValueError:
+        return True  # people.yaml reports the zone
+    start, end = WORKDAY
+    return any(start <= (at + off) % MINUTES_PER_DAY < end for off in offsets)
+
+
 def _denylist(path: Path) -> re.Pattern[str] | None:
+    """A term in lowercase matches in any case (a login, a domain); one with capitals only as
+    written, so the brand "Visa" doesn't catch a work visa."""
     try:
         lines = path.read_text().splitlines()
     except OSError:
@@ -607,8 +742,11 @@ def _denylist(path: Path) -> re.Pattern[str] | None:
     terms = [t for t in terms if t]
     if not terms:
         return None
-    alternation = "|".join(re.escape(t) for t in sorted(terms, key=len, reverse=True))
-    return re.compile(rf"(?<!\w)(?:{alternation})(?!\w)", re.IGNORECASE)
+    parts = [
+        re.escape(t) if t != t.lower() else f"(?i:{re.escape(t)})"
+        for t in sorted(terms, key=len, reverse=True)
+    ]
+    return re.compile(rf"(?<!\w)(?:{'|'.join(parts)})(?!\w)")
 
 
 def _strings(node: Any, path: str = "") -> Iterator[tuple[str, str]]:

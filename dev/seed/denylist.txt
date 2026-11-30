@@ -1,5 +1,6 @@
-# Words the seed must never contain, matched case-insensitively as whole words in every text value.
-# One per line; `#` starts a comment. Add a name whenever one slips in.
+# Words the seed must never contain, matched as whole words in every text value: a term in
+# lowercase in any case (logins, domains), one with capitals only as written ("Visa" the brand,
+# not a work visa). One per line; `#` starts a comment. Add a name whenever one slips in.
 
 # The interview seed, which this seed replaces (R9 removes it)
 Foo Corp

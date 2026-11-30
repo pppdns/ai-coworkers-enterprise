@@ -21,6 +21,8 @@ def _offset(value: object) -> int:
     if m is None:
         raise ValueError('a date is "-<days>d" or "-<days>d HH:MM" (UTC), never in the future')
     days, hours, minutes = int(m[1]), int(m[2] or 0), int(m[3] or 0)
+    if days == 0:
+        raise ValueError("-0d is the seed day itself, which may still be ahead; use -1d or earlier")
     return -days * MINUTES_PER_DAY + hours * 60 + minutes
 
 

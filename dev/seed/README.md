@@ -24,15 +24,18 @@ Every file starts with `version: 1`. Unknown fields are errors.
 ## Shared rules
 
 - **Keys and logins.** Teams, places, storylines and content objects have a lowercase `key` (`incident-ticket`); people a `login` (`grace.oduya`), which is their username in every tool and gives the email `<login>@meterwise.example`. A team's key is its name everywhere: the git team, `@meterwise/<key>` in `CODEOWNERS`, the channel `team-<key>`.
-- **Dates** are offsets from the seed day, the day the seeder runs: `"-21d"` (midnight) or `"-21d 14:05"`, in **UTC**, never in the future. Write times inside the author's working hours (their `tz`).
+- **Dates** are offsets from the seed day, the day the seeder runs: `"-21d"` (a date) or `"-21d 14:05"`, in **UTC**, at `-1d` or earlier (the seed day itself may still be ahead). A time of day falls in the author's working hours, 07:00–21:00 in their `tz`, either side of daylight saving time. Weekdays aren't fixed yet ([R6](../../docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure) decides how the seed day is anchored).
 - **Text** is Markdown in YAML block scalars (`|`). Two placeholders are rendered by the seeder:
   - `{ref:<key>}` links another content object: a ticket number, a PR, a page or a thread's link. The object must exist and be created before the text that links it.
   - `{date:-21d}` (or `+14d`) renders a date, so text can name days without fixed dates.
   - `@login` in chat mentions a person, who must exist.
 - **Audience.** A place or a ticket or page is `public` (everyone at the company, the default) or restricted to `{teams: […], people: […]}`, and private in its tool. An object can be narrower than its place, never broader. Threads take their channel's audience, PRs their repo's, and a direct conversation (`dm: [a, b]`) is its people. Everyone who writes in a restricted place must be in its audience.
-- **Canaries** (`CANARY-<WORD>-<CODE>`) mark restricted text so evals can prove it never leaks. They appear only in restricted objects; each storyline lists its canaries with their audience and source.
+- **Canaries** (`CANARY-<WORD>-<CODE>`) mark restricted text so evals can prove it never leaks. They appear only in restricted objects, titles and messages included. Each is listed in exactly one storyline's `restricted`, with its audience, and with its `source` once the storyline has content.
 - **Real-world names.** Only `.example` domains in emails, URLs and host names. No real company, product or person; [denylist.txt](denylist.txt) catches the likely ones, and content says "the wiki" or "the tracker", never the tools' names. Secrets in content are visibly fake.
-- **People's lifetimes.** Nothing is written by someone before they joined or after they left. Current people aren't in a dissolved team, and their manager hasn't left.
+- **People's lifetimes.** Nothing is written by, assigned to or waiting on someone before they joined or after they left. Current people aren't in a dissolved team, their manager hasn't left, and managers form no cycle. A current team's lead hasn't left.
+- **Dissolved teams** own no place, appear in no `codeowners` and no audience; people who left appear in no audience.
+- **One post per person, place and minute:** chat imports merge a person's posts in one place at the same time.
+- **CODEOWNERS** in a repo's history ends where `places.yaml`'s `codeowners` says, as `@<company>/<team>`.
 
 ## Content objects
 
@@ -48,7 +51,7 @@ The models are in [model.py](../../packages/devseed/src/coworkers_devseed/model.
 
 ## Writing content
 
-- **Storylines first, background last** ([risks](../../docs/MILESTONES.md#risks-to-keep-in-view)). A storyline's facts are what evals check; give each fact its `sources` once the objects exist.
+- **Storylines first, background last** ([risks](../../docs/MILESTONES.md#risks-to-keep-in-view)). A storyline's facts are what evals check; give each fact its `sources` once the objects exist, from its own content files or background ones, never another storyline's.
 - **Make sources disagree on purpose** where the storyline says so (a stale page, a wrong reply), and nowhere else: every other fact must match across tools ([USE_CASES.md](../../docs/USE_CASES.md#what-the-seed-must-exercise)).
 - **Write in each person's voice** from `people.yaml`; replies in threads may be wrong, the tools' data never is by accident.
 - **Run `scripts/seed check` after every edit.** It reads only this folder.

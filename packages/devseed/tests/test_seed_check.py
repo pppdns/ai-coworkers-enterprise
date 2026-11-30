@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 from collections.abc import Callable
 from pathlib import Path
@@ -15,6 +16,10 @@ from coworkers_devseed import check
 SEED = Path(__file__).parents[3] / "dev" / "seed"
 CHAT = "content/chat/double-charge.yaml"
 TICKETS = "content/tickets/double-charge.yaml"
+GIT = "content/git/double-charge.yaml"
+DOCS = "content/docs/double-charge.yaml"
+PEOPLE = "people.yaml"
+PLACES = "places.yaml"
 
 Edit = Callable[[Any], None]
 
@@ -59,6 +64,54 @@ def _public_people_ticket(data: Any) -> None:
     data["tickets"][0]["project"] = "people"
 
 
+def _person(login: str, **fields: Any) -> Edit:
+    def edit(data: Any) -> None:
+        next(p for p in data["people"] if p["login"] == login).update(fields)
+
+    return edit
+
+
+def _repo(key: str, **fields: Any) -> Edit:
+    def edit(data: Any) -> None:
+        next(r for r in data["repos"] if r["key"] == key).update(fields)
+
+    return edit
+
+
+def _second_post_same_minute(data: Any) -> None:
+    first = data["threads"][0]["posts"][0]
+    data["threads"][0]["posts"].insert(1, dict(first, text="And another thing."))
+
+
+def _restricted_without_source(data: Any) -> None:
+    data["restricted"] = [
+        {"what": "x", "audience": {"teams": ["leadership"]}, "canary": "CANARY-NO-SOURCE-1"}
+    ]
+
+
+def _fact_from_another_story(data: Any) -> None:
+    data["facts"][0]["sources"] = ["incident-ticket"]  # the double charge's
+
+
+def _canary_listed_twice(data: Any) -> None:
+    data["restricted"][0]["canary"] = "CANARY-SECCHAN-T9D4"  # its second item's
+
+
+def _unlisted_canary(data: Any) -> None:
+    data["tickets"].append(
+        {
+            "key": "hr-note",
+            "project": "people",
+            "tracker": "task",
+            "subject": "A note",
+            "by": "fatima.benali",
+            "at": "-3d 10:00",
+            "description": "CANARY-NOBODY-LISTS-1",
+            "audience": {"teams": ["people-ops"]},
+        }
+    )
+
+
 @pytest.mark.parametrize(
     ("file", "edit", "message"),
     [
@@ -75,9 +128,56 @@ def _public_people_ticket(data: Any) -> None:
         (TICKETS, _link_to_page, "no ticket 'postmortem'"),
         (TICKETS, _public_people_ticket, "broader than its project's audience"),
         ("storylines/leaked-key.yaml", _drop_audience, "restricted[0].audience: Field required"),
+        (CHAT, _post(_set(at="-0d 09:00")), "-0d is the seed day itself"),
+        (CHAT, _post(_set(at="-21d 03:00")), "outside grace.oduya's working hours"),
+        (CHAT, _second_post_same_minute, "already posts here then"),
+        (
+            GIT,
+            lambda d: d["pull_requests"][0].update(title="See CANARY-TEST-2"),
+            "in public content",
+        ),
+        (
+            GIT,
+            lambda d: d["repos"][0]["commits"][0].update(message="{ref:nope}"),
+            "names no content",
+        ),
+        (
+            GIT,
+            lambda d: d["pull_requests"][0].update(reviewers=["petra.novak"]),
+            "petra.novak left",
+        ),
+        (
+            GIT,
+            lambda d: d["repos"][0]["commits"][0]["files"][1].update(text="* @meterwise/sales\n"),
+            "differs from places.yaml's codeowners",
+        ),
+        (TICKETS, lambda d: d["tickets"][0].update(subject="CANARY-TEST-3"), "in public content"),
+        (
+            TICKETS,
+            lambda d: d["tickets"][0]["journal"][0].update(assignee="gideon.marlowe"),
+            "gideon.marlowe left",
+        ),
+        (TICKETS, _unlisted_canary, "isn't listed in any storyline"),
+        (DOCS, lambda d: d["pages"][0].update(title="CANARY-TEST-4"), "in public content"),
+        (PEOPLE, _person("rosa.lindqvist", manager="marco.ferreira"), "a manager cycle"),
+        (PLACES, _repo("usage-export", owner="data-platform"), "data-platform is dissolved"),
+        (
+            PLACES,
+            _repo("usage-export", codeowners={"*": ["data-platform"]}),
+            "data-platform is dissolved",
+        ),
+        (
+            "storylines/leaked-key.yaml",
+            _fact_from_another_story,
+            "belongs to the storyline double-charge",
+        ),
+        ("storylines/leaked-key.yaml", _canary_listed_twice, "also listed in"),
+        ("storylines/double-charge.yaml", _restricted_without_source, "has content; name it"),
+        (CHAT, _post(_append_text(" Her work visa came through.")), None),  # not the brand
+        (CHAT, _post(_append_text(" Paid by Visa.")), "denylist"),
     ],
 )
-def test_a_broken_seed_fails(tmp_path: Path, file: str, edit: Edit, message: str) -> None:
+def test_a_broken_seed_fails(tmp_path: Path, file: str, edit: Edit, message: str | None) -> None:
     root = tmp_path / "seed"
     shutil.copytree(SEED, root)
     path = root / file
@@ -87,4 +187,19 @@ def test_a_broken_seed_fails(tmp_path: Path, file: str, edit: Edit, message: str
 
     problems = [str(p) for p in check(root).problems]
 
+    if message is None:  # an edit the check must accept
+        assert problems == []
+        return
     assert any(message in p and p.startswith(file) for p in problems), problems
+
+
+def test_every_storylines_use_cases_exist() -> None:
+    """The checker reads only the seed folder, so the link to docs/USE_CASES.md is checked here."""
+    docs = (SEED.parents[1] / "docs" / "USE_CASES.md").read_text()
+    known = set(re.findall(r"^\| \[(UC\d+)\]", docs, re.MULTILINE))
+    named = {
+        (path.name, uc)
+        for path in (SEED / "storylines").glob("*.yaml")
+        for uc in yaml.safe_load(path.read_text())["use_cases"]
+    }
+    assert known and [(f, uc) for f, uc in sorted(named) if uc not in known] == []

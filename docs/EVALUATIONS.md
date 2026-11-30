@@ -147,7 +147,7 @@ The evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality); to
 ### Development seed
 
 - **Module checks** (`scripts/check devseed`, and `scripts/check` runs both):
-  - `scripts/seed check`: every file in [dev/seed/](../dev/seed/README.md) parses, and the seed is consistent across files: people, places and references exist, nobody writes before joining or after leaving or where they can't see, dates are in order, canaries stay in restricted content, domains are `.example`, and no denylisted name appears ([D34](ASSUMPTIONS.md#decided)). Offline, under a second.
+  - `scripts/seed check`: every file in [dev/seed/](../dev/seed/README.md) parses, and the seed is consistent across files: people, places and references exist, nobody writes, reviews or is assigned before joining or after leaving or where they can't see, times fall in the author's working hours, dates are in order and before the seed day, canaries stay in restricted content (titles and messages included) and each is listed in one storyline, fact sources are the storyline's own, CODEOWNERS matches `places.yaml`, dissolved teams own nothing, domains are `.example`, and no denylisted name appears ([D34](ASSUMPTIONS.md#decided)). Offline, under a second. The table test also checks each storyline's use cases exist in [USE_CASES.md](USE_CASES.md).
   - [test_seed_check.py](../packages/devseed/tests/test_seed_check.py): the real seed passes, and each kind of broken copy fails with its message.
 
 ## By property
