@@ -203,7 +203,7 @@ Decided with the user on 2026-11-30, when the project was repurposed. The build 
   - **Rule format v1** (decided 2026-11-28; [example](ARCHITECTURE.md#identity-permissions-and-policy)). A rule matches on `tools`, a list of name patterns such as `redmine.*`. It can also match on `risk`, a list of risk classes (`read`, `write`, `hard_write`, `external`; [M10](#identity-and-policy)), and on `requester`: `member` of the agent's owning team ([H4](#high-confidence)), or `anyone`. A rule that leaves out `risk` or `requester` matches any. The rule's `effect` is `allow`, `ask` or `deny`.
   - **Inside a layer, the first matching rule decides,** and no match means deny. Specific rules go above general ones, so a layer can loosen or tighten a default for one tool on purpose.
   - **Across layers, every layer must answer and the strictest answer wins:** deny, then ask, then allow. A team or an agent can narrow what the company allows, never widen it.
-  - **Each layer is one file:** `company/policy.yaml`, `teams/<team>/policy.yaml`, and the agent's spec, whose `tools` list is its layer: allow for a listed tool, deny for any other ([M2](#composition)). The company file ends with the risk-class defaults of [M10](#identity-and-policy). A team with no policy file has no tools.
+  - **Each layer is one file:** `company/policy.yaml`, `teams/<team>/policy.yaml`, and the agent's spec, whose resolved tools (the enabled connectors' blocks) are its layer: allow for a listed tool, deny for any other ([M2](#composition)). The company file ends with the risk-class defaults of [M10](#identity-and-policy). A team with no policy file has no tools.
   - **Every decision is audit-logged with the layer and the rule that made it** ([S3](#simplifications)), and every layer's answer. Rules count from 1.
   - **The engine is `policy.decide`.** The policy check runs around every tool call as the outermost of the platform's checks ([M32](#delivery)). *Deny* ends the call as a failure the model sees; *ask* pauses the run for the requester ([M10](#identity-and-policy)). Specs, policy files and the team file are read again for every job, so an edit applies from the next one.
   - **Not in v1:** matching on a tool's arguments, such as a project, a book or a channel. The company-wide deny on restricted sources needs it ([F39](FUTURE_WORK.md#f39-company-wide-deny-on-restricted-sources)).
@@ -388,11 +388,12 @@ Decided with the user on 2026-11-30, when the project was repurposed. The build 
   - **A module's public API is what its `__init__.py` exports.** Other modules import only that.
   - **Imports go down the layers,** never up. Within a layer, imports are allowed if they make no cycle.
     1. Entry points: `cli`, `api`, `evals`, `bootstrap`
-    2. `runs`
-    3. `agents`
-    4. `tool_gateway`, `model_gateway`, `chat`, `rundata`
-    5. `policy`, `identity`, `audit`, `secrets`, `events`, `jobs`, `management`
-    6. `db`, `telemetry`, `settings`
+    2. `connectors` (R4): each connector's settings, MCP server and setup, which the entry points wire in
+    3. `runs`
+    4. `agents`
+    5. `tool_gateway`, `model_gateway`, `chat`, `rundata`
+    6. `policy`, `identity`, `audit`, `secrets`, `events`, `jobs`, `management`
+    7. `db`, `telemetry`, `settings`
   - **Execution reaches people through `chat`, below it.** `runs` and `agents` post progress, approval cards and replies through the chat interface ([M3](#composition)), which `chat` defines and implements, with the fake beside it. `api` runs each bot's intake and receives the chat tool's HTTP callbacks, and turns them into events.
   - **The chat adapter posts everything a run says** (decided 2026-11-29): replies, reactions, progress, approval cards and failure notes, as the agent's bot. The model never chooses where to post, so the restricted-source note ([M23](#guardrails)) and the reactions ([M35](#triggers)) happen whatever it does. The Mattermost MCP server gives agents reads of other channels, not posting.
   - **`secrets` registers its values with `telemetry`'s redactor at startup** ([D13](#decided)), so `telemetry` never imports `secrets`.

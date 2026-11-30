@@ -71,7 +71,7 @@ Facts from the analysis on 2026-11-30 that several milestones rely on. Paths are
   - (R4 replaced these three with the connector registry, `connectors/`;)
   - the four `mcp-*` package names in the root `pyproject.toml` (workspace and import-linter contracts), `packages/platform/pyproject.toml` and the `Dockerfile`.
 - **Acting as the requester is different in each MCP server,** all through one admin account per system ([S4](ASSUMPTIONS.md#simplifications), [S12](ASSUMPTIONS.md#simplifications)): Redmine switches user, Gitea uses `Sudo`, BookStack re-implements BookStack's permission rules, Mattermost checks membership and mints a short-lived token. A connector owns its strategy.
-- **Mattermost is the deepest coupling.** `chat/interface.py`'s `ChatInterface` covers only what the worker posts. Intake (`chat/intake.py`, `api/mattermost.py`), the approval callback, bot provisioning (`bootstrap/mattermost.py`), `Event.source` (`events/model.py`), the spec's `bot` rule (`management/specs.py`) and the worker's wiring (`cli/worker.py`) are Mattermost-only.
+- **Mattermost is the deepest coupling.** `chat/interface.py`'s `ChatInterface` covers only what the worker posts. Intake (`chat/intake.py`, `api/mattermost.py`), the approval callback, bot provisioning (`bootstrap/mattermost.py`, `connectors/mattermost.py` since R4), `Event.source` (`events/model.py`), the spec's `bot` rule (`management/specs.py`) and the worker's wiring (`cli/worker.py`) are Mattermost-only.
 - **Identity is implicit:** the Mattermost username is the login in every system (`api/mattermost.py`); BookStack maps it to `<login>@foo.example`.
 - **The interview seed (`seed/`) underlies nearly everything:** the admin logins the bootstrap uses, 6,040 users, the 4,225-line `agents/company/teams.yaml`, `scenario-seed/` (which creates no users, channels, projects, books or repos of its own), all four MCP contract suites, the end-to-end tests, the evals, `scripts/test-layer`, `.agents/mcp/tokens.sh` and the `dev-env` skill. Without it the bootstrap can't log in. About 470 references to seed logins sit outside `teams.yaml`; `lena.rossi` and `ada.tanaka` are about 40% of them.
 - **The most seed-coupled code** is `bootstrap/scenarios.py` (typed seed objects per system) and `evals/runner.py` (admin clients and undo per tool), about 1,000 lines.
@@ -184,7 +184,7 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 
 - **Goal:** the core names no chat tool; Mattermost is one chat connector.
 - **Scope:** widen the chat interface to intake, user lookup, the approval callback, reactions, thread history and bot provisioning; `Event.source` and the bot-name rule come from the connector; the worker and API pick the chat connector from the registry.
-- **Decide first:** whether the chat-reading MCP server becomes part of the chat connector or stays a separate tool connector.
+- **Decide first:** whether the chat-reading MCP server becomes part of the chat connector or stays a separate tool connector; how a spec says it's reached through chat when it uses no chat tools (since R4 a `need` must have a tool block, so `needs: [chat]` requires chat tools).
 - **Fast check:** `scripts/check chat api runs`.
 - **Done when:** an import-linter contract shows no core module outside the Mattermost connector imports Mattermost code; `FakeChat` implements the whole interface; `scripts/test-layer mattermost` passes.
 

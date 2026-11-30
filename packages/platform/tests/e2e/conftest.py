@@ -167,91 +167,101 @@ async def platform(
     store = SecretsStore(secrets_key)
     pool = AsyncConnectionPool(session_db_url, open=False, max_size=8)
     await pool.open()
+    try:  # a setup error closes the pool; left open, it retries the dropped database forever
+        # The real bootstrap part, twice: the second run keeps what the first made (M41).
+        await ensure_mattermost_bots(setup, mattermost)
+        async with pool.connection() as conn:
+            token = await store.get(conn, bot_secret(BOT), kind="api_key")
+        await ensure_mattermost_bots(setup, mattermost)
+        async with pool.connection() as conn:
+            assert await store.get(conn, bot_secret(BOT), kind="api_key") == token
+            await store.put(
+                conn,
+                connectors.BY_NAME["redmine"].secret,
+                os.environ["COWORKERS_TEST_REDMINE_API_KEY"],
+                kind="api_key",
+            )
+            servers = await connectors.build_servers(conn, store, enabled)
+            chat = await connectors.load_mattermost(conn, store, mattermost, setup)
+        assert chat.bots == [BOT]
+        bot_id = await chat.bot_id(BOT)
 
-    # The real bootstrap part, twice: the second run keeps what the first made (M41).
-    await ensure_mattermost_bots(setup, mattermost)
-    async with pool.connection() as conn:
-        token = await store.get(conn, bot_secret(BOT), kind="api_key")
-    await ensure_mattermost_bots(setup, mattermost)
-    async with pool.connection() as conn:
-        assert await store.get(conn, bot_secret(BOT), kind="api_key") == token
-        await store.put(
-            conn,
-            connectors.BY_NAME["redmine"].secret,
-            os.environ["COWORKERS_TEST_REDMINE_API_KEY"],
-            kind="api_key",
+        # A throwaway channel with the bot, lena and ada.
+        admin = await sign_in(mm_url, "admin", ADMIN_PASSWORD)
+        lena, ada = await sign_in(mm_url, "lena.rossi"), await sign_in(mm_url, "ada.tanaka")
+        team = await admin._call("GET", "/teams/name/foo")
+        # A new bot joins its team's channel (H3); the test bot leaves the seeded one again.
+        seeded = await admin.client.get(f"/teams/{team['id']}/channels/name/team-{TEAM}")
+        if seeded.status_code == 200:
+            gone = await admin.client.delete(f"/channels/{seeded.json()['id']}/members/{bot_id}")
+            assert gone.status_code in (200, 404), gone.text
+        name = f"e2e-{uuid.uuid4().hex[:8]}"
+        channel = await admin._call(
+            "POST",
+            "/channels",
+            json={
+                "team_id": team["id"],
+                "name": name,
+                "display_name": f"Platform e2e {name}",
+                "type": "O",
+            },
         )
-        servers = await connectors.build_servers(conn, store, enabled)
-        chat = await connectors.load_mattermost(conn, store, mattermost, setup)
-    assert chat.bots == [BOT]
-    bot_id = await chat.bot_id(BOT)
+        for person in (bot_id, lena.id, ada.id):
+            await admin._call(
+                "POST",
+                f"/teams/{team['id']}/members",
+                json={"team_id": team["id"], "user_id": person},
+            )
+            await admin._call(
+                "POST", f"/channels/{channel['id']}/members", json={"user_id": person}
+            )
 
-    # A throwaway channel with the bot, lena and ada.
-    admin = await sign_in(mm_url, "admin", ADMIN_PASSWORD)
-    lena, ada = await sign_in(mm_url, "lena.rossi"), await sign_in(mm_url, "ada.tanaka")
-    team = await admin._call("GET", "/teams/name/foo")
-    # A new bot joins its team's channel (H3); the test bot leaves the seeded one again.
-    seeded = await admin.client.get(f"/teams/{team['id']}/channels/name/team-{TEAM}")
-    if seeded.status_code == 200:
-        gone = await admin.client.delete(f"/channels/{seeded.json()['id']}/members/{bot_id}")
-        assert gone.status_code in (200, 404), gone.text
-    name = f"e2e-{uuid.uuid4().hex[:8]}"
-    channel = await admin._call(
-        "POST",
-        "/channels",
-        json={
-            "team_id": team["id"],
-            "name": name,
-            "display_name": f"Platform e2e {name}",
-            "type": "O",
-        },
-    )
-    for person in (bot_id, lena.id, ada.id):
-        await admin._call(
-            "POST", f"/teams/{team['id']}/members", json={"team_id": team["id"], "user_id": person}
+        director = Director()
+        rt = Runtime(
+            pool=pool,
+            config_dir=root,
+            catalog=catalog,
+            models=ModelGateway(
+                {"default": "scripted"}, build=lambda _id: FunctionModel(director.respond)
+            ),
+            tools=ToolGateway(servers),
+            chat=chat,
+            limits=RunLimits(steps=10, tokens=100_000, cost_usd=5.0, seconds=60),
+            max_attempts=2,
         )
-        await admin._call("POST", f"/channels/{channel['id']}/members", json={"user_id": person})
+        stop = asyncio.Event()
+        worker = asyncio.create_task(
+            run_worker(
+                rt,
+                database_url=session_db_url,
+                concurrency=2,
+                lease_seconds=30,
+                poll_seconds=1,
+                stop=stop,
+            )
+        )
+        # On Docker Desktop, containers reach the host's 127.0.0.1 as host.docker.internal.
+        server = uvicorn.Server(
+            uvicorn.Config(
+                create_app(settings, enabled), host="127.0.0.1", port=port, log_level="warning"
+            )
+        )
+        api = asyncio.create_task(server.serve())
+        while not server.started:
+            if api.done():  # it failed to start: its error, not a hang
+                api.result()
+                raise RuntimeError("the api stopped before it started")
+            await asyncio.sleep(0.1)
+        await asyncio.sleep(1)  # the WebSocket connects in the lifespan's background
 
-    director = Director()
-    rt = Runtime(
-        pool=pool,
-        config_dir=root,
-        catalog=catalog,
-        models=ModelGateway(
-            {"default": "scripted"}, build=lambda _id: FunctionModel(director.respond)
-        ),
-        tools=ToolGateway(servers),
-        chat=chat,
-        limits=RunLimits(steps=10, tokens=100_000, cost_usd=5.0, seconds=60),
-        max_attempts=2,
-    )
-    stop = asyncio.Event()
-    worker = asyncio.create_task(
-        run_worker(
-            rt,
-            database_url=session_db_url,
-            concurrency=2,
-            lease_seconds=30,
-            poll_seconds=1,
-            stop=stop,
+        redmine = httpx.AsyncClient(
+            base_url=os.environ["COWORKERS_TEST_REDMINE_URL"],
+            headers={"X-Redmine-API-Key": os.environ["COWORKERS_TEST_REDMINE_API_KEY"]},
+            timeout=20,
         )
-    )
-    # On Docker Desktop, containers reach the host's 127.0.0.1 as host.docker.internal.
-    server = uvicorn.Server(
-        uvicorn.Config(
-            create_app(settings, enabled), host="127.0.0.1", port=port, log_level="warning"
-        )
-    )
-    api = asyncio.create_task(server.serve())
-    while not server.started:  # noqa: ASYNC110 - uvicorn offers no event to wait on
-        await asyncio.sleep(0.1)
-    await asyncio.sleep(1)  # the WebSocket connects in the lifespan's background
-
-    redmine = httpx.AsyncClient(
-        base_url=os.environ["COWORKERS_TEST_REDMINE_URL"],
-        headers={"X-Redmine-API-Key": os.environ["COWORKERS_TEST_REDMINE_API_KEY"]},
-        timeout=20,
-    )
+    except BaseException:
+        await pool.close()
+        raise
     try:
         yield Platform(director, pool, channel["id"], bot_id, lena, ada, redmine)
     finally:

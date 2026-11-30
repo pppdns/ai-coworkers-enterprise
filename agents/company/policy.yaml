@@ -1,5 +1,5 @@
 # The company layer of policy (M9). Every tool call must be allowed by this file, the team's
-# policy file and the agent's tools list; the strictest answer wins. Inside this file the first
+# policy file and the agent's resolved tools; the strictest answer wins. Inside this file the first
 # matching rule decides, and no match means deny. Changes need the platform team's review (M7).
 version: 1
 rules:

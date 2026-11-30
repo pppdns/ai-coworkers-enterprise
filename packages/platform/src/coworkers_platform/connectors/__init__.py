@@ -14,7 +14,7 @@ from typing import Any
 
 import httpx
 from psycopg import AsyncConnection
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 
 from coworkers_platform.connectors import bookstack, gitea, mattermost, redmine
 from coworkers_platform.connectors.base import (
@@ -54,7 +54,10 @@ def load() -> dict[str, ConnectorSettings]:
         try:
             cfg = c.settings()
         except ValidationError as e:
-            errors.extend(f"{c.name}: {err['msg']}" for err in e.errors())
+            prefix = c.settings.model_config.get("env_prefix", "")
+            for err in e.errors():
+                field = "".join(str(part) for part in err["loc"][:1]).upper()
+                errors.append(f"{prefix}{field}: {err['msg']}" if field else err["msg"])
             continue
         if cfg.enabled:
             out[c.name] = cfg
@@ -72,12 +75,17 @@ def catalog(enabled: Iterable[str]) -> Catalog:
 
 
 def secret_values(enabled: Enabled) -> list[tuple[str, str]]:
-    """``(value, kind)`` for each enabled connector's secret settings, for the redactor (D13)."""
-    return [
-        (cfg.admin_password.get_secret_value(), "password")
-        for cfg in enabled.values()
-        if cfg.admin_password is not None
-    ]
+    """``(value, kind)`` for every secret setting of each enabled connector, for the redactor
+    (D13): any ``SecretStr`` field, so a connector's new secret is covered too."""
+    out: list[tuple[str, str]] = []
+    for cfg in enabled.values():
+        for name in type(cfg).model_fields:
+            value = getattr(cfg, name)
+            if isinstance(value, SecretStr):
+                out.append(
+                    (value.get_secret_value(), "password" if "password" in name else "secret")
+                )
+    return out
 
 
 async def build_servers(

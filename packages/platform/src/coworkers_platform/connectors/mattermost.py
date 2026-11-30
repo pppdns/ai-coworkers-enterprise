@@ -329,8 +329,9 @@ async def ensure_mattermost_bots(
 async def load_mattermost(
     conn: AsyncConnection, store: SecretsStore, cfg: MattermostSettings, setup: Setup
 ) -> MattermostChat:
-    """The adapter with the bot token of every agent that's on, from the secrets store. A bot
-    without a token is left out, so its agent isn't reachable."""
+    """The adapter with every agent's bot token on file, from the secrets store. Agents that
+    are off keep theirs, so a run they still have can post its failure; the api listens only
+    for agents that are on. A bot without a token is left out, so its agent isn't reachable."""
     tokens: dict[str, str] = {}
     try:
         specs = list_specs(setup.settings.config_dir, setup.catalog)
@@ -338,9 +339,9 @@ async def load_mattermost(
         log.exception("the agent specs don't load; no bots")
         specs = []
     for loaded in specs:
-        if loaded.off is not None:
-            continue
         token = await store.get(conn, bot_secret(loaded.bot), kind="api_key")
+        if token is None and loaded.off is not None:
+            continue  # an agent that's off never got a bot: nothing to say
         if token is None:
             log.warning("no token for a bot; the bootstrap makes it", extra={"bot": loaded.bot})
         else:

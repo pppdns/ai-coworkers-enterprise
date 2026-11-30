@@ -29,7 +29,7 @@ Where a part has checks in several tiers, the table says which. Test files are u
 | [Platform MCP servers](#platform-mcp-servers) | each server, stubbed, and alone | `mcp-redmine`, `mcp-gitea`, `mcp-bookstack`, `mcp-mattermost` | |
 | [Mattermost adapter](#mattermost-adapter) | intake, audience, signed buttons | `mattermost` (end to end) | Buttons in a real browser |
 | [Model gateway](#model-gateway) | route switch | `model` (paid) | |
-| [Specs and config](#specs-and-config) | spec schema, built-in servers only | | |
+| [Specs and config](#specs-and-config) | spec schema v2, built-in connectors only, resolution against the enabled ones, connector settings | `runs` (an off agent starts no run) | `coworkers-platform agents` |
 | [Secrets, logs and traces](#secrets-logs-and-traces) | redaction, pipeline, secrets store | `runs` (secrets store) | `trace-check` in Phoenix |
 | [Start automation](#start-automation) | connector setup, scenario files | `runs` (connector setup) | Healthy and idempotent start |
 | [Platform agents](#platform-agents) | | | `scripts/eval`: three suites |
@@ -109,7 +109,7 @@ Each server has unit tests with its system's HTTP stubbed, and contract tests ag
 - **Module checks:**
   - [telemetry/test_redaction.py](../packages/platform/tests/telemetry/test_redaction.py): the redaction detectors, masked and left alone ([D13](ASSUMPTIONS.md#decided)).
   - [telemetry/test_pipeline.py](../packages/platform/tests/telemetry/test_pipeline.py): a secret in a real run's span or a log line is masked before it leaves the process; a run's spans carry its thread as the session ID ([M25](ASSUMPTIONS.md#observability-and-quality)).
-  - [settings/test_settings.py](../packages/platform/tests/settings/test_settings.py): every secret the app loads reaches the redactor.
+  - [settings/test_settings.py](../packages/platform/tests/settings/test_settings.py) and [connectors/test_registry.py](../packages/platform/tests/connectors/test_registry.py): every secret the app and its connectors load reaches the redactor.
   - [secrets/test_secrets.py](../packages/platform/tests/secrets/test_secrets.py): a value opens only under its name with the right key ([M12](ASSUMPTIONS.md#identity-and-policy)).
 - **Layer check** (`runs`): the same file's `db` test: values are stored encrypted, and masked in logs when read.
 - **Live checks:** `trace-check` sends a fake key through the real exporter and reads the span back from Phoenix; a thread is one Phoenix session; Phoenix's and the platform's schemas can't read each other; Phoenix sign-in works ([packages/platform/AGENTS.md](../packages/platform/AGENTS.md#verify)).

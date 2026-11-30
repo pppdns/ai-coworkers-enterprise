@@ -12,6 +12,7 @@ import argparse
 import asyncio
 import logging
 import os
+import re
 import sys
 import uuid
 from pathlib import Path
@@ -96,8 +97,9 @@ def _worker(settings: Settings, enabled: connectors.Enabled) -> None:
 
 
 def _agents(settings: Settings, enabled: connectors.Enabled) -> int:
-    """Each agent, on or off with the reason, and the connectors it uses. Reads only the
-    environment and ``agents/``: no database or tool is needed."""
+    """Each agent, on or off with the reason, and the connectors it uses. Reads the app's
+    environment (which names a database it doesn't connect to) and ``agents/``; no tool is
+    reached."""
     from coworkers_platform.management import SpecError, list_specs
 
     print(f"connectors enabled: {', '.join(sorted(enabled)) or 'none'}")  # noqa: T201
@@ -161,6 +163,15 @@ def main(argv: list[str] | None = None) -> int:
     old = "FOO" + "_"
     if stale := sorted(name for name in os.environ if name.startswith(old)):
         print(f"ignoring variables with the old prefix {old}: {', '.join(stale)}", file=sys.stderr)  # noqa: T201
+    # Before R4 a connector's settings had one underscore (COWORKERS_REDMINE_URL); they'd now be
+    # ignored and leave the connector off without a word.
+    names = "|".join(name.upper() for name in connectors.BY_NAME)
+    if old_style := sorted(n for n in os.environ if re.match(rf"COWORKERS_({names})_[A-Z]", n)):
+        print(  # noqa: T201
+            f"ignoring connector settings named before R4: {', '.join(old_style)}; "
+            "use COWORKERS_<NAME>__<FIELD>",
+            file=sys.stderr,
+        )
     settings = load_settings()
     try:
         enabled = connectors.load()

@@ -142,7 +142,7 @@ stateDiagram-v2
 - Every run carries a principal: requester, agent and team. The team is the agent's owning team. A scheduled run ([F41](FUTURE_WORK.md#f41-scheduled-work)) would have no requester, so that team would stand in for the person.
 - Effective permissions are the overlap of agent grants, the requester's access and team policy.
 - **Decided:** a person's team comes from a frozen team file, `agents/company/teams.yaml` ([H4](ASSUMPTIONS.md#high-confidence)); a directory connector replaces it in [R11](MILESTONES.md#r11-identity-mapping-and-the-directory) ([D33](ASSUMPTIONS.md#decided)). A run's team is the agent's owning team; the requester's team only decides whether rules treat them as a member.
-- **Decided:** the rule format ([M9](ASSUMPTIONS.md#identity-and-policy)). Inside a layer the first matching rule decides, and no match means deny. Across the company, team and agent layers the strictest answer wins. The agent's layer is the `tools` list of its spec.
+- **Decided:** the rule format ([M9](ASSUMPTIONS.md#identity-and-policy)). Inside a layer the first matching rule decides, and no match means deny. Across the company, team and agent layers the strictest answer wins. The agent's layer is its spec's resolved tools, the enabled connectors' blocks (R4).
 
 ```yaml
 # agents/company/policy.yaml
@@ -160,7 +160,7 @@ rules:
   - {tools: ["redmine.search_issues", "redmine.get_issue"], effect: allow}   # anyone else: reads only
 ```
 
-- With these two files and an agent whose `tools` list names `redmine.close_issue` (`hard_write`): a team member's call gets *ask*, because the agent and the team say allow, the company says ask, and the strictest wins. The same call from someone outside the team gets *deny*, because no team rule matches. A tool that isn't in the agent's `tools` list is denied whatever the other layers say.
+- With these two files and an agent whose tools include `redmine.close_issue` (`hard_write`): a team member's call gets *ask*, because the agent and the team say allow, the company says ask, and the strictest wins. The same call from someone outside the team gets *deny*, because no team rule matches. A tool that isn't in the agent's `tools` list is denied whatever the other layers say.
 - **Decided (MS2):** the policy check is a capability around every tool call, outside the other checks ([M32](ASSUMPTIONS.md#delivery)). It audit-logs each decision with every layer's answer. *Deny* ends the call as a failure the model sees, *ask* pauses the run until the requester answers, and an approved call is logged again with `approved: true`. A tool with no risk class is denied by a fourth layer, `platform`. The file schemas are in `management`, the engine in `policy`.
 - **Decided (MS2):** acting as the requester in Redmine. The tool gateway builds the Redmine server with the API key of `foo-agents`, the shared agent account and a Redmine admin ([S12](ASSUMPTIONS.md#simplifications)). The server sends `X-Redmine-Switch-User` with the requester from each call's metadata ([S4](ASSUMPTIONS.md#simplifications)).
 - **Decided (MS2):** reads of run data go through `rundata` ([M13](ASSUMPTIONS.md#identity-and-policy)). The requester and the logins in `COWORKERS_PLATFORM_ADMINS` see a run's audit entries; nobody else does, and an admin's view is logged as `run_viewed`.
