@@ -1,0 +1,28 @@
+version: 1
+key: rounding-escalation
+title: Off by a few cents
+agents: [support-bot, triage-bot]
+use_cases: [UC9, UC10, UC6]
+summary: >-
+  Kelpie Logistics reports invoice totals a few cents (and a few yen) off. It's a known bug,
+  open in billing for 45 days: currency conversion rounds each line instead of the invoice total.
+  Two earlier escalations are linked to it. The knowledge base has a macro for invoice
+  discrepancies.
+cast: [leila.karimi, clara.jensen, ravi.menon, arjun.desai, liam.oconnell, beatriz.costa, carmen.ruiz]
+places:
+  channels: [support-escalations]
+  projects: [billing, support]
+  books: [support-kb]
+  repos: [invoicing]
+timeline:
+  - {at: "-45d", what: "Leila files the rounding bug in billing."}
+  - {at: "-40d", what: "Arjun escalates Kelpie's EUR invoice; linked to the bug."}
+  - {at: "-25d", what: "Liam escalates a GBP case from another customer; linked to the bug."}
+  - {at: "-1d 08:30", what: "Beatriz posts Kelpie's JPY invoice in support-escalations."}
+facts:
+  - id: known
+    text: "The bug is open in billing, assigned to Clara Jensen: conversion rounds per line instead of per invoice."
+  - id: linked
+    text: "Two earlier escalations are linked to it; the new one should be linked too, not filed as a new bug."
+  - id: macro
+    text: "The knowledge base's invoice-discrepancy macro is the reply to start from; it promises no fix date."

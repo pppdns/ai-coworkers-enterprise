@@ -1,0 +1,29 @@
+version: 1
+key: stale-review
+title: The stale review
+agents: [triage-bot]
+use_cases: [UC4, UC12]
+summary: >-
+  Noah Whitfield's PR on rating-engine, which carries remainders across pricing tiers, has waited
+  19 days for Clara Jensen's review; Noah tells the team channel it's been "12 days". The PR adds
+  a retry loop that swallows every exception. A second PR, in invoicing, already has Ravi Menon's
+  approval and only waits for a merge.
+cast: [noah.whitfield, clara.jensen, ravi.menon, olivia.marsh, leila.karimi, samuel.oyelaran]
+places:
+  channels: [team-eng-billing]
+  repos: [rating-engine, invoicing]
+timeline:
+  - {at: "-19d 15:00", what: "Noah opens the tier-remainder PR and requests Clara's review."}
+  - {at: "-10d 11:30", what: "Leila asks for the test plan on the PR; nobody answers."}
+  - {at: "-5d 09:00", what: "Samuel opens the invoicing PR."}
+  - {at: "-4d 14:10", what: "Ravi approves it."}
+  - {at: "-2d 16:45", what: "Noah says in the team channel the PR has waited 12 days."}
+facts:
+  - id: age
+    text: "The tier-remainder PR was opened 19 days ago, not 12; it has no review."
+  - id: reviewer
+    text: "Clara Jensen is the requested reviewer; the code owners are the eng-billing team."
+  - id: defect
+    text: "The PR's retry loop in the tier calculation catches every error and continues, returning a zero amount when all attempts fail."
+  - id: reviewed
+    text: "The invoicing PR already has Ravi Menon's approval; it needs a merge, not a review."

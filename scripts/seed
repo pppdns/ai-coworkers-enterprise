@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# The development seed (R5-R9, D34): its files are in dev/seed/.
+#
+# Usage:
+#   scripts/seed check [DIR]    check the seed's files offline: formats, references, dates,
+#                               audiences, canaries, domains and the denylist (seconds)
+#
+# Needs uv. Prints one line per problem (file: path: message) and exits 1 if there is any.
+set -uo pipefail
+
+cd "$(dirname "$0")/.." || exit 2
+case ${1:-} in
+  -h | --help | "") sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+esac
+exec uv run --no-sync python -m coworkers_devseed "$@"

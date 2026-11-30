@@ -1,0 +1,25 @@
+version: 1
+key: month-end-close
+title: The month-end close
+agents: [standup-bot]
+use_cases: [UC13]
+summary: >-
+  The Finance Operations checklist sets the close: invoices cut off on business day 1, expense
+  reports due on business day 3, the close complete on business day 5. In ask-finance, an account
+  executive tells a colleague expense reports are due "by the 10th, as always".
+cast: [naomi.fischer, ben.okonkwo, theo.vandermeer, marcus.bell, paul.nakamura]
+places:
+  channels: [ask-finance, team-finance]
+  books: [finance-ops]
+timeline:
+  - {at: "-300d", what: "Naomi writes the checklist."}
+  - {at: "-60d", what: "Naomi moves expense reports from business day 5 to 3."}
+  - {at: "-2d 17:00", what: "Paul asks in ask-finance; Marcus answers \"by the 10th\"."}
+facts:
+  - id: deadline
+    text: "Expense reports are due on business day 3, per the checklist; \"by the 10th\" in chat is wrong."
+  - id: steps
+    text: "Business day 1 invoice cut-off (Ben Okonkwo), day 3 expense reports (everyone), day 5 close complete (Naomi Fischer)."
+restricted:
+  - what: The checklist, which only finance and leadership can read.
+    audience: {teams: [finance, leadership]}

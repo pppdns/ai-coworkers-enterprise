@@ -5,29 +5,29 @@ version: 1
 
 # Chat (one Mattermost team, `meterwise`). Every team also has a public channel team-<key>.
 channels:
-  - {key: town-square, name: Town Square, owner: leadership, purpose: Company-wide chatter.}
-  - {key: announcements, name: Announcements, owner: leadership, purpose: Company news, launches and all-hands notes.}
-  - {key: random, name: Random, owner: people-ops, purpose: Pets, lunch, weekend photos.}
-  - {key: kudos, name: Kudos, owner: people-ops, purpose: Thanks and welcomes.}
-  - {key: eng, name: Engineering, owner: eng-ingest, purpose: All of engineering; questions about any service.}
-  - {key: incidents, name: Incidents, owner: eng-ingest, purpose: One thread per incident, opened by on-call.}
-  - {key: deploys, name: Deploys, owner: eng-ingest, purpose: Deploy and maintenance notices.}
-  - {key: support-escalations, name: Support Escalations, owner: support, purpose: Customer issues that need engineering.}
-  - {key: deal-desk, name: Deal Desk, owner: sales, purpose: Pricing and contract questions on open deals.}
-  - {key: help-it, name: Help IT, owner: it, purpose: Laptops, accounts, VPN and access requests.}
-  - {key: ask-people, name: Ask People, owner: people-ops, purpose: Benefits, leave, hiring and policy questions.}
-  - {key: ask-finance, name: Ask Finance, owner: finance, purpose: Expenses, invoices, purchasing and the close.}
-  - {key: ask-legal, name: Ask Legal, owner: finance, purpose: Contract, privacy and marketing-claims questions.}
-  - {key: launch-prepaid-credits, name: Launch - Prepaid Credits, owner: product, purpose: Working channel for the prepaid credits launch.}
-  - {key: team-leadership, name: Team Leadership, owner: leadership, purpose: The leadership team's public channel.}
-  - {key: team-eng-ingest, name: Team Ingest, owner: eng-ingest, purpose: The Ingest team's channel.}
-  - {key: team-eng-billing, name: Team Billing, owner: eng-billing, purpose: The Billing team's channel.}
-  - {key: team-product, name: Team Product, owner: product, purpose: The Product team's channel.}
-  - {key: team-support, name: Team Support, owner: support, purpose: The Support team's channel.}
-  - {key: team-sales, name: Team Sales, owner: sales, purpose: The Sales team's channel.}
-  - {key: team-it, name: Team IT and Security, owner: it, purpose: The IT and Security team's channel.}
-  - {key: team-people-ops, name: Team People, owner: people-ops, purpose: The People team's channel.}
-  - {key: team-finance, name: Team Finance and Legal, owner: finance, purpose: The Finance and Legal team's channel.}
+  - {key: town-square, name: Town Square, owner: leadership, purpose: "Company-wide chatter."}
+  - {key: announcements, name: Announcements, owner: leadership, purpose: "Company news, launches and all-hands notes."}
+  - {key: random, name: Random, owner: people-ops, purpose: "Pets, lunch, weekend photos."}
+  - {key: kudos, name: Kudos, owner: people-ops, purpose: "Thanks and welcomes."}
+  - {key: eng, name: Engineering, owner: eng-ingest, purpose: "All of engineering; questions about any service."}
+  - {key: incidents, name: Incidents, owner: eng-ingest, purpose: "One thread per incident, opened by on-call."}
+  - {key: deploys, name: Deploys, owner: eng-ingest, purpose: "Deploy and maintenance notices."}
+  - {key: support-escalations, name: Support Escalations, owner: support, purpose: "Customer issues that need engineering."}
+  - {key: deal-desk, name: Deal Desk, owner: sales, purpose: "Pricing and contract questions on open deals."}
+  - {key: help-it, name: Help IT, owner: it, purpose: "Laptops, accounts, VPN and access requests."}
+  - {key: ask-people, name: Ask People, owner: people-ops, purpose: "Benefits, leave, hiring and policy questions."}
+  - {key: ask-finance, name: Ask Finance, owner: finance, purpose: "Expenses, invoices, purchasing and the close."}
+  - {key: ask-legal, name: Ask Legal, owner: finance, purpose: "Contract, privacy and marketing-claims questions."}
+  - {key: launch-prepaid-credits, name: Launch - Prepaid Credits, owner: product, purpose: "Working channel for the prepaid credits launch."}
+  - {key: team-leadership, name: Team Leadership, owner: leadership, purpose: "The leadership team's public channel."}
+  - {key: team-eng-ingest, name: Team Ingest, owner: eng-ingest, purpose: "The Ingest team's channel."}
+  - {key: team-eng-billing, name: Team Billing, owner: eng-billing, purpose: "The Billing team's channel."}
+  - {key: team-product, name: Team Product, owner: product, purpose: "The Product team's channel."}
+  - {key: team-support, name: Team Support, owner: support, purpose: "The Support team's channel."}
+  - {key: team-sales, name: Team Sales, owner: sales, purpose: "The Sales team's channel."}
+  - {key: team-it, name: Team IT and Security, owner: it, purpose: "The IT and Security team's channel."}
+  - {key: team-people-ops, name: Team People, owner: people-ops, purpose: "The People team's channel."}
+  - {key: team-finance, name: Team Finance and Legal, owner: finance, purpose: "The Finance and Legal team's channel."}
   # Restricted
   - key: leadership
     name: Leadership

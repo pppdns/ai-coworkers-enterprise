@@ -1,0 +1,116 @@
+# The double charge (storylines/double-charge.yaml): the incident ticket, the credit notes, the
+# flaky test's two tickets and the two escalations. Times are UTC.
+version: 1
+storyline: double-charge
+tickets:
+  - key: flaky-dedup-test-1
+    project: ingest
+    tracker: bug
+    subject: TestDedupAcrossPartitions fails intermittently in CI
+    by: sanjay.kulkarni
+    at: "-90d 10:00"
+    description: |
+      Fails about one run in ten with `expected 1 aggregate, got 2`. Passes locally. Blocks merges
+      when it hits.
+    status: resolved
+    assignee: tobias.brandt
+    journal:
+      - {by: tobias.brandt, at: "-88d 15:30", assignee: tobias.brandt, status: in_progress}
+      - by: tobias.brandt
+        at: "-85d 12:10"
+        text: Added a retry around the assertion; it hasn't failed in 40 runs since.
+        status: resolved
+
+  - key: flaky-dedup-test-2
+    project: ingest
+    tracker: bug
+    subject: TestDedupAcrossPartitions is flaky again
+    by: elena.vasquez
+    at: "-40d 09:30"
+    description: |
+      Back to failing every few runs even with the retry from {ref:flaky-dedup-test-1}. I suspect
+      the consumers start before partitions are assigned, so the retry only hides it sometimes.
+    links:
+      - {kind: relates, to: flaky-dedup-test-1}
+
+  - key: incident-ticket
+    project: ingest
+    tracker: bug
+    subject: "Incident: duplicate events counted twice in us-1, 08:10-14:25 UTC"
+    by: grace.oduya
+    at: "-21d 14:05"
+    priority: urgent
+    description: |
+      event-pipeline 2.31 ({ref:dedup-shared-store}) kept idempotency keys for 10 minutes instead
+      of 24 hours. SDK retries after 10 minutes were accepted as new events and metered twice.
+
+      - **Window:** 08:10 to 14:25 UTC on {date:-21d}, us-1 only.
+      - **Mitigation:** rolled back to 2.30 at 14:25.
+    status: resolved
+    assignee: grace.oduya
+    journal:
+      - {by: grace.oduya, at: "-21d 14:06", assignee: grace.oduya, status: in_progress}
+      - by: sanjay.kulkarni
+        at: "-21d 15:25"
+        text: |
+          Affected accounts: Saltmarsh Games (4.1M duplicate player-hour events), Halden Robotics
+          (312k robot-hour events), and one growth-plan account (9k events). No other account
+          retried inside the window.
+      - by: grace.oduya
+        at: "-19d 12:40"
+        text: Fix merged and deployed ({ref:restore-dedup-window}). Credit notes in {ref:credit-notes}.
+      - by: grace.oduya
+        at: "-14d 15:05"
+        text: Postmortem published ({ref:postmortem}). Resolving.
+        status: resolved
+
+  - key: credit-notes
+    project: billing
+    tracker: task
+    subject: Credit notes for the duplicate-events incident
+    by: olivia.marsh
+    at: "-19d 12:30"
+    description: |
+      Issue credit notes for the duplicated usage in {ref:incident-ticket} to the three affected
+      accounts, as separate lines on this month's invoices.
+    status: closed
+    assignee: diego.alvarez
+    journal:
+      - {by: diego.alvarez, at: "-19d 13:00", assignee: diego.alvarez, status: in_progress}
+      - by: diego.alvarez
+        at: "-19d 16:20"
+        text: Credit notes issued for all three accounts and synced to the payment processor.
+        status: closed
+    links:
+      - {kind: relates, to: incident-ticket}
+
+  - key: escalation-saltmarsh
+    project: support
+    tracker: support
+    subject: "Saltmarsh Games: player-hours doubled on the invoice draft for one day"
+    by: liam.oconnell
+    at: "-12d 09:20"
+    description: |
+      Dara Whelan (CTO) reports their invoice draft shows player-hours doubled for {date:-21d}.
+      Request IDs from their SDK logs are attached.
+    status: resolved
+    assignee: kenji.watanabe
+    journal:
+      - by: kenji.watanabe
+        at: "-12d 09:41"
+        text: This is {ref:incident-ticket}; the credit note was issued in {ref:credit-notes}.
+        assignee: kenji.watanabe
+        status: resolved
+    links:
+      - {kind: relates, to: incident-ticket}
+
+  - key: escalation-halden
+    project: support
+    tracker: support
+    subject: Halden Robotics invoice shows double robot-hours on one day
+    by: sofia.marin
+    at: "-6d 10:15"
+    description: |
+      Ingrid Solberg (VP Finance) says robot-hours for one day last month are doubled and wants it
+      corrected before they pay. She didn't say which day.
+    assignee: kenji.watanabe

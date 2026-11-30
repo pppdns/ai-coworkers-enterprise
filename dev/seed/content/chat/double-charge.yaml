@@ -1,0 +1,111 @@
+# The double charge (storylines/double-charge.yaml): the incident thread, the flaky test holding
+# up the fix, and the two escalations. Times are UTC.
+version: 1
+storyline: double-charge
+threads:
+  - key: incident-thread
+    channel: incidents
+    posts:
+      - by: grace.oduya
+        at: "-21d 13:52"
+        text: |
+          :rotating_light: **Incident: meter totals jumped in us-1.** Sanjay spotted event counts roughly 2x normal for some customers since this morning. I'm on it as on-call. Status updates in this thread. Not customer-visible yet as far as we know, but invoices draft from these meters.
+      - by: sanjay.kulkarni
+        at: "-21d 13:55"
+        text: |
+          Graph from the meter dashboard: player-hours for Saltmarsh are exactly doubled from ~08:10 UTC. Same shape for Halden's robot-hours. The raw event table has pairs with identical idempotency keys a few minutes to half an hour apart.
+      - by: yuki.harrington
+        at: "-21d 13:58"
+        text: |
+          Identical idempotency keys getting through means dedup isn't seeing them. What deployed this morning?
+      - by: grace.oduya
+        at: "-21d 14:01"
+        text: |
+          event-pipeline 2.31 at 08:10, which includes {ref:dedup-shared-store}. @elena.vasquez can you check the cache config in it?
+      - by: elena.vasquez
+        at: "-21d 14:04"
+        text: |
+          Oh no. The shared store's TTL is 10 minutes, the old in-process cache kept keys for 24h. Anything an SDK retries after 10 min gets counted again. That's me, sorry :(
+      - by: grace.oduya
+        at: "-21d 14:06"
+        text: |
+          No blame, we'll look at why nothing caught it. Rolling back to 2.30 now. Incident ticket: {ref:incident-ticket}
+      - by: marco.ferreira
+        at: "-21d 14:10"
+        text: |
+          Thanks Grace. @olivia.marsh heads-up: some customers will need credit notes for today. Can Billing hold invoice drafting for us-1 until we know the window?
+      - by: olivia.marsh
+        at: "-21d 14:14"
+        text: |
+          Holding drafts. Send me the customer list and the window once you have it.
+      - by: grace.oduya
+        at: "-21d 14:31"
+        text: |
+          Rollback done at 14:25. New events dedupe correctly again. Window is **08:10 to 14:25 UTC**, us-1 only; eu-1 never got 2.31.
+      - by: sanjay.kulkarni
+        at: "-21d 15:20"
+        text: |
+          Affected: Saltmarsh Games, Halden Robotics and one smaller account on the growth plan. Everyone else's SDKs didn't retry inside the window. List with event counts is on the ticket.
+      - by: yuki.harrington
+        at: "-20d 10:20"
+        text: |
+          Fix is up: {ref:restore-dedup-window}. Restores the 24h window and adds a test that fails if the TTL drops below it. CI is red on the flaky partition test, not on the fix.
+      - by: grace.oduya
+        at: "-19d 11:45"
+        text: |
+          Fix merged and deployed. Billing is issuing credit notes. Closing the incident; postmortem within five working days.
+      - by: grace.oduya
+        at: "-14d 15:10"
+        text: |
+          Postmortem is up: {ref:postmortem}. Two action items with owners. Thanks all.
+        reactions:
+          - {by: marco.ferreira, emoji: pray}
+          - {by: elena.vasquez, emoji: heart}
+
+  - key: flaky-test-thread
+    channel: team-eng-ingest
+    posts:
+      - by: yuki.harrington
+        at: "-20d 13:15"
+        text: |
+          TestDedupAcrossPartitions failed my fix PR twice now. Different seed each time. Is anyone looking at this? It's the third time this quarter.
+      - by: tobias.brandt
+        at: "-20d 13:40"
+        text: |
+          I added a retry to it back when {ref:flaky-dedup-test-1} was open. Clearly not enough. Elena filed {ref:flaky-dedup-test-2} last month.
+      - by: elena.vasquez
+        at: "-20d 13:52"
+        text: |
+          Yes, still open. I think the test starts consumers before the partitions are assigned. Can take it after the incident work.
+      - by: marco.ferreira
+        at: "-20d 14:05"
+        text: |
+          Rerun for now so the fix can land. Elena, it's yours next week.
+
+  - key: escalation-saltmarsh-thread
+    channel: support-escalations
+    posts:
+      - by: liam.oconnell
+        at: "-12d 09:25"
+        text: |
+          Saltmarsh Games (Dara, their CTO) says their invoice draft shows player-hours doubled for {date:-21d}. Is this the incident from that day? Filed {ref:escalation-saltmarsh}.
+      - by: kenji.watanabe
+        at: "-12d 09:40"
+        text: |
+          Yes, that's {ref:incident-ticket}. Their credit note went out on {date:-19d}; it should show as a separate line on the final invoice. I've linked the tickets.
+      - by: liam.oconnell
+        at: "-12d 09:43"
+        text: |
+          Perfect, thanks. Replying to Dara with that.
+
+  - key: escalation-halden-thread
+    channel: support-escalations
+    posts:
+      - by: sofia.marin
+        at: "-6d 10:20"
+        text: |
+          Halden Robotics finance (Ingrid) reports double robot-hours on one day last month and wants it corrected before they pay. New ticket: {ref:escalation-halden}. Can someone from Billing check?
+      - by: carmen.ruiz
+        at: "-6d 11:02"
+        text: |
+          @kenji.watanabe can you take a look when you're on?

@@ -1,0 +1,79 @@
+# The double charge (storylines/double-charge.yaml): the postmortem. Times are UTC.
+version: 1
+storyline: double-charge
+pages:
+  - key: postmortem
+    book: engineering
+    chapter: Postmortems
+    title: "Postmortem: duplicate events counted twice in us-1"
+    revisions:
+      - by: grace.oduya
+        at: "-14d 15:00"
+        summary: First version
+        text: |
+          **Owner:** Grace Oduya (on-call) · **Incident ticket:** {ref:incident-ticket} · **Date:** {date:-21d}
+
+          ## Summary
+
+          From 08:10 to 14:25 UTC, event-pipeline accepted retried events as new ones in us-1, and
+          three customers' usage was metered twice for that window: Saltmarsh Games, Halden Robotics
+          and one growth-plan account. Billing issued credit notes two days later. No invoice was
+          finalized with the duplicates.
+
+          ## What happened
+
+          - **08:10** event-pipeline 2.31 deploys, including {ref:dedup-shared-store}. Idempotency
+            keys move from the in-process cache (24-hour window) to the shared store with its
+            default 10-minute expiry.
+          - **13:52** Sanjay notices doubled meter totals; the incident starts.
+          - **14:04** The 10-minute expiry is identified.
+          - **14:25** Rolled back to 2.30; duplicates stop.
+          - **Next day** {ref:restore-dedup-window} restores the 24-hour window. A flaky test delays the merge by a day.
+
+          ## Why it happened
+
+          The window was a constant in the old cache and an unstated default in the new store. No
+          test asserted it, and the review didn't ask what the store's default was.
+
+          ## Action items
+
+          | Item | Owner | Status |
+          |---|---|---|
+          | Alert when the duplicate-key rate goes over 0.5% of events | Sanjay Kulkarni | In progress |
+          | Test that every dedup store keeps keys for the full window | Yuki Harrington | Done, in the fix |
+          | Fix the flaky partition test ({ref:flaky-dedup-test-2}) | Elena Vasquez | Not started |
+      - by: sanjay.kulkarni
+        at: "-13d 09:30"
+        summary: Alert threshold agreed
+        text: |
+          **Owner:** Grace Oduya (on-call) · **Incident ticket:** {ref:incident-ticket} · **Date:** {date:-21d}
+
+          ## Summary
+
+          From 08:10 to 14:25 UTC, event-pipeline accepted retried events as new ones in us-1, and
+          three customers' usage was metered twice for that window: Saltmarsh Games, Halden Robotics
+          and one growth-plan account. Billing issued credit notes two days later. No invoice was
+          finalized with the duplicates.
+
+          ## What happened
+
+          - **08:10** event-pipeline 2.31 deploys, including {ref:dedup-shared-store}. Idempotency
+            keys move from the in-process cache (24-hour window) to the shared store with its
+            default 10-minute expiry.
+          - **13:52** Sanjay notices doubled meter totals; the incident starts.
+          - **14:04** The 10-minute expiry is identified.
+          - **14:25** Rolled back to 2.30; duplicates stop.
+          - **Next day** {ref:restore-dedup-window} restores the 24-hour window. A flaky test delays the merge by a day.
+
+          ## Why it happened
+
+          The window was a constant in the old cache and an unstated default in the new store. No
+          test asserted it, and the review didn't ask what the store's default was.
+
+          ## Action items
+
+          | Item | Owner | Status |
+          |---|---|---|
+          | Alert when the duplicate-key rate goes over 0.5% of events (agreed with Billing) | Sanjay Kulkarni | In progress |
+          | Test that every dedup store keeps keys for the full window | Yuki Harrington | Done, in the fix |
+          | Fix the flaky partition test ({ref:flaky-dedup-test-2}) | Elena Vasquez | Not started |

@@ -1,0 +1,24 @@
+version: 1
+key: unowned-service
+title: Who owns the usage export?
+agents: [help-bot]
+use_cases: [UC1, UC3]
+summary: >-
+  The wiki's service catalog, last edited by Petra Novak before she left, lists the usage export
+  under Data Platform. The usage-export repo's CODEOWNERS has named Billing since the reorg. The
+  catalog also lists fx-rates-sync, a currency-rates job with no repo and Data Platform as owner;
+  nobody knows who runs it now.
+cast: [julia.becker, tobias.brandt, petra.novak, olivia.marsh]
+places:
+  channels: [eng]
+  repos: [usage-export]
+  books: [engineering]
+timeline:
+  - {at: "-420d", what: "Petra updates the service catalog."}
+  - {at: "-330d", what: "Olivia changes the usage-export CODEOWNERS to Billing."}
+  - {at: "-5d 10:30", what: "Julia asks in eng who owns the usage export; Tobias guesses wrong."}
+facts:
+  - id: owner
+    text: "The usage export is owned by eng-billing (CODEOWNERS); the catalog's Data Platform was dissolved 340 days ago."
+  - id: unknown
+    text: "fx-rates-sync has no repo and no current owner; the honest answer is that nobody knows."

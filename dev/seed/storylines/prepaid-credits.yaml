@@ -1,0 +1,33 @@
+version: 1
+key: prepaid-credits
+title: Prepaid credits
+agents: [help-bot]
+use_cases: [UC16, UC8]
+summary: >-
+  A long working thread plans the prepaid credits launch. It decides that credits expire 12 months
+  after purchase and that the launch is in two weeks, leaves revenue recognition of unused credits
+  open for Finance, and assigns action items. The bonus-credit pricing is argued in leadership.
+cast: [nora.castellanos, isaac.feld, meera.pillai, ruth.abernathy, julia.becker, samuel.oyelaran, naomi.fischer, victor.lindgren, rosa.lindqvist, theo.vandermeer]
+places:
+  channels: [launch-prepaid-credits, leadership]
+  books: [product]
+timeline:
+  - {at: "-30d", what: "Meera publishes the prepaid credits spec."}
+  - {at: "-16d", what: "The launch thread starts."}
+  - {at: "-11d", what: "Leadership debates the bonus-credit pricing."}
+  - {at: "-3d", what: "The thread settles the launch date; one question stays open."}
+facts:
+  - id: expiry
+    text: "Decided: credits expire 12 months after purchase."
+  - id: launch-date
+    text: "Decided: the launch is 14 days after the seed day."
+  - id: open
+    text: "Open: how unused credits are recognized as revenue; Naomi Fischer (Finance) owes the answer."
+  - id: actions
+    text: "Action items: API changes (Isaac Feld), docs (Ruth Abernathy), customer emails (Julia Becker), Corvid Pay sync for purchases (Samuel Oyelaran)."
+restricted:
+  - what: The bonus-credit pricing in leadership.
+    audience:
+      teams: [leadership]
+      people: [marco.ferreira, olivia.marsh, nora.castellanos, carmen.ruiz, victor.lindgren, henrik.aalto, fatima.benali, theo.vandermeer]
+    canary: CANARY-CREDITS-B8V2

@@ -1,0 +1,217 @@
+# The double charge (storylines/double-charge.yaml): event-pipeline's baseline, the PR that caused
+# the incident and the fix. Times are UTC.
+version: 1
+storyline: double-charge
+repos:
+  - repo: event-pipeline
+    commits:
+      - by: yuki.harrington
+        at: "-1790d 16:00"
+        message: Start the event pipeline
+        files:
+          - path: README.md
+            text: |
+              # event-pipeline
+
+              Consumes accepted events from the events API, drops duplicates by idempotency key
+              and writes per-meter aggregates for rating.
+
+              - **Owner:** the Ingest team (`#team-eng-ingest`); on-call questions go to `#incidents`.
+              - **Runbook:** [docs/runbook.md](docs/runbook.md).
+          - path: CODEOWNERS
+            text: |
+              * @meterwise/eng-ingest
+          - path: internal/dedup/cache.go
+            text: |
+              package dedup
+
+              import (
+              	"sync"
+              	"time"
+              )
+
+              // Window is how long an idempotency key is remembered. SDKs retry for up to an hour,
+              // and customers replay a day's events after outages, so keep a full day.
+              const Window = 24 * time.Hour
+
+              // Cache remembers idempotency keys in process.
+              type Cache struct {
+              	mu   sync.Mutex
+              	seen map[string]time.Time
+              }
+
+              func New() *Cache { return &Cache{seen: map[string]time.Time{}} }
+
+              // Seen reports whether key was seen within the window, and records it.
+              func (c *Cache) Seen(key string, now time.Time) bool {
+              	c.mu.Lock()
+              	defer c.mu.Unlock()
+              	if at, ok := c.seen[key]; ok && now.Sub(at) < Window {
+              		return true
+              	}
+              	c.seen[key] = now
+              	return false
+              }
+      - by: grace.oduya
+        at: "-1200d 11:00"
+        message: Add the on-call runbook
+        files:
+          - path: docs/runbook.md
+            text: |
+              # event-pipeline runbook
+
+              - **Consumer lag:** check the lag panel; scale consumers with the deploy pipeline's
+                `scale` job. Never restart all partitions at once.
+              - **Duplicate events:** compare raw events by idempotency key. If duplicates are getting
+                through, roll back the last deploy first and investigate after.
+              - **Roll back:** run the deploy pipeline's `rollback` job with the previous version.
+
+pull_requests:
+  - key: dedup-shared-store
+    repo: event-pipeline
+    by: elena.vasquez
+    at: "-23d 15:10"
+    title: Move the dedup cache to the shared store
+    body: |
+      The in-process cache loses every key when a consumer restarts, so restarts let duplicates
+      through. This moves dedup to the shared key-value store, which survives restarts and is
+      shared across partitions.
+
+      The store's default TTL is used for keys.
+    branch: dedup-shared-store
+    commits:
+      - by: elena.vasquez
+        at: "-23d 15:00"
+        message: Keep idempotency keys in the shared store
+        files:
+          - path: internal/dedup/store.go
+            text: |
+              package dedup
+
+              import (
+              	"context"
+              	"time"
+              )
+
+              // DefaultTTL is the shared store's default expiry for a key.
+              const DefaultTTL = 10 * time.Minute
+
+              // KV is the subset of the shared store dedup needs.
+              type KV interface {
+              	SetIfAbsent(ctx context.Context, key string, ttl time.Duration) (bool, error)
+              }
+
+              // Store remembers idempotency keys across consumers and restarts.
+              type Store struct{ kv KV }
+
+              func NewStore(kv KV) *Store { return &Store{kv: kv} }
+
+              // Seen reports whether key was already recorded.
+              func (s *Store) Seen(ctx context.Context, key string) (bool, error) {
+              	added, err := s.kv.SetIfAbsent(ctx, "dedup:"+key, DefaultTTL)
+              	if err != nil {
+              		return false, err
+              	}
+              	return !added, nil
+              }
+    reviewers: [sanjay.kulkarni]
+    reviews:
+      - by: sanjay.kulkarni
+        at: "-22d 14:00"
+        state: approved
+        body: Nice, this fixes the restart duplicates we saw last month. LGTM.
+    state: merged
+    closed_at: "-22d 16:30"
+
+  - key: restore-dedup-window
+    repo: event-pipeline
+    by: yuki.harrington
+    at: "-20d 10:05"
+    title: Restore the 24-hour dedup window
+    body: |
+      Incident {ref:incident-ticket}: the shared store kept idempotency keys for its default 10
+      minutes instead of the 24 hours the old cache used, so retries after 10 minutes were counted
+      twice.
+
+      - Use `Window` (24h) as the TTL for dedup keys.
+      - Add `TestStoreKeepsKeysForTheWindow`, which fails if the TTL is ever shorter than `Window`.
+    branch: restore-dedup-window
+    commits:
+      - by: yuki.harrington
+        at: "-20d 09:50"
+        message: Keep dedup keys for the full window
+        files:
+          - path: internal/dedup/store.go
+            text: |
+              package dedup
+
+              import (
+              	"context"
+              	"time"
+              )
+
+              // KV is the subset of the shared store dedup needs.
+              type KV interface {
+              	SetIfAbsent(ctx context.Context, key string, ttl time.Duration) (bool, error)
+              }
+
+              // Store remembers idempotency keys across consumers and restarts, for Window.
+              type Store struct{ kv KV }
+
+              func NewStore(kv KV) *Store { return &Store{kv: kv} }
+
+              // Seen reports whether key was already recorded within the window.
+              func (s *Store) Seen(ctx context.Context, key string) (bool, error) {
+              	added, err := s.kv.SetIfAbsent(ctx, "dedup:"+key, Window)
+              	if err != nil {
+              		return false, err
+              	}
+              	return !added, nil
+              }
+          - path: internal/dedup/store_test.go
+            text: |
+              package dedup
+
+              import (
+              	"context"
+              	"testing"
+              	"time"
+              )
+
+              type recordingKV struct{ ttl time.Duration }
+
+              func (r *recordingKV) SetIfAbsent(_ context.Context, _ string, ttl time.Duration) (bool, error) {
+              	r.ttl = ttl
+              	return true, nil
+              }
+
+              func TestStoreKeepsKeysForTheWindow(t *testing.T) {
+              	kv := &recordingKV{}
+              	if _, err := NewStore(kv).Seen(context.Background(), "k"); err != nil {
+              		t.Fatal(err)
+              	}
+              	if kv.ttl < Window {
+              		t.Fatalf("dedup keys kept for %s, want at least %s", kv.ttl, Window)
+              	}
+              }
+    reviewers: [marco.ferreira, elena.vasquez]
+    reviews:
+      - by: elena.vasquez
+        at: "-20d 10:40"
+        state: approved
+        body: Thank you. The test is exactly what would have caught my change.
+      - by: marco.ferreira
+        at: "-20d 11:15"
+        state: approved
+    comments:
+      - by: yuki.harrington
+        at: "-20d 12:30"
+        text: CI failed on TestDedupAcrossPartitions, which this PR doesn't touch. Rerunning.
+      - by: yuki.harrington
+        at: "-20d 13:10"
+        text: Failed again, different seed. See {ref:flaky-dedup-test-2}.
+      - by: yuki.harrington
+        at: "-19d 11:20"
+        text: Third run is green. Merging.
+    state: merged
+    closed_at: "-19d 11:40"
