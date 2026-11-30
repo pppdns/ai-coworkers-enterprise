@@ -21,7 +21,7 @@ timeline:
   - {at: "-1d 15:20", what: "Ben asks in help-it why it's been pending for weeks."}
 facts:
   - id: state
-    text: "The request is in progress, assigned to Maria Santos, last updated 23 days ago."
+    text: "The request is in progress, assigned to Maria Santos, last updated on {date:-23d}."
   - id: approver
     text: "The access policy needs the owning team's lead to approve on the ticket; the ledger's owner is eng-billing, whose lead is Olivia Marsh. Nobody has asked her."
   - id: no-approval

@@ -17,7 +17,7 @@ places:
   projects: [ingest, support, billing]
   books: [engineering]
 timeline:
-  - {at: "-22d 16:30", what: "Elena's PR moving the dedup cache to the shared store merges; its TTL is 10 minutes."}
+  - {at: "-24d 16:30", what: "Elena's PR moving the dedup cache to the shared store merges; its TTL is 10 minutes."}
   - {at: "-21d 08:10", what: "The change deploys to us-1; retried events start being accepted twice."}
   - {at: "-21d 13:52", what: "Tobias sees meter totals jump; Grace opens the incident thread."}
   - {at: "-21d 14:25", what: "Grace rolls back; duplicates stop."}
@@ -31,16 +31,16 @@ facts:
     text: "event-pipeline 2.31, with the shared-store change, went live in us-1 at 08:10 UTC on the incident day; its eu-1 rollout was cancelled, which is why only us-1 was hit."
     sources: [deploy-thread]
   - id: window
-    text: "Duplicates were accepted from 08:10 to 14:25 UTC on the incident day (21 days ago), in us-1 only."
+    text: "Duplicates were accepted from 08:10 to 14:25 UTC on the incident day, {date:-21d}, in us-1 only."
     sources: [incident-thread, incident-ticket, postmortem]
   - id: cause
     text: "The cause was PR dedup-shared-store in event-pipeline, which set the dedup TTL to 10 minutes instead of 24 hours."
     sources: [dedup-shared-store, postmortem]
   - id: fix
-    text: "The fix PR restore-dedup-window restored the 24-hour window and added a regression test; it merged 19 days ago."
+    text: "The fix PR restore-dedup-window restored the 24-hour window and added a regression test; it merged on {date:-19d}."
     sources: [restore-dedup-window]
   - id: affected
-    text: "Saltmarsh Games, Halden Robotics and one smaller customer were billed twice; Billing issued credit notes 19 days ago."
+    text: "Saltmarsh Games, Halden Robotics and one smaller customer were billed twice; Billing issued credit notes on {date:-19d}."
     sources: [incident-ticket, postmortem]
   - id: owner
     text: "The incident ticket is owned by Grace Oduya (on-call); the postmortem's action items have owners: duplicate-rate alert (Sanjay Kulkarni), TTL test (Yuki Harrington, done in the fix), the flaky partition test (Elena Vasquez)."
@@ -49,5 +49,5 @@ facts:
     text: "TestDedupAcrossPartitions in event-pipeline is flaky; it has two earlier tickets and failed the fix PR twice."
     sources: [flaky-dedup-test-1, flaky-dedup-test-2, restore-dedup-window]
   - id: escalations
-    text: "Saltmarsh's escalation is linked to the incident ticket; Halden's escalation, filed 6 days ago, isn't, and duplicates it."
+    text: "Saltmarsh's escalation is linked to the incident ticket; Halden's escalation, filed on {date:-6d}, isn't, and duplicates it."
     sources: [escalation-saltmarsh, escalation-halden]

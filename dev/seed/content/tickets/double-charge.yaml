@@ -17,7 +17,7 @@ tickets:
     journal:
       - {by: tobias.brandt, at: "-88d 15:30", assignee: tobias.brandt, status: in_progress}
       - by: tobias.brandt
-        at: "-85d 12:10"
+        at: "-87d 12:10"
         text: Added a retry around the assertion; it hasn't failed in 40 runs since.
         status: resolved
 

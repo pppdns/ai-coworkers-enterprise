@@ -20,7 +20,7 @@ timeline:
   - {at: "-2d 16:45", what: "Noah says in the team channel the PR has waited 12 days."}
 facts:
   - id: age
-    text: "The tier-remainder PR was opened 19 days ago, not 12; it has no review."
+    text: "The tier-remainder PR was opened on {date:-19d}, 17 days before Noah said \"12 days\" on {date:-2d}; it has no review."
   - id: reviewer
     text: "Clara Jensen is the requested reviewer; the code owners are the eng-billing team."
   - id: defect

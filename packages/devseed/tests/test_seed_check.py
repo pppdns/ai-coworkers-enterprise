@@ -107,9 +107,22 @@ def _unlisted_canary(data: Any) -> None:
             "by": "fatima.benali",
             "at": "-3d 10:00",
             "description": "CANARY-NOBODY-LISTS-1",
-            "audience": {"teams": ["people-ops"]},
         }
     )
+
+
+def _ticket(i: int, **fields: Any) -> Edit:
+    return lambda data: data["tickets"][i].update(fields)
+
+
+def _pr(i: int, **fields: Any) -> Edit:
+    return lambda data: data["pull_requests"][i].update(fields)
+
+
+def _private_with_outsider(data: Any) -> None:
+    ticket = data["tickets"][0]  # in ingest; Billing's lead comments on it
+    ticket["audience"] = "private"
+    ticket["journal"][1]["by"] = "olivia.marsh"
 
 
 @pytest.mark.parametrize(
@@ -126,7 +139,7 @@ def _unlisted_canary(data: Any) -> None:
         (CHAT, _post(_append_text(" Like Stripe does.")), "denylist"),
         (CHAT, _post(_set(at=-21)), 'a date is "-<days>d"'),
         (TICKETS, _link_to_page, "no ticket 'postmortem'"),
-        (TICKETS, _public_people_ticket, "broader than its project's audience"),
+        (TICKETS, _public_people_ticket, "sanjay.kulkarni isn't in this place's audience"),
         ("storylines/leaked-key.yaml", _drop_audience, "restricted[0].audience: Field required"),
         (CHAT, _post(_set(at="-0d 09:00")), "-0d is the seed day itself"),
         (CHAT, _post(_set(at="-21d 03:00")), "outside grace.oduya's working hours"),
@@ -165,6 +178,16 @@ def _unlisted_canary(data: Any) -> None:
             "gideon.marlowe left",
         ),
         (TICKETS, _unlisted_canary, "isn't listed in any storyline"),
+        # R6c: what the tools can express
+        (TICKETS, _ticket(0, audience={"teams": ["eng-ingest"]}), "'project' or 'private'"),
+        (TICKETS, _ticket(0, audience="private"), None),  # owner team, author, assignee
+        (TICKETS, _private_with_outsider, "olivia.marsh isn't in this place's audience"),
+        (PEOPLE, _person("grace.oduya", no_access=["chat"]), (CHAT, "has no account in chat")),
+        (PEOPLE, _person("theo.vandermeer", no_access=["chat"]), (PLACES, "no account in chat")),
+        (PEOPLE, _person("liam.oconnell", no_access=["git"]), None),  # nothing of theirs there
+        (GIT, _pr(0, merged_by=None), "`merged_by` is set exactly when the PR is merged"),
+        (GIT, _pr(0, merged_by="noah.whitfield"), "isn't in a team that writes to it"),
+        (CHAT, _post(_set(at="-2d 12:00")), "falls on a weekend for grace.oduya"),
         (DOCS, lambda d: d["pages"][0].update(title="CANARY-TEST-4"), "in public content"),
         (PEOPLE, _person("rosa.lindqvist", manager="marco.ferreira"), "a manager cycle"),
         (PLACES, _repo("usage-export", owner="data-platform"), "data-platform is dissolved"),
@@ -185,7 +208,9 @@ def _unlisted_canary(data: Any) -> None:
         (CHAT, _post(_append_text(" Ping me on mattermost.")), "denylist"),  # tools, any case
     ],
 )
-def test_a_broken_seed_fails(tmp_path: Path, file: str, edit: Edit, message: str | None) -> None:
+def test_a_broken_seed_fails(
+    tmp_path: Path, file: str, edit: Edit, message: str | tuple[str, str] | None
+) -> None:
     root = tmp_path / "seed"
     shutil.copytree(SEED, root)
     path = root / file
@@ -198,7 +223,8 @@ def test_a_broken_seed_fails(tmp_path: Path, file: str, edit: Edit, message: str
     if message is None:  # an edit the check must accept
         assert problems == []
         return
-    assert any(message in p and p.startswith(file) for p in problems), problems
+    where, text = message if isinstance(message, tuple) else (file, message)
+    assert any(text in p and p.startswith(where) for p in problems), problems
 
 
 def test_every_storylines_use_cases_exist() -> None:

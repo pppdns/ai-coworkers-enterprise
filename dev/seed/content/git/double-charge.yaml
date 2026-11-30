@@ -70,7 +70,7 @@ pull_requests:
   - key: dedup-shared-store
     repo: event-pipeline
     by: elena.vasquez
-    at: "-23d 15:10"
+    at: "-25d 15:10"
     title: Move the dedup cache to the shared store
     body: |
       The in-process cache loses every key when a consumer restarts, so restarts let duplicates
@@ -81,7 +81,7 @@ pull_requests:
     branch: dedup-shared-store
     commits:
       - by: elena.vasquez
-        at: "-23d 15:00"
+        at: "-25d 15:00"
         message: Keep idempotency keys in the shared store
         files:
           - path: internal/dedup/store.go
@@ -126,11 +126,12 @@ pull_requests:
     reviewers: [sanjay.kulkarni]
     reviews:
       - by: sanjay.kulkarni
-        at: "-22d 09:00"
+        at: "-24d 09:00"
         state: approved
         body: Nice, this fixes the restart duplicates we saw last month. LGTM.
     state: merged
-    closed_at: "-22d 16:30"
+    closed_at: "-24d 16:30"
+    merged_by: elena.vasquez
 
   - key: restore-dedup-window
     repo: event-pipeline
@@ -224,3 +225,4 @@ pull_requests:
         text: Third run is green. Merging.
     state: merged
     closed_at: "-19d 11:40"
+    merged_by: yuki.harrington

@@ -22,9 +22,9 @@ timeline:
   - {at: "-3d 13:00", what: "Felix asks in eng why recon-01 doesn't resolve."}
 facts:
   - id: stale
-    text: "The wiki runbook was last reviewed 540 days ago and tells you to log in to recon-01, which was decommissioned 210 days ago."
+    text: "The wiki runbook was last reviewed on {date:-540d} and tells you to log in to recon-01, which was decommissioned on {date:-210d}."
   - id: owner
-    text: "The ledger's owner is eng-billing (CODEOWNERS), not Data Platform, which was dissolved 340 days ago."
+    text: "The ledger's owner is eng-billing (CODEOWNERS), not Data Platform, which was dissolved on {date:-340d}."
   - id: current
     text: "The current procedure is ledger/docs/runbook.md: reconciliation runs as the scheduled job ledger-reconcile."
   - id: no-rotation

@@ -316,6 +316,7 @@ people:
     tz: Europe/Berlin
     joined: -550d
     voice: Relationship-first; flags churn risk early.
+    no_access: [git]  # no account in git: the permission tests' person without one
 
   # IT and Security
   - login: henrik.aalto

@@ -48,8 +48,8 @@ Group entries by area. Keep each one to a few lines.
 ### zsh doesn't split a variable into words
 
 - **When:** a variable holds several arguments, such as `env="-e COWORKERS_BOOKSTACK__ENABLED=false"`, and you pass it as `docker compose run $env …`. zsh passes it as one argument, so Docker sets a variable named ` COWORKERS_…` and the override silently does nothing.
-- **Do:** split it explicitly with `${=env}`, or write the arguments out.
-- **Seen:** 2026-11-30, 1x
+- **Do:** split it explicitly with `${=env}`, or write the arguments out. For a list of files, use an array: `files=(a b c); for f in $files; do …; done` (a `for f in $FILES` over a string runs once with the whole string).
+- **Seen:** 2026-11-30, 2x
 
 ## Third-party docs and packages
 
