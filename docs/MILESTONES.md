@@ -48,7 +48,7 @@ flowchart LR
 | R4 | Connector registry and agent resolution | Done |
 | R5 | Seed design: the company and the format | Done |
 | R6 | CI, and the seed engine: from empty tools to the company's structure | Done |
-| R7 | Seed content, one connector type at a time | Next |
+| R7 | Seed content: engines per connector, then storylines | In progress |
 | R8 | Move agents, tests and evals to the new seed | Not started |
 | R9 | Remove the old seed | Not started |
 | R10 | Chat as a connector type | Not started |
@@ -162,12 +162,12 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
   - **R6c done on 2026-11-30.** Decided with the user:
     - **Membership:** restricted places get exactly their audience; every current person is in every public channel except other teams' `team-<key>`; whoever posts in a channel joins it; the owner team and the CODEOWNERS teams write to a repo and a restricted repo's other audience reads it; in tickets the owner team is Developer, a restricted project's other audience Reporter and outside assignees Assignee; everyone edits public books. People who left keep an account, locked or deactivated, with no memberships; dissolved teams aren't made.
     - **The format:** `no_access` per person (Julia Becker has no git account, for the permission tests that need one); a ticket's audience is its project's or `private` (the owner team, the author, the assignees); a merged PR names `merged_by`; BookStack gets one role per restricted audience.
-    - **Idempotency by natural key,** reconciling both ways; the ledger comes with R7's content, which has no natural keys, kept in the seed project's own database so it snapshots with the tools.
+    - **Idempotency by natural key,** reconciling both ways. A ledger for R7's content was planned here; R7 dropped it, rebuilding content instead and planning every link offline.
     - **Built:** `structure.py` derives each tool's members from the seed (a permission table tests it), one seeder per connector, `scripts/seed up` seeding and snapshotting the structure, and `scripts/seed verify`: a dry run that must find nothing to change, and probes that ask each tool, as a person inside and one outside, who sees each restricted place.
     - **Measured:** from deleted volumes and an empty cache, `scripts/seed up` seeds all four tools in 167 s (on a loaded machine); a second `up` changes nothing; `verify` finds no difference and 61 probes pass; `down` and `up` restore everything in 25 s, healthy and verified. A hand-made break in each tool fails its probe, shows in the dry run and is repaired by the next `up`.
   - **Decided for R7,** because the format depended on it:
     - **Backdating per object kind:** chat by bulk import; git by commit dates, then PRs, reviews and comments through `gitea restore-repo`, whose migration format keeps their times; Redmine tickets and journals by a `rails runner` script with explicit times; BookStack pages through the API, then a narrow SQL update of page and revision times.
-    - **Links by planned IDs:** ticket and PR numbers are fixed by creation order on the structure; page links come from slugs; chat is imported first and its root post IDs go into the ledger, then tickets, PRs and pages render. Each connector still seeds alone, given the ledger.
+    - **Links by planned IDs:** ticket and PR numbers are fixed by creation order on the structure, and page links come from slugs. R7 dropped links to chat threads, and the ledger with them.
     - **The seed day is the Monday** of the week the seeder runs, 00:00 UTC: every offset has a fixed weekday, the checker rejects timed entries on weekends, content snapshots are keyed by that Monday, and facts name dates (`{date:-19d}`), not ages.
     - **A repo's history across content files** is merged by time per repo.
 - **Goal:** checks run on every push, and one command takes empty tools to the company's structure, with resets in seconds ([D35](ASSUMPTIONS.md#decided)).
@@ -188,19 +188,39 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 - **Fast check:** `scripts/seed check`, then seeding one connector against its empty container; for R6a, a pushed commit's CI run.
 - **Done when:** CI is green on `main`; from empty volumes one command yields the structure in all four tools; a second run changes nothing; a snapshot restore takes seconds and the tools come back healthy.
 
-### R7. Seed content, one connector type at a time
+### R7. Seed content: engines per connector, then storylines
 
+- **Status:** in progress since 2026-12-01.
+  - **Decided with the user on 2026-12-01,** replacing the split by connector type, since storylines cross tools and their facts and links have to agree:
+    - **Engines first, then content by storyline.** R7a builds the content stage and chat. R7b–R7d build git, tickets and docs. R7e–R7g write the storylines across all four types, and R7h the background life.
+    - **Rebuilt, never reconciled.** When a tool's content inputs change, its structure snapshot is restored and all of its content written again. A content snapshot is keyed by what the writer puts in, the structure and the code, which includes the seed Monday through every timestamp.
+    - **No ledger, and no links to chat threads.** `{ref:}` names a ticket, a PR or a page, each planned offline: tickets numbered in creation order across projects, PRs per repo, pages by their book's and title's slugs. Threads are named in words. This replaces R6's ledger.
+    - **Links render natively inside a tool** (`#12`, `meterwise/<repo>#12`), **and as URLs elsewhere**, from the seed tools' URLs.
+    - **Background life at medium volume,** all hand-written: about 300 threads and 1,200 posts with DMs, 150 tickets, 60 pages, 10–30 commits a repo and about 30 PRs.
+    - **The `seed-*` coding-agent MCP servers** run the platform's own servers against the seed's tools.
+  - **The user asked for R7 to run unattended to the end** (2026-12-01): each step merges when its checks and review pass.
+  - **R7a done on 2026-12-01.** Built:
+    - `content.py`: the seed day, the link plan, rendering.
+    - The `writers/` registry, and the chat writer. It uses Mattermost's bulk import (`mmctl --local import process --bypass-upload`), which keeps every post's and reaction's time.
+    - The content stage in `scripts/seed up` (`--stage structure` stops before it), with a state marker per tool so a tool already holding the content is left alone.
+    - Content checks in `verify`: every thread and DM read back and compared, and a probe for who can read a DM.
+    - Two checker rules: no `{ref:}` to a thread, and page slugs unique per book.
+    - `.agents/mcp/run.sh seed-<tool>`.
+    - Personal access tokens on in the seed's Mattermost, which the platform's server needs for a requester's search.
+    - **Measured:** content from the structure snapshot in about 50 s on a loaded machine; a second `up` takes 2 s; a hand-deleted reply fails `verify`, and `restore` repairs it.
 - **Goal:** the storylines and the background life exist in every tool and read like a real company's history.
-- **Scope:** four steps that each merge on their own and can run in parallel worktrees, since they touch different files:
-  - **R7a chat:** threads with replies, mentions, reactions, links to the other tools, DMs and private channels.
-  - **R7b git:** repos with real files and commit history, branches, PRs with reviews and comments, CODEOWNERS.
-  - **R7c tickets:** projects, trackers, tickets with journals, status changes, assignees and links.
-  - **R7d docs:** books, chapters and pages, with revisions, some stale and some contradicting newer ones on purpose.
-- **Backdating** ([D34](ASSUMPTIONS.md#decided)), links and the seed day: as decided in [R6](#r6-seed-engine-from-empty-tools-to-the-companys-structure)'s status. Each step builds its content stage on its connector's structure snapshot, and the ledger with the first step.
+- **Scope:** steps that each merge on their own:
+  - **R7a content stage and chat:** threads with replies, mentions, reactions and DMs, backdated.
+  - **R7b git:** repos with real files and dated commit history, branches, PRs with reviews and comments, CODEOWNERS.
+  - **R7c tickets:** tickets with journals, status changes, assignees, relations and the private flag.
+  - **R7d docs:** books, chapters and pages with revisions, some stale and some contradicting newer ones on purpose.
+  - **R7e–R7g storylines,** in all four types, with each fact's `sources`: engineering (stale review, stale runbook, unowned service, leaked key, rounding), questions and people (stuck access, policy questions, data residency, planted instructions, leave case), business (pricing exceptions, month-end close, prepaid credits, routing).
+  - **R7h background life,** last ([risks](#risks-to-keep-in-view)).
+- **Backdating** ([D34](ASSUMPTIONS.md#decided)) and the seed day: as decided in [R6](#r6-seed-engine-from-empty-tools-to-the-companys-structure)'s status. Each writer proves its path on the double charge first.
 - **R7d:** a page narrower than its book gets its `audience-page-<key>` role (R6 makes the roles) in the page's permissions, with no fallback.
-- **Before writing a storyline's content:** twenty storyline beats written before the Monday anchor fall on a Saturday or Sunday (for example the stale review's "12 days" message at `-2d`); shift them to weekdays and keep their facts in step. The checker flags the content, not the beats.
-- **Fast check:** `scripts/seed check`, then seeding that connector from its snapshot of R6's structure.
-- **Done when (each step):** counts in the tool match the files; a fresh subagent that reads the tool through the platform's MCP server finds every storyline's facts and reports anything that reads as fake or inconsistent, and those reports are fixed.
+- **Before writing a storyline's content:** twenty storyline beats written before the Monday anchor fall on a Saturday or Sunday (for example the stale review's "12 days" message at `-2d`). Shift them to weekdays and keep their facts in step. The checker flags the content, not the beats.
+- **Fast check:** `scripts/seed check`, then `scripts/seed up <connector>` and `scripts/seed verify <connector>`.
+- **Done when (each step):** `verify` finds no difference; a fresh subagent that reads the tool through the platform's MCP server (`.agents/mcp/run.sh seed-<tool>`) finds every storyline's facts and reports anything that reads as fake or inconsistent, and those reports are fixed.
 
 ### R8. Move agents, tests and evals to the new seed
 

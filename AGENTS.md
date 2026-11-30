@@ -64,7 +64,7 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
   - **Phase A is done** (2026-11-30): the docs describe the new direction ([R1](docs/MILESTONES.md#r1-direction-roadmap-and-doc-cleanup)), the code carries the working name `coworkers` ([R2](docs/MILESTONES.md#r2-rename-to-a-neutral-working-name)), and teams' remote MCP servers are gone ([R3](docs/MILESTONES.md#r3-remove-team-self-service)).
   - **Phase B is done** (2026-11-30): connectors are one list in code, each turned on by its own settings, and agents resolve against the enabled ones ([R4](docs/MILESTONES.md#r4-connector-registry-and-agent-resolution)).
   - **Phase C has started** (2026-11-30): the development seed's company, Meterwise, its storylines and its format are designed and checked offline ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)); CI runs the module checks on every push, and one command takes the seed's own empty tools to the company's people, teams and places, with resets from local snapshots in seconds ([R6](docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure)).
-  - **Next: [R7](docs/MILESTONES.md#r7-seed-content-one-connector-type-at-a-time),** the seed's content, one connector type at a time.
+  - **In progress: [R7](docs/MILESTONES.md#r7-seed-content-engines-per-connector-then-storylines),** the seed's content: a writer per connector, then the storylines and the background life.
   - **Work one milestone per session.** Each milestone in [MILESTONES.md](docs/MILESTONES.md) lists its goal, scope, what to decide first with the user, its fast check and when it's done.
 - **Open questions:** each milestone's *Decide first* list ([MILESTONES.md](docs/MILESTONES.md)).
 - **Not designed yet:** see the section labels and the open design questions in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#open-design-questions).
@@ -127,6 +127,7 @@ For building the platform only; platform agents never use them. Versions, setup,
 | MCP `bookstack` | Search and read BookStack pages, books and shelves. Read-only |
 | MCP `mattermost` | Read channels, threads and users. It can also post, as admin: ask the user first |
 | MCP `playwright` | Check behaviour in a real browser, such as Mattermost buttons and dialogs |
+| MCP `seed-mattermost`, `seed-gitea`, `seed-redmine`, `seed-bookstack` | Read the development seed's tools (`coworkers-seed`) through the platform's own servers, as R7 and R8 check the seed's content. Read-only |
 | MCP `postgres` | Read the platform's database (`coworkers_platform`, schema `public`) as a read-only role. Not Phoenix's traces |
 | MCP `phoenix` | Read traces and spans in the stack's Phoenix, as a viewer: find a run's spans, check what was redacted |
 | Skill `verify` | Pick the checks for a change and read their results |

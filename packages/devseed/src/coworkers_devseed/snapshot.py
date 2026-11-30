@@ -26,13 +26,16 @@ HELPER_IMAGE = "postgres:16-alpine"
 PARTIAL = ".partial"  # a snapshot folder still being written
 KEEP = 3  # snapshots kept per connector and stage
 PACKAGE = Path(__file__).parent
-# Each stage's own code, besides the tool's services; `{connector}` is the tool's. R7 adds a
-# content stage on top of the structure.
+STRUCTURE, CONTENT = "structure", "content"
+# Each stage's own code, besides the tool's services; `{connector}` is the tool's. The content
+# stage (R7) is written on top of the structure, so its hash covers the structure's code too.
+_STRUCTURE_CODE = (
+    "stack.py", "admins.py", "redmine_setup.rb", "seeders/base.py", "seeders/{connector}.py",
+)  # fmt: skip
 STAGE_CODE: dict[str, tuple[str, ...]] = {
-    "structure": (
-        "stack.py", "admins.py", "redmine_setup.rb", "seeders/base.py", "seeders/{connector}.py",
-    ),
-}  # fmt: skip
+    STRUCTURE: _STRUCTURE_CODE,
+    CONTENT: (*_STRUCTURE_CODE, "content.py", "writers/{connector}.py"),
+}
 
 
 def cache_root() -> Path:
@@ -98,6 +101,7 @@ def save(tool: Tool, stage: str, digest: str) -> Path:
     (work / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     shutil.rmtree(final, ignore_errors=True)
     work.rename(final)
+    mark(tool, f"{stage}:{digest}")
     # Keep the newest few, so worktrees on different setup code don't delete each other's.
     others = [
         p
@@ -108,6 +112,28 @@ def save(tool: Tool, stage: str, digest: str) -> Path:
     for old in others[KEEP - 1 :]:
         shutil.rmtree(old, ignore_errors=True)
     return final
+
+
+def _state(tool: Tool) -> Path:
+    return cache_root() / f".state-{stack.PROJECT}-{tool.connector}"
+
+
+def state(tool: Tool) -> str | None:
+    """What the tool's volumes hold, as ``<stage>:<hash>``, when a snapshot was saved or loaded
+    or a stage written since; None when unknown. Content is rebuilt on the structure alone, so
+    the content stage needs to know whether the volumes hold anything else (R7)."""
+    path = _state(tool)
+    return path.read_text().strip() or None if path.exists() else None
+
+
+def mark(tool: Tool, value: str | None) -> None:
+    """Record what the tool's volumes hold (None: unknown)."""
+    path = _state(tool)
+    if value is None:
+        path.unlink(missing_ok=True)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(value + "\n")
 
 
 def _loading(tool: Tool) -> Path:
@@ -126,6 +152,7 @@ def load(tool: Tool, path: Path) -> None:
     marker = _loading(tool)
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.touch()
+    mark(tool, None)
     stack.compose("rm", "--stop", "--force", *tool.services)
     stack.compose("create", *tool.services)  # the volumes, with Compose's labels
     for vol in tool.volumes:
@@ -134,3 +161,5 @@ def load(tool: Tool, path: Path) -> None:
             "sh", "-c", f"find /v -mindepth 1 -delete && tar -C /v --numeric-owner -xzpf /in/{vol}.tar.gz",
         )  # fmt: skip
     marker.unlink()
+    manifest = json.loads((path / "manifest.json").read_text())
+    mark(tool, f"{manifest['stage']}:{manifest['hash']}")

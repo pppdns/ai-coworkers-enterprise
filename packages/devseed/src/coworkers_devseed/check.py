@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import yaml
 from pydantic import BaseModel, ValidationError
 
+from coworkers_devseed.content import slug
 from coworkers_devseed.model import (
     CONTENT_KINDS,
     MINUTES_PER_DAY,
@@ -96,6 +97,7 @@ class _Checker:
         self.content: dict[str, Content] = {}
         self.canaries: dict[str, tuple[str, str]] = {}  # canary → where restricted text has it
         self.posted: dict[tuple[str, str, int], str] = {}  # (place, by, at) → the post's path
+        self.slugs: dict[tuple[str, str], str] = {}  # (book, page slug) → the page's path
         self.kind: str | None = None  # the connector type being checked, for `no_access`
 
     # Reading
@@ -373,6 +375,11 @@ class _Checker:
             if book is None:
                 self.problem(rel, f"{here}.book", f"no book {page.book!r}")
                 continue
+            # Links to a page use its title's slug, so two pages of a book can't share one.
+            where = (page.book, slug(page.title))
+            if (other := self.slugs.get(where)) is not None:
+                self.problem(rel, f"{here}.title", f"has the same slug as {other} in its book")
+            self.slugs[where] = f"{rel}: {here}"
             aud = org.members(page.audience)
             org.audience(rel, f"{here}.audience", page.audience)
             self.within(rel, f"{here}.audience", aud, org.members(book.audience), "its book")
@@ -412,6 +419,10 @@ class _Checker:
             target = self.content.get(value)
             if target is None:
                 self.problem(rel, path, f"{{ref:{value}}} names no content")
+            elif target.kind == "thread":
+                # Chat assigns its IDs on import, so nothing can link a thread (R7): name it in
+                # words, by its channel and day.
+                self.problem(rel, path, f"{{ref:{value}}} links a thread; mention it in words")
             elif target.created > at:
                 self.problem(
                     rel, path, f"{{ref:{value}}} is created at {show(target.created)}, after this"

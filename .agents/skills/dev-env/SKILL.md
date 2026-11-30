@@ -21,7 +21,7 @@ The same stack runs the platform: `platform-api` (http://localhost:8090/healthz)
 
 ### The development seed's own tools
 
-R6 adds a second Compose project, `coworkers-seed`, with Meterwise's tools: its people, teams, channels, repos, projects and books (content from R7). Every person signs in with their login (BookStack: `<login>@meterwise.example`) and `Seed-User-2026!`. `scripts/seed up` starts it or restores it from snapshots, `scripts/seed verify` checks it against the files, `scripts/seed down` removes it; details in [packages/devseed](../../../packages/devseed/AGENTS.md#verify). It never touches `coworkers-dev`, and its tokens aren't in `.agents/mcp/.env`.
+R6 adds a second Compose project, `coworkers-seed`, with Meterwise's tools: its people, teams, channels, repos, projects and books, and their content as R7 writes it (chat first). Read it through the platform's own servers with `.agents/mcp/run.sh seed-<tool>`. Every person signs in with their login (BookStack: `<login>@meterwise.example`) and `Seed-User-2026!`. `scripts/seed up` starts it or restores it from snapshots, `scripts/seed verify` checks it against the files, `scripts/seed down` removes it; details in [packages/devseed](../../../packages/devseed/AGENTS.md#verify). It never touches `coworkers-dev`, and its tokens aren't in `.agents/mcp/.env`.
 
 | System | URL | Admin | API auth |
 |---|---|---|---|

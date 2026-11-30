@@ -131,6 +131,12 @@ def _private_people_ticket_for_outsider(data: Any) -> None:
     ticket["journal"] = [{"by": "fatima.benali", "at": "-88d 15:30", "assignee": "olivia.marsh"}]
 
 
+def _same_slug_page(data: Any) -> None:
+    page = dict(data["pages"][0], key="postmortem-copy")
+    page["title"] = page["title"].replace(":", " -")  # another title, the same slug
+    data["pages"].append(page)
+
+
 @pytest.mark.parametrize(
     ("file", "edit", "message"),
     [
@@ -219,6 +225,9 @@ def _private_people_ticket_for_outsider(data: Any) -> None:
         (CHAT, _post(_append_text(" Her work visa came through.")), None),  # not the brand
         (CHAT, _post(_append_text(" Paid by Visa.")), "denylist"),
         (CHAT, _post(_append_text(" Ping me on mattermost.")), "denylist"),  # tools, any case
+        # R7: links are planned offline, so never to a thread; page slugs unique per book
+        (CHAT, _post(_append_text(" See {ref:incident-thread}."), thread=1), "links a thread"),
+        (DOCS, _same_slug_page, "has the same slug as"),
     ],
 )
 def test_a_broken_seed_fails(

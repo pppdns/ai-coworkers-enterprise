@@ -114,3 +114,13 @@ def has_volumes(tool: Tool) -> bool:
     cmd = ["docker", "volume", "inspect", *names]
     done = subprocess.run(cmd, capture_output=True, check=False)  # noqa: S603 - ours
     return done.returncode == 0
+
+
+def remove(tool: Tool) -> None:
+    """Remove the tool's containers and volumes, so it starts empty."""
+    compose("rm", "--stop", "--force", *tool.services)
+    names = [volume(v) for v in tool.volumes]
+    cmd = ["docker", "volume", "rm", "--force", *names]
+    done = subprocess.run(cmd, capture_output=True, text=True, check=False)  # noqa: S603 - ours
+    if done.returncode != 0:
+        raise StackError(f"removing {tool.connector}'s volumes failed: {done.stderr.strip()}")

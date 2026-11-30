@@ -52,6 +52,8 @@ services:
       MM_SERVICESETTINGS_ENABLELOCALMODE: "true"
       MM_TEAMSETTINGS_ENABLEOPENSERVER: "false"
       MM_TEAMSETTINGS_MAXUSERSPERTEAM: "1000"  # the default, 50, is below the seed's headcount
+      # the platform's Mattermost server makes short-lived access tokens for a requester's search
+      MM_SERVICESETTINGS_ENABLEUSERACCESSTOKENS: "true"
       # no telemetry or calls home
       MM_LOGSETTINGS_ENABLEDIAGNOSTICS: "false"
       MM_LOGSETTINGS_ENABLESENTRY: "false"

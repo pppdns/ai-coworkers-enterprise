@@ -6,7 +6,7 @@ The agents and connectors are a fixed set maintained in this repo. A company ena
 
 ## Status
 
-**Early, and changing fast.** Next: our own development seed. Its company is designed ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)) and its people, teams and places are written into a second set of tools ([R6](docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure)); their content comes next ([R7](docs/MILESTONES.md#r7-seed-content-one-connector-type-at-a-time)). The platform's core works end to end on four self-hosted open source tools: Mattermost (chat), Gitea (git), Redmine (tickets) and BookStack (docs). The project started as a take-home exercise for a fictional company, Foo Corp, and is being turned into a general platform; the roadmap is [docs/MILESTONES.md](docs/MILESTONES.md).
+**Early, and changing fast.** Next: our own development seed. Its company is designed ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)) and its people, teams and places are written into a second set of tools ([R6](docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure)); their content comes next ([R7](docs/MILESTONES.md#r7-seed-content-engines-per-connector-then-storylines)). The platform's core works end to end on four self-hosted open source tools: Mattermost (chat), Gitea (git), Redmine (tickets) and BookStack (docs). The project started as a take-home exercise for a fictional company, Foo Corp, and is being turned into a general platform; the roadmap is [docs/MILESTONES.md](docs/MILESTONES.md).
 
 | Part | State |
 |---|---|
@@ -123,7 +123,7 @@ scripts/test-layer runs        # the database-backed tests, crash and resume inc
 scripts/test-layer mattermost  # end to end against the real Mattermost and Redmine, with a scripted model
 scripts/test-layer model       # the real model through each route (paid, cents)
 scripts/seed check             # the development seed's files, offline (dev/seed/)
-scripts/seed up                # the seed's own tools with its people and places, beside the stack (ports 1xxxx)
+scripts/seed up                # the seed's own tools with its people, places and content, beside the stack (ports 1xxxx)
 scripts/seed verify            # those tools match the seed, and restricted places show only to their audience
 scripts/verify                 # all of the above, before merging (--live adds the paid model check)
 scripts/eval                   # the agents' evals with a real model (paid, under a dollar)

@@ -7,9 +7,12 @@
 #   scripts/seed up [CONNECTOR...]  start the seed's tools (Compose project coworkers-seed,
 #                                   dev/compose.yaml) with the company's structure: restore each
 #                                   empty one from its snapshot, else seed it, changing only what
-#                                   differs from the files, and save a snapshot (all by default)
-#   scripts/seed verify [CONNECTOR...]     each tool matches the files, and restricted places
-#                                   show only to their audience, asked as people in and out
+#                                   differs from the files, and save a snapshot (all by default);
+#                                   then write each one's content (R7) unless it holds it already,
+#                                   from its content snapshot or rebuilt (--stage structure: skip)
+#   scripts/seed verify [CONNECTOR...]     each tool matches the files, content included, and
+#                                   restricted places show only to their audience, asked as
+#                                   people in and out
 #   scripts/seed snapshot [CONNECTOR...]   save the tools' volumes to ~/.cache/coworkers/seed
 #   scripts/seed restore [CONNECTOR...]    replace the tools' volumes with their snapshots
 #   scripts/seed down               remove the seed's tools and volumes; snapshots stay
@@ -20,6 +23,6 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 2
 case ${1:-} in
-  -h | --help | "") sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h | --help | "") sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 esac
 exec uv run --no-sync python -m coworkers_devseed "$@"

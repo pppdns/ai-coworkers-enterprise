@@ -124,3 +124,23 @@ threads:
         at: "-21d 14:27"
         text: |
           Rolled us-1 back to 2.30 (incident in #incidents). The eu-1 rollout of 2.31 is cancelled.
+
+  - key: elena-marco-dm
+    dm: [marco.ferreira, elena.vasquez]
+    posts:
+      - by: marco.ferreira
+        at: "-21d 16:40"
+        text: |
+          Hey, checking in after today. The 10-minute default wasn't written down anywhere and the
+          review missed it too. That's a gap in how we work, not on you.
+      - by: elena.vasquez
+        at: "-21d 16:52"
+        text: |
+          Thanks, Marco. Honestly I should have asked what the store's default was. I'll pair with
+          Yuki on the regression test tomorrow.
+      - by: marco.ferreira
+        at: "-21d 16:55"
+        text: |
+          Good. Put the missing test in the postmortem's action items so it's tracked.
+        reactions:
+          - {by: elena.vasquez, emoji: "+1"}

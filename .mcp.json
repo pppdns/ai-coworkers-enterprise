@@ -7,6 +7,10 @@
     "mattermost": { "command": ".agents/mcp/run.sh", "args": ["mattermost"] },
     "playwright": { "command": ".agents/mcp/run.sh", "args": ["playwright"] },
     "postgres": { "command": ".agents/mcp/run.sh", "args": ["postgres"] },
+    "seed-mattermost": { "command": ".agents/mcp/run.sh", "args": ["seed-mattermost"] },
+    "seed-gitea": { "command": ".agents/mcp/run.sh", "args": ["seed-gitea"] },
+    "seed-redmine": { "command": ".agents/mcp/run.sh", "args": ["seed-redmine"] },
+    "seed-bookstack": { "command": ".agents/mcp/run.sh", "args": ["seed-bookstack"] },
     "phoenix": {
       "type": "http",
       "url": "http://localhost:6006/mcp",
