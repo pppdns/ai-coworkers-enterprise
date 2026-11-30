@@ -10,7 +10,8 @@ from coworkers_platform.management.policies import (
     load_policies,
 )
 from coworkers_platform.management.specs import (
-    SERVERS,
+    Catalog,
+    ConnectorType,
     Limits,
     LoadedSpec,
     Spec,
@@ -21,7 +22,8 @@ from coworkers_platform.management.specs import (
 from coworkers_platform.management.teams import Team, TeamFile, load_teams
 
 __all__ = [
-    "SERVERS",
+    "Catalog",
+    "ConnectorType",
     "Effect",
     "Limits",
     "LoadedSpec",

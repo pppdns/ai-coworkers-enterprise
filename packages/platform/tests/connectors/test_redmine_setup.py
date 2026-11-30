@@ -13,7 +13,8 @@ import pytest
 from psycopg_pool import AsyncConnectionPool
 from pydantic import SecretStr
 
-from coworkers_platform.bootstrap import ensure_redmine_account
+from coworkers_platform.connectors import Setup, catalog
+from coworkers_platform.connectors.redmine import RedmineSettings, ensure_redmine_account
 from coworkers_platform.secrets import SecretsStore
 from coworkers_platform.settings import Settings
 
@@ -53,11 +54,10 @@ class StubRedmine:
 
 async def test_the_agent_account_is_made_once_and_its_key_kept(db_url: str) -> None:
     secrets_key = os.urandom(32).hex()
-    settings = Settings(
-        database_url=SecretStr(db_url),
-        redmine_url="http://redmine",
-        secrets_key=SecretStr(secrets_key),
-        redmine_admin_password=SecretStr("admin-pass"),
+    settings = Settings(database_url=SecretStr(db_url), secrets_key=SecretStr(secrets_key))
+    setup = Setup(settings, catalog(["redmine"]))
+    cfg = RedmineSettings(
+        enabled=True, url="http://redmine", admin_password=SecretStr("admin-pass")
     )
     redmine = StubRedmine()
     transport = httpx.MockTransport(redmine.handle)
@@ -66,18 +66,18 @@ async def test_the_agent_account_is_made_once_and_its_key_kept(db_url: str) -> N
         async with AsyncConnectionPool(db_url, open=False) as pool, pool.connection() as conn:
             return await SecretsStore(secrets_key).get(conn, "redmine.api_key", kind="api_key")
 
-    await ensure_redmine_account(settings, transport=transport)  # first start: creates it
+    await ensure_redmine_account(setup, cfg, transport=transport)  # first start: creates it
     assert "POST /users.json" in redmine.requests
     [(uid, user)] = redmine.users.items()
     assert (user["login"], user["admin"]) == ("foo-agents", True)
     assert await stored() == redmine.keys[uid]
 
     redmine.requests.clear()
-    await ensure_redmine_account(settings, transport=transport)  # next start: nothing to do
+    await ensure_redmine_account(setup, cfg, transport=transport)  # next start: nothing to do
     assert redmine.requests == ["GET /", "GET /users/current.json"]
 
     redmine.keys.clear()  # Redmine no longer accepts the key on file (its key was reset)
     redmine.requests.clear()
-    await ensure_redmine_account(settings, transport=transport)
+    await ensure_redmine_account(setup, cfg, transport=transport)
     assert "POST /users.json" not in redmine.requests  # the account is found, not made again
     assert await stored() == redmine.keys[uid]

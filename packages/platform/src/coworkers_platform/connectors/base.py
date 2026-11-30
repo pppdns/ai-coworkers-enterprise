@@ -1,0 +1,68 @@
+"""What every connector is made of (D30): its settings, read from ``COWORKERS_<NAME>__*``, and
+the ``Connector`` object that ties its type, credential, MCP server and setup together."""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Any, ClassVar, Self
+
+from pydantic import SecretStr, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from coworkers_platform.management import Catalog, ConnectorType
+from coworkers_platform.settings import Settings
+
+
+class ConnectorSetupError(Exception):
+    """A connector's setup failed; the bootstrap logs it and goes on without the connector."""
+
+
+class ConnectorSettings(BaseSettings):
+    """One connector's settings. Each connector's subclass sets the prefix
+    ``COWORKERS_<NAME>__``; a connector is on only with ``ENABLED=true``, and an enabled one
+    must have every field in ``REQUIRED``."""
+
+    model_config = SettingsConfigDict(extra="ignore", frozen=True)
+    REQUIRED: ClassVar[tuple[str, ...]] = ("url",)
+
+    enabled: bool = False
+    url: str | None = None  # where the platform reaches it
+    public_url: str | None = None  # where people do, for links
+    admin_password: SecretStr | None = None  # only the bootstrap uses it, to set up the account
+
+    @model_validator(mode="after")
+    def _required_when_enabled(self) -> Self:
+        if self.enabled:
+            prefix = self.model_config.get("env_prefix", "")
+            missing = [f"{prefix}{f.upper()}" for f in self.REQUIRED if not getattr(self, f)]
+            if missing:
+                raise ValueError(f"enabled, but {', '.join(missing)} isn't set")
+        return self
+
+    @property
+    def base_url(self) -> str:
+        assert self.url is not None  # checked when enabled
+        return self.url
+
+
+@dataclass(frozen=True)
+class Setup:
+    """What a connector's setup needs besides its own settings: the database and secrets key
+    from the platform's settings, and the catalog, to know which agents are on."""
+
+    settings: Settings
+    catalog: Catalog
+
+
+@dataclass(frozen=True)
+class Connector[S: ConnectorSettings]:
+    """One company tool the platform works with (D30). Its MCP server is built in process with
+    the credential its setup stored under ``secret`` (S21, M12)."""
+
+    name: str
+    type: ConnectorType
+    settings: type[S]
+    secret: str  # the name of its credential in the secrets store
+    server: Callable[..., Any]  # the MCP package's build_server(url, token, public_url=...)
+    ensure: Callable[[Setup, S], Awaitable[None]]  # its part of the bootstrap (M41)

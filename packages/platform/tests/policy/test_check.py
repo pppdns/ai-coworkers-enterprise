@@ -5,7 +5,7 @@ import uuid
 from pathlib import Path
 
 import pytest
-from fakes.runtime import OUTSIDER, Harness, approval, message, pending_call_id, write_spec
+from fakes.runtime import CATALOG, OUTSIDER, Harness, approval, message, pending_call_id, write_spec
 from psycopg_pool import AsyncConnectionPool
 
 from coworkers_platform.audit import AuditRow, for_run
@@ -28,7 +28,7 @@ def _decisions(entries: list[AuditRow]) -> list[tuple[str | None, str]]:
 async def test_every_tool_call_follows_a_policy_decision(db_url: str, tmp_path: Path) -> None:
     write_spec(tmp_path)
     async with AsyncConnectionPool(db_url, open=False) as pool:
-        await submit(pool, message(), config_dir=tmp_path)
+        await submit(pool, message(), config_dir=tmp_path, catalog=CATALOG)
         h = Harness(pool, tmp_path, "file")
         await h.drain()
         _, entries = await _entries(pool)
@@ -67,7 +67,9 @@ async def test_a_denied_call_never_reaches_the_server(
 ) -> None:
     write_spec(tmp_path)
     async with AsyncConnectionPool(db_url, open=False) as pool:
-        await submit(pool, message(**({"by": by} if by else {})), config_dir=tmp_path)
+        await submit(
+            pool, message(**({"by": by} if by else {})), config_dir=tmp_path, catalog=CATALOG
+        )
         h = Harness(pool, tmp_path, plan)
         await h.drain()
         run_id, entries = await _entries(pool)
@@ -84,7 +86,7 @@ async def test_a_hard_write_waits_for_the_requesters_answer(
 ) -> None:
     write_spec(tmp_path)
     async with AsyncConnectionPool(db_url, open=False) as pool:
-        await submit(pool, message(), config_dir=tmp_path)
+        await submit(pool, message(), config_dir=tmp_path, catalog=CATALOG)
         h = Harness(pool, tmp_path, "approval")
         await h.drain()
         run_id, entries = await _entries(pool)
@@ -96,7 +98,7 @@ async def test_a_hard_write_waits_for_the_requesters_answer(
 
         call_id = pending_call_id(run.conversation)
         answer = approval(run_id, call_id, approved=approved)
-        assert await submit(pool, answer, config_dir=tmp_path) == "answered"
+        assert await submit(pool, answer, config_dir=tmp_path, catalog=CATALOG) == "answered"
         await h.drain()
         _, entries = await _entries(pool)
         async with pool.connection() as conn:

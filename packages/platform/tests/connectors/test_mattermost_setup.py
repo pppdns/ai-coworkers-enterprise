@@ -17,7 +17,8 @@ import yaml
 from psycopg_pool import AsyncConnectionPool
 from pydantic import SecretStr
 
-from coworkers_platform.bootstrap import ensure_mattermost_bots
+from coworkers_platform.connectors import Setup, catalog
+from coworkers_platform.connectors.mattermost import MattermostSettings, ensure_mattermost_bots
 from coworkers_platform.secrets import SecretsStore
 from coworkers_platform.settings import Settings
 
@@ -93,18 +94,21 @@ class StubMattermost:
 async def test_bots_are_made_once_their_tokens_kept_and_opt_outs_respected(
     db_url: str, tmp_path: Path
 ) -> None:
-    spec = {"version": 1, "description": "d", "model": "default", "instructions": "i"}
+    spec = {"version": 2, "description": "d", "model": "default", "instructions": "i"}
     agents = tmp_path / "teams" / "eng-api-gateway" / "agents"
     agents.mkdir(parents=True)
     (agents / "triage.yaml").write_text(yaml.safe_dump(spec | {"bot": "gateway-triage"}))
     secrets_key = os.urandom(32).hex()
     settings = Settings(
-        database_url=SecretStr(db_url),
-        config_dir=tmp_path,
-        mattermost_url="http://mattermost:8065",
-        mattermost_actions_url="http://platform-api:8000/mattermost/actions",
-        mattermost_admin_password=SecretStr("admin-pass"),
-        secrets_key=SecretStr(secrets_key),
+        database_url=SecretStr(db_url), config_dir=tmp_path, secrets_key=SecretStr(secrets_key)
+    )
+    setup = Setup(settings, catalog(["mattermost"]))
+    cfg = MattermostSettings(
+        enabled=True,
+        url="http://mattermost:8065",
+        team="foo",
+        actions_url="http://platform-api:8000/mattermost/actions",
+        admin_password=SecretStr("admin-pass"),
     )
     mm = StubMattermost()
     transport = httpx.MockTransport(mm.handle)
@@ -113,7 +117,7 @@ async def test_bots_are_made_once_their_tokens_kept_and_opt_outs_respected(
         async with AsyncConnectionPool(db_url, open=False) as pool, pool.connection() as conn:
             return await SecretsStore(secrets_key).get(conn, name, kind="api_key")
 
-    await ensure_mattermost_bots(settings, transport=transport)  # first start: creates it
+    await ensure_mattermost_bots(setup, cfg, transport=transport)  # first start: creates it
     assert mm.config == {
         "EnableBotAccountCreation": True,
         "EnableUserAccessTokens": True,
@@ -128,13 +132,13 @@ async def test_bots_are_made_once_their_tokens_kept_and_opt_outs_respected(
     assert reader is not None and mm.users[mm.tokens[reader]]["roles"] == "system_user system_admin"
 
     mm.requests.clear()
-    await ensure_mattermost_bots(settings, transport=transport)  # next start: nothing to make
+    await ensure_mattermost_bots(setup, cfg, transport=transport)  # next start: nothing to make
     assert not [r for r in mm.requests if r.startswith(("POST /bots", "PUT"))]
     assert "POST /users/u0/tokens" not in mm.requests
 
     mm.tokens.clear()  # the token was revoked by hand; the team also removed the bot (opt-out)
     mm.joined.clear()
-    await ensure_mattermost_bots(settings, transport=transport)
+    await ensure_mattermost_bots(setup, cfg, transport=transport)
     new = await stored("mattermost.bot.gateway-triage")
     assert new is not None and new != token and mm.tokens[new] == "gateway-triage"
     assert mm.joined == []  # found, not created: it isn't added back

@@ -22,14 +22,10 @@ import psycopg
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from coworkers_platform import connectors
+from coworkers_platform.connectors import MattermostSettings
 from coworkers_platform.secrets import SecretsStore
 from coworkers_platform.settings import Settings
-from coworkers_platform.tool_gateway import (
-    BOOKSTACK_SECRET,
-    GITEA_SECRET,
-    MATTERMOST_READER_SECRET,
-    REDMINE_SECRET,
-)
 
 log = logging.getLogger(__name__)
 
@@ -399,38 +395,48 @@ class _Systems:
         return root_id
 
 
-async def _systems(conn: Any, store: SecretsStore, settings: Settings) -> _Systems:
-    async def client(
-        url: str | None, secret: str, header: str, fmt: str
-    ) -> httpx.AsyncClient | None:
-        if not url:
-            return None
-        value = await store.get(conn, secret, kind="api_key")
+# How each connector's shared account authenticates; the scenario seed writes through all four.
+_AUTH = {
+    "redmine": ("X-Redmine-API-Key", "{}"),
+    "gitea": ("Authorization", "token {}"),
+    "bookstack": ("Authorization", "Token {}"),
+    "mattermost": ("Authorization", "Bearer {}"),
+}
+
+
+async def _systems(conn: Any, store: SecretsStore, enabled: connectors.Enabled) -> _Systems:
+    async def client(name: str) -> httpx.AsyncClient | None:
+        value = await store.get(conn, connectors.BY_NAME[name].secret, kind="api_key")
         if value is None:
             return None
-        return httpx.AsyncClient(base_url=url, headers={header: fmt.format(value)}, timeout=30)
+        header, fmt = _AUTH[name]
+        return httpx.AsyncClient(
+            base_url=enabled[name].base_url, headers={header: fmt.format(value)}, timeout=30
+        )
 
+    mattermost = enabled["mattermost"]
+    assert isinstance(mattermost, MattermostSettings) and mattermost.team is not None
     return _Systems(
-        redmine=await client(settings.redmine_url, REDMINE_SECRET, "X-Redmine-API-Key", "{}"),
-        gitea=await client(settings.gitea_url, GITEA_SECRET, "Authorization", "token {}"),
-        bookstack=await client(
-            settings.bookstack_url, BOOKSTACK_SECRET, "Authorization", "Token {}"
-        ),
-        mattermost=await client(
-            settings.mattermost_url, MATTERMOST_READER_SECRET, "Authorization", "Bearer {}"
-        ),
-        mattermost_team=settings.mattermost_team,
+        redmine=await client("redmine"),
+        gitea=await client("gitea"),
+        bookstack=await client("bookstack"),
+        mattermost=await client("mattermost"),
+        mattermost_team=mattermost.team,
     )
 
 
 async def ensure_scenarios(
-    settings: Settings, *, systems: _Systems | None = None
+    settings: Settings, enabled: connectors.Enabled, *, systems: _Systems | None = None
 ) -> dict[str, int]:
     """Write every scenario object that's missing; returns how many were created, adopted
     (found by natural key) and already recorded. One object's failure stops only its
-    scenario; the error lists every scenario that didn't finish."""
+    scenario; the error lists every scenario that didn't finish. It writes to all four
+    connectors' tools, so it needs all four enabled."""
     if settings.scenario_dir is None or not settings.scenario_dir.is_dir():
         log.info("no scenario seed configured; skipping it")
+        return {}
+    if off := sorted(_AUTH.keys() - enabled.keys()):
+        log.info("the scenario seed needs every connector; skipping it", extra={"off": off})
         return {}
     if settings.secrets_key is None:
         raise ScenarioError("the secrets key is needed to read the agent accounts' credentials")
@@ -441,7 +447,7 @@ async def ensure_scenarios(
     url = settings.database_url.get_secret_value()
     async with await psycopg.AsyncConnection.connect(url, autocommit=True) as conn:
         own = systems is None
-        systems = systems or await _systems(conn, store, settings)
+        systems = systems or await _systems(conn, store, enabled)
         try:
             refs = await ledger(conn)
             for scenario in scenarios:

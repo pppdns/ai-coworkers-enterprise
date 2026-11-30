@@ -27,7 +27,7 @@ import yaml
 from psycopg_pool import AsyncConnectionPool
 from pydantic_evals import Case, Dataset
 
-from coworkers_platform import bootstrap
+from coworkers_platform import bootstrap, connectors
 from coworkers_platform.agents import RunLimits
 from coworkers_platform.audit import AuditRow, for_run
 from coworkers_platform.chat import FakeChat, PendingCall, ThreadPost
@@ -39,7 +39,7 @@ from coworkers_platform.model_gateway import ModelGateway
 from coworkers_platform.runs import Runtime, load_run, run_worker, submit
 from coworkers_platform.secrets import SecretsStore
 from coworkers_platform.settings import Settings
-from coworkers_platform.tool_gateway import ToolGateway, build_servers
+from coworkers_platform.tool_gateway import ToolGateway
 
 log = logging.getLogger(__name__)
 
@@ -100,6 +100,7 @@ class SuiteResult:
 @dataclass
 class EvalEnv:
     settings: Settings
+    enabled: connectors.Enabled
     pool: AsyncConnectionPool
     chat: FakeChat
     models: ModelGateway
@@ -112,19 +113,21 @@ class EvalEnv:
 
     @classmethod
     @contextlib.asynccontextmanager
-    async def open(cls, settings: Settings, *, model: str | None = None) -> AsyncGenerator[EvalEnv]:
-        """``settings`` names a throwaway database, the systems and their admin passwords.
-        ``model`` replaces every spec's model-list entry, to compare models (MS11)."""
+    async def open(
+        cls, settings: Settings, enabled: connectors.Enabled, *, model: str | None = None
+    ) -> AsyncGenerator[EvalEnv]:
+        """``settings`` names a throwaway database; ``enabled``, the connectors with their admin
+        passwords. ``model`` replaces every spec's model-list entry, to compare models (MS11)."""
         await migrate(settings.database_url.get_secret_value())
-        await bootstrap.ensure_redmine_account(settings)
-        await bootstrap.ensure_gitea_account(settings)
-        await bootstrap.ensure_bookstack_account(settings)
+        catalog = connectors.catalog(enabled)
         with tempfile.TemporaryDirectory() as empty:
-            # The reader bot only: evals post nothing, so agents need no bot here.
-            await bootstrap.ensure_mattermost_bots(
-                settings.model_copy(update={"config_dir": Path(empty)})
-            )
-        await bootstrap.ensure_scenarios(settings)
+            # The Mattermost part makes the reader bot only: evals post nothing, so agents need
+            # no bot here.
+            quiet = settings.model_copy(update={"config_dir": Path(empty)})
+            for c in connectors.CONNECTORS:
+                if (cfg := enabled.get(c.name)) is not None:
+                    await c.ensure(connectors.Setup(quiet, catalog), cfg)
+        await bootstrap.ensure_scenarios(settings, enabled)
         with tempfile.TemporaryDirectory() as tmp:
             config = Path(tmp) / "config"
             shutil.copytree(settings.config_dir, config)
@@ -144,32 +147,25 @@ class EvalEnv:
             admin: dict[str, httpx.AsyncClient] = {}
             try:
                 async with pool.connection() as conn:
-                    servers = await build_servers(conn, store, settings)
+                    servers = await connectors.build_servers(conn, store, enabled)
                     refs = await bootstrap.ledger(conn)
-                    for name, header, fmt, url, secret in (
-                        (
-                            "redmine",
-                            "X-Redmine-API-Key",
-                            "{}",
-                            settings.redmine_url,
-                            "redmine.api_key",
-                        ),
-                        ("gitea", "Authorization", "token {}", settings.gitea_url, "gitea.token"),
-                        (
-                            "bookstack",
-                            "Authorization",
-                            "Token {}",
-                            settings.bookstack_url,
-                            "bookstack.token",
-                        ),
+                    for name, header, fmt in (
+                        ("redmine", "X-Redmine-API-Key", "{}"),
+                        ("gitea", "Authorization", "token {}"),
+                        ("bookstack", "Authorization", "Token {}"),
                     ):
-                        value = await store.get(conn, secret, kind="api_key")
-                        if url and value:
+                        if (cfg := enabled.get(name)) is None:
+                            continue
+                        secret = connectors.BY_NAME[name].secret
+                        if value := await store.get(conn, secret, kind="api_key"):
                             admin[name] = httpx.AsyncClient(
-                                base_url=url, headers={header: fmt.format(value)}, timeout=30
+                                base_url=cfg.base_url,
+                                headers={header: fmt.format(value)},
+                                timeout=30,
                             )
                 env = cls(
                     settings=settings,
+                    enabled=enabled,
                     pool=pool,
                     chat=FakeChat(),
                     models=ModelGateway.for_route(
@@ -184,6 +180,7 @@ class EvalEnv:
                 rt = Runtime(
                     pool=pool,
                     config_dir=config,
+                    catalog=catalog,
                     models=env.models,
                     tools=env.tools,
                     chat=env.chat,
@@ -255,7 +252,8 @@ class EvalEnv:
                 "payload": {"text": bootstrap.render(case.request, self.refs)},
             }
         )
-        await submit(self.pool, event, config_dir=self.config_dir)
+        catalog = connectors.catalog(self.enabled)
+        await submit(self.pool, event, config_dir=self.config_dir, catalog=catalog)
         async with self.pool.connection() as conn:
             cur = await conn.execute("SELECT id FROM runs WHERE event_id = %s", (event.id,))
             row = await cur.fetchone()

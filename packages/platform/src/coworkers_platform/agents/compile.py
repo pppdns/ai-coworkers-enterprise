@@ -56,11 +56,12 @@ def build(
         limits = merge_limits(defaults, spec.limits)
     except LimitError as e:
         raise CompileError(f"{loaded.team}/{loaded.agent}: {e}") from e
-    names = ToolGateway.spec_names(spec.tools)
+    allowed = list(loaded.tools)  # the enabled connectors' tools; also the agent's policy layer
+    names = ToolGateway.spec_names(allowed)
     capabilities: list[AbstractCapability[Any]] = [
         *outer,
         # The outermost check: it decides before any other check sees a tool call (M32).
-        PolicyCheck(pool, run_id, principal, policy, spec.tools, member, names),
+        PolicyCheck(pool, run_id, principal, policy, allowed, member, names),
         *([Progress(progress, names)] if progress is not None else []),  # allowed calls only
         AuditCapability(pool, run_id, principal),
         RepeatCheck(pool, run_id, principal, names),
@@ -70,7 +71,7 @@ def build(
         models.resolve(spec.model),
         name=f"{loaded.team}/{loaded.agent}",
         instructions=spec.instructions,
-        toolsets=tools.toolsets(spec.tools, principal=principal, run_id=run_id),
+        toolsets=tools.toolsets(allowed, principal=principal, run_id=run_id),
         capabilities=capabilities,
         output_type=[str, DeferredToolRequests],
     )

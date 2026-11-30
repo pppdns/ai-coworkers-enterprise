@@ -14,7 +14,8 @@ import pytest
 from psycopg_pool import AsyncConnectionPool
 from pydantic import SecretStr
 
-from coworkers_platform.bootstrap import ensure_gitea_account
+from coworkers_platform.connectors import Setup, catalog
+from coworkers_platform.connectors.gitea import GiteaSettings, ensure_gitea_account
 from coworkers_platform.secrets import SecretsStore
 from coworkers_platform.settings import Settings
 
@@ -63,12 +64,9 @@ class StubGitea:
 
 async def test_the_agent_account_is_made_once_and_its_token_kept(db_url: str) -> None:
     secrets_key = os.urandom(32).hex()
-    settings = Settings(
-        database_url=SecretStr(db_url),
-        gitea_url="http://gitea",
-        secrets_key=SecretStr(secrets_key),
-        gitea_admin_password=SecretStr("admin-pass"),
-    )
+    settings = Settings(database_url=SecretStr(db_url), secrets_key=SecretStr(secrets_key))
+    setup = Setup(settings, catalog(["gitea"]))
+    cfg = GiteaSettings(enabled=True, url="http://gitea", admin_password=SecretStr("admin-pass"))
     gitea = StubGitea()
     transport = httpx.MockTransport(gitea.handle)
 
@@ -76,16 +74,16 @@ async def test_the_agent_account_is_made_once_and_its_token_kept(db_url: str) ->
         async with AsyncConnectionPool(db_url, open=False) as pool, pool.connection() as conn:
             return await SecretsStore(secrets_key).get(conn, "gitea.token", kind="api_key")
 
-    await ensure_gitea_account(settings, transport=transport)  # first start: creates it
+    await ensure_gitea_account(setup, cfg, transport=transport)  # first start: creates it
     assert "POST /api/v1/admin/users" in gitea.requests and gitea.admin
     assert await stored() in gitea.tokens
 
     gitea.requests.clear()
-    await ensure_gitea_account(settings, transport=transport)  # next start: nothing to do
+    await ensure_gitea_account(setup, cfg, transport=transport)  # next start: nothing to do
     assert gitea.requests == ["GET /api/healthz", "GET /api/v1/user"]
 
     gitea.tokens.clear()  # Gitea no longer accepts the token on file
     gitea.requests.clear()
-    await ensure_gitea_account(settings, transport=transport)
+    await ensure_gitea_account(setup, cfg, transport=transport)
     assert "POST /api/v1/admin/users" not in gitea.requests  # found, not made again
     assert await stored() in gitea.tokens

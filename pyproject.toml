@@ -66,6 +66,7 @@ containers = ["coworkers_platform"]
 exhaustive = true
 layers = [
     "cli : api : evals : bootstrap : (triggers)",
+    "connectors",
     "runs",
     "agents",
     "tool_gateway : model_gateway : chat : rundata",

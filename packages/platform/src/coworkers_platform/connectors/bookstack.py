@@ -1,5 +1,6 @@
-"""The bootstrap's BookStack part (MS4; M12, M41): the shared BookStack agent account and its
-API token, and comment permissions for Editors, every employee's role.
+"""The BookStack connector (D30, type ``docs``): its settings, its MCP server, and its part of
+the bootstrap (MS4; M12, M41), the shared BookStack agent account and its API token, and comment
+permissions for Editors, every employee's role.
 
 ``foo-agents`` is the account BookStack calls come through (S12). It has the Admin role,
 because the server must see every object to check the requester's own permissions on it (M11).
@@ -21,10 +22,16 @@ from urllib.parse import urlsplit
 
 import httpx
 import psycopg
+from coworkers_mcp_bookstack import build_server
+from pydantic_settings import SettingsConfigDict
 
+from coworkers_platform.connectors.base import (
+    Connector,
+    ConnectorSettings,
+    ConnectorSetupError,
+    Setup,
+)
 from coworkers_platform.secrets import SecretsError, SecretsStore
-from coworkers_platform.settings import Settings
-from coworkers_platform.tool_gateway import BOOKSTACK_SECRET as SECRET_NAME
 
 log = logging.getLogger(__name__)
 
@@ -36,9 +43,14 @@ EDITOR_ROLE = "Editor"  # every employee's role in the seed
 COMMENT_PERMISSIONS = ("comment-create-all", "comment-update-own", "comment-delete-own")
 _CSRF_INPUT = re.compile(r'name="_token" value="([^"]+)"')
 _READONLY = re.compile(r'<input[^>]*readonly="readonly"[^>]*value="([^"]*)"', re.DOTALL)
+SECRET_NAME = "bookstack.token"  # noqa: S105 - the name; the value is <id>:<secret>
 
 
-class BookStackSetupError(Exception):
+class BookStackSettings(ConnectorSettings):
+    model_config = SettingsConfigDict(env_prefix="COWORKERS_BOOKSTACK__")
+
+
+class BookStackSetupError(ConnectorSetupError):
     pass
 
 
@@ -153,11 +165,9 @@ async def _new_token(client: httpx.AsyncClient, uid: int) -> str:
 
 
 async def ensure_bookstack_account(
-    settings: Settings, *, transport: httpx.AsyncBaseTransport | None = None
+    setup: Setup, cfg: BookStackSettings, *, transport: httpx.AsyncBaseTransport | None = None
 ) -> None:
-    if not settings.bookstack_url:
-        log.info("no BookStack configured; skipping its agent account")
-        return
+    settings = setup.settings
     if settings.secrets_key is None:
         raise BookStackSetupError("the secrets key is needed to keep the BookStack token")
     store = SecretsStore(settings.secrets_key.get_secret_value())
@@ -165,7 +175,7 @@ async def ensure_bookstack_account(
     async with (
         await psycopg.AsyncConnection.connect(url, autocommit=True) as conn,
         httpx.AsyncClient(
-            base_url=settings.bookstack_url, timeout=30, transport=transport, follow_redirects=False
+            base_url=cfg.base_url, timeout=30, transport=transport, follow_redirects=False
         ) as client,
     ):
         try:
@@ -177,9 +187,9 @@ async def ensure_bookstack_account(
         if token is not None and await _token_works(client, token):
             log.info("BookStack credential on file works")
         else:
-            if settings.bookstack_admin_password is None:
+            if cfg.admin_password is None:
                 raise BookStackSetupError("the BookStack admin password is needed for the account")
-            await _sign_in(client, settings.bookstack_admin_password.get_secret_value())
+            await _sign_in(client, cfg.admin_password.get_secret_value())
             uid = await _agent_account(client)
             token = await _new_token(client, uid)
             if not await _token_works(client, token):
@@ -212,3 +222,13 @@ async def editors_may_comment(client: httpx.AsyncClient, token: str) -> None:
     resp = await client.put(path, headers=auth, json={"permissions": sorted(have | {*missing})})
     resp.raise_for_status()
     log.info("let Editors comment", extra={"permissions": missing})
+
+
+CONNECTOR = Connector(
+    name="bookstack",
+    type="docs",
+    settings=BookStackSettings,
+    secret=SECRET_NAME,
+    server=build_server,
+    ensure=ensure_bookstack_account,
+)

@@ -1,6 +1,7 @@
 """The default agents in agents/ (M41) against the real servers' tool lists and the real
-policy files: every tool a spec names exists with a risk class, and what policy answers for
-it is what the agent is meant to do. A typo or a lost grant fails here, not in a run."""
+policy files, with every connector enabled: every tool a spec names exists with a risk class,
+and what policy answers for it is what the agent is meant to do. A typo or a lost grant fails
+here, not in a run."""
 
 from pathlib import Path
 
@@ -10,28 +11,32 @@ from coworkers_mcp_gitea import RISKS as GITEA
 from coworkers_mcp_mattermost import RISKS as MATTERMOST
 from coworkers_mcp_redmine import RISKS as REDMINE
 
-from coworkers_platform.management import SERVERS, list_specs, load_policies
+from coworkers_platform import connectors
+from coworkers_platform.management import list_specs, load_policies
 from coworkers_platform.policy import decide
 
 CONFIG = Path(__file__).parents[4] / "agents"
 RISKS = {"redmine": REDMINE, "gitea": GITEA, "bookstack": BOOKSTACK, "mattermost": MATTERMOST}
-SPECS = {f"{s.team}/{s.agent}": s for s in list_specs(CONFIG)}
+SPECS = {
+    f"{s.team}/{s.agent}": s for s in list_specs(CONFIG, connectors.catalog(connectors.BY_NAME))
+}
 
 
-def test_the_spec_loader_knows_every_server() -> None:
-    assert set(RISKS) == SERVERS  # specs accept exactly the four MCP packages' servers
+def test_every_connector_has_its_servers_risk_classes() -> None:
+    assert set(RISKS) == set(connectors.BY_NAME)  # one MCP package per connector
 
 
 @pytest.mark.parametrize("name", sorted(SPECS))
 def test_every_tool_exists_and_policy_lets_a_member_use_it(name: str) -> None:
     loaded = SPECS[name]
     layers = load_policies(CONFIG, loaded.team)
-    for tool in loaded.spec.tools:
+    assert loaded.off is None
+    for tool in loaded.tools:
         server, _, short = tool.partition(".")
         risk = RISKS[server].get(short)
         assert risk is not None, f"{name}: {tool} isn't a tool of {server}"
         expected = "ask" if risk in ("hard_write", "external") else "allow"
-        assert decide(layers, loaded.spec.tools, tool, risk, member=True).effect == expected, tool
+        assert decide(layers, list(loaded.tools), tool, risk, member=True).effect == expected, tool
 
 
 @pytest.mark.parametrize(
@@ -50,5 +55,5 @@ def test_what_someone_outside_the_owner_team_may_do(name: str, tool: str, outsid
     loaded = SPECS[name]
     server, _, short = tool.partition(".")
     risk = RISKS[server][short]
-    decision = decide(load_policies(CONFIG, loaded.team), loaded.spec.tools, tool, risk, False)
+    decision = decide(load_policies(CONFIG, loaded.team), list(loaded.tools), tool, risk, False)
     assert decision.effect == outsider

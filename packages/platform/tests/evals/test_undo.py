@@ -76,7 +76,9 @@ async def test_only_the_cases_own_comment_is_undone_and_only_once(
         for name, handle in (("redmine", redmine), ("gitea", gitea))
     }
     env = runner.EvalEnv(
-        **cast(Any, dict.fromkeys(("settings", "chat", "models", "tools", "config_dir"))),
+        **cast(
+            Any, dict.fromkeys(("settings", "enabled", "chat", "models", "tools", "config_dir"))
+        ),
         pool=cast(Any, _Pool()),
         refs={},
         admin=clients,

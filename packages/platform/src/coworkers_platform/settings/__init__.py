@@ -1,4 +1,6 @@
 """App settings from the environment (``COWORKERS_*``) and from secret files in mounted volumes.
+Each connector's settings are its own (``COWORKERS_<NAME>__*``, in ``connectors``); these name
+no company tool.
 
 Secret files are written by the stack, never by a person (docs/decisions/tracing-ui.md):
 - ``COWORKERS_SECRETS_DIR`` (volume ``platform-secrets``): ``phoenix_api_key``, ``redaction_key``,
@@ -41,20 +43,6 @@ class Settings(BaseSettings):
     worker_heartbeat_file: Path = Path("/tmp/coworkers-platform-worker.heartbeat")  # noqa: S108
     worker_heartbeat_seconds: float = 10.0
 
-    # Redmine (M4, S4): where the worker's MCP server reaches it, and where people do, for links.
-    redmine_url: str | None = None
-    redmine_public_url: str | None = None
-    # Gitea and BookStack (MS4): the same pair each.
-    gitea_url: str | None = None
-    gitea_public_url: str | None = None
-    bookstack_url: str | None = None
-    bookstack_public_url: str | None = None
-    # Mattermost (MS3): where the app reaches it, where people do (for links), the URL Mattermost
-    # calls when someone clicks an approval button, and the team bots join (H3).
-    mattermost_url: str | None = None
-    mattermost_public_url: str | None = None
-    mattermost_actions_url: str | None = None
-    mattermost_team: str = "foo"
     # Platform admins (M13): logins that may read any run's data; each view is audit-logged.
     # Comma-separated in the environment: COWORKERS_PLATFORM_ADMINS=admin,ops.lead
     platform_admins: Annotated[list[str], NoDecode] = []
@@ -92,16 +80,6 @@ class Settings(BaseSettings):
     secrets_key: SecretStr | None = None
     # The UI password of Phoenix's built-in admin; only the bootstrap gets it.
     phoenix_admin_password: SecretStr | None = None
-    # The seed's Redmine admin password; only the bootstrap gets it, to create the shared agent
-    # account (S12) and its API key, which goes to the secrets store (M12).
-    redmine_admin_password: SecretStr | None = None
-    # The seed's Mattermost admin password; only the bootstrap gets it, to create the agents'
-    # bots (H3) and their tokens, which go to the secrets store (M12).
-    mattermost_admin_password: SecretStr | None = None
-    # The seed's Gitea and BookStack admin passwords; only the bootstrap gets them, for their
-    # shared agent accounts (S12) and tokens, which go to the secrets store (M12).
-    gitea_admin_password: SecretStr | None = None
-    bookstack_admin_password: SecretStr | None = None
     # The platform's LLM key for its route (S20), from the root .env through Compose.
     ai_gateway_api_key: SecretStr | None = None
     anthropic_api_key: SecretStr | None = None
@@ -146,10 +124,6 @@ class Settings(BaseSettings):
             (self.redaction_key, "secret"),
             (self.secrets_key, "secret"),
             (self.phoenix_admin_password, "password"),
-            (self.redmine_admin_password, "password"),
-            (self.mattermost_admin_password, "password"),
-            (self.gitea_admin_password, "password"),
-            (self.bookstack_admin_password, "password"),
             (self.ai_gateway_api_key, "api_key"),
             (self.anthropic_api_key, "api_key"),
         ):

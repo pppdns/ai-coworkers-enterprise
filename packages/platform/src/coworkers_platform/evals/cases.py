@@ -18,6 +18,7 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from coworkers_platform import connectors
 from coworkers_platform.management import LoadedSpec, SpecError, load_spec
 
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
@@ -76,7 +77,9 @@ class Suite:
 
 
 def load_suites(config_dir: Path, only: str | None = None) -> list[Suite]:
-    """Every suite, or the one for agent ``only`` (``helpdesk`` or ``team/agent``)."""
+    """Every suite, or the one for agent ``only`` (``helpdesk`` or ``team/agent``). Evals run
+    with every connector enabled."""
+    catalog = connectors.catalog(connectors.BY_NAME)
     out: list[Suite] = []
     paths = sorted(config_dir.glob("company/evals/*.yaml")) + sorted(
         config_dir.glob("teams/*/evals/*.yaml")
@@ -92,7 +95,7 @@ def load_suites(config_dir: Path, only: str | None = None) -> list[Suite]:
                 team = (yaml.safe_load(spec_path.read_bytes()) or {}).get("owner") or ""
             else:
                 team = path.parents[1].name
-            loaded = load_spec(config_dir, team, agent)
+            loaded = load_spec(config_dir, team, agent, catalog)
         except (OSError, yaml.YAMLError, ValidationError, SpecError) as e:
             raise EvalError(f"{path.relative_to(config_dir)}: {e}") from e
         names = [c.name for c in parsed.cases]

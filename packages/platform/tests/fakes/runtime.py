@@ -30,7 +30,7 @@ from pydantic_ai.messages import (
 from pydantic_ai.models import ModelRequestContext
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from coworkers_platform import jobs
+from coworkers_platform import connectors, jobs
 from coworkers_platform.agents import RunLimits
 from coworkers_platform.chat import FakeChat
 from coworkers_platform.events import Event
@@ -49,6 +49,8 @@ TOOLS = [
     "redmine.slow_lookup",
     "redmine.unclassified",
 ]
+# Every connector enabled, as in the dev stack; specs resolve against it (D32).
+CATALOG = connectors.catalog(connectors.BY_NAME)
 DEFAULTS = RunLimits(steps=30, tokens=100_000, cost_usd=5.0, seconds=60)
 
 Call = tuple[str, dict[str, Any]]
@@ -191,11 +193,12 @@ def write_spec(config_dir: Path, limits: dict[str, Any] | None = None) -> None:
     path = config_dir / "teams" / TEAM / "agents" / f"{AGENT}.yaml"
     path.parent.mkdir(parents=True, exist_ok=True)
     spec: dict[str, Any] = {
-        "version": 1,
+        "version": 2,
         "description": "Test agent.",
         "model": "default",
         "instructions": "Help with tickets.",
-        "tools": TOOLS,
+        "needs": ["tickets"],
+        "tools": {"redmine": [t.split(".", 1)[1] for t in TOOLS]},
     }
     if limits:
         spec["limits"] = limits
@@ -257,6 +260,7 @@ class Harness:
         return Runtime(
             pool=self.pool,
             config_dir=self.config_dir,
+            catalog=CATALOG,
             models=ModelGateway({"default": "scripted"}, build=lambda _id: model),
             tools=self.tools or ToolGateway({"redmine": self.fake.server}),
             chat=self.chat,

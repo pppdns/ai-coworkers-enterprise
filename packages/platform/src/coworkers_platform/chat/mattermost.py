@@ -20,12 +20,8 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx
-from psycopg import AsyncConnection
 
 from coworkers_platform.chat.interface import PendingCall, ReplyTo, ThreadPost
-from coworkers_platform.management import SpecError, list_specs
-from coworkers_platform.secrets import SecretsStore
-from coworkers_platform.settings import Settings
 
 log = logging.getLogger(__name__)
 
@@ -302,7 +298,7 @@ class MattermostChat:
         if not reply_to:
             return
         if not (self._actions_url and self._actions_key):
-            raise LookupError("approval buttons need COWORKERS_MATTERMOST_ACTIONS_URL and its key")
+            raise LookupError("approval buttons need COWORKERS_MATTERMOST__ACTIONS_URL and its key")
         for call in calls:
             buttons = []
             for approved, name, style in (
@@ -353,32 +349,3 @@ class MattermostChat:
             for a in props.get("attachments", [])
         ]
         return {"message": post.get("message", ""), "props": props | {"attachments": attachments}}
-
-
-async def load_mattermost(
-    conn: AsyncConnection, store: SecretsStore, settings: Settings
-) -> MattermostChat | None:
-    """The adapter with every agent's bot token from the secrets store; ``None`` without
-    Mattermost. A bot without a token is left out, so its agent isn't reachable."""
-    if not settings.mattermost_url:
-        return None
-    tokens: dict[str, str] = {}
-    try:
-        specs = list_specs(settings.config_dir)
-    except SpecError:
-        log.exception("the agent specs don't load; no bots")
-        specs = []
-    for loaded in specs:
-        token = await store.get(conn, bot_secret(loaded.bot), kind="api_key")
-        if token is None:
-            log.warning("no token for a bot; the bootstrap makes it", extra={"bot": loaded.bot})
-        else:
-            tokens[loaded.bot] = token
-    log.info("Mattermost bots ready", extra={"bots": sorted(tokens)})
-    return MattermostChat(
-        settings.mattermost_url,
-        tokens,
-        actions_url=settings.mattermost_actions_url,
-        actions_key=await store.get(conn, ACTIONS_KEY_SECRET, kind="secret"),
-        public_url=settings.mattermost_public_url,
-    )

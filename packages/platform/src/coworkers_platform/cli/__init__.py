@@ -1,8 +1,9 @@
 """The ``coworkers-platform`` command: one image, one role per process (S1).
 
 Roles: ``api``, ``worker``, ``bootstrap`` (one-shot first-start setup), ``migrate``,
-``trace-check``, which sends one span through the real pipeline to check tracing, and
-``runs show``, which prints a run from the audit log as one reader may see it (M39, M13).
+``trace-check``, which sends one span through the real pipeline to check tracing, ``runs
+show``, which prints a run from the audit log as one reader may see it (M39, M13), and
+``agents``, which lists the agents and whether each is on with the enabled connectors (R4).
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import sys
 import uuid
 from pathlib import Path
 
+from coworkers_platform import connectors
 from coworkers_platform.settings import Settings, load_settings
 from coworkers_platform.telemetry import (
     get_redactor,
@@ -26,12 +28,13 @@ from coworkers_platform.telemetry import (
 log = logging.getLogger("coworkers_platform")
 
 
-def _start(settings: Settings, role: str, *, tracing: bool) -> None:
+def _start(settings: Settings, enabled: connectors.Enabled, role: str, *, tracing: bool) -> None:
     """Logging first, then secrets into the redactor, then tracing: nothing unmasked leaks."""
     setup_logging(settings.log_level)
     if settings.redaction_key is not None:
         get_redactor().set_key(settings.redaction_key.get_secret_value().encode())
     register_secrets(settings.secret_values())
+    register_secrets(connectors.secret_values(enabled))
     if tracing:
         api_key = settings.phoenix_api_key.get_secret_value() if settings.phoenix_api_key else None
         setup_tracing(
@@ -54,7 +57,7 @@ class _SkipHealthChecks(logging.Filter):
         return not (len(args) > 2 and args[2] == self._path)
 
 
-def _api(settings: Settings) -> None:
+def _api(settings: Settings, enabled: connectors.Enabled) -> None:
     import uvicorn
 
     from coworkers_platform.api import HEALTH_PATH, create_app
@@ -62,7 +65,7 @@ def _api(settings: Settings) -> None:
     logging.getLogger("uvicorn.access").addFilter(_SkipHealthChecks(HEALTH_PATH))
 
     uvicorn.run(
-        create_app(settings),
+        create_app(settings, enabled),
         host=settings.api_host,
         port=settings.api_port,
         log_config=None,  # keep our JSON handler
@@ -80,16 +83,37 @@ def _migrate(settings: Settings, directory: Path | None) -> None:
     log.info("migrations applied", extra={"applied": applied})
 
 
-def _bootstrap(settings: Settings) -> None:
+def _bootstrap(settings: Settings, enabled: connectors.Enabled) -> None:
     from coworkers_platform import bootstrap
 
-    asyncio.run(bootstrap.run(settings))
+    asyncio.run(bootstrap.run(settings, enabled))
 
 
-def _worker(settings: Settings) -> None:
+def _worker(settings: Settings, enabled: connectors.Enabled) -> None:
     from coworkers_platform.cli import worker
 
-    asyncio.run(worker.main(settings))
+    asyncio.run(worker.main(settings, enabled))
+
+
+def _agents(settings: Settings, enabled: connectors.Enabled) -> int:
+    """Each agent, on or off with the reason, and the connectors it uses. Reads only the
+    environment and ``agents/``: no database or tool is needed."""
+    from coworkers_platform.management import SpecError, list_specs
+
+    print(f"connectors enabled: {', '.join(sorted(enabled)) or 'none'}")  # noqa: T201
+    try:
+        specs = list_specs(settings.config_dir, connectors.catalog(enabled))
+    except SpecError as e:
+        print(f"the agent specs don't load: {e}", file=sys.stderr)  # noqa: T201
+        return 1
+    for loaded in specs:
+        name = f"{loaded.team}/{loaded.agent}"
+        if loaded.off is not None:
+            print(f"off  {name}: it {loaded.off}")  # noqa: T201
+        else:
+            used = sorted({tool.split(".", 1)[0] for tool in loaded.tools})
+            print(f"on   {name}: {', '.join(used) or 'no tools'}")  # noqa: T201
+    return 0
 
 
 def _runs_show(settings: Settings, run_id: uuid.UUID, reader: str) -> int:
@@ -128,6 +152,7 @@ def main(argv: list[str] | None = None) -> int:
     rs.add_argument(
         "--as", dest="reader", required=True, help="the login reading it: its requester or an admin"
     )
+    sub.add_parser("agents", help="list the agents and whether each is on (R4)")
     args = parser.parse_args(argv)
 
     # The take-home's prefix, renamed in R2 (D36): settings would ignore it without a word, or
@@ -137,17 +162,24 @@ def main(argv: list[str] | None = None) -> int:
     if stale := sorted(name for name in os.environ if name.startswith(old)):
         print(f"ignoring variables with the old prefix {old}: {', '.join(stale)}", file=sys.stderr)  # noqa: T201
     settings = load_settings()
-    if args.role == "runs":
-        settings.log_level = "WARNING"  # stdout is for the run, not for info logs
-    _start(settings, args.role, tracing=args.role in ("api", "worker", "trace-check"))
+    try:
+        enabled = connectors.load()
+    except connectors.ConnectorConfigError as e:
+        print(f"connector settings: {e}", file=sys.stderr)  # noqa: T201
+        return 2
+    if args.role in ("runs", "agents"):
+        settings.log_level = "WARNING"  # stdout is for the output, not for info logs
+    _start(settings, enabled, args.role, tracing=args.role in ("api", "worker", "trace-check"))
     try:
         match args.role:
             case "api":
-                _api(settings)
+                _api(settings, enabled)
             case "worker":
-                _worker(settings)
+                _worker(settings, enabled)
             case "bootstrap":
-                _bootstrap(settings)
+                _bootstrap(settings, enabled)
+            case "agents":
+                return _agents(settings, enabled)
             case "migrate":
                 _migrate(settings, args.dir)
             case "trace-check":

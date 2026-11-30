@@ -3,12 +3,14 @@ attempts, and the cap on jobs a worker runs at once (M15, M17, M14, M18)."""
 
 import asyncio
 import uuid
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fakes.redmine import FakeRedmine
 from fakes.runtime import (
+    CATALOG,
     LEAKED_SECRET,
     OUTSIDER,
     TEAM,
@@ -23,7 +25,7 @@ from psycopg_pool import AsyncConnectionPool
 from coworkers_platform import jobs
 from coworkers_platform.audit import for_run
 from coworkers_platform.chat import FakeChat
-from coworkers_platform.runs import execute, load_run, run_worker, submit
+from coworkers_platform.runs import IntakeError, execute, load_run, run_worker, submit
 from coworkers_platform.telemetry import register_secrets
 
 pytestmark = pytest.mark.db
@@ -46,8 +48,13 @@ async def _state(pool: AsyncConnectionPool, run_id: uuid.UUID) -> tuple[Any, lis
 async def test_a_duplicate_event_starts_nothing(db_url: str, tmp_path: Path) -> None:
     write_spec(tmp_path)
     async with AsyncConnectionPool(db_url, open=False) as pool:
-        assert await submit(pool, message(key="p1"), config_dir=tmp_path) == "started"
-        assert await submit(pool, message(key="p1"), config_dir=tmp_path) == "duplicate"
+        assert (
+            await submit(pool, message(key="p1"), config_dir=tmp_path, catalog=CATALOG) == "started"
+        )
+        assert (
+            await submit(pool, message(key="p1"), config_dir=tmp_path, catalog=CATALOG)
+            == "duplicate"
+        )
         async with pool.connection() as conn:
             cur = await conn.execute(
                 "SELECT (SELECT count(*) FROM events), (SELECT count(*) FROM runs),"
@@ -56,13 +63,29 @@ async def test_a_duplicate_event_starts_nothing(db_url: str, tmp_path: Path) -> 
             assert await cur.fetchone() == (1, 1, 1)
 
 
+async def test_an_agent_whose_needed_connector_is_off_starts_no_run(
+    db_url: str, tmp_path: Path
+) -> None:
+    """D32: the test agent needs a tickets connector; with Redmine off it's off, with why."""
+    write_spec(tmp_path)
+    no_redmine = replace(CATALOG, enabled=CATALOG.enabled - {"redmine"})
+    async with AsyncConnectionPool(db_url, open=False) as pool:
+        with pytest.raises(IntakeError, match="is off: it needs a tickets connector"):
+            await submit(pool, message(), config_dir=tmp_path, catalog=no_redmine)
+        async with pool.connection() as conn:
+            cur = await conn.execute(
+                "SELECT (SELECT count(*) FROM runs), (SELECT count(*) FROM jobs)"
+            )
+            assert await cur.fetchone() == (0, 0)
+
+
 async def test_a_run_records_the_requesters_own_team(db_url: str, tmp_path: Path) -> None:
     """A run's team is the agent's owner; ``requester_team`` is the requester's (M44)."""
     write_spec(tmp_path)
     async with AsyncConnectionPool(db_url, open=False) as pool:
-        await submit(pool, message(key="p1"), config_dir=tmp_path)
-        await submit(pool, message(key="p2", by=OUTSIDER), config_dir=tmp_path)
-        await submit(pool, message(key="p3", by="no.team"), config_dir=tmp_path)
+        await submit(pool, message(key="p1"), config_dir=tmp_path, catalog=CATALOG)
+        await submit(pool, message(key="p2", by=OUTSIDER), config_dir=tmp_path, catalog=CATALOG)
+        await submit(pool, message(key="p3", by="no.team"), config_dir=tmp_path, catalog=CATALOG)
         async with pool.connection() as conn:
             cur = await conn.execute("SELECT team, requester_team FROM runs ORDER BY created_at")
             assert await cur.fetchall() == [(TEAM, TEAM), (TEAM, "sales-na"), (TEAM, None)]
@@ -80,7 +103,7 @@ async def test_a_run_stops_at_its_limits(
 ) -> None:
     write_spec(tmp_path, limits)
     async with AsyncConnectionPool(db_url, open=False) as pool:
-        await submit(pool, message(), config_dir=tmp_path)
+        await submit(pool, message(), config_dir=tmp_path, catalog=CATALOG)
         h = Harness(pool, tmp_path, plan, fake=FakeRedmine(slow_seconds=slow))
         await h.drain()
         run, kinds = await _state(pool, await _single_run(pool))
@@ -103,7 +126,7 @@ async def test_an_answer_from_a_restricted_source_is_flagged_restricted(
     # restricted.
     write_spec(tmp_path)
     async with AsyncConnectionPool(db_url, open=False) as pool:
-        await submit(pool, message(), config_dir=tmp_path)
+        await submit(pool, message(), config_dir=tmp_path, catalog=CATALOG)
         h = Harness(pool, tmp_path, plan, fake=FakeRedmine(audience=audience))
         await h.drain()
         run_id = await _single_run(pool)
@@ -114,7 +137,7 @@ async def test_an_answer_from_a_restricted_source_is_flagged_restricted(
 async def test_a_refusal_fails_the_run_at_once_without_retries(db_url: str, tmp_path: Path) -> None:
     write_spec(tmp_path)
     async with AsyncConnectionPool(db_url, open=False) as pool:
-        await submit(pool, message(), config_dir=tmp_path)
+        await submit(pool, message(), config_dir=tmp_path, catalog=CATALOG)
         h = Harness(pool, tmp_path, "refuse")
         assert await h.drain(skip_backoff=True) == 1  # asking again would only repeat it
         run, _ = await _state(pool, await _single_run(pool))
@@ -129,7 +152,7 @@ async def test_limits_cover_the_whole_run_across_a_pause(db_url: str, tmp_path: 
     # the rest of the plan (3 more requests) would fit; carried over, the 5th is refused.
     write_spec(tmp_path, {"steps": 4})
     async with AsyncConnectionPool(db_url, open=False) as pool:
-        await submit(pool, message(), config_dir=tmp_path)
+        await submit(pool, message(), config_dir=tmp_path, catalog=CATALOG)
         h = Harness(pool, tmp_path, "carry")  # close_issue asks: it's a hard write
         await h.drain()
         run_id = await _single_run(pool)
@@ -139,7 +162,7 @@ async def test_limits_cover_the_whole_run_across_a_pause(db_url: str, tmp_path: 
         assert [p[0] for p in h.chat.posts] == ["approval_request"]
 
         call_id = pending_call_id(run.conversation)
-        await submit(pool, approval(run_id, call_id), config_dir=tmp_path)
+        await submit(pool, approval(run_id, call_id), config_dir=tmp_path, catalog=CATALOG)
         await h.drain()
         run, kinds = await _state(pool, run_id)
         assert run.status == "failed"
@@ -150,7 +173,7 @@ async def test_limits_cover_the_whole_run_across_a_pause(db_url: str, tmp_path: 
 async def test_a_job_that_keeps_failing_fails_its_run(db_url: str, tmp_path: Path) -> None:
     write_spec(tmp_path)
     async with AsyncConnectionPool(db_url, open=False) as pool:
-        await submit(pool, message(), config_dir=tmp_path)
+        await submit(pool, message(), config_dir=tmp_path, catalog=CATALOG)
         h = Harness(pool, tmp_path, "broken", max_attempts=2)
         assert await h.drain(skip_backoff=True) == 2
         run, kinds = await _state(pool, await _single_run(pool))
@@ -165,7 +188,7 @@ async def test_a_secret_in_an_error_reaches_no_record_or_post(db_url: str, tmp_p
     register_secrets([(LEAKED_SECRET, "api_key")])
     write_spec(tmp_path)
     async with AsyncConnectionPool(db_url, open=False) as pool:
-        await submit(pool, message(), config_dir=tmp_path)
+        await submit(pool, message(), config_dir=tmp_path, catalog=CATALOG)
         h = Harness(pool, tmp_path, "leaky", max_attempts=2)
         await h.drain(skip_backoff=True)
         run_id = await _single_run(pool)
@@ -200,7 +223,7 @@ async def test_a_failed_post_is_retried_without_rerunning_the_run(
 ) -> None:
     write_spec(tmp_path)
     async with AsyncConnectionPool(db_url, open=False) as pool:
-        await submit(pool, message(), config_dir=tmp_path)
+        await submit(pool, message(), config_dir=tmp_path, catalog=CATALOG)
         h = Harness(pool, tmp_path, "file", chat=FlakyChat())
         assert await h.drain(skip_backoff=True) == 2
         run, kinds = await _state(pool, await _single_run(pool))
@@ -214,7 +237,7 @@ async def test_a_worker_that_lost_its_lease_leaves_the_run_alone(
 ) -> None:
     write_spec(tmp_path)
     async with AsyncConnectionPool(db_url, open=False) as pool:
-        await submit(pool, message(), config_dir=tmp_path)
+        await submit(pool, message(), config_dir=tmp_path, catalog=CATALOG)
         async with pool.connection() as conn:
             stale = await jobs.claim(conn, "stalled", 0.1)
         await asyncio.sleep(0.2)  # one transaction per claim: now() doesn't move inside one
@@ -233,7 +256,7 @@ async def test_a_worker_runs_at_most_its_cap_at_once(db_url: str, tmp_path: Path
     write_spec(tmp_path)
     async with AsyncConnectionPool(db_url, open=False) as pool:
         for key in ("a", "b", "c"):
-            await submit(pool, message(key=key), config_dir=tmp_path)
+            await submit(pool, message(key=key), config_dir=tmp_path, catalog=CATALOG)
         fake = FakeRedmine(slow_seconds=0.5)
         h = Harness(pool, tmp_path, "slow", fake=fake)
         stop = asyncio.Event()

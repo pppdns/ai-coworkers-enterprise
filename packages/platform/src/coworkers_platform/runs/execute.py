@@ -36,7 +36,7 @@ from coworkers_platform.chat import ChatInterface, PendingCall, ThreadPost
 from coworkers_platform.events import MessagePayload
 from coworkers_platform.identity import team_directory
 from coworkers_platform.jobs import Job
-from coworkers_platform.management import SpecError, load_policies, load_spec
+from coworkers_platform.management import Catalog, SpecError, load_policies, load_spec
 from coworkers_platform.model_gateway import ModelGateway, ModelGatewayError
 from coworkers_platform.runs import store
 from coworkers_platform.telemetry import get_redactor
@@ -51,6 +51,7 @@ class Runtime:
 
     pool: AsyncConnectionPool
     config_dir: Path
+    catalog: Catalog  # the connectors and which are on: specs resolve against it (D32)
     models: ModelGateway
     tools: ToolGateway
     chat: ChatInterface
@@ -169,11 +170,13 @@ async def _run(rt: Runtime, run: store.RunRow, job: Job, owner: str) -> None:
     principal = run.principal
     try:
         # Read on every job, so a changed spec, policy or team file applies from the next one.
-        loaded = load_spec(rt.config_dir, run.team, run.agent)
+        loaded = load_spec(rt.config_dir, run.team, run.agent, rt.catalog)
         policy = load_policies(rt.config_dir, run.team)
         member = team_directory(rt.config_dir).is_member(principal)
     except SpecError as e:
         raise RunFailed(str(e)) from e
+    if loaded.off is not None:  # turned off since intake, by a changed deployment (D32)
+        raise RunFailed(f"the agent is off: it {loaded.off}")
     conversation = run.loaded_conversation()
 
     pending_at_start = conversation.deferred_tool_requests if conversation else None
@@ -273,7 +276,7 @@ async def _run(rt: Runtime, run: store.RunRow, job: Job, owner: str) -> None:
         await store.save_conversation(conn, run.id, result.conversation)
         if isinstance(output, DeferredToolRequests):
             await store.set_status(conn, run.id, "waiting", clear_answers=True)
-            names = ToolGateway.spec_names(loaded.spec.tools)  # as the other entries name tools
+            names = ToolGateway.spec_names(list(loaded.tools))  # as the other entries name tools
             for call in _pending_calls(output):
                 await audit.record(
                     conn,
@@ -323,7 +326,8 @@ async def _fail(
 
 def _spec_names(rt: Runtime, run: store.RunRow) -> dict[str, str]:
     try:
-        return ToolGateway.spec_names(load_spec(rt.config_dir, run.team, run.agent).spec.tools)
+        loaded = load_spec(rt.config_dir, run.team, run.agent, rt.catalog)
+        return ToolGateway.spec_names(list(loaded.tools))
     except SpecError:
         return {}  # the spec is gone: the model's names will do
 

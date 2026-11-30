@@ -1,4 +1,5 @@
-"""The bootstrap's Gitea part (MS4; M12, M41): the shared Gitea agent account and its token.
+"""The Gitea connector (D30, type ``git``): its settings, its MCP server, and its part of the
+bootstrap (MS4; M12, M41), the shared Gitea agent account and its token.
 
 ``foo-agents`` is the account Gitea calls come through (S12). It's a Gitea admin, because only
 an admin's token may act as another user (``Sudo``, S4); the MCP server never acts as the
@@ -18,10 +19,16 @@ import time
 
 import httpx
 import psycopg
+from coworkers_mcp_gitea import build_server
+from pydantic_settings import SettingsConfigDict
 
+from coworkers_platform.connectors.base import (
+    Connector,
+    ConnectorSettings,
+    ConnectorSetupError,
+    Setup,
+)
 from coworkers_platform.secrets import SecretsError, SecretsStore
-from coworkers_platform.settings import Settings
-from coworkers_platform.tool_gateway import GITEA_SECRET as SECRET_NAME
 
 log = logging.getLogger(__name__)
 
@@ -29,9 +36,14 @@ AGENT_LOGIN = "foo-agents"
 ADMIN_LOGIN = "foo-admin"  # the seed's admin (README)
 TOKEN_NAME = "coworkers-platform"  # noqa: S105 - the token's label, not a secret
 SCOPES = ["write:repository", "write:issue", "read:organization", "read:user", "write:admin"]
+SECRET_NAME = "gitea.token"  # noqa: S105 - the name; the value is in the secrets store
 
 
-class GiteaSetupError(Exception):
+class GiteaSettings(ConnectorSettings):
+    model_config = SettingsConfigDict(env_prefix="COWORKERS_GITEA__")
+
+
+class GiteaSetupError(ConnectorSetupError):
     pass
 
 
@@ -106,18 +118,16 @@ async def _new_token(client: httpx.AsyncClient, password: str) -> str:
 
 
 async def ensure_gitea_account(
-    settings: Settings, *, transport: httpx.AsyncBaseTransport | None = None
+    setup: Setup, cfg: GiteaSettings, *, transport: httpx.AsyncBaseTransport | None = None
 ) -> None:
-    if not settings.gitea_url:
-        log.info("no Gitea configured; skipping its agent account")
-        return
+    settings = setup.settings
     if settings.secrets_key is None:
         raise GiteaSetupError("the secrets key is needed to keep the Gitea token")
     store = SecretsStore(settings.secrets_key.get_secret_value())
     url = settings.database_url.get_secret_value()
     async with (
         await psycopg.AsyncConnection.connect(url, autocommit=True) as conn,
-        httpx.AsyncClient(base_url=settings.gitea_url, timeout=20, transport=transport) as client,
+        httpx.AsyncClient(base_url=cfg.base_url, timeout=20, transport=transport) as client,
     ):
         try:
             token = await store.get(conn, SECRET_NAME, kind="api_key")
@@ -128,9 +138,9 @@ async def ensure_gitea_account(
         if token is not None and await _token_works(client, token):
             log.info("Gitea credential on file works")
             return
-        if settings.gitea_admin_password is None:
+        if cfg.admin_password is None:
             raise GiteaSetupError("the Gitea admin password is needed to set up the account")
-        auth = httpx.BasicAuth(ADMIN_LOGIN, settings.gitea_admin_password.get_secret_value())
+        auth = httpx.BasicAuth(ADMIN_LOGIN, cfg.admin_password.get_secret_value())
         password = random.token_urlsafe(24)
         await _agent_account(client, auth, password)
         token = await _new_token(client, password)
@@ -138,3 +148,13 @@ async def ensure_gitea_account(
             raise GiteaSetupError(f"couldn't get a working token for {AGENT_LOGIN}")
         await store.put(conn, SECRET_NAME, token, kind="api_key")
         log.info("stored the Gitea credential", extra={"login": AGENT_LOGIN})
+
+
+CONNECTOR = Connector(
+    name="gitea",
+    type="git",
+    settings=GiteaSettings,
+    secret=SECRET_NAME,
+    server=build_server,
+    ensure=ensure_gitea_account,
+)

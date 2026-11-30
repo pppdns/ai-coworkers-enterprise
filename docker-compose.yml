@@ -13,16 +13,23 @@ x-platform-env: &platform-env
   COWORKERS_PHOENIX_URL: http://phoenix:6006
   COWORKERS_SECRETS_DIR: /run/platform-secrets
   COWORKERS_LOG_LEVEL: INFO
-  COWORKERS_REDMINE_URL: http://redmine:3000
-  COWORKERS_REDMINE_PUBLIC_URL: http://localhost:3080
-  COWORKERS_GITEA_URL: http://gitea:3000
-  COWORKERS_GITEA_PUBLIC_URL: http://localhost:3000
-  COWORKERS_BOOKSTACK_URL: http://wiki:80
-  COWORKERS_BOOKSTACK_PUBLIC_URL: http://localhost:6875
   COWORKERS_PLATFORM_ADMINS: admin  # comma-separated logins that may read any run (M13); each view is audited
-  COWORKERS_MATTERMOST_URL: http://mattermost:8065
-  COWORKERS_MATTERMOST_PUBLIC_URL: http://localhost:8065
-  COWORKERS_MATTERMOST_ACTIONS_URL: http://platform-api:8000/mattermost/actions  # approval buttons
+  # The connectors (D30, R4): each is on only with ENABLED; URL is where the platform reaches it,
+  # PUBLIC_URL where people do, for links.
+  COWORKERS_REDMINE__ENABLED: "true"
+  COWORKERS_REDMINE__URL: http://redmine:3000
+  COWORKERS_REDMINE__PUBLIC_URL: http://localhost:3080
+  COWORKERS_GITEA__ENABLED: "true"
+  COWORKERS_GITEA__URL: http://gitea:3000
+  COWORKERS_GITEA__PUBLIC_URL: http://localhost:3000
+  COWORKERS_BOOKSTACK__ENABLED: "true"
+  COWORKERS_BOOKSTACK__URL: http://wiki:80
+  COWORKERS_BOOKSTACK__PUBLIC_URL: http://localhost:6875
+  COWORKERS_MATTERMOST__ENABLED: "true"
+  COWORKERS_MATTERMOST__URL: http://mattermost:8065
+  COWORKERS_MATTERMOST__PUBLIC_URL: http://localhost:8065
+  COWORKERS_MATTERMOST__TEAM: foo  # the seed's team, which bots join (H3)
+  COWORKERS_MATTERMOST__ACTIONS_URL: http://platform-api:8000/mattermost/actions  # approval buttons
 
 x-platform: &platform
   build: .
@@ -292,10 +299,10 @@ services:
       <<: *platform-env
       COWORKERS_PHOENIX_SECRETS_DIR: /run/phoenix-secrets
       COWORKERS_PHOENIX_ADMIN_PASSWORD: *phoenix-admin-password
-      COWORKERS_REDMINE_ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin (README)
-      COWORKERS_MATTERMOST_ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin (README)
-      COWORKERS_GITEA_ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin, foo-admin (README)
-      COWORKERS_BOOKSTACK_ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin, admin@foo.example (README)
+      COWORKERS_REDMINE__ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin (README)
+      COWORKERS_MATTERMOST__ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin (README)
+      COWORKERS_GITEA__ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin, foo-admin (README)
+      COWORKERS_BOOKSTACK__ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin, admin@foo.example (README)
     volumes:
       - platform-secrets:/run/platform-secrets
       - phoenix-secrets:/run/phoenix-secrets:ro

@@ -12,9 +12,10 @@ from typing import Annotated
 from fastapi import FastAPI, Path, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
+from coworkers_platform import connectors
 from coworkers_platform.api.mattermost import MattermostIntake
 from coworkers_platform.bootstrap.scenarios import thread_post
-from coworkers_platform.chat import ACTIONS_KEY_SECRET, load_mattermost
+from coworkers_platform.chat import ACTIONS_KEY_SECRET
 from coworkers_platform.db import create_pool, ping
 from coworkers_platform.management import SpecError, list_specs
 from coworkers_platform.secrets import SecretsError, SecretsStore
@@ -27,26 +28,29 @@ ACTIONS_PATH = "/mattermost/actions"
 TRY_PATH = "/try/{scenario}"
 
 
-def create_app(settings: Settings) -> FastAPI:
+def create_app(settings: Settings, enabled: connectors.Enabled) -> FastAPI:
+    """``enabled`` holds the enabled connectors' settings (``connectors.load``)."""
     pool = create_pool(settings.database_url.get_secret_value())
     intake: MattermostIntake | None = None
+    catalog = connectors.catalog(enabled)
+    mattermost = enabled.get("mattermost")
+    assert mattermost is None or isinstance(mattermost, connectors.MattermostSettings)
 
     async def start_intake() -> MattermostIntake | None:
-        if not settings.mattermost_url or settings.secrets_key is None:
+        if mattermost is None or settings.secrets_key is None:
             log.info("no Mattermost or no secrets key; no intake")
             return None
         try:
-            agents = {s.bot: s for s in list_specs(settings.config_dir)}
+            agents = {s.bot: s for s in list_specs(settings.config_dir, catalog) if s.off is None}
             store = SecretsStore(settings.secrets_key.get_secret_value())
+            setup = connectors.Setup(settings, catalog)
             async with pool.connection() as conn:
-                chat = await load_mattermost(conn, store, settings)
+                chat = await connectors.load_mattermost(conn, store, mattermost, setup)
                 key = await store.get(conn, ACTIONS_KEY_SECRET, kind="secret")
         except SpecError, SecretsError:
             log.exception("can't start the Mattermost intake")
             return None
-        if chat is None:
-            return None
-        found = MattermostIntake(pool, settings, chat, agents, key)
+        found = MattermostIntake(pool, settings, catalog, mattermost.base_url, chat, agents, key)
         found.start()
         return found
 
@@ -98,10 +102,10 @@ def create_app(settings: Settings) -> FastAPI:
         README links here; Mattermost still checks that the reader may see the thread."""
         async with pool.connection() as conn:
             post = await thread_post(conn, scenario)
-        if post is None or not settings.mattermost_public_url:
+        if post is None or mattermost is None or not mattermost.public_url:
             return JSONResponse({"error": f"no thread for {scenario}"}, status_code=404)
-        base = settings.mattermost_public_url.rstrip("/")
-        return RedirectResponse(f"{base}/{settings.mattermost_team}/pl/{post}", status_code=302)
+        base = mattermost.public_url.rstrip("/")
+        return RedirectResponse(f"{base}/{mattermost.team}/pl/{post}", status_code=302)
 
     return app
 

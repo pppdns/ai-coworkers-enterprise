@@ -1,7 +1,9 @@
-"""The bootstrap's MS3 part (AQ10, M41): each agent's Mattermost bot and its token.
+"""The Mattermost connector (D30, type ``chat``): its settings, its MCP server (reads), the
+adapter runs reach people through (``load_mattermost``), and its part of the bootstrap (AQ10,
+M41): each agent's Mattermost bot and its token. Until R10 it is the only chat adapter.
 
-Every agent has its own bot (H3), named by its spec's ``bot`` (M2). On every start, as the
-seed's admin:
+Every agent that's on has its own bot (H3), named by its spec's ``bot`` (M2). On every start, as
+the seed's admin:
 - Mattermost's settings the platform needs are switched on: bot accounts, the access tokens
   bots sign in with, and the app's approval-button URL among the internal hosts Mattermost
   may call.
@@ -30,20 +32,36 @@ from urllib.parse import urlsplit
 
 import httpx
 import psycopg
+from coworkers_mcp_mattermost import build_server
+from psycopg import AsyncConnection
+from pydantic_settings import SettingsConfigDict
 
-from coworkers_platform.chat import ACTIONS_KEY_SECRET, bot_secret
+from coworkers_platform.chat import ACTIONS_KEY_SECRET, MattermostChat, bot_secret
+from coworkers_platform.connectors.base import (
+    Connector,
+    ConnectorSettings,
+    ConnectorSetupError,
+    Setup,
+)
 from coworkers_platform.management import LoadedSpec, SpecError, list_specs
 from coworkers_platform.secrets import SecretsError, SecretsStore
-from coworkers_platform.settings import Settings
-from coworkers_platform.tool_gateway import MATTERMOST_READER_SECRET
 
 log = logging.getLogger(__name__)
 
 ADMIN_LOGIN = "admin"
 READER = "foo-agents"
+MATTERMOST_READER_SECRET = "mattermost.reader"  # noqa: S105 - the name; the value is in the store
 
 
-class MattermostSetupError(Exception):
+class MattermostSettings(ConnectorSettings):
+    model_config = SettingsConfigDict(env_prefix="COWORKERS_MATTERMOST__")
+    REQUIRED = ("url", "team")
+
+    team: str | None = None  # the Mattermost team bots join (H3)
+    actions_url: str | None = None  # where Mattermost calls when someone clicks an approval button
+
+
+class MattermostSetupError(ConnectorSetupError):
     pass
 
 
@@ -68,15 +86,12 @@ def _check(resp: httpx.Response, what: str) -> Any:
     return resp.json() if resp.content else None
 
 
-async def _admin_token(client: httpx.AsyncClient, settings: Settings) -> str:
-    if settings.mattermost_admin_password is None:
+async def _admin_token(client: httpx.AsyncClient, cfg: MattermostSettings) -> str:
+    if cfg.admin_password is None:
         raise MattermostSetupError("the Mattermost admin password is needed to set up the bots")
     login = await client.post(
         "/api/v4/users/login",
-        json={
-            "login_id": ADMIN_LOGIN,
-            "password": settings.mattermost_admin_password.get_secret_value(),
-        },
+        json={"login_id": ADMIN_LOGIN, "password": cfg.admin_password.get_secret_value()},
     )
     if login.status_code == 401:
         raise MattermostSetupError("Mattermost refused the admin password")
@@ -84,7 +99,7 @@ async def _admin_token(client: httpx.AsyncClient, settings: Settings) -> str:
     return login.headers["Token"]
 
 
-async def _ensure_config(client: httpx.AsyncClient, settings: Settings) -> None:
+async def _ensure_config(client: httpx.AsyncClient, cfg: MattermostSettings) -> None:
     config = _check(await client.get("/api/v4/config"), "read its config")
     service = config["ServiceSettings"]
     patch: dict[str, Any] = {}
@@ -92,7 +107,7 @@ async def _ensure_config(client: httpx.AsyncClient, settings: Settings) -> None:
         patch["EnableBotAccountCreation"] = True
     if not service.get("EnableUserAccessTokens"):
         patch["EnableUserAccessTokens"] = True  # bots sign in with access tokens
-    host = urlsplit(settings.mattermost_actions_url or "").hostname
+    host = urlsplit(cfg.actions_url or "").hostname
     allowed = re.split(r"[\s,]+", service.get("AllowedUntrustedInternalConnections") or "")
     allowed = [h for h in allowed if h]
     if host and host not in allowed:
@@ -166,12 +181,10 @@ async def _new_reader_token(client: httpx.AsyncClient, admin: httpx.AsyncClient)
 
 
 async def _join(
-    client: httpx.AsyncClient, settings: Settings, bot_id: str, team: str | None
+    client: httpx.AsyncClient, cfg: MattermostSettings, bot_id: str, team: str | None
 ) -> None:
     """A new bot joins the Mattermost team and its owning team's channel, if there's one."""
-    mm_team = _check(
-        await client.get(f"/api/v4/teams/name/{settings.mattermost_team}"), "find the team"
-    )
+    mm_team = _check(await client.get(f"/api/v4/teams/name/{cfg.team}"), "find the team")
     _check(
         await client.post(
             f"/api/v4/teams/{mm_team['id']}/members",
@@ -191,7 +204,7 @@ async def _join(
     )
 
 
-async def _bot(client: httpx.AsyncClient, settings: Settings, loaded: LoadedSpec) -> str:
+async def _bot(client: httpx.AsyncClient, cfg: MattermostSettings, loaded: LoadedSpec) -> str:
     """The bot's user ID: found and enabled, or created (and joined to its team)."""
     found = await client.get(f"/api/v4/users/username/{loaded.bot}")
     if found.status_code == 200:
@@ -215,7 +228,7 @@ async def _bot(client: httpx.AsyncClient, settings: Settings, loaded: LoadedSpec
         f"create the bot {loaded.bot}",
     )
     # A company-wide agent's bot joins no channel: people DM it or add it (M44).
-    await _join(client, settings, created["user_id"], None if loaded.company_wide else loaded.team)
+    await _join(client, cfg, created["user_id"], None if loaded.company_wide else loaded.team)
     log.info("created a Mattermost bot", extra={"bot": loaded.bot, "agent": loaded.agent})
     return created["user_id"]
 
@@ -229,9 +242,9 @@ async def _token_on_file(conn: Any, store: SecretsStore, bot: str) -> str | None
 
 
 async def _new_token(
-    client: httpx.AsyncClient, admin: httpx.AsyncClient, settings: Settings, loaded: LoadedSpec
+    client: httpx.AsyncClient, admin: httpx.AsyncClient, cfg: MattermostSettings, loaded: LoadedSpec
 ) -> str:
-    bot_id = await _bot(admin, settings, loaded)
+    bot_id = await _bot(admin, cfg, loaded)
     made = _check(
         await admin.post(
             f"/api/v4/users/{bot_id}/tokens", json={"description": "coworkers-platform"}
@@ -245,24 +258,20 @@ async def _new_token(
 
 
 async def ensure_mattermost_bots(
-    settings: Settings, *, transport: httpx.AsyncBaseTransport | None = None
+    setup: Setup, cfg: MattermostSettings, *, transport: httpx.AsyncBaseTransport | None = None
 ) -> None:
-    if not settings.mattermost_url:
-        log.info("no Mattermost configured; skipping the agents' bots")
-        return
+    settings = setup.settings
     if settings.secrets_key is None:
         raise MattermostSetupError("the secrets key is needed to keep the bot tokens")
     try:
-        specs = list_specs(settings.config_dir)
+        specs = [s for s in list_specs(settings.config_dir, setup.catalog) if s.off is None]
     except SpecError as e:
         raise MattermostSetupError(f"the agent specs don't load: {e}") from e
     store = SecretsStore(settings.secrets_key.get_secret_value())
     url = settings.database_url.get_secret_value()
     async with (
         await psycopg.AsyncConnection.connect(url, autocommit=True) as conn,
-        httpx.AsyncClient(
-            base_url=settings.mattermost_url, timeout=20, transport=transport
-        ) as client,
+        httpx.AsyncClient(base_url=cfg.base_url, timeout=20, transport=transport) as client,
     ):
         await _wait_ready(client)
         if await store.get(conn, ACTIONS_KEY_SECRET, kind="secret") is None:
@@ -282,18 +291,18 @@ async def ensure_mattermost_bots(
                 log.info("bot token on file works", extra={"bot": loaded.bot})
             else:
                 missing.append(loaded)
-        if settings.mattermost_admin_password is None and not missing and reader_ok:
+        if cfg.admin_password is None and not missing and reader_ok:
             log.info(
                 "every bot token works; no admin password, so Mattermost's settings aren't checked"
             )
             return
         async with httpx.AsyncClient(
-            base_url=settings.mattermost_url,
+            base_url=cfg.base_url,
             timeout=20,
             transport=transport,
-            headers={"Authorization": f"Bearer {await _admin_token(client, settings)}"},
+            headers={"Authorization": f"Bearer {await _admin_token(client, cfg)}"},
         ) as admin:
-            await _ensure_config(admin, settings)
+            await _ensure_config(admin, cfg)
             failed = []
             if not reader_ok:
                 try:
@@ -306,7 +315,7 @@ async def ensure_mattermost_bots(
                     log.info("stored the reader token", extra={"bot": READER})
             for loaded in missing:  # one bot's trouble mustn't keep the others from working
                 try:
-                    token = await _new_token(client, admin, settings, loaded)
+                    token = await _new_token(client, admin, cfg, loaded)
                 except MattermostSetupError, httpx.HTTPError:
                     log.exception("couldn't set up a bot", extra={"bot": loaded.bot})
                     failed.append(loaded.bot)
@@ -315,3 +324,42 @@ async def ensure_mattermost_bots(
                 log.info("stored a bot token", extra={"bot": loaded.bot})
         if failed:
             raise MattermostSetupError(f"these bots aren't set up: {', '.join(failed)}")
+
+
+async def load_mattermost(
+    conn: AsyncConnection, store: SecretsStore, cfg: MattermostSettings, setup: Setup
+) -> MattermostChat:
+    """The adapter with the bot token of every agent that's on, from the secrets store. A bot
+    without a token is left out, so its agent isn't reachable."""
+    tokens: dict[str, str] = {}
+    try:
+        specs = list_specs(setup.settings.config_dir, setup.catalog)
+    except SpecError:
+        log.exception("the agent specs don't load; no bots")
+        specs = []
+    for loaded in specs:
+        if loaded.off is not None:
+            continue
+        token = await store.get(conn, bot_secret(loaded.bot), kind="api_key")
+        if token is None:
+            log.warning("no token for a bot; the bootstrap makes it", extra={"bot": loaded.bot})
+        else:
+            tokens[loaded.bot] = token
+    log.info("Mattermost bots ready", extra={"bots": sorted(tokens)})
+    return MattermostChat(
+        cfg.base_url,
+        tokens,
+        actions_url=cfg.actions_url,
+        actions_key=await store.get(conn, ACTIONS_KEY_SECRET, kind="secret"),
+        public_url=cfg.public_url,
+    )
+
+
+CONNECTOR = Connector(
+    name="mattermost",
+    type="chat",
+    settings=MattermostSettings,
+    secret=MATTERMOST_READER_SECRET,
+    server=build_server,
+    ensure=ensure_mattermost_bots,
+)

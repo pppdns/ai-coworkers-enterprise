@@ -1,4 +1,5 @@
-"""The bootstrap's MS2 part (M12, M41): the shared Redmine agent account and its API key.
+"""The Redmine connector (D30, type ``tickets``): its settings, its MCP server, and its part of
+the bootstrap (MS2; M12, M41), the shared Redmine agent account and its API key.
 
 ``foo-agents`` is the account Redmine calls come through (S12). It's a Redmine admin, because
 only an admin's key may act as another user (``X-Redmine-Switch-User``, S4); the MCP server
@@ -17,17 +18,28 @@ from typing import Any
 
 import httpx
 import psycopg
+from coworkers_mcp_redmine import build_server
+from pydantic_settings import SettingsConfigDict
 
+from coworkers_platform.connectors.base import (
+    Connector,
+    ConnectorSettings,
+    ConnectorSetupError,
+    Setup,
+)
 from coworkers_platform.secrets import SecretsError, SecretsStore
-from coworkers_platform.settings import Settings
-from coworkers_platform.tool_gateway import REDMINE_SECRET as SECRET_NAME
 
 log = logging.getLogger(__name__)
 
 AGENT_LOGIN = "foo-agents"
+SECRET_NAME = "redmine.api_key"  # noqa: S105 - the name; the value is in the secrets store
 
 
-class RedmineSetupError(Exception):
+class RedmineSettings(ConnectorSettings):
+    model_config = SettingsConfigDict(env_prefix="COWORKERS_REDMINE__")
+
+
+class RedmineSetupError(ConnectorSetupError):
     pass
 
 
@@ -85,18 +97,16 @@ async def _agent_account(client: httpx.AsyncClient, auth: httpx.BasicAuth) -> di
 
 
 async def ensure_redmine_account(
-    settings: Settings, *, transport: httpx.AsyncBaseTransport | None = None
+    setup: Setup, cfg: RedmineSettings, *, transport: httpx.AsyncBaseTransport | None = None
 ) -> None:
-    if not settings.redmine_url:
-        log.info("no Redmine configured; skipping its agent account")
-        return
+    settings = setup.settings
     if settings.secrets_key is None:
         raise RedmineSetupError("the secrets key is needed to keep the Redmine API key")
     store = SecretsStore(settings.secrets_key.get_secret_value())
     url = settings.database_url.get_secret_value()
     async with (
         await psycopg.AsyncConnection.connect(url, autocommit=True) as conn,
-        httpx.AsyncClient(base_url=settings.redmine_url, timeout=20, transport=transport) as client,
+        httpx.AsyncClient(base_url=cfg.base_url, timeout=20, transport=transport) as client,
     ):
         try:
             key = await store.get(conn, SECRET_NAME, kind="api_key")
@@ -107,9 +117,9 @@ async def ensure_redmine_account(
         if key is not None and await _key_works(client, key):
             log.info("Redmine credential on file works")
             return
-        if settings.redmine_admin_password is None:
+        if cfg.admin_password is None:
             raise RedmineSetupError("the Redmine admin password is needed to set up the account")
-        auth = httpx.BasicAuth("admin", settings.redmine_admin_password.get_secret_value())
+        auth = httpx.BasicAuth("admin", cfg.admin_password.get_secret_value())
         user = await _agent_account(client, auth)
         # An admin reads another user's API key here; Redmine makes one if there's none yet.
         shown = await client.get(f"/users/{user['id']}.json", auth=auth)
@@ -119,3 +129,13 @@ async def ensure_redmine_account(
             raise RedmineSetupError(f"couldn't get a working API key for {AGENT_LOGIN}")
         await store.put(conn, SECRET_NAME, key, kind="api_key")
         log.info("stored the Redmine credential", extra={"login": AGENT_LOGIN})
+
+
+CONNECTOR = Connector(
+    name="redmine",
+    type="tickets",
+    settings=RedmineSettings,
+    secret=SECRET_NAME,
+    server=build_server,
+    ensure=ensure_redmine_account,
+)

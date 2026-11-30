@@ -1,12 +1,10 @@
 """First-start setup, run as a one-shot service before the api and worker (M41).
 
-It only creates what's missing, so it runs on every start. Parts arrive with their
-milestones. MS0's: apply migrations, give the app a Phoenix API key, and let people sign in
-to Phoenix with the documented password without a forced change. MS2's: the shared Redmine
-agent account and its API key in the secrets store (``redmine``). MS3's: each agent's
-Mattermost bot and its token, and the key that signs approval buttons (``mattermost``).
-MS4's: the shared Gitea and BookStack agent accounts and their tokens (``gitea``,
-``bookstack``), and the scenario seed (``scenarios``, D19).
+It only creates what's missing, so it runs on every start: apply migrations, give the app a
+Phoenix API key, and let people sign in to Phoenix with the documented password without a
+forced change; then each enabled connector's own setup, its agent account and credential and,
+for Mattermost, the agents' bots (``connectors``, R4); then the scenario seed (``scenarios``,
+D19).
 """
 
 from __future__ import annotations
@@ -18,10 +16,7 @@ from pathlib import Path
 
 import httpx
 
-from coworkers_platform.bootstrap.bookstack import BookStackSetupError, ensure_bookstack_account
-from coworkers_platform.bootstrap.gitea import GiteaSetupError, ensure_gitea_account
-from coworkers_platform.bootstrap.mattermost import MattermostSetupError, ensure_mattermost_bots
-from coworkers_platform.bootstrap.redmine import RedmineSetupError, ensure_redmine_account
+from coworkers_platform import connectors
 from coworkers_platform.bootstrap.scenarios import (
     ScenarioError,
     ensure_scenarios,
@@ -42,32 +37,16 @@ class BootstrapError(Exception):
     pass
 
 
-async def run(settings: Settings) -> None:
+async def run(settings: Settings, enabled: connectors.Enabled) -> None:
     applied = await migrate(settings.database_url.get_secret_value())
     log.info("migrations applied", extra={"applied": applied})
     ensure_phoenix_key(settings)
     ensure_phoenix_admin_login(settings)
+    # A connector that fails isn't a reason to keep the platform down: it starts without it.
+    setup = connectors.Setup(settings, connectors.catalog(enabled))
+    await connectors.ensure_all(setup, enabled)
     try:
-        await ensure_redmine_account(settings)
-    except RedmineSetupError, httpx.HTTPError:
-        # Not a reason to keep the platform down: the worker starts without the Redmine server,
-        # and runs that need its tools fail with a clear reason until the next start fixes it.
-        log.exception("couldn't set up the Redmine credential; the worker runs without Redmine")
-    try:
-        await ensure_gitea_account(settings)
-    except GiteaSetupError, httpx.HTTPError:
-        log.exception("couldn't set up the Gitea credential; the worker runs without Gitea")
-    try:
-        await ensure_bookstack_account(settings)
-    except BookStackSetupError, httpx.HTTPError:
-        log.exception("couldn't set up the BookStack credential; the worker runs without it")
-    try:
-        await ensure_mattermost_bots(settings)
-    except MattermostSetupError, httpx.HTTPError:
-        # The same: the platform starts, and agents whose bot isn't set up aren't reachable.
-        log.exception("couldn't set up the Mattermost bots; agents without one aren't reachable")
-    try:
-        await ensure_scenarios(settings)
+        await ensure_scenarios(settings, enabled)
     except ScenarioError, httpx.HTTPError:
         # The platform works without it; only the demo and evals need it.
         log.exception("couldn't write the whole scenario seed; the demo and evals need it")
@@ -175,18 +154,10 @@ def _write_secret(path: Path, value: str) -> None:
 
 
 __all__ = [
-    "BookStackSetupError",
     "BootstrapError",
-    "GiteaSetupError",
-    "MattermostSetupError",
-    "RedmineSetupError",
     "ScenarioError",
-    "ensure_bookstack_account",
-    "ensure_gitea_account",
-    "ensure_mattermost_bots",
     "ensure_phoenix_admin_login",
     "ensure_phoenix_key",
-    "ensure_redmine_account",
     "ensure_scenarios",
     "ledger",
     "load_scenarios",

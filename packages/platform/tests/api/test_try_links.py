@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from coworkers_platform.api import create_app
+from coworkers_platform.connectors import MattermostSettings
 from coworkers_platform.settings import Settings
 
 pytestmark = pytest.mark.db
@@ -31,8 +32,12 @@ def test_a_scenario_link_reaches_its_thread(
             " ('UC2-01', 'page', 'bookstack', '7'), ('UC2-01', 'thread', 'mattermost', 'post2'),"
             " ('UC2-01', 'answer', 'mattermost', 'post1'), ('UC4-01', 'review', 'gitea', '3')"
         )
-    settings = Settings(database_url=SecretStr(db_url), mattermost_public_url=public_url)
-    with TestClient(create_app(settings), follow_redirects=False) as client:
+    settings = Settings(database_url=SecretStr(db_url))
+    mattermost = MattermostSettings(
+        enabled=True, url="http://mm", team="foo", public_url=public_url
+    )
+    enabled = {"mattermost": mattermost} if public_url else {}
+    with TestClient(create_app(settings, enabled), follow_redirects=False) as client:
         response = client.get(f"/try/{scenario}")
     if location is None:
         assert response.status_code == 404

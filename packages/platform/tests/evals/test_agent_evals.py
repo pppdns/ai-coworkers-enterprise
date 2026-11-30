@@ -18,6 +18,7 @@ import pytest
 import pytest_asyncio
 from pydantic import SecretStr
 
+from coworkers_platform.connectors import BY_NAME, MattermostSettings
 from coworkers_platform.evals import EvalEnv, load_suites, run_suite
 from coworkers_platform.settings import Settings
 
@@ -37,17 +38,22 @@ async def env(session_db_url: str) -> AsyncIterator[EvalEnv]:
         secrets_key=SecretStr(os.urandom(32).hex()),
         config_dir=ROOT / "agents",
         scenario_dir=ROOT / "scenario-seed",
-        redmine_url="http://localhost:3080",
-        gitea_url="http://localhost:3000",
-        bookstack_url="http://localhost:6875",
-        mattermost_url="http://localhost:8065",
-        redmine_admin_password=ADMIN_PASSWORD,
-        gitea_admin_password=ADMIN_PASSWORD,
-        bookstack_admin_password=ADMIN_PASSWORD,
-        mattermost_admin_password=ADMIN_PASSWORD,
     )
+    urls = {
+        "redmine": "http://localhost:3080",
+        "gitea": "http://localhost:3000",
+        "bookstack": "http://localhost:6875",
+    }
+    enabled = {
+        name: BY_NAME[name].settings(enabled=True, url=url, admin_password=ADMIN_PASSWORD)
+        for name, url in urls.items()
+    } | {
+        "mattermost": MattermostSettings(
+            enabled=True, url="http://localhost:8065", team="foo", admin_password=ADMIN_PASSWORD
+        )
+    }
     async with EvalEnv.open(
-        settings, model=os.environ.get("COWORKERS_EVAL_MODEL") or None
+        settings, enabled, model=os.environ.get("COWORKERS_EVAL_MODEL") or None
     ) as opened:
         yield opened
 

@@ -1,4 +1,4 @@
-"""Builds an agent's toolsets from its spec's ``tools`` list, one MCP server per system (M4).
+"""Builds an agent's toolsets from its resolved tools, one MCP server per connector (M4).
 
 The platform's servers run in the worker process (S21) and get the requester and the run in
 each call's MCP metadata, set here and never by the model.

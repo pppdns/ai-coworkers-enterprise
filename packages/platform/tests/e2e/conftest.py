@@ -41,15 +41,17 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
+from coworkers_platform import connectors
 from coworkers_platform.agents import RunLimits
 from coworkers_platform.api import create_app
-from coworkers_platform.bootstrap import ensure_mattermost_bots
-from coworkers_platform.chat import bot_secret, load_mattermost
+from coworkers_platform.chat import bot_secret
+from coworkers_platform.connectors.mattermost import MattermostSettings, ensure_mattermost_bots
+from coworkers_platform.connectors.redmine import RedmineSettings
 from coworkers_platform.model_gateway import ModelGateway
 from coworkers_platform.runs import Runtime, run_worker
 from coworkers_platform.secrets import SecretsStore
 from coworkers_platform.settings import Settings
-from coworkers_platform.tool_gateway import REDMINE_SECRET, ToolGateway, build_servers
+from coworkers_platform.tool_gateway import ToolGateway
 
 REPO_CONFIG = Path(__file__).parents[4] / "agents"
 TEAM, AGENT, BOT = "eng-api-gateway", "e2e", "platform-e2e"
@@ -121,12 +123,13 @@ def _config(root: Path) -> None:
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO_CONFIG / rel, root / rel)
     spec = {
-        "version": 1,
+        "version": 2,
         "description": "The platform's end-to-end test agent.",
         "model": "default",
         "bot": BOT,
         "instructions": "Help with tickets.",
-        "tools": ["redmine.search_issues", "redmine.get_issue", "redmine.close_issue"],
+        "needs": ["tickets"],
+        "tools": {"redmine": ["search_issues", "get_issue", "close_issue"]},
     }
     path = root / "teams" / TEAM / "agents" / f"{AGENT}.yaml"
     path.parent.mkdir(parents=True)
@@ -145,30 +148,42 @@ async def platform(
     settings = Settings(
         database_url=SecretStr(session_db_url),
         config_dir=root,
-        mattermost_url=mm_url,
-        mattermost_public_url=mm_url,
-        mattermost_actions_url=f"http://host.docker.internal:{port}/mattermost/actions",
-        mattermost_admin_password=SecretStr(ADMIN_PASSWORD),
-        redmine_url=os.environ["COWORKERS_TEST_REDMINE_URL"],
         secrets_key=SecretStr(secrets_key),
     )
+    mattermost = MattermostSettings(
+        enabled=True,
+        url=mm_url,
+        public_url=mm_url,
+        team="foo",
+        actions_url=f"http://host.docker.internal:{port}/mattermost/actions",
+        admin_password=SecretStr(ADMIN_PASSWORD),
+    )
+    enabled = {
+        "mattermost": mattermost,
+        "redmine": RedmineSettings(enabled=True, url=os.environ["COWORKERS_TEST_REDMINE_URL"]),
+    }
+    catalog = connectors.catalog(enabled)
+    setup = connectors.Setup(settings, catalog)
     store = SecretsStore(secrets_key)
     pool = AsyncConnectionPool(session_db_url, open=False, max_size=8)
     await pool.open()
 
     # The real bootstrap part, twice: the second run keeps what the first made (M41).
-    await ensure_mattermost_bots(settings)
+    await ensure_mattermost_bots(setup, mattermost)
     async with pool.connection() as conn:
         token = await store.get(conn, bot_secret(BOT), kind="api_key")
-    await ensure_mattermost_bots(settings)
+    await ensure_mattermost_bots(setup, mattermost)
     async with pool.connection() as conn:
         assert await store.get(conn, bot_secret(BOT), kind="api_key") == token
         await store.put(
-            conn, REDMINE_SECRET, os.environ["COWORKERS_TEST_REDMINE_API_KEY"], kind="api_key"
+            conn,
+            connectors.BY_NAME["redmine"].secret,
+            os.environ["COWORKERS_TEST_REDMINE_API_KEY"],
+            kind="api_key",
         )
-        servers = await build_servers(conn, store, settings)
-        chat = await load_mattermost(conn, store, settings)
-    assert chat is not None and chat.bots == [BOT]
+        servers = await connectors.build_servers(conn, store, enabled)
+        chat = await connectors.load_mattermost(conn, store, mattermost, setup)
+    assert chat.bots == [BOT]
     bot_id = await chat.bot_id(BOT)
 
     # A throwaway channel with the bot, lena and ada.
@@ -201,6 +216,7 @@ async def platform(
     rt = Runtime(
         pool=pool,
         config_dir=root,
+        catalog=catalog,
         models=ModelGateway(
             {"default": "scripted"}, build=lambda _id: FunctionModel(director.respond)
         ),
@@ -222,7 +238,9 @@ async def platform(
     )
     # On Docker Desktop, containers reach the host's 127.0.0.1 as host.docker.internal.
     server = uvicorn.Server(
-        uvicorn.Config(create_app(settings), host="127.0.0.1", port=port, log_level="warning")
+        uvicorn.Config(
+            create_app(settings, enabled), host="127.0.0.1", port=port, log_level="warning"
+        )
     )
     api = asyncio.create_task(server.serve())
     while not server.started:  # noqa: ASYNC110 - uvicorn offers no event to wait on

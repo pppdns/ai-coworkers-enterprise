@@ -16,7 +16,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from coworkers_platform.chat import EYES, Incoming, MattermostChat, listen, verify_action
 from coworkers_platform.events import ApprovalPayload, Event, MessagePayload
-from coworkers_platform.management import LoadedSpec
+from coworkers_platform.management import Catalog, LoadedSpec
 from coworkers_platform.runs import IntakeError, submit
 from coworkers_platform.settings import Settings
 
@@ -34,8 +34,10 @@ BAD_BUTTON = "This button isn't valid any more."
 class MattermostIntake:
     pool: AsyncConnectionPool
     settings: Settings
+    catalog: Catalog  # the connectors, which runs' specs resolve against
+    url: str  # where the app reaches Mattermost
     chat: MattermostChat
-    agents: Mapping[str, LoadedSpec]  # bot → its agent
+    agents: Mapping[str, LoadedSpec]  # bot → its agent; only the agents that are on
     actions_key: str | None
     _tasks: list[asyncio.Task[None]] = field(default_factory=list)
 
@@ -51,12 +53,11 @@ class MattermostIntake:
         await self.chat.aclose()
 
     async def _listen(self, bot: str) -> None:
-        assert self.settings.mattermost_url
         token = self.chat.token(bot)
         while True:  # Mattermost may not be up yet: keep trying
             try:
                 bot_id = await self.chat.bot_id(bot)
-                await listen(self.settings.mattermost_url, bot, bot_id, token, self.on_post)
+                await listen(self.url, bot, bot_id, token, self.on_post)
             except asyncio.CancelledError:
                 raise
             except Exception:
@@ -84,7 +85,9 @@ class MattermostIntake:
             payload=MessagePayload(text=msg.text),
         )
         try:
-            outcome = await submit(self.pool, event, config_dir=self.settings.config_dir)
+            outcome = await submit(
+                self.pool, event, config_dir=self.settings.config_dir, catalog=self.catalog
+            )
         except IntakeError as e:
             await self.chat.post(reply_to, NOT_STARTED.format(reason=e))
             return
@@ -121,7 +124,9 @@ class MattermostIntake:
                 run_id=action.run_id, tool_call_id=action.tool_call_id, approved=action.approved
             ),
         )
-        outcome = await submit(self.pool, event, config_dir=self.settings.config_dir)
+        outcome = await submit(
+            self.pool, event, config_dir=self.settings.config_dir, catalog=self.catalog
+        )
         if outcome != "answered":
             return {"ephemeral_text": NOT_YOURS}
         verdict = f"{'Approved' if action.approved else 'Declined'} by @{clicker}"

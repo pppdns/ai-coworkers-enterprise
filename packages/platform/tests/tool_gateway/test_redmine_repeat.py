@@ -12,7 +12,7 @@ from typing import Any
 import httpx
 import pytest
 from coworkers_mcp_redmine import build_server
-from fakes.runtime import Harness, message, write_spec
+from fakes.runtime import CATALOG, Harness, message, write_spec
 from psycopg_pool import AsyncConnectionPool
 from pydantic_ai import RunContext
 from pydantic_ai.capabilities import AbstractCapability
@@ -69,7 +69,7 @@ async def test_a_repeated_write_files_one_ticket(db_url: str, tmp_path: Path) ->
         os.environ["COWORKERS_TEST_REDMINE_URL"], os.environ["COWORKERS_TEST_REDMINE_API_KEY"]
     )
     async with AsyncConnectionPool(db_url, open=False) as pool:
-        await submit(pool, message(by="lena.rossi"), config_dir=tmp_path)
+        await submit(pool, message(by="lena.rossi"), config_dir=tmp_path, catalog=CATALOG)
         h = Harness(
             pool,
             tmp_path,

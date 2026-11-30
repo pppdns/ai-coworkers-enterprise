@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 from fakes.redmine import logged_calls
-from fakes.runtime import approval, count, message, pending_call_id, write_spec
+from fakes.runtime import CATALOG, approval, count, message, pending_call_id, write_spec
 from psycopg_pool import AsyncConnectionPool
 
 from coworkers_platform.audit import for_run
@@ -42,7 +42,7 @@ def worker(db_url: str, config: Path, work: Path, plan: str, crash: str | None =
 
 
 async def _start(pool: AsyncConnectionPool, config: Path) -> uuid.UUID:
-    assert await submit(pool, message(), config_dir=config) == "started"
+    assert await submit(pool, message(), config_dir=config, catalog=CATALOG) == "started"
     async with pool.connection() as conn:
         cur = await conn.execute("SELECT id FROM runs")
         row = await cur.fetchone()
@@ -111,10 +111,18 @@ async def test_a_run_paused_for_approval_resumes_in_another_process(
         assert run.conversation is not None
         call_id = pending_call_id(run.conversation)
         # Only the requester approves (S13); someone else's answer changes nothing.
-        refused = await submit(pool, approval(run_id, call_id, by="bob.li"), config_dir=config)
+        refused = await submit(
+            pool, approval(run_id, call_id, by="bob.li"), config_dir=config, catalog=CATALOG
+        )
         assert refused == "refused"
-        assert await submit(pool, approval(run_id, call_id), config_dir=config) == "answered"
-        assert await submit(pool, approval(run_id, call_id), config_dir=config) == "duplicate"
+        assert (
+            await submit(pool, approval(run_id, call_id), config_dir=config, catalog=CATALOG)
+            == "answered"
+        )
+        assert (
+            await submit(pool, approval(run_id, call_id), config_dir=config, catalog=CATALOG)
+            == "duplicate"
+        )
 
         if crash:
             # Killed after the continuation's first save, before the approved call ran: the

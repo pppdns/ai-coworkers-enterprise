@@ -13,7 +13,7 @@ from psycopg_pool import AsyncConnectionPool
 from coworkers_platform import audit, events, jobs
 from coworkers_platform.events import ApprovalPayload, Event
 from coworkers_platform.identity import Principal, team_directory
-from coworkers_platform.management import SpecError, load_spec
+from coworkers_platform.management import Catalog, SpecError, load_spec
 from coworkers_platform.runs import store
 
 Outcome = Literal["started", "answered", "duplicate", "refused"]
@@ -23,26 +23,31 @@ class IntakeError(Exception):
     pass
 
 
-async def submit(pool: AsyncConnectionPool, event: Event, *, config_dir: Path) -> Outcome:
+async def submit(
+    pool: AsyncConnectionPool, event: Event, *, config_dir: Path, catalog: Catalog
+) -> Outcome:
     """Accept one event. ``refused`` means it was stored but does nothing, such as an answer
-    from someone other than the requester (S13) or for a call the run doesn't wait on."""
+    from someone other than the requester (S13) or for a call the run doesn't wait on. A
+    message for an agent that's off (D32) is an ``IntakeError`` with the reason."""
     async with pool.connection() as conn, conn.transaction():
         if not await events.accept(conn, event):
             return "duplicate"
         if event.kind == "message":
-            await _start(conn, event, config_dir)
+            await _start(conn, event, config_dir, catalog)
             return "started"
         assert isinstance(event.payload, ApprovalPayload)
         ok = await _approve(conn, event, event.payload)
         return "answered" if ok else "refused"
 
 
-async def _start(conn: AsyncConnection, event: Event, config_dir: Path) -> None:
+async def _start(conn: AsyncConnection, event: Event, config_dir: Path, catalog: Catalog) -> None:
     try:
         # A removed spec stops new runs (M17). The start job records the version it runs.
-        loaded = load_spec(config_dir, event.team, event.agent)
+        loaded = load_spec(config_dir, event.team, event.agent, catalog)
     except SpecError as e:
         raise IntakeError(str(e)) from e
+    if loaded.off is not None:
+        raise IntakeError(f"the agent {event.team}/{event.agent} is off: it {loaded.off}")
     principal = Principal(event.requester, event.agent, event.team)
     run_id = uuid.uuid7()
     requester_team = None
