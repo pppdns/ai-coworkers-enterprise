@@ -99,9 +99,11 @@ The same stack runs the platform: its database in the shared Postgres, Arize Pho
 
 ```sh
 docker compose -p coworkers-dev up -d --wait   # start (first run restores seed/ and builds the app image)
-.agents/mcp/tokens.sh                     # tokens for the coding-agent MCP servers; rerun after every reset
+.agents/mcp/tokens.sh                          # tokens for the coding-agent MCP servers; rerun after every reset
 docker compose -p coworkers-dev down -v        # reset; only when needed, every worktree shares this stack
 ```
+
+Old `FOO`-prefixed variables in a `.env` or shell are ignored since R2; give them the `COWORKERS_` prefix (the CLI and `scripts/eval` warn). `scripts/rename-project --from coworkers --to <name>` renames the project when it gets its final name ([D36](docs/ASSUMPTIONS.md#decided)); recreate the stack afterwards.
 
 An unnamed `up` from a worktree other than the one that created the containers restarts `postgres` and `wiki-db`; naming the services you need spares `wiki-db`, not `postgres` ([LEARNINGS](.agents/LEARNINGS.md#up-from-another-checkout-recreates-postgres-and-wiki-db)).
 

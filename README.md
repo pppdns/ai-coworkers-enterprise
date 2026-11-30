@@ -118,6 +118,7 @@ scripts/test-layer mattermost  # end to end against the real Mattermost and Redm
 scripts/test-layer model       # the real model through each route (paid, cents)
 scripts/verify                 # all of the above, before merging (--live adds the paid model check)
 scripts/eval                   # the agents' evals with a real model (paid, under a dollar)
+scripts/rename-project --from coworkers --to NAME   # the final rename (D36); then recreate the stack
 ```
 
 ## Docs

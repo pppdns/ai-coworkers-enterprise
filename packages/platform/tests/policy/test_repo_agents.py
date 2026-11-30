@@ -1,6 +1,6 @@
 """The default agents in agents/ (M41) against the real servers' tool lists and the real
-policy files: every tool a spec names exists with a risk class, and what policy answers for it is what the agent is meant to do. A typo or a
-lost grant fails here, not in a run."""
+policy files: every tool a spec names exists with a risk class, and what policy answers for
+it is what the agent is meant to do. A typo or a lost grant fails here, not in a run."""
 
 from pathlib import Path
 
@@ -19,7 +19,7 @@ SPECS = {f"{s.team}/{s.agent}": s for s in list_specs(CONFIG)}
 
 
 def test_the_spec_loader_knows_every_server() -> None:
-    assert set(RISKS) == SERVERS  # specs accept exactly the servers the gateway builds
+    assert set(RISKS) == SERVERS  # specs accept exactly the four MCP packages' servers
 
 
 @pytest.mark.parametrize("name", sorted(SPECS))

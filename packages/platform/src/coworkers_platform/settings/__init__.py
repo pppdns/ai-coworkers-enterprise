@@ -59,7 +59,7 @@ class Settings(BaseSettings):
     # Comma-separated in the environment: COWORKERS_PLATFORM_ADMINS=admin,ops.lead
     platform_admins: Annotated[list[str], NoDecode] = []
 
-    # Platform-agent specs: agents/ until MS5 (M41). The image copies it to /app.
+    # The built-in agents, policies and team file (M41). The image copies agents/ to /app.
     config_dir: Path = Path("agents")
     # The scenario seed's data (D19), which the bootstrap writes; the image copies it to /app.
     scenario_dir: Path | None = None

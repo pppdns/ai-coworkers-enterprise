@@ -42,11 +42,6 @@ def _args(args: Any) -> dict[str, Any]:
     return dict(args)
 
 
-def result_audience(tool_def: ToolDefinition, result: Any) -> str:
-    """Who may read a result (M23): the platform's servers mark each object in it."""
-    return audience_of(result)
-
-
 @dataclass
 class RepeatCheck(AbstractCapability[Any]):
     pool: AsyncConnectionPool
@@ -106,9 +101,7 @@ class RepeatCheck(AbstractCapability[Any]):
             "args": plain_args,
             "risk": risk,
             "outcome": "ok",
-            "audience": result_audience(
-                tool_def, result
-            ),  # where an answer built on it may go (M23)
+            "audience": audience_of(result),  # where an answer built on it may go (M23)
             "result": to_jsonable_python(result, fallback=str),
         }
         async with self.pool.connection() as conn:

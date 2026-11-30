@@ -26,7 +26,7 @@ FROM python:3.14.10-slim
 # A fixed UID: platform-init gives this user the platform-secrets volume.
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 COPY --link --from=build /app/.venv /app/.venv
-# Default platform-agent specs (M41); the loader reads them here until MS5.
+# The built-in agents, policies, team file and eval suites (M41); the loader reads them here.
 COPY --link agents/ /app/agents/
 # The scenario seed's data (D19), which the bootstrap writes into the four systems.
 COPY --link scenario-seed/ /app/scenario-seed/

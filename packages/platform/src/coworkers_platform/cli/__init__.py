@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import os
 import sys
 import uuid
 from pathlib import Path
@@ -129,6 +130,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    # The take-home's prefix, renamed in R2 (D36): settings would ignore it without a word, or
+    # fail on a missing value it was meant to set. Before settings load, so it's seen either
+    # way; spelled in two parts so scripts/rename-project leaves it alone.
+    old = "FOO" + "_"
+    if stale := sorted(name for name in os.environ if name.startswith(old)):
+        print(f"ignoring variables with the old prefix {old}: {', '.join(stale)}", file=sys.stderr)  # noqa: T201
     settings = load_settings()
     if args.role == "runs":
         settings.log_level = "WARNING"  # stdout is for the run, not for info logs

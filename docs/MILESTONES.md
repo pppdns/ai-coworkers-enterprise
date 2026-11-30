@@ -65,14 +65,14 @@ Facts from the analysis on 2026-11-30 that several milestones rely on. Paths are
 
 - **The core is generic already:** runs, jobs, events, policy, audit, model gateway, telemetry, rundata and the check tiers name no system.
 - **The four systems are wired in through a few lists:**
-  - the MCP server list in `tool_gateway/servers.py`, repeated as `PLATFORM_SERVERS` in `management/remote.py`;
+  - the MCP server list in `tool_gateway/servers.py`, repeated as `SERVERS` in `management/specs.py` since R3 (`PLATFORM_SERVERS` in `management/remote.py` before);
   - per-system fields (`<system>_url`, `<system>_public_url`, admin passwords) in `settings/__init__.py`, set by `FOO_*` variables in `docker-compose.yml`;
   - the fixed bootstrap sequence in `bootstrap/__init__.py`, with one module per system;
   - the four `mcp-*` package names in the root `pyproject.toml` (workspace and import-linter contracts), `packages/platform/pyproject.toml` and the `Dockerfile`.
 - **Acting as the requester is different in each MCP server,** all through one admin account per system ([S4](ASSUMPTIONS.md#simplifications), [S12](ASSUMPTIONS.md#simplifications)): Redmine switches user, Gitea uses `Sudo`, BookStack re-implements BookStack's permission rules, Mattermost checks membership and mints a short-lived token. A connector owns its strategy.
 - **Mattermost is the deepest coupling.** `chat/interface.py`'s `ChatInterface` covers only what the worker posts. Intake (`chat/intake.py`, `api/mattermost.py`), the approval callback, bot provisioning (`bootstrap/mattermost.py`), `Event.source` (`events/model.py`), the spec's `bot` rule (`management/specs.py`) and the worker's wiring (`cli/worker.py`) are Mattermost-only.
 - **Identity is implicit:** the Mattermost username is the login in every system (`api/mattermost.py`); BookStack maps it to `<login>@foo.example`.
-- **The interview seed (`seed/`) underlies nearly everything:** the admin logins the bootstrap uses, 6,040 users, the 4,225-line `agents/company/teams.yaml`, `scenario-seed/` (which creates no users, channels, projects, books or repos of its own), all four MCP contract suites, the end-to-end tests, the evals, `scripts/test-layer`, `.agents/mcp/tokens.sh` and the `foo-env` skill. Without it the bootstrap can't log in. About 470 references to seed logins sit outside `teams.yaml`; `lena.rossi` and `ada.tanaka` are about 40% of them.
+- **The interview seed (`seed/`) underlies nearly everything:** the admin logins the bootstrap uses, 6,040 users, the 4,225-line `agents/company/teams.yaml`, `scenario-seed/` (which creates no users, channels, projects, books or repos of its own), all four MCP contract suites, the end-to-end tests, the evals, `scripts/test-layer`, `.agents/mcp/tokens.sh` and the `dev-env` skill. Without it the bootstrap can't log in. About 470 references to seed logins sit outside `teams.yaml`; `lena.rossi` and `ada.tanaka` are about 40% of them.
 - **The most seed-coupled code** is `bootstrap/scenarios.py` (typed seed objects per system) and `evals/runner.py` (admin clients and undo per tool), about 1,000 lines.
 
 ## Phase A. Clean slate
@@ -100,7 +100,7 @@ Facts from the analysis on 2026-11-30 that several milestones rely on. Paths are
 
 - **Status:** done on 2026-11-30. Teams' remote MCP servers, the `research` agent and DeepWiki are gone; a spec naming a tool of no built-in server is refused at load (`management.SERVERS`, until R4's registry).
 - **Goal:** only the agents and tools in this repo exist; teams can't add servers by config ([D29](ASSUMPTIONS.md#decided)).
-- **Scope:** delete the remote MCP servers ([M45](ASSUMPTIONS.md#composition)): `management/remote.py`, the remote path in `tool_gateway/gateway.py`, `agents/teams/eng-architecture/` (the DeepWiki config, the `research` agent and its suite), `agents/examples/mcp/`, their tests, the live check and their docs. Remove M45 and its mentions from the docs.
+- **Scope:** delete the remote MCP servers (M45): `management/remote.py`, the remote path in `tool_gateway/gateway.py`, `agents/teams/eng-architecture/` (the DeepWiki config, the `research` agent and its suite), `agents/examples/mcp/`, their tests, the live check and their docs. Remove M45 and its mentions from the docs.
 - **Decide first:** nothing open.
 - **Fast check:** `scripts/check management tool_gateway policy`.
 - **Done when:** `scripts/verify` passes; a spec naming a tool that no built-in server has is refused at load (a test).
@@ -111,7 +111,7 @@ Facts from the analysis on 2026-11-30 that several milestones rely on. Paths are
 
 - **Goal:** a connector is one object in one list, and agents use whatever connectors are enabled ([D30](ASSUMPTIONS.md#decided), [D32](ASSUMPTIONS.md#decided)). No behaviour change with all four enabled.
 - **Scope:**
-  - A `Connector` per system: name, type (`chat`, `git`, `tickets`, `docs`), a settings model with `enabled`, its secret names, `build_server` and `ensure` (its bootstrap part). One plain list in code replaces `tool_gateway/servers.py`'s list, `PLATFORM_SERVERS`, the flat settings fields and the fixed bootstrap sequence. No plugin discovery ([M3](ASSUMPTIONS.md#composition)).
+  - A `Connector` per system: name, type (`chat`, `git`, `tickets`, `docs`), a settings model with `enabled`, its secret names, `build_server` and `ensure` (its bootstrap part). One plain list in code replaces `tool_gateway/servers.py`'s list, `management.SERVERS`, the flat settings fields and the fixed bootstrap sequence. No plugin discovery ([M3](ASSUMPTIONS.md#composition)).
   - Agent specs name the connector types they need and give a tool block per supported connector; they resolve against the enabled connectors at load, and an agent whose needed type has no enabled connector is off, with a log line saying why.
   - Policy and evals keep today's tool names ([D31](ASSUMPTIONS.md#decided)).
 - **Decide first:** the spec schema change (v2), and where a connector's settings live in the env (`<PREFIX>_<CONNECTOR>__URL` or similar).
@@ -162,7 +162,7 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 ### R8. Move agents, tests and evals to the new seed
 
 - **Goal:** everything that ran on the interview seed runs on the new one.
-- **Scope:** the three existing agents' specs and policies (`helpdesk`, `triage`, `deal-desk`) for the new company's teams; the support team's policy, ready for `support-desk` in R14; the team file; the scenario cases folded into the seed's storylines; the MCP contract tests, the end-to-end tests and `scripts/test-layer` on the new people and places; eval cases rewritten from the storylines; `.agents/mcp/tokens.sh` and the `foo-env` skill; [USE_CASES.md](USE_CASES.md) gets its evidence from the new seed; the remaining `foo` names (`foo.example`, team `foo`, `foo-agents` and its "Foo Agents" display names, the passwords) and the "(via the Foo agent …)" signature the MCP servers add to writes, which the eval undo code and contract tests match.
+- **Scope:** the three existing agents' specs and policies (`helpdesk`, `triage`, `deal-desk`) for the new company's teams; the support team's policy, ready for `support-desk` in R14; the team file; the scenario cases folded into the seed's storylines; the MCP contract tests, the end-to-end tests and `scripts/test-layer` on the new people and places; eval cases rewritten from the storylines; `.agents/mcp/tokens.sh` and the `dev-env` skill; [USE_CASES.md](USE_CASES.md) gets its evidence from the new seed; the remaining `foo` names (`foo.example`, team `foo`, `foo-agents` and its "Foo Agents" display names, the passwords) and the "(via the Foo agent …)" signature the MCP servers add to writes, which the eval undo code and contract tests match.
 - **Fast check:** `scripts/check`, then one eval case per agent (`scripts/eval <agent> --case <name>`).
 - **Done when:** `scripts/verify` and `scripts/eval` pass on the new stack, every canary included.
 

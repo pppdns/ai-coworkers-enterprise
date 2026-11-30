@@ -12,11 +12,11 @@ In tracked text files and paths it renames:
   <from>_jobs/_kind/_run   the queue's NOTIFY channel and the chat post properties
   <from>-dev               the development stack's Compose project
 
-The first rename, from the take-home's names (--from foo), also renames the Compose project
-`takehome`, the `foo-env` skill and the `config-repo/` folder.
+The first rename, from the take-home's names, ran in R2 with a few one-off extras (the old
+Compose project, skill and config folder names); see git history (docs/MILESTONES.md, R2).
 
-It skips seed/ and docs/research/ (data and history) and docs/MILESTONES.md, which records
-the renames themselves. A second run with the same names changes nothing. Afterwards run
+It skips seed/ and docs/research/ (data and history), docs/MILESTONES.md, which records the
+renames themselves, and this script. A second run with the same names changes nothing. Afterwards run
 `uv lock`, `scripts/check`, and recreate the stack: the Compose project and database names
 change (AGENTS.md, Environment).
 """
@@ -30,7 +30,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SKIP_PREFIXES = ("seed/", "docs/research/")
-SKIP_FILES = {"docs/MILESTONES.md"}
+SKIP_FILES = {"docs/MILESTONES.md", "scripts/rename-project"}
 NAME = re.compile(r"[a-z][a-z0-9]*")
 
 
@@ -48,8 +48,6 @@ def rules(old: str, new: str) -> list[tuple[re.Pattern[str], str]]:
         (f"{old}-dev", f"{new}-dev"),
         (f"{old.upper()}_", f"{new.upper()}_"),
     ]
-    if old == "foo":
-        pairs += [("takehome", f"{new}-dev"), ("foo-env", "dev-env"), ("config-repo", "agents")]
     out = []
     for before, after in pairs:
         # `_run` and `_kind` must end the token, so `foo_runs` or `foo_kinda` stay as they are.

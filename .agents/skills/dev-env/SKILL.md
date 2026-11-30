@@ -11,7 +11,7 @@ Four seeded systems run in Docker Compose. URLs and logins are in [README.md](..
 
 ```sh
 docker compose -p coworkers-dev up -d --wait   # first run restores seed/
-.agents/mcp/tokens.sh                              # writes .agents/mcp/.env; rerun after every reset
+.agents/mcp/tokens.sh                          # writes .agents/mcp/.env; rerun after every reset
 docker compose -p coworkers-dev down -v        # reset: wipes all changes and the dev tokens
 ```
 
