@@ -328,7 +328,17 @@ class _Checker:
                 self.problem(rel, f"{here}.project", f"no project {t.project!r}")
                 continue
             aud = org.ticket_audience(t)
-            org.author(rel, here, t.by, t.at, org.members(project.audience))
+            in_project = org.members(project.audience)
+            org.author(rel, here, t.by, t.at, in_project)
+            if t.audience == "private" and in_project is not None:
+                # a private ticket's audience includes its assignees by definition, so check
+                # them against the project: the tool makes each one a member of it
+                named = [
+                    (f"{here}.journal[{j}].assignee", e.assignee) for j, e in enumerate(t.journal)
+                ]
+                for path, who in [*named, (f"{here}.assignee", t.assignee)]:
+                    if who is not None and who not in in_project:
+                        self.problem(rel, path, f"{who} isn't in its project's audience")
             self.text(rel, f"{here}.subject", t.subject, t.at, aud)
             self.text(rel, f"{here}.description", t.description, t.at, aud)
             status, assignee, last = "new", None, t.at
@@ -648,12 +658,12 @@ class _Org:
             self.c.problem(rel, when, f"{login} left at {show(p.left)}, before this")
         if aud is not None and login not in aud:
             self.c.problem(rel, who, f"{login} isn't in this place's audience")
-        if hours and at % MINUTES_PER_DAY:
-            if not _in_workday(at, p.tz):
+        if hours and at % MINUTES_PER_DAY and not _at_work(at, p.tz):
+            if not _at_work(at, p.tz, weekends=True):
                 self.c.problem(
                     rel, when, f"{show(at)} UTC is outside {login}'s working hours ({p.tz})"
                 )
-            elif not _on_weekday(at, p.tz):
+            else:
                 self.c.problem(rel, when, f"{show(at)} UTC falls on a weekend for {login}")
 
     def audience(self, rel: str, path: str, visibility: Visibility) -> None:
@@ -748,6 +758,9 @@ class _Org:
                         c.problem("places.yaml", path, f"no team {team!r}")
                     elif self.teams[team].dissolved is not None:
                         c.problem("places.yaml", path, f"{team} is dissolved")
+                    elif isinstance(repo.audience, Audience) and team not in repo.audience.teams:
+                        # code owners write to the repo, so they'd see a restricted one
+                        c.problem("places.yaml", path, f"{team} isn't in the repo's audience")
 
 
 def _unique(c: _Checker, rel: str, kind: str, keys: list[str], *, field: str = "key") -> None:
@@ -776,22 +789,20 @@ def _offsets(tz: str) -> tuple[int, ...]:
     return tuple(sorted(out))
 
 
-def _on_weekday(at: int, tz: str) -> bool:
-    """The seed day is a Monday (R6c), so an offset's weekday is fixed: day 0 is a Monday."""
-    try:
-        offsets = _offsets(tz)
-    except ZoneInfoNotFoundError, ValueError:
-        return True
-    return any(((at + off) // MINUTES_PER_DAY) % 7 < 5 for off in offsets)
-
-
-def _in_workday(at: int, tz: str) -> bool:
+def _at_work(at: int, tz: str, *, weekends: bool = False) -> bool:
+    """Whether ``at`` falls in the person's working hours, on a weekday unless ``weekends``,
+    with either of the zone's offsets (winter or summer) for both. The seed day is a Monday
+    (R6c), so an offset's weekday is fixed: day 0 is a Monday."""
     try:
         offsets = _offsets(tz)
     except ZoneInfoNotFoundError, ValueError:
         return True  # people.yaml reports the zone
     start, end = WORKDAY
-    return any(start <= (at + off) % MINUTES_PER_DAY < end for off in offsets)
+    return any(
+        start <= (at + off) % MINUTES_PER_DAY < end
+        and (weekends or ((at + off) // MINUTES_PER_DAY) % 7 < 5)
+        for off in offsets
+    )
 
 
 def _denylist(path: Path) -> re.Pattern[str] | None:

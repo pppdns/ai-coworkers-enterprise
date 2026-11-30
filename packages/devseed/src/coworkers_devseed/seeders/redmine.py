@@ -159,15 +159,17 @@ def _projects(
 def _members(
     http: httpx.Client, changes: Changes, project: str, want: dict[int, int], names: dict[int, str]
 ) -> None:
-    """Give each principal exactly its role here; drop the others. Memberships a user inherits
-    from a group are Redmine's own and aren't touched."""
+    """Give each principal exactly its own role here; drop the others' own roles. Roles a user
+    inherits from a group are Redmine's and aren't touched; a user who has only those is still
+    a member, so a role of their own is added to that membership, not a second one."""
     path = f"/projects/{project}/memberships.json"
     have: dict[int, tuple[int, list[int]]] = {}  # principal → (membership ID, its own role IDs)
+    inherits: set[int] = set()  # principals that also hold roles through a group
     for m in _pages(http, path, "memberships"):
         principal = (m.get("user") or m["group"])["id"]
-        own = [r["id"] for r in m["roles"] if not r.get("inherited")]
-        if own:
-            have[principal] = (m["id"], own)
+        have[principal] = (m["id"], [r["id"] for r in m["roles"] if not r.get("inherited")])
+        if any(r.get("inherited") for r in m["roles"]):
+            inherits.add(principal)
     for principal, role in sorted(want.items()):
         if principal not in have:
             if changes.create("membership", f"{project}: {names.get(principal, principal)}"):
@@ -181,11 +183,17 @@ def _members(
                 check(http.put(f"/memberships/{have[principal][0]}.json", json=body), project)
         else:
             changes.ok("membership")
-    for principal, (mid, _) in sorted(have.items()):
-        if principal not in want and changes.change(
-            "membership", f"{project}: remove {names.get(principal, principal)}"
+    for principal, (mid, own) in sorted(have.items()):
+        if (
+            principal not in want
+            and own
+            and changes.change("membership", f"{project}: remove {names.get(principal, principal)}")
         ):
-            check(http.delete(f"/memberships/{mid}.json"), f"remove {principal} from {project}")
+            if principal in inherits:  # keep the group's roles; drop only its own
+                body = {"membership": {"role_ids": []}}
+                check(http.put(f"/memberships/{mid}.json", json=body), f"drop {principal}'s role")
+            else:
+                check(http.delete(f"/memberships/{mid}.json"), f"remove {principal} from {project}")
 
 
 def probe(s: Structure) -> list[Probe]:

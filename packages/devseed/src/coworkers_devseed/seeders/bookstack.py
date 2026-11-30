@@ -20,6 +20,7 @@ from coworkers_devseed.stack import TOOLS, USER_PASSWORD, StackError
 from coworkers_devseed.structure import Structure
 
 EDITOR = "Editor"
+ROLE_PREFIX = "audience-"  # the roles this seeder owns (structure.Role)
 FULL = {"view": True, "create": True, "update": True, "delete": True}
 NONE = {"inheriting": False, "view": False, "create": False, "update": False, "delete": False}
 
@@ -53,6 +54,11 @@ def _roles(http: httpx.Client, s: Structure, changes: Changes) -> dict[str, int]
     have = {r["display_name"]: r["id"] for r in _all(http, "/roles")}
     if EDITOR not in have:
         raise StackError("bookstack has no Editor role")
+    wanted = {r.name for r in s.roles}
+    for name in sorted(n for n in have if n.startswith(ROLE_PREFIX) and n not in wanted):
+        # a book or page that's no longer restricted; its permissions are reconciled below
+        if changes.change("role", f"{name}: delete"):
+            check(http.delete(f"/roles/{have.pop(name)}"), f"delete role {name}")
     for role in s.roles:
         if role.name in have:
             changes.ok("role")

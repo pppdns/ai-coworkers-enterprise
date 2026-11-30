@@ -125,6 +125,12 @@ def _private_with_outsider(data: Any) -> None:
     ticket["journal"][1]["by"] = "olivia.marsh"
 
 
+def _private_people_ticket_for_outsider(data: Any) -> None:
+    ticket = data["tickets"][0]  # filed in People Ops' project, assigned to Billing's lead
+    ticket.update(project="people", audience="private", by="fatima.benali", assignee="olivia.marsh")
+    ticket["journal"] = [{"by": "fatima.benali", "at": "-88d 15:30", "assignee": "olivia.marsh"}]
+
+
 @pytest.mark.parametrize(
     ("file", "edit", "message"),
     [
@@ -182,6 +188,12 @@ def _private_with_outsider(data: Any) -> None:
         (TICKETS, _ticket(0, audience={"teams": ["eng-ingest"]}), "'project' or 'private'"),
         (TICKETS, _ticket(0, audience="private"), None),  # owner team, author, assignee
         (TICKETS, _private_with_outsider, "olivia.marsh isn't in this place's audience"),
+        (TICKETS, _private_people_ticket_for_outsider, "olivia.marsh isn't in its project's"),
+        (
+            PLACES,
+            _repo("infra", codeowners={"*": ["eng-ingest"], "docs/": ["product"]}),
+            "product isn't in the repo's audience",
+        ),
         (PEOPLE, _person("grace.oduya", no_access=["chat"]), (CHAT, "has no account in chat")),
         (PEOPLE, _person("theo.vandermeer", no_access=["chat"]), (PLACES, "no account in chat")),
         (PEOPLE, _person("liam.oconnell", no_access=["git"]), None),  # nothing of theirs there
