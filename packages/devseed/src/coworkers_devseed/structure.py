@@ -16,7 +16,8 @@ membership rules decided with the user on 2026-11-30 (``docs/MILESTONES.md``, R6
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import yaml
@@ -133,6 +134,21 @@ class Structure:
 
     def person(self, login: str) -> Person:
         return next(p for p in self.people if p.login == login)
+
+    def canonical(self) -> bytes:
+        """The structure as stable bytes, for the snapshot hash: content edits that change no
+        member keep the structure's snapshot."""
+
+        def plain(x: object) -> object:
+            if isinstance(x, frozenset):
+                return sorted(x)
+            if isinstance(x, tuple):
+                return [plain(i) for i in x]
+            if isinstance(x, dict):
+                return {k: plain(v) for k, v in x.items()}
+            return x
+
+        return json.dumps(plain(asdict(self)), sort_keys=True).encode()
 
 
 def _read[M: BaseModel](path: Path, model: type[M]) -> M:

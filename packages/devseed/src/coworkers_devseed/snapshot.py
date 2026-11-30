@@ -15,7 +15,6 @@ import os
 import shutil
 import subprocess
 import sys
-from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -27,10 +26,13 @@ HELPER_IMAGE = "postgres:16-alpine"
 PARTIAL = ".partial"  # a snapshot folder still being written
 KEEP = 3  # snapshots kept per connector and stage
 PACKAGE = Path(__file__).parent
-# Each stage's own code, besides the tool's services. Later stages add theirs.
+# Each stage's own code, besides the tool's services; `{connector}` is the tool's. R7 adds a
+# content stage on top of the structure.
 STAGE_CODE: dict[str, tuple[str, ...]] = {
-    "admin": ("stack.py", "admins.py", "redmine_setup.rb"),
-}
+    "structure": (
+        "stack.py", "admins.py", "redmine_setup.rb", "seeders/base.py", "seeders/{connector}.py",
+    ),
+}  # fmt: skip
 
 
 def cache_root() -> Path:
@@ -38,14 +40,15 @@ def cache_root() -> Path:
     return Path(base) / "coworkers" / "seed"
 
 
-def fingerprint(tool: Tool, stage: str, inputs: Iterable[Path] = ()) -> str:
-    """The hash of everything the stage's result depends on."""
+def fingerprint(tool: Tool, stage: str, data: bytes = b"") -> str:
+    """The hash of everything the stage's result depends on: the tool's services, the stage's
+    code, and ``data``, what it writes (for the structure, ``Structure.canonical``)."""
     h = hashlib.sha256()
     h.update(stack.compose("config", *tool.services).encode())
     for name in STAGE_CODE[stage]:
+        name = name.format(connector=tool.connector)
         h.update(name.encode() + b"\0" + (PACKAGE / name).read_bytes())
-    for path in sorted(inputs):
-        h.update(str(path).encode() + b"\0" + path.read_bytes())
+    h.update(b"\0" + data)
     return h.hexdigest()[:16]
 
 
