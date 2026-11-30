@@ -212,7 +212,7 @@ A coding agent's task is done only when a check it ran shows the work does what 
 
 Three tiers ([M36](docs/ASSUMPTIONS.md#verification), [M39](docs/ASSUMPTIONS.md#verification)); each prints one line per step and exits 1 on a failure:
 
-- **While iterating:** `scripts/check <module>` for each core module you changed (lint, format, types, import layers, its tests, docs; seconds), or `scripts/check` for everything. The pre-commit hook runs it on staged files (`scripts/setup-git-hooks` once per clone).
+- **While iterating:** `scripts/check <module>` for each core module you changed (lint, format, types, import layers, its tests, docs; seconds), or `scripts/check` for everything. The pre-commit hook runs it on staged files (`scripts/setup-git-hooks` once per clone), and CI runs all of it on every push ([check.yml](.github/workflows/check.yml)).
 - **When a layer is done:** `scripts/test-layer <layer>` against the running stack. Today:
   - `db`.
   - `runs`, which runs every test marked `db` from the host on throwaway databases (seconds each; the crash tests take about half a minute).

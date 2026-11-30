@@ -47,7 +47,7 @@ flowchart LR
 | R3 | Remove team self-service | Done |
 | R4 | Connector registry and agent resolution | Done |
 | R5 | Seed design: the company and the format | Done |
-| R6 | CI, and the seed engine: from empty tools to the company's structure | Next |
+| R6 | CI, and the seed engine: from empty tools to the company's structure | In progress: R6a done |
 | R7 | Seed content, one connector type at a time | Not started |
 | R8 | Move agents, tests and evals to the new seed | Not started |
 | R9 | Remove the old seed | Not started |
@@ -150,6 +150,8 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 
 ### R6. Seed engine: from empty tools to the company's structure
 
+- **Status:** in progress.
+  - **R6a done on 2026-11-30.** Decided with the user: GitHub Actions, running `scripts/check` with uv and Node, so the Mermaid check runs too. [check.yml](../.github/workflows/check.yml) runs on every push and pull request, actions pinned by commit, read-only permissions; a probe branch with an unused import failed it before the real run passed.
 - **Goal:** checks run on every push, and one command takes empty tools to the company's structure, with resets in seconds ([D35](ASSUMPTIONS.md#decided)).
 - **Scope:** three steps that each merge on their own:
   - **R6a CI:** `scripts/check` on every push and pull request (uv and Node, no Docker), so the many worktrees pushing to `main` get caught before R18. The layer checks stay local until the stack can run in CI.

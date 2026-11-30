@@ -116,7 +116,7 @@ Needs [uv](https://docs.astral.sh/uv/) and Node. The platform is Python 3.14 in 
 
 ```sh
 scripts/setup-git-hooks        # once per clone: fast checks on staged files before each commit
-scripts/check                  # all module checks: lint, format, types, import layers, tests, the seed, docs (seconds)
+scripts/check                  # all module checks: lint, format, types, import layers, tests, the seed, docs (seconds); CI runs it on every push
 scripts/check telemetry        # one module
 scripts/test-layer db          # a layer against the running stack
 scripts/test-layer runs        # the database-backed tests, crash and resume included (starts db-port)

@@ -8,7 +8,7 @@ Every check that evaluates the platform, grouped by the part of the system it co
 
 | Tier | Command | Needs | Cost | When |
 |---|---|---|---|---|
-| **Module checks** | `scripts/check [<module>]` | uv and Node; no network or containers ([M36](ASSUMPTIONS.md#verification)) | Seconds | While iterating; the pre-commit hook runs the static part on staged files |
+| **Module checks** | `scripts/check [<module>]` | uv and Node; no network or containers ([M36](ASSUMPTIONS.md#verification)) | Seconds | While iterating; the pre-commit hook runs the static part on staged files; CI runs all of it on every push and pull request ([check.yml](../.github/workflows/check.yml)) |
 | **Layer checks** | `scripts/test-layer <layer>` | The running stack; `model` needs only keys | Seconds to a minute each | When a layer is done |
 | **Full gates** | `scripts/verify [--live]` | The running stack | About two minutes; `--live` adds cents | Before merging |
 | **Platform-agent evals** | `scripts/eval [<agent>] [--case <name>]` | The stack, the scenario seed ([D19](ASSUMPTIONS.md#decided)) and a model key | Paid: under a dollar a full run | Before merging spec or prompt changes, and before a release ([M27](ASSUMPTIONS.md#observability-and-quality), [M36](ASSUMPTIONS.md#verification)) |
@@ -167,7 +167,7 @@ The rules that must hold ([AGENTS.md](../AGENTS.md#platform-rules-that-must-hold
 
 ## Not built yet
 
-- **CI:** nothing runs the gates automatically; it comes with the first release ([R18](MILESTONES.md#r18-first-public-release)). Eval checks on spec PRs are deferred ([F32](FUTURE_WORK.md#f32-eval-checks-on-spec-prs)).
+- **CI beyond the module checks:** the layer checks and evals need the development stack and run only locally; CI gets them with the first release ([R18](MILESTONES.md#r18-first-public-release)). Eval checks on spec PRs are deferred ([F32](FUTURE_WORK.md#f32-eval-checks-on-spec-prs)).
 - **The seeders' checks:** a second run changes nothing, and a snapshot restore brings the tools back healthy ([R6](MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure)); each storyline's facts found through the platform's MCP servers ([R7](MILESTONES.md#r7-seed-content-one-connector-type-at-a-time)).
 - **Connector checks:** the contract-test template for new connectors ([R13](MILESTONES.md#r13-connector-kit-and-the-first-new-connector)).
 - **Thread-summary and support-agent evals,** with a permission canary ([R14](MILESTONES.md#r14-more-agent-skills)).
