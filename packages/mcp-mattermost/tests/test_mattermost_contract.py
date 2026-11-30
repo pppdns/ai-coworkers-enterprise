@@ -76,7 +76,9 @@ def _as(login: str) -> dict[str, Any]:
 
 
 async def _call(tool: str, args: dict[str, Any], login: str) -> Any:
-    server = build_server(URL, os.environ["COWORKERS_TEST_MM_ADMIN_TOKEN"])
+    server = build_server(
+        URL, os.environ["COWORKERS_TEST_MM_ADMIN_TOKEN"], team="foo"
+    )  # the seed's
     async with Client(server) as client:
         result = await client.call_tool(tool, args, meta=_as(login))
     content = result.structured_content or {}
