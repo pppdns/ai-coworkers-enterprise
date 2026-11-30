@@ -13,19 +13,18 @@ Open design questions have IDs `AQ1`… and are listed [at the end](#open-design
 
 ## Context
 
-**Decided.** The platform runs beside Foo's four systems and acts in them on behalf of people.
+**Decided.** The platform runs beside a company's tools and acts in them on behalf of people, through one connector per tool ([D30](ASSUMPTIONS.md#decided)). The first connectors are shown; agents, policies and connectors ship with the app ([D29](ASSUMPTIONS.md#decided)).
 
 ```mermaid
 flowchart LR
-    U["Foo employees"] -->|"mention, DM, slash command"| MM["Mattermost"]
+    U["Employees"] -->|"mention, DM"| MM["Chat: Mattermost"]
     MM <-->|"REST and WebSocket"| P["Agent platform"]
-    G["Gitea"] -->|"config repo, reload on merge"| P
-    P -->|"tools, as the requester"| G
-    P -->|"tools, as the requester"| R["Redmine"]
-    P -->|"tools"| B["BookStack"]
+    P -->|"tools, as the requester"| G["Git: Gitea"]
+    P -->|"tools, as the requester"| R["Tickets: Redmine"]
+    P -->|"tools, checked as the requester"| B["Docs: BookStack"]
     P -->|"model calls"| L["LLM provider"]
     P -->|"redacted traces"| T["Arize Phoenix"]
-    PT["Platform team and team leads"] -->|"specs, policies, skills as PRs"| G
+    DEV["Developers"] -->|"agents, policies, connectors in this repo"| P
 ```
 
 ## Components
@@ -62,10 +61,11 @@ flowchart TB
 | Component | Does | Status | Refs |
 |---|---|---|---|
 | Chat adapter | Mattermost intake, reactions, progress, approval cards, replies, the restricted-source note; built in MS3 | Outline | [H1](ASSUMPTIONS.md#high-confidence), [M23](ASSUMPTIONS.md#guardrails), [M35](ASSUMPTIONS.md#triggers), [S22](ASSUMPTIONS.md#simplifications) |
-| Trigger adapter | Schedules, including scheduled scans. Cut: [F41](FUTURE_WORK.md#f41-scheduled-work) | Not designed | [M19](ASSUMPTIONS.md#triggers) |
+| Connectors | One object per tool: its type, settings, MCP server and bootstrap part ([R4](MILESTONES.md#r4-connector-registry-and-agent-resolution)) | Not designed | [D30](ASSUMPTIONS.md#decided), [D31](ASSUMPTIONS.md#decided) |
+| Trigger adapter | Schedules, including scheduled scans ([R15](MILESTONES.md#r15-scheduled-work)) | Not designed | [M19](ASSUMPTIONS.md#triggers) |
 | Events and jobs | One event format, duplicate check, one queue | Outline | [S2](ASSUMPTIONS.md#simplifications), [M18](ASSUMPTIONS.md#execution) |
 | Execution | Pydantic AI's agent loop, runs that resume, waits, budgets | Outline | [M14](ASSUMPTIONS.md#execution), [M17](ASSUMPTIONS.md#execution), [M32](ASSUMPTIONS.md#delivery) |
-| Management | Loads versioned specs, policies and skills from the config repo | Outline | [M2](ASSUMPTIONS.md#composition), [S7](ASSUMPTIONS.md#simplifications) |
+| Management | Loads versioned specs and policies from `config-repo/` in the app image | Outline | [M2](ASSUMPTIONS.md#composition), [M41](ASSUMPTIONS.md#delivery) |
 | Policy | Default-deny layered rules, risk classes, approval decisions | Outline | [M9](ASSUMPTIONS.md#identity-and-policy), [M10](ASSUMPTIONS.md#identity-and-policy) |
 | Tool gateway | Policy check, credentials, acting as the user, no repeated writes | Outline | [M4](ASSUMPTIONS.md#composition), [M15](ASSUMPTIONS.md#execution), [S4](ASSUMPTIONS.md#simplifications) |
 | Model gateway | Provider access through Pydantic AI, the platform's key ([S20](ASSUMPTIONS.md#simplifications)), token accounting | Outline | [M28](ASSUMPTIONS.md#observability-and-quality) |
@@ -141,7 +141,7 @@ stateDiagram-v2
 **Outline.** [D4](ASSUMPTIONS.md#decided), [M8](ASSUMPTIONS.md#identity-and-policy)–[M13](ASSUMPTIONS.md#identity-and-policy), [S4](ASSUMPTIONS.md#simplifications).
 - Every run carries a principal: requester, agent and team. The team is the agent's owning team. A scheduled run ([F41](FUTURE_WORK.md#f41-scheduled-work)) would have no requester, so that team would stand in for the person.
 - Effective permissions are the overlap of agent grants, the requester's access and team policy.
-- **Decided:** a person's team comes from a frozen team file in the config repo, generated once from the seed ([H4](ASSUMPTIONS.md#high-confidence)). A run's team is the agent's owning team; the requester's team only decides whether rules treat them as a member.
+- **Decided:** a person's team comes from a frozen team file, `config-repo/company/teams.yaml` ([H4](ASSUMPTIONS.md#high-confidence)); a directory connector replaces it in [R11](MILESTONES.md#r11-identity-mapping-and-the-directory) ([D33](ASSUMPTIONS.md#decided)). A run's team is the agent's owning team; the requester's team only decides whether rules treat them as a member.
 - **Decided:** the rule format ([M9](ASSUMPTIONS.md#identity-and-policy)). Inside a layer the first matching rule decides, and no match means deny. Across the company, team and agent layers the strictest answer wins. The agent's layer is the `tools` list of its spec.
 
 ```yaml
@@ -164,6 +164,7 @@ rules:
 - **Decided (MS2):** the policy check is a capability around every tool call, outside the other checks ([M32](ASSUMPTIONS.md#delivery)). It audit-logs each decision with every layer's answer. *Deny* ends the call as a failure the model sees, *ask* pauses the run until the requester answers, and an approved call is logged again with `approved: true`. A tool with no risk class is denied by a fourth layer, `platform`. The file schemas are in `management`, the engine in `policy`.
 - **Decided (MS2):** acting as the requester in Redmine. The tool gateway builds the Redmine server with the API key of `foo-agents`, the shared agent account and a Redmine admin ([S12](ASSUMPTIONS.md#simplifications)). The server sends `X-Redmine-Switch-User` with the requester from each call's metadata ([S4](ASSUMPTIONS.md#simplifications)).
 - **Decided (MS2):** reads of run data go through `rundata` ([M13](ASSUMPTIONS.md#identity-and-policy)). The requester and the logins in `FOO_PLATFORM_ADMINS` see a run's audit entries; nobody else does, and an admin's view is logged as `run_viewed`.
+- **Not designed:** mapping a requester to a different account per connector ([R11](MILESTONES.md#r11-identity-mapping-and-the-directory)).
 - **Not designed:** matching on a tool's arguments. The company-wide deny on restricted sources, which needs it, is deferred ([D25](ASSUMPTIONS.md#decided), [F39](FUTURE_WORK.md#f39-company-wide-deny-on-restricted-sources)).
 
 ## Events
@@ -174,12 +175,12 @@ rules:
 |---|---|
 | `version` | `1`. It changes only when a field changes meaning; a new `kind` doesn't change it |
 | `id` | Given at intake |
-| `source` | `mattermost`; `schedule` with schedules ([F41](FUTURE_WORK.md#f41-scheduled-work)) |
+| `source` | `mattermost`; from [R10](MILESTONES.md#r10-chat-as-a-connector-type) the chat connector's name; `schedule` with schedules ([F41](FUTURE_WORK.md#f41-scheduled-work)) |
 | `kind` | `message` starts a run. `approval` continues a waiting one. Schedules would add `schedule` ([F41](FUTURE_WORK.md#f41-scheduled-work)) |
 | `dedup_key` | Unique per source event: `mattermost:post:<post id>:<team>/<agent>` for a message, so a post that mentions two agents starts a run for each; `approval:<run>:<tool call>:<login>` for an answer, so someone else's refused click doesn't use up the requester's (both changed in MS3). A second event with the same key is dropped |
 | `occurred_at` | When it happened at the source |
 | `agent`, `team` | The agent addressed (its spec's file name) and its owning team |
-| `requester` | The person's login, the same in all four systems; empty for a scheduled run ([F41](FUTURE_WORK.md#f41-scheduled-work)) |
+| `requester` | The person's login, the same in every tool until [R11](MILESTONES.md#r11-identity-mapping-and-the-directory); empty for a scheduled run ([F41](FUTURE_WORK.md#f41-scheduled-work)) |
 | `reply_to` | Where the answer goes: channel, thread and post. Only the chat adapter reads it |
 | `payload` | By kind. `message`: the text. `approval`: the run, the tool call and the answer |
 
@@ -202,20 +203,10 @@ rules:
 - **Migrations are numbered SQL files** ([M43](ASSUMPTIONS.md#delivery)). Column types and indexes are in MS1's `0001`–`0004` and MS2's `0005`, one table each. `runs` also keeps the answers a waiting run has received and its running time so far.
 - **Decided:** the secrets store's key is made by the stack and kept in a named volume ([M12](ASSUMPTIONS.md#identity-and-policy)).
 - **Decided (MS2):** the secrets table. `ciphertext` holds the nonce, then the encrypted value, with the name as associated data, so a row copied under another name doesn't decrypt. The key is `secrets_key` in the `platform-secrets` volume.
-- **Not designed:** the config cache (MS5).
 
 ## Platform-agent configuration
 
-**Outline.** Versioned specs, policies and skills per team in the Gitea config repo, reloaded on merge ([M2](ASSUMPTIONS.md#composition), [M5](ASSUMPTIONS.md#composition), [S7](ASSUMPTIONS.md#simplifications)). The loader reads a directory, so local files work before the config repo exists.
-- **Decided:** the defaults live in `config-repo/` in this repo and are pushed to Gitea on first start ([M41](ASSUMPTIONS.md#delivery)), because the submission is a zip without Docker volumes ([D18](ASSUMPTIONS.md#decided)).
-
-```mermaid
-flowchart LR
-    R["config-repo/ in this repo"] -->|"MS1–MS4: read directly"| L["Loader"]
-    R -->|"first start, from MS5: bootstrap creates it if missing"| G["Gitea config repo"]
-    T["Teams"] -->|"PRs"| G
-    G -->|"merge webhook, reload"| L
-```
+**Outline.** Versioned specs and policies per team in `config-repo/`, in this repo, shipped in the app image and read by the loader ([M2](ASSUMPTIONS.md#composition), [M41](ASSUMPTIONS.md#delivery)). Developers change them in code, reviewed like any change ([D29](ASSUMPTIONS.md#decided)).
 
 - **Decided:** spec schema v1 ([M2](ASSUMPTIONS.md#composition)). The folder gives the team and the file name gives the agent's name; unknown fields are rejected.
 
@@ -235,34 +226,28 @@ limits:                   # optional; can only lower the platform's defaults (M1
 ```
 
 - **Decided:** four paths, because MS1 and MS2 read them: `teams/<team>/agents/<name>.yaml`, `teams/<team>/policy.yaml`, `company/policy.yaml` and `company/teams.yaml`, the team file ([H4](ASSUMPTIONS.md#high-confidence)). MS4 added `company/agents/<name>.yaml`, a company-wide agent with an `owner` team ([M44](ASSUMPTIONS.md#composition)).
-- **Decided (MS4):** eval suites at `company/evals/<agent>.yaml` and `teams/<team>/evals/<agent>.yaml`; once the repo is in Gitea, the Gitea MCP server refuses to read it ([M27](ASSUMPTIONS.md#observability-and-quality)).
-- **Decided (MS5):** `teams/<team>/mcp/<name>.yaml`, a remote MCP server the team adds, and `examples/mcp/`, examples the loader never reads ([M45](ASSUMPTIONS.md#composition)).
-- **Not designed:** the rest of the config repo layout: skills, a shared catalog of remote servers ([AQ12](#open-design-questions)).
+- **Decided (MS4):** eval suites at `company/evals/<agent>.yaml` and `teams/<team>/evals/<agent>.yaml` ([M27](ASSUMPTIONS.md#observability-and-quality)).
+- **Removed in R3:** `teams/<team>/mcp/<name>.yaml` and `examples/mcp/`, teams' remote MCP servers ([M45](ASSUMPTIONS.md#composition)).
+- **Not designed:** spec v2, with the connector types an agent needs and a tool block per connector ([D32](ASSUMPTIONS.md#decided), [R4](MILESTONES.md#r4-connector-registry-and-agent-resolution)); skills ([F44](FUTURE_WORK.md#f44-skills)).
 
 ## Tools and integrations
 
-**Outline.** One MCP server per system ([M4](ASSUMPTIONS.md#composition)), all reached through the tool gateway.
+**Outline.** One MCP server per connector ([M4](ASSUMPTIONS.md#composition), [D30](ASSUMPTIONS.md#decided)), each with its own tools ([D31](ASSUMPTIONS.md#decided)), all reached through the tool gateway.
 - The tool gateway is a Pydantic AI capability around every tool call, plus the MCP client that carries the requester's identity to each server on every call ([M32](ASSUMPTIONS.md#delivery)).
 - **Decided:** the servers run inside the worker process ([M4](ASSUMPTIONS.md#composition), [S21](ASSUMPTIONS.md#simplifications)). Identity travels in each call's MCP metadata, set by the gateway and never by the model. A server gets its credential when the gateway builds it.
 - **Decided:** each tool declares its risk class in its MCP metadata (`meta.risk`: `read`, `write`, `hard_write` or `external`), and a tool with none is denied (built in MS1). Redmine's server comes first, with five tools ([M4](ASSUMPTIONS.md#composition)).
 - **Decided (MS2):** Redmine's server is built ([packages/mcp-redmine](../packages/mcp-redmine/AGENTS.md)). The gateway gives it its key from the secrets store when the worker starts (`tool_gateway.build_servers`, the one list of servers). A server's error reaches the model as a failed call. The coding agents' `redmine` server is the same package, read-only, over stdio.
 - **Decided (MS3):** the chat adapter, not a tool, posts everything a run says to Mattermost ([AQ11](ASSUMPTIONS.md#delivery), M43). Each server marks every object in a result `public` or `restricted`, and the gateway logs it with the result ([S22](ASSUMPTIONS.md#simplifications)). Since MS4 the answer goes where it was asked, with a note when it drew on a restricted source ([D27](ASSUMPTIONS.md#decided)).
 - **Decided (MS4):** servers for Gitea, BookStack and Mattermost (reads), each in its own package with contract tests ([packages/mcp-gitea](../packages/mcp-gitea/AGENTS.md), [packages/mcp-bookstack](../packages/mcp-bookstack/AGENTS.md), [packages/mcp-mattermost](../packages/mcp-mattermost/AGENTS.md)). Gitea acts as the requester through `Sudo`; BookStack and Mattermost can't, so their servers check the requester's own permissions first ([M11](ASSUMPTIONS.md#identity-and-policy)). Each system has a shared `foo-agents` account the bootstrap makes ([S12](ASSUMPTIONS.md#simplifications)).
-- **Decided (MS5):** teams' remote MCP servers ([M45](ASSUMPTIONS.md#composition)). For each server a spec names that isn't the platform's, the gateway reads the team's config and reaches it over HTTPS. A remote call carries no `_meta`. One prepare step keeps only the tools both the config and the spec list, and stamps the config's risk class and audience over the server's own `meta`, so policy, the repeat check and the audience note work unchanged. A server that can't be reached leaves the run without its tools.
-
-```mermaid
-flowchart LR
-  exec["runs.execute<br/>spec, policy, teams/T/mcp/*.yaml"] --> gw[ToolGateway]
-  gw -->|"in process, _meta: requester and run"| own["Redmine, Gitea,<br/>BookStack, Mattermost"]
-  gw -->|"HTTPS, no _meta;<br/>risk and audience from config"| ext[("remote MCP server,<br/>such as DeepWiki")]
-```
+- **Removed in R3:** teams' remote MCP servers over HTTPS ([M45](ASSUMPTIONS.md#composition)), reversed by [D29](ASSUMPTIONS.md#decided).
+- **Not designed:** the connector registry that replaces `tool_gateway.build_servers`' fixed list ([R4](MILESTONES.md#r4-connector-registry-and-agent-resolution)); chat as a connector type ([R10](MILESTONES.md#r10-chat-as-a-connector-type)); hosted connectors with per-user sign-in ([F45](FUTURE_WORK.md#f45-hosted-connectors)).
 
 ## Model access
 
 **Outline.** All model calls go through the model gateway ([M28](ASSUMPTIONS.md#observability-and-quality)), a thin module over Pydantic AI's model layer.
 - **Decided:** upstream calls go through Vercel AI Gateway's Anthropic Messages endpoint; a per-machine switch calls Anthropic directly, for local evals and for anyone with only an Anthropic key ([D20](ASSUMPTIONS.md#decided)). A live multi-turn test with tools showed Vercel passes thinking blocks and caching through (MS3).
 - **Decided (MS3):** the switch is `FOO_LLM_ROUTE` (`vercel` or `anthropic`) with `FOO_AI_GATEWAY_API_KEY` or `FOO_ANTHROPIC_API_KEY`; only the worker gets them. Caching uses per-block breakpoints on the instructions, the tool definitions and the last message.
-- **Decided:** Anthropic models first. Our pick for the model list is Claude Opus 5.5 as the default, with two cheaper entries ([M28](ASSUMPTIONS.md#observability-and-quality)). OpenAI models join the list in [MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider), which benchmarks every entry.
+- **Decided:** Anthropic models first. Our pick for the model list is Claude Opus 5.5 as the default, with two cheaper entries ([M28](ASSUMPTIONS.md#observability-and-quality)). OpenAI models join the list in [R17](MILESTONES.md#r17-model-benchmarks-and-a-second-provider), which benchmarks every entry.
 - **Not designed:** how OpenAI models are reached ([AQ17](#open-design-questions)).
 
 ## Interfaces
@@ -287,15 +272,14 @@ packages/
   mcp-redmine/
   mcp-bookstack/
   mcp-mattermost/
-config-repo/         default platform agents, pushed to Gitea on first start (M41)
+config-repo/         the built-in agents, policies, team file and eval suites, shipped in the image (M41)
 platform-init/       one-shot setup of the platform's database, roles and generated secrets (M30)
 Dockerfile           the app image, one per role (S1)
 scripts/             project-wide scripts: check, test-layer, check-docs, setup-git-hooks
 .githooks/           the pre-commit hook (scripts/check --staged)
 .agents/             coding-agent tooling only
-DEMO.mp4             the demo video
-demo/                the code that records and renders it, and the README preview
-seed/, *-init/       the provided environment
+scenario-seed/       eval scenarios on top of seed/ (D19), until R9
+seed/, *-init/       the interview's seed and its restore, until R9
 ```
 
 - **Decided:** modules inside the core package, listed from the top layer down. Imports only go down; rules and reasons are in [M43](ASSUMPTIONS.md#delivery).
@@ -304,7 +288,7 @@ seed/, *-init/       the provided environment
 packages/platform/
   src/foo_platform/
     cli/            entry point: api, worker and bootstrap roles; run inspection (runs show, M39)
-    api/            HTTP: health; Mattermost callbacks (MS3); config-repo merge webhook (MS5)
+    api/            HTTP: health; Mattermost callbacks (MS3)
     bootstrap/      one-shot first-start setup, a part per milestone (M41)
     runs/           workers: saved state, resume, waits (M14)
     agents/         compiles a spec into a Pydantic AI agent with the platform checks (M32)
@@ -318,7 +302,7 @@ packages/platform/
     secrets/        secrets store (M12)
     events/         event format, intake, duplicate check (M19)
     jobs/           queue with a cap on parallel runs (M18)
-    management/     loads specs, policies and skills from the config repo (S7, M41)
+    management/     loads specs and policies from config-repo/ (M41)
     db/             connection pool, migrations
     telemetry/      JSON logs, OpenTelemetry, redaction (D13)
     settings/       app settings from the environment
@@ -327,7 +311,7 @@ packages/platform/
 
 ## Deployment
 
-**Outline.** The app joins the existing Docker Compose stack, next to one Arize Phoenix container ([M30](ASSUMPTIONS.md#delivery)). One command starts everything ([H9](ASSUMPTIONS.md#high-confidence)).
+**Outline.** In development, the app joins the Docker Compose stack with the four tools, next to one Arize Phoenix container ([M30](ASSUMPTIONS.md#delivery)). One command starts everything ([H9](ASSUMPTIONS.md#high-confidence)). A deployment without the tools is [R12](MILESTONES.md#r12-dev-stack-and-deployment-split).
 - **Decided (MS0):** five services, started in this order on every `up`:
   1. `platform-init` (one-shot) generates the secrets and creates the platform's database, its role and Phoenix's schema.
   2. `phoenix` starts.
@@ -351,9 +335,10 @@ Decide each one by the milestone that needs it, record the answer in [ASSUMPTION
 
 | ID | Question | Needed by |
 |---|---|---|
-| AQ12 | Config repo layout. The defaults live in `config-repo/` ([M41](ASSUMPTIONS.md#delivery)) | [MS5](MILESTONES.md#ms5-configuration-as-code) |
-| AQ17 | Which OpenAI models to benchmark; how they're reached (by default the Vercel gateway's OpenAI-format endpoint, since the per-machine switch only reaches Anthropic, [D20](ASSUMPTIONS.md#decided)); how many runs per case and the budget (answered 2026-11-29: 5 runs, $60, [M28](ASSUMPTIONS.md#observability-and-quality)) | [MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider) |
+| AQ17 | Which OpenAI models to benchmark; how they're reached (by default the Vercel gateway's OpenAI-format endpoint, since the per-machine switch only reaches Anthropic, [D20](ASSUMPTIONS.md#decided)); how many runs per case and the budget | [R17](MILESTONES.md#r17-model-benchmarks-and-a-second-provider) |
+
+Questions for the connector work (spec v2, settings layout, first admins without a dump) are listed under each milestone's *Decide first* in [MILESTONES.md](MILESTONES.md).
 
 **Answered:** AQ1, the agent-loop framework: Pydantic AI ([M32](ASSUMPTIONS.md#delivery), [decision](decisions/agent-loop.md)). AQ2, the modules inside the core package: flat, one per component, in layers ([M43](ASSUMPTIONS.md#delivery)). AQ3, the tables and how state is saved: [Data and storage](#data-and-storage) and our own capability after every step ([M14](ASSUMPTIONS.md#execution)). AQ4, the event format: [Events](#events) ([M19](ASSUMPTIONS.md#triggers)). AQ5, the spec schema: [M2](ASSUMPTIONS.md#composition). AQ6, the policy rule format: [M9](ASSUMPTIONS.md#identity-and-policy). AQ7, the team lookup source: a frozen team file, generated from the Mattermost job titles ([H4](ASSUMPTIONS.md#high-confidence)). AQ8, the MCP transport: in-process ([M4](ASSUMPTIONS.md#composition)). AQ9, the provider and models: Anthropic, with a three-entry model list ([M28](ASSUMPTIONS.md#observability-and-quality)). AQ10, the bots: one per agent, named in its spec, made by the bootstrap ([H3](ASSUMPTIONS.md#high-confidence)). AQ11, who posts to Mattermost: the chat adapter ([M43](ASSUMPTIONS.md#delivery)). AQ15, the tracing UI: Arize Phoenix ([M25](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/tracing-ui.md)). AQ16, the eval tool: pydantic-evals through pytest ([M27](ASSUMPTIONS.md#observability-and-quality), [decision](decisions/eval-tool.md)).
 
-**Dropped with their features:** AQ13, how spec PRs run evals ([F32](FUTURE_WORK.md#f32-eval-checks-on-spec-prs)). AQ14, the front-door bot's name ([F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot)).
+**Dropped with their features:** AQ12, the Gitea config repo's layout ([D29](ASSUMPTIONS.md#decided)). AQ13, how spec PRs run evals ([F32](FUTURE_WORK.md#f32-eval-checks-on-spec-prs)). AQ14, the front-door bot's name ([F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot)).

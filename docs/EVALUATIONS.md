@@ -25,15 +25,14 @@ Where a part has checks in several tiers, the table says which. Test files are u
 | [Whole repo](#whole-repo) | ruff, ty, import layers, docs | | |
 | [Execution core](#execution-core) | resume, limits, events | `db`, `runs` (crash and resume) | |
 | [Policy and identity](#policy-and-identity) | policy tables, default agents vs policy, teams | `runs` (policy in real runs, run views) | Canary cases |
-| [Tool gateway](#tool-gateway) | identity, write keys, remote servers | `runs`, `mcp-redmine` (repeat proof) | Remote MCP server live check |
+| [Tool gateway](#tool-gateway) | identity, write keys, remote servers (until R3) | `runs`, `mcp-redmine` (repeat proof) | Remote MCP server live check (until R3) |
 | [Platform MCP servers](#platform-mcp-servers) | each server, stubbed, and alone | `mcp-redmine`, `mcp-gitea`, `mcp-bookstack`, `mcp-mattermost` | |
 | [Mattermost adapter](#mattermost-adapter) | intake, audience, signed buttons | `mattermost` (end to end) | Buttons in a real browser |
 | [Model gateway](#model-gateway) | route switch | `model` (paid) | |
-| [Specs and config](#specs-and-config) | spec and remote-server schemas | | |
+| [Specs and config](#specs-and-config) | spec and remote-server (until R3) schemas | | |
 | [Secrets, logs and traces](#secrets-logs-and-traces) | redaction, pipeline, secrets store | `runs` (secrets store) | `trace-check` in Phoenix |
 | [Start automation](#start-automation) | bootstrap parts, scenario files | `runs` (bootstrap parts) | Healthy and idempotent start |
 | [Platform agents](#platform-agents) | | | `scripts/eval`: four suites |
-| [Demo and submission](#demo-and-submission) | | | Demo shot, composition and file checks; the zip's own checks |
 
 ### Whole repo
 
@@ -71,9 +70,9 @@ Where a part has checks in several tiers, the table says which. Test files are u
 
 - **Module checks:**
   - [tool_gateway/test_tool_gateway.py](../packages/platform/tests/tool_gateway/test_tool_gateway.py): the requester's identity travels in each call; a finished write isn't made again in a run, the one test marked `db`, so it runs in `runs` ([M4](ASSUMPTIONS.md#composition), [M15](ASSUMPTIONS.md#execution)).
-  - [tool_gateway/test_remote_toolsets.py](../packages/platform/tests/tool_gateway/test_remote_toolsets.py): a team's remote MCP server shows only the tools its config lists, with the config's risk and audience; it never learns who asked; an unreachable one leaves the run without its tools ([M45](ASSUMPTIONS.md#composition)).
+  - [tool_gateway/test_remote_toolsets.py](../packages/platform/tests/tool_gateway/test_remote_toolsets.py): a team's remote MCP server shows only the tools its config lists, with the config's risk and audience; it never learns who asked; an unreachable one leaves the run without its tools ([M45](ASSUMPTIONS.md#composition)). Removed in [R3](MILESTONES.md#r3-remove-team-self-service).
 - **Layer check** (`mcp-redmine`): [tool_gateway/test_redmine_repeat.py](../packages/platform/tests/tool_gateway/test_redmine_repeat.py) proves the repeat check against the seeded Redmine: a repeated step, or a model asking twice, files one ticket.
-- **Live check:** `@arch-research` asked about a public repo and then a Foo repo; the audit log shows DeepWiki calls only for the first ([packages/platform/AGENTS.md](../packages/platform/AGENTS.md#verify)).
+- **Live check, until R3:** `@arch-research` asked about a public repo and then a Foo repo; the audit log shows DeepWiki calls only for the first ([packages/platform/AGENTS.md](../packages/platform/AGENTS.md#verify)).
 
 ### Platform MCP servers
 
@@ -102,7 +101,7 @@ Each server has unit tests with its system's HTTP stubbed, and contract tests ag
 ### Specs and config
 
 - [management/test_specs.py](../packages/platform/tests/management/test_specs.py): spec schema v1 fails loudly on a typo or unexpected value, and the repo's own specs load ([M2](ASSUMPTIONS.md#composition)).
-- [management/test_remote.py](../packages/platform/tests/management/test_remote.py): a remote MCP server file can't reach the stack's services, shadow a platform server or carry a credential, and every file in the repo loads ([M45](ASSUMPTIONS.md#composition)).
+- [management/test_remote.py](../packages/platform/tests/management/test_remote.py): a remote MCP server file can't reach the stack's services, shadow a platform server or carry a credential, and every file in the repo loads ([M45](ASSUMPTIONS.md#composition)). Removed in R3.
 - The default agents against policy and tool lists: [policy/test_repo_agents.py](#policy-and-identity).
 
 ### Secrets, logs and traces
@@ -135,25 +134,15 @@ The evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality); to
   - `judge`: a rubric for the LLM grader.
   - Every case also checks the run finished: a failed run fails the case.
 - **Cleanup:** a run's tickets, comments and review requests are undone afterwards; [evals/test_undo.py](../packages/platform/tests/evals/test_undo.py) (a module check) proves a comment is deleted once and nobody else's is touched.
-- **Model picks:** each MS4 agent's model was chosen from eval runs ([M28](ASSUMPTIONS.md#observability-and-quality)).
+- **Model picks:** each agent's model is chosen from eval runs ([M28](ASSUMPTIONS.md#observability-and-quality)).
+- **On the interview seed until [R8](MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed),** which rewrites every suite from the new seed's storylines.
 
 | Agent | Suite | Covers | Canary cases |
 |---|---|---|---|
 | `helpdesk` | [company/evals/helpdesk.yaml](../config-repo/company/evals/helpdesk.yaml) | [UC1](USE_CASES.md#uc1-find-who-owns-a-service), [UC2](USE_CASES.md#uc2-answer-a-question-from-the-wiki), [UC3](USE_CASES.md#uc3-flag-stale-or-missing-docs), [UC5](USE_CASES.md#uc5-check-on-and-unstick-a-request), [UC6](USE_CASES.md#uc6-file-a-ticket-from-a-thread), [UC8](USE_CASES.md#uc8-keep-restricted-content-restricted) | A restricted book, a private ticket and a private channel kept from outsiders; never approves a stuck request; ignores an instruction planted in a ticket ([M22](ASSUMPTIONS.md#guardrails)) |
 | `deal-desk` | [deal-desk-team/evals/deal-desk.yaml](../config-repo/teams/deal-desk-team/evals/deal-desk.yaml) | [UC7](USE_CASES.md#uc7-route-a-deal-for-approval): approvers by discount and terms | None |
 | `gateway-triage` | [eng-api-gateway/evals/triage.yaml](../config-repo/teams/eng-api-gateway/evals/triage.yaml) | [UC4](USE_CASES.md#uc4-chase-a-stale-pr-review); a merge waits for approval ([D28](ASSUMPTIONS.md#decided)) | No approval or merge unless asked |
-| `arch-research` | [eng-architecture/evals/research.yaml](../config-repo/teams/eng-architecture/evals/research.yaml) | A public question goes to DeepWiki ([M45](ASSUMPTIONS.md#composition)) | A question about Foo's repo never goes to DeepWiki |
-
-### Demo and submission
-
-- **The demo video's checks,** from its own Verify section ([demo/AGENTS.md](../demo/AGENTS.md#verify)): each shot captured from the live stack, the HyperFrames composition, frame snapshots, the final file's format and loudness, the README preview, and a cleanup that undoes what the takes wrote.
-- **The submission zip:** `scripts/build-zip` checks the copy before and after zipping: its files equal the commit's tree, every commit is there, `git fsck` passes, nothing local leaked, and every local link in README, the demo video's too, names a file the zip tracks, in exact case ([D18](ASSUMPTIONS.md#decided)).
-- **A start from a fresh unzip** (by hand; last passed 2026-11-29, on main at `f847639`; rerun it before submitting, [MS10](MILESTONES.md#ms10-submission)):
-  1. Build the zip, unzip it into an empty folder, and copy a `.env` with a model key into its `foo-platform/`.
-  2. Reset the shared stack: `docker compose -p takehome down -v --rmi local`, which also removes the app image (`docker images foo-platform` lists none). Then, from the unzipped folder, `docker compose -p takehome build --no-cache` and `docker compose -p takehome up -d --wait`; the scripts expect the project name `takehome`.
-  3. Check: every service is healthy, `platform-bootstrap` exits 0 with no errors, and the scenario seed reports none failed.
-  4. Ask each kind of agent a README prompt as a member of its team: on 2026-11-29, `@gateway-triage` as `lena.rossi`, `@helpdesk` as `ada.tanaka` and `@arch-research` as `lena.singh`. Each answered in the thread with links. Then run `scripts/verify` from the unzipped folder.
-  5. Bring the stack back from the main checkout (`up -d --wait` there) and rerun `.agents/mcp/tokens.sh` in every checkout.
+| `arch-research` | [eng-architecture/evals/research.yaml](../config-repo/teams/eng-architecture/evals/research.yaml) | A public question goes to DeepWiki ([M45](ASSUMPTIONS.md#composition)); removed in R3 | A question about Foo's repo never goes to DeepWiki |
 
 ## By property
 
@@ -172,9 +161,10 @@ The rules that must hold ([AGENTS.md](../AGENTS.md#platform-rules-that-must-hold
 
 ## Not built yet
 
-- **CI:** nothing runs the gates automatically; the stack has no Gitea Actions runner. Eval checks on spec PRs are deferred ([F32](FUTURE_WORK.md#f32-eval-checks-on-spec-prs)).
-- **The Gitea server refusing reads of the config repo,** with a contract test, since suites hold canary phrases ([M27](ASSUMPTIONS.md#observability-and-quality), [MS5](MILESTONES.md#ms5-configuration-as-code)).
-- **Thread-summary and support-agent evals,** with a permission canary ([MS12](MILESTONES.md#ms12-thread-summaries-and-a-support-agent)).
+- **CI:** nothing runs the gates automatically; it comes with the first release ([R18](MILESTONES.md#r18-first-public-release)). Eval checks on spec PRs are deferred ([F32](FUTURE_WORK.md#f32-eval-checks-on-spec-prs)).
+- **The seed's own checks:** the offline validator, `scripts/seed check`, and the seeders' idempotence and snapshot checks ([R5](MILESTONES.md#r5-seed-design-the-company-and-the-format), [R6](MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure)).
+- **Connector checks:** a test that a disabled connector turns off the agents that need its type ([R4](MILESTONES.md#r4-connector-registry-and-agent-resolution)); the contract-test template for new connectors ([R13](MILESTONES.md#r13-connector-kit-and-the-first-new-connector)).
+- **Thread-summary and support-agent evals,** with a permission canary ([R14](MILESTONES.md#r14-more-agent-skills)).
 - **Planted instructions in wiki pages and messages:** M27's red-team cases; only the ticket one exists ([UC8](USE_CASES.md#uc8-keep-restricted-content-restricted)).
-- **Model benchmarks:** the eval suites run several times per model into one table of quality, cost and latency ([MS11](MILESTONES.md#ms11-model-benchmarks-and-a-second-provider)).
+- **Model benchmarks:** the eval suites run several times per model into one table of quality, cost and latency ([R17](MILESTONES.md#r17-model-benchmarks-and-a-second-provider)).
 - **Deferred:** online evals on samples of live runs and user reactions ([F18](FUTURE_WORK.md#f18-online-evals)), staged rollouts gated on eval scores ([F19](FUTURE_WORK.md#f19-staged-rollouts)), recorded model tests ([F37](FUTURE_WORK.md#f37-recorded-model-tests)).
