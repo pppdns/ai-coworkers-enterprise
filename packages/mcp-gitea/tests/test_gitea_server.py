@@ -10,9 +10,9 @@ from typing import Any
 
 import httpx
 import pytest
+from coworkers_mcp_gitea import RISKS, build_server
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
-from foo_mcp_gitea import RISKS, build_server
 
 LENA = {"act_as": "lena.rossi", "agent": "triage", "run_id": "r1"}
 PR = {"number": 1, "title": "Retry", "state": "open", "created_at": "2026-09-29T15:11:12Z"}

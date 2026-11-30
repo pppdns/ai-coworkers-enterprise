@@ -1,12 +1,12 @@
-# Redmine MCP server: `foo-mcp-redmine`
+# Redmine MCP server: `coworkers-mcp-redmine`
 
 Instructions for coding agents working on the platform's Redmine MCP server. The repo-wide rules are in the [root AGENTS.md](../../AGENTS.md); the design is in [M4](../../docs/ASSUMPTIONS.md#composition), [S4](../../docs/ASSUMPTIONS.md#simplifications) and [Tools and integrations](../../docs/ARCHITECTURE.md#tools-and-integrations).
 
 ## What it is
 
-- **Package:** import name `foo_mcp_redmine`, code in `src/`.
+- **Package:** import name `coworkers_mcp_redmine`, code in `src/`.
   - `build_server(base_url, api_key, …)` returns a FastMCP server.
-  - The platform's worker builds it in-process with the shared agent account's key from the secrets store ([S21](../../docs/ASSUMPTIONS.md#simplifications), [M12](../../docs/ASSUMPTIONS.md#identity-and-policy)): `foo_platform.tool_gateway.build_servers`.
+  - The platform's worker builds it in-process with the shared agent account's key from the secrets store ([S21](../../docs/ASSUMPTIONS.md#simplifications), [M12](../../docs/ASSUMPTIONS.md#identity-and-policy)): `coworkers_platform.tool_gateway.build_servers`.
 - **Tools and their risk classes** (`meta.risk`, [M10](../../docs/ASSUMPTIONS.md#identity-and-policy)):
   - read: `search_issues`, `get_issue`
   - write: `create_issue`, `add_comment`
@@ -15,16 +15,16 @@ Instructions for coding agents working on the platform's Redmine MCP server. The
   - Every call acts as `_meta.act_as` through `X-Redmine-Switch-User`, so Redmine applies its own permissions.
   - A call with no requester is refused, so the admin key never acts as itself. Writes name the acting agent (`_meta.agent`, [S12](../../docs/ASSUMPTIONS.md#simplifications)).
 - **Who may read a result** ([M23](../../docs/ASSUMPTIONS.md#guardrails)): every ticket in a result carries `audience`, `public` for a non-private ticket without private notes in a public project, else `restricted`. The platform keeps an answer built on a restricted result out of wider channels, and treats an unmarked result as restricted.
-- **Stdio entry point:** `foo-mcp-redmine` serves it read-only, as the key's own account. It's the coding agents' `redmine` server ([.agents/AGENTS.md](../../.agents/AGENTS.md#installed)); the platform never uses that mode.
+- **Stdio entry point:** `coworkers-mcp-redmine` serves it read-only, as the key's own account. It's the coding agents' `redmine` server ([.agents/AGENTS.md](../../.agents/AGENTS.md#installed)); the platform never uses that mode.
 
 ## Rules for this package
 
-- **Never import `foo_platform`** ([M40](../../docs/ASSUMPTIONS.md#delivery)). It talks to the platform only through MCP. Two checks enforce this: an import-linter `forbidden` contract, and `scripts/check` running the tests in `.venv-mcp-redmine`, an environment with only this package installed.
+- **Never import `coworkers_platform`** ([M40](../../docs/ASSUMPTIONS.md#delivery)). It talks to the platform only through MCP. Two checks enforce this: an import-linter `forbidden` contract, and `scripts/check` running the tests in `.venv-mcp-redmine`, an environment with only this package installed.
 - **Every tool declares its risk class.** The platform denies one that doesn't.
 - **Errors are `ToolError`s with a reason the model can act on.** 403 and 404 give the same answer, so a refusal doesn't reveal whether a ticket exists. `mask_error_details` hides anything else.
 - **Redmine ignores a status change its workflow forbids, without an error.** Read the ticket back after a change that matters, as `close_issue` and `update_issue` do.
 - **Only admins can list users,** so `update_issue` looks an assignee's login up with the key's own account; the change itself is made as the requester.
-- **Pin dependencies exactly,** like the core: `uv add --package foo-mcp-redmine <pkg>==<version>`.
+- **Pin dependencies exactly,** like the core: `uv add --package coworkers-mcp-redmine <pkg>==<version>`.
 
 ## Verify
 

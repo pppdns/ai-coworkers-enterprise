@@ -33,7 +33,7 @@ flowchart LR
 What's built today, each with the decision behind it:
 
 - **Agents in chat:** mention one or DM it; it reacts to show progress and answers in the thread, which is its memory for follow-ups ([H3](docs/ASSUMPTIONS.md#high-confidence), [M35](docs/ASSUMPTIONS.md#triggers), [M20](docs/ASSUMPTIONS.md#memory-and-knowledge)).
-- **Company-wide and team agents:** each is a YAML spec with its own bot, model, instructions and tools ([M44](docs/ASSUMPTIONS.md#composition), [config-repo/](config-repo/README.md)).
+- **Company-wide and team agents:** each is a YAML spec with its own bot, model, instructions and tools ([M44](docs/ASSUMPTIONS.md#composition), [agents/](agents/README.md)).
 - **Tools through MCP,** one server per connector, behind one tool gateway ([M4](docs/ASSUMPTIONS.md#composition)). Answers cite their sources ([M21](docs/ASSUMPTIONS.md#memory-and-knowledge)).
 - **Never more than the person could do:** every call runs as the requester. Gitea and Redmine enforce their own permissions; for BookStack and Mattermost, which can't act as another user, the platform's servers check the requester's ([D4](docs/ASSUMPTIONS.md#decided), [S4](docs/ASSUMPTIONS.md#simplifications), [M11](docs/ASSUMPTIONS.md#identity-and-policy)). Permission canaries check that restricted content doesn't leak ([M38](docs/ASSUMPTIONS.md#verification)).
 - **Layered, default-deny policy:** an agent's grants, the requester's access and the team's policy all have to allow a call ([M8](docs/ASSUMPTIONS.md#identity-and-policy), [M9](docs/ASSUMPTIONS.md#identity-and-policy)).
@@ -52,20 +52,18 @@ Needs Docker with Compose and about 2 GB of free memory. On Apple Silicon, Matte
 From the repo's folder:
 
 ```sh
-docker compose -p takehome up -d --wait
+docker compose -p coworkers-dev up -d --wait
 ```
 
-Agents need an LLM key ([D20](docs/ASSUMPTIONS.md#decided)). Put a Vercel AI Gateway key in a `.env` file next to `docker-compose.yml` (`AI_GATEWAY_API_KEY=…`), or, with only an Anthropic key, set `FOO_LLM_ROUTE=anthropic` and `FOO_ANTHROPIC_API_KEY=…` there or in your shell. Without one, everything starts, and agents reply that no model is configured.
+Agents need an LLM key ([D20](docs/ASSUMPTIONS.md#decided)). Put a Vercel AI Gateway key in a `.env` file next to `docker-compose.yml` (`AI_GATEWAY_API_KEY=…`), or, with only an Anthropic key, set `COWORKERS_LLM_ROUTE=anthropic` and `COWORKERS_ANTHROPIC_API_KEY=…` there or in your shell. Without one, everything starts, and agents reply that no model is configured.
 
 The first start restores the development data from `seed/` (under a minute), builds the platform's image and starts it beside the four tools: its database, generated secrets, Arize Phoenix for traces, the app, and a chat bot for each agent. Nothing needs configuring by hand ([D18](docs/ASSUMPTIONS.md#decided)).
 
 To reset everything to the development data:
 
 ```sh
-docker compose -p takehome down -v
+docker compose -p coworkers-dev down -v
 ```
-
-The project name `takehome` and the `FOO_` prefix are leftovers that the rename replaces ([R2](docs/MILESTONES.md#r2-rename-to-a-neutral-working-name)).
 
 ### Tools and logins
 
@@ -104,7 +102,7 @@ Click a link, sign in as the person named (password `Foo-User-2026!`), and paste
 | Chase a stale review | [thread](http://localhost:8090/try/UC4-01) | `harper.petrov` | `@gateway-triage can you chase this?` | The PR's real age from Gitea; review requested from named team members |
 | A merge asks first | [channel](http://localhost:8065/foo/channels/team-eng-api-gateway) | `harper.petrov` | `@gateway-triage please merge foo/api-gateway pull request 1` | Approve and Decline buttons only Harper can use ([D28](docs/ASSUMPTIONS.md#decided)). Decline, to keep the PR for the row above |
 
-Writes are real and stay until a reset. Every step is in the run's audit log, which the requester and platform admins can read (`docker compose -p takehome exec -T platform-api foo-platform runs show <run> --as lena.rossi`; run IDs are in the worker's logs), and in its trace in Phoenix.
+Writes are real and stay until a reset. Every step is in the run's audit log, which the requester and platform admins can read (`docker compose -p coworkers-dev exec -T platform-api coworkers-platform runs show <run> --as lena.rossi`; run IDs are in the worker's logs), and in its trace in Phoenix.
 
 ## Develop
 

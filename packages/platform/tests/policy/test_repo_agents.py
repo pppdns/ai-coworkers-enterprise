@@ -1,4 +1,4 @@
-"""The default agents in config-repo/ (M41) against the real servers' tool lists, the teams'
+"""The default agents in agents/ (M41) against the real servers' tool lists, the teams'
 remote MCP server files (M45) and the real policy files: every tool a spec names exists with
 a risk class, and what policy answers for it is what the agent is meant to do. A typo or a
 lost grant fails here, not in a run."""
@@ -6,20 +6,20 @@ lost grant fails here, not in a run."""
 from pathlib import Path
 
 import pytest
-from foo_mcp_bookstack import RISKS as BOOKSTACK
-from foo_mcp_gitea import RISKS as GITEA
-from foo_mcp_mattermost import RISKS as MATTERMOST
-from foo_mcp_redmine import RISKS as REDMINE
+from coworkers_mcp_bookstack import RISKS as BOOKSTACK
+from coworkers_mcp_gitea import RISKS as GITEA
+from coworkers_mcp_mattermost import RISKS as MATTERMOST
+from coworkers_mcp_redmine import RISKS as REDMINE
 
-from foo_platform.management import (
+from coworkers_platform.management import (
     PLATFORM_SERVERS,
     list_specs,
     load_policies,
     load_remote_servers,
 )
-from foo_platform.policy import decide
+from coworkers_platform.policy import decide
 
-CONFIG = Path(__file__).parents[4] / "config-repo"
+CONFIG = Path(__file__).parents[4] / "agents"
 RISKS = {"redmine": REDMINE, "gitea": GITEA, "bookstack": BOOKSTACK, "mattermost": MATTERMOST}
 SPECS = {f"{s.team}/{s.agent}": s for s in list_specs(CONFIG)}
 

@@ -13,9 +13,9 @@ import pytest
 from psycopg_pool import AsyncConnectionPool
 from pydantic import SecretStr
 
-from foo_platform.bootstrap import ensure_redmine_account
-from foo_platform.secrets import SecretsStore
-from foo_platform.settings import Settings
+from coworkers_platform.bootstrap import ensure_redmine_account
+from coworkers_platform.secrets import SecretsStore
+from coworkers_platform.settings import Settings
 
 pytestmark = pytest.mark.db
 

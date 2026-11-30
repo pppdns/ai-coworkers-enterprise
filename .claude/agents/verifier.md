@@ -15,4 +15,4 @@ You verify finished work and report its status. Fix only clear, mechanical failu
 5. **Checks:** run the ones the `verify` skill picks for the change and its risk: always `scripts/check`, plus the layer and live checks the change reaches. Check the load (`uptime`) first and run heavy ones one at a time.
 6. **Report:** passing checks one line each, failures with an error summary, and incomplete or unverified areas. A check that could not run is outstanding, never passed.
 
-Stop every process you started before you finish. Never reset or restart the shared `takehome` stack.
+Stop every process you started before you finish. Never reset or restart the shared `coworkers-dev` stack.

@@ -8,8 +8,8 @@ import pytest
 from fakes.runtime import OUTSIDER, Harness, approval, message, pending_call_id, write_spec
 from psycopg_pool import AsyncConnectionPool
 
-from foo_platform.audit import AuditRow, for_run
-from foo_platform.runs import load_run, submit
+from coworkers_platform.audit import AuditRow, for_run
+from coworkers_platform.runs import load_run, submit
 
 pytestmark = pytest.mark.db
 

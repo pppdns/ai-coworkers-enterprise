@@ -7,7 +7,7 @@ import psycopg
 import pytest
 from fakes.rows import TEAM, insert_run
 
-from foo_platform.jobs import claim, enqueue, finish, renew, retry_later
+from coworkers_platform.jobs import claim, enqueue, finish, renew, retry_later
 
 pytestmark = pytest.mark.db
 

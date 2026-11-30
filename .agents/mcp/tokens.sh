@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Mint API tokens for the coding-agent MCP servers and write them to .agents/mcp/.env (gitignored).
-# Run after every `docker compose -p takehome up`; a reset (`down -v`) wipes the tokens.
+# Run after every `docker compose -p coworkers-dev up`; a reset (`down -v`) wipes the tokens.
 # The four systems' tokens belong to the admin accounts from README.md. Re-running replaces them.
 # The platform's two (MS0) are low-privilege: a read-only role in the platform's database and a
 # Phoenix viewer's API key. They need the platform services up too.
@@ -23,16 +23,16 @@ need curl; need jq; need docker; need openssl
 # --- Platform database: read-only role for the Postgres MCP server. The public schema only;
 # Phoenix's schema (traces, which can hold restricted content) stays closed to it.
 POSTGRES_RO_PASSWORD=$(openssl rand -hex 16)
-docker exec -i takehome-postgres-1 psql -U mmuser -d foo_platform -v ON_ERROR_STOP=1 -q \
+docker exec -i coworkers-dev-postgres-1 psql -U mmuser -d coworkers_platform -v ON_ERROR_STOP=1 -q \
   -v pw="$POSTGRES_RO_PASSWORD" <<'SQL'
-SELECT 'CREATE ROLE foo_platform_ro LOGIN'
- WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'foo_platform_ro') \gexec
-ALTER ROLE foo_platform_ro PASSWORD :'pw';
-ALTER ROLE foo_platform_ro SET default_transaction_read_only = on;
-GRANT CONNECT ON DATABASE foo_platform TO foo_platform_ro;
-GRANT USAGE ON SCHEMA public TO foo_platform_ro;
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO foo_platform_ro;
-ALTER DEFAULT PRIVILEGES FOR ROLE foo_platform IN SCHEMA public GRANT SELECT ON TABLES TO foo_platform_ro;
+SELECT 'CREATE ROLE coworkers_platform_ro LOGIN'
+ WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'coworkers_platform_ro') \gexec
+ALTER ROLE coworkers_platform_ro PASSWORD :'pw';
+ALTER ROLE coworkers_platform_ro SET default_transaction_read_only = on;
+GRANT CONNECT ON DATABASE coworkers_platform TO coworkers_platform_ro;
+GRANT USAGE ON SCHEMA public TO coworkers_platform_ro;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO coworkers_platform_ro;
+ALTER DEFAULT PRIVILEGES FOR ROLE coworkers_platform IN SCHEMA public GRANT SELECT ON TABLES TO coworkers_platform_ro;
 SQL
 
 # --- Phoenix: a viewer user (read-only in Phoenix's roles) with its own API key, for the Phoenix
@@ -40,7 +40,7 @@ SQL
 # script signs in and re-sets it; the server accepts the same one.
 PHX=http://localhost:6006
 PHX_EMAIL=dev-mcp@foo.example
-PHX_ADMIN=$(docker exec takehome-phoenix-1 /usr/bin/python3.13 -c \
+PHX_ADMIN=$(docker exec coworkers-dev-phoenix-1 /usr/bin/python3.13 -c \
   'print(open("/run/phoenix-secrets/admin_secret").read().strip())')
 PA=(-sf -H "Authorization: Bearer $PHX_ADMIN" -H 'Content-Type: application/json')
 for id in $(curl "${PA[@]}" "$PHX/v1/users?limit=1000" | jq -r ".data[] | select(.email==\"$PHX_EMAIL\") | .id"); do
@@ -84,8 +84,8 @@ curl "${MA[@]}" -X POST "$MM/api/v4/users/logout" >/dev/null || true
 # --- BookStack: no API to create tokens, so insert one for admin (user 1) with a bcrypt secret.
 BOOKSTACK_TOKEN_ID=$(openssl rand -hex 16)
 BOOKSTACK_TOKEN_SECRET=$(openssl rand -hex 16)
-HASH=$(docker exec -e S="$BOOKSTACK_TOKEN_SECRET" takehome-wiki-1 php -r 'echo password_hash(getenv("S"), PASSWORD_BCRYPT);')
-docker exec -i takehome-wiki-db-1 mariadb -ubookstack -pbookstackpass bookstack <<SQL
+HASH=$(docker exec -e S="$BOOKSTACK_TOKEN_SECRET" coworkers-dev-wiki-1 php -r 'echo password_hash(getenv("S"), PASSWORD_BCRYPT);')
+docker exec -i coworkers-dev-wiki-db-1 mariadb -ubookstack -pbookstackpass bookstack <<SQL
 DELETE FROM api_tokens WHERE name = '$NAME';
 INSERT INTO api_tokens (name, token_id, secret, user_id, expires_at, created_at, updated_at)
 VALUES ('$NAME', '$BOOKSTACK_TOKEN_ID', '$HASH', 1, '2099-12-31', NOW(), NOW());

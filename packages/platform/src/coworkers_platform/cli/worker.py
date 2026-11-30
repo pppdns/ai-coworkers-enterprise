@@ -1,0 +1,87 @@
+"""The worker role: runs jobs from the queue through ``runs`` (M14, M18).
+
+Model calls go through the model gateway on the configured route (D20); without a key, a run
+fails saying what to set. Runs reach people through the Mattermost adapter, as each agent's
+bot; without Mattermost configured, posts go to the logging fake chat. The MCP servers and the
+bot tokens are read from the secrets store at start.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import signal
+
+from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
+
+from coworkers_platform.agents import RunLimits
+from coworkers_platform.chat import ChatInterface, FakeChat, MattermostChat, load_mattermost
+from coworkers_platform.db import create_pool
+from coworkers_platform.model_gateway import ModelGateway
+from coworkers_platform.runs import Runtime, run_worker
+from coworkers_platform.secrets import SecretsError, SecretsStore
+from coworkers_platform.settings import Settings
+from coworkers_platform.telemetry import instrumentation
+from coworkers_platform.tool_gateway import ToolGateway, build_servers
+
+log = logging.getLogger(__name__)
+
+
+def limits(settings: Settings) -> RunLimits:
+    return RunLimits(
+        steps=settings.run_max_steps,
+        tokens=settings.run_max_tokens,
+        cost_usd=settings.run_max_cost_usd,
+        seconds=settings.run_max_seconds,
+    )
+
+
+async def main(settings: Settings) -> None:
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        loop.add_signal_handler(sig, stop.set)
+
+    database_url = settings.database_url.get_secret_value()
+    pool = create_pool(database_url, max_size=settings.worker_concurrency * 2 + 2)
+    await pool.open(wait=False)
+    servers = {}
+    chat: ChatInterface = FakeChat()
+    if settings.secrets_key is None:
+        log.warning("no secrets key; running without MCP servers or Mattermost")
+    else:
+        try:
+            async with pool.connection() as conn:
+                store = SecretsStore(settings.secrets_key.get_secret_value())
+                servers = await build_servers(conn, store, settings)
+                chat = await load_mattermost(conn, store, settings) or chat
+        except SecretsError:
+            log.exception("the secrets store can't be read; running without MCP servers")
+    provider = trace.get_tracer_provider()
+    outer = [instrumentation(provider)] if isinstance(provider, TracerProvider) else []
+    rt = Runtime(
+        pool=pool,
+        config_dir=settings.config_dir,
+        models=ModelGateway.for_route(settings.models, settings.llm_route, settings.llm_api_key()),
+        tools=ToolGateway(servers),
+        chat=chat,
+        limits=limits(settings),
+        max_attempts=settings.job_max_attempts,
+        outer=outer,
+        lease_seconds=settings.job_lease_seconds,
+    )
+    try:
+        await run_worker(
+            rt,
+            database_url=database_url,
+            concurrency=settings.worker_concurrency,
+            lease_seconds=settings.job_lease_seconds,
+            poll_seconds=min(settings.job_poll_seconds, settings.worker_heartbeat_seconds),
+            stop=stop,
+            heartbeat_file=settings.worker_heartbeat_file,
+        )
+    finally:
+        if isinstance(chat, MattermostChat):
+            await chat.aclose()
+        await pool.close()

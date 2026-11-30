@@ -1,5 +1,5 @@
 """Tests marked ``redmine`` run against the seeded Redmine, from ``scripts/test-layer
-mcp-redmine``, which sets ``FOO_TEST_REDMINE_URL`` and ``FOO_TEST_REDMINE_API_KEY`` (an admin's
+mcp-redmine``, which sets ``COWORKERS_TEST_REDMINE_URL`` and ``COWORKERS_TEST_REDMINE_API_KEY`` (an admin's
 key) and creates the private ``platform-tests`` project. Without them they're skipped."""
 
 from __future__ import annotations
@@ -8,8 +8,8 @@ import os
 
 import pytest
 
-URL = os.environ.get("FOO_TEST_REDMINE_URL")
-KEY = os.environ.get("FOO_TEST_REDMINE_API_KEY")
+URL = os.environ.get("COWORKERS_TEST_REDMINE_URL")
+KEY = os.environ.get("COWORKERS_TEST_REDMINE_API_KEY")
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:

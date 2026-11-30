@@ -5,10 +5,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from foo_platform.identity import Principal, TeamDirectory, team_directory
-from foo_platform.management import SpecError, TeamFile, load_teams
+from coworkers_platform.identity import Principal, TeamDirectory, team_directory
+from coworkers_platform.management import SpecError, TeamFile, load_teams
 
-REPO_CONFIG = Path(__file__).parents[4] / "config-repo"
+REPO_CONFIG = Path(__file__).parents[4] / "agents"
 TEAMS = TeamFile.model_validate(
     {
         "version": 1,

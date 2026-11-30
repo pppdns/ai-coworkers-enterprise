@@ -3,7 +3,7 @@
 #
 # Usage:
 #   scripts/check                  everything
-#   scripts/check telemetry db     only these core modules (packages/platform/src/foo_platform/<m>)
+#   scripts/check telemetry db     only these core modules (packages/platform/src/coworkers_platform/<m>)
 #   scripts/check mcp-redmine      only this MCP server package (packages/mcp-redmine)
 #   scripts/check --staged         only staged files, no tests (the pre-commit hook)
 #
@@ -13,7 +13,7 @@ set -uo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT" || exit 2
-SRC=packages/platform/src/foo_platform
+SRC=packages/platform/src/coworkers_platform
 TESTS=packages/platform/tests
 
 staged=0
@@ -64,8 +64,9 @@ run_pytest() {
 # alone PACKAGE: its tests in an environment with only that package installed, so an import of
 # the core fails there (M40). Its own environment, so the workspace's .venv stays as it is.
 alone() {
-  local env=".venv-$1"
-  UV_PROJECT_ENVIRONMENT=$env uv sync --frozen --package "foo-$1" --group dev --quiet &&
+  local env=".venv-$1" name
+  name=$(sed -n 's/^name = "\(.*\)"$/\1/p' "packages/$1/pyproject.toml" | head -1)
+  UV_PROJECT_ENVIRONMENT=$env uv sync --frozen --package "$name" --group dev --quiet &&
     UV_PROJECT_ENVIRONMENT=$env run_pytest "packages/$1/tests"
 }
 

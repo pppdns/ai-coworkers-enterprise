@@ -20,11 +20,11 @@ from fakes.runtime import (
 )
 from psycopg_pool import AsyncConnectionPool
 
-from foo_platform import jobs
-from foo_platform.audit import for_run
-from foo_platform.chat import FakeChat
-from foo_platform.runs import execute, load_run, run_worker, submit
-from foo_platform.telemetry import register_secrets
+from coworkers_platform import jobs
+from coworkers_platform.audit import for_run
+from coworkers_platform.chat import FakeChat
+from coworkers_platform.runs import execute, load_run, run_worker, submit
+from coworkers_platform.telemetry import register_secrets
 
 pytestmark = pytest.mark.db
 

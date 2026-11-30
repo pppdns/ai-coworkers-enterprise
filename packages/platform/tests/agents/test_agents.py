@@ -10,11 +10,11 @@ from pydantic_ai import Agent, Conversation
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart, ToolReturnPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from foo_platform.agents import RunLimits, SaveState, merge_limits
-from foo_platform.agents.limits import LimitError
-from foo_platform.identity import Principal
-from foo_platform.management import Limits
-from foo_platform.tool_gateway import ToolGateway
+from coworkers_platform.agents import RunLimits, SaveState, merge_limits
+from coworkers_platform.agents.limits import LimitError
+from coworkers_platform.identity import Principal
+from coworkers_platform.management import Limits
+from coworkers_platform.tool_gateway import ToolGateway
 
 DEFAULTS = RunLimits(steps=30, tokens=1000, cost_usd=5.0, seconds=600)
 

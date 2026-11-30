@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from foo_platform.telemetry import Redactor
+from coworkers_platform.telemetry import Redactor
 
 KEY = b"k" * 32
 
@@ -32,7 +32,7 @@ IBAN = "GB82 WEST 1234 5698 7654 32"  # the standard example IBAN, passes mod 97
         ('{"authorization": "Basic dXNlcjpwYXNzd29yZA=="}', "dXNlcjpwYXNzd29yZA==", "auth"),
         ("curl -H 'Bearer 7f3a9c2e1b4d8f60a5e2'", "7f3a9c2e1b4d8f60a5e2", "auth"),
         (f"key:\n{PEM}\n", PEM, "private_key"),
-        ("postgresql://foo_platform:s3cr3t-pass@postgres:5432/db", "s3cr3t-pass", "password"),
+        ("postgresql://coworkers_platform:s3cr3t-pass@postgres:5432/db", "s3cr3t-pass", "password"),
         (f"card {CARD} on file", CARD, "card_number"),
         (f"pay to {IBAN} today", IBAN, "iban"),
         ("ssn 078-05-1120 here", "078-05-1120", "government_id"),

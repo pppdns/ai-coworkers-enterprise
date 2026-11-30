@@ -6,10 +6,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from foo_platform.management import PolicyFile, PolicyLayers, SpecError, load_policies
-from foo_platform.policy import decide
+from coworkers_platform.management import PolicyFile, PolicyLayers, SpecError, load_policies
+from coworkers_platform.policy import decide
 
-REPO_CONFIG = Path(__file__).parents[4] / "config-repo"
+REPO_CONFIG = Path(__file__).parents[4] / "agents"
 
 
 def _file(*rules: dict) -> PolicyFile:

@@ -12,11 +12,11 @@ exclude-newer-span = "P7D"
 
 [manifest]
 members = [
-    "foo-mcp-bookstack",
-    "foo-mcp-gitea",
-    "foo-mcp-mattermost",
-    "foo-mcp-redmine",
-    "foo-platform",
+    "coworkers-mcp-bookstack",
+    "coworkers-mcp-gitea",
+    "coworkers-mcp-mattermost",
+    "coworkers-mcp-redmine",
+    "coworkers-platform",
 ]
 
 [manifest.dependency-groups]
@@ -533,7 +533,7 @@ server = [
 ]
 
 [[package]]
-name = "foo-mcp-bookstack"
+name = "coworkers-mcp-bookstack"
 version = "0.1.0"
 source = { editable = "packages/mcp-bookstack" }
 dependencies = [
@@ -548,7 +548,7 @@ requires-dist = [
 ]
 
 [[package]]
-name = "foo-mcp-gitea"
+name = "coworkers-mcp-gitea"
 version = "0.1.0"
 source = { editable = "packages/mcp-gitea" }
 dependencies = [
@@ -563,7 +563,7 @@ requires-dist = [
 ]
 
 [[package]]
-name = "foo-mcp-mattermost"
+name = "coworkers-mcp-mattermost"
 version = "0.1.0"
 source = { editable = "packages/mcp-mattermost" }
 dependencies = [
@@ -578,7 +578,7 @@ requires-dist = [
 ]
 
 [[package]]
-name = "foo-mcp-redmine"
+name = "coworkers-mcp-redmine"
 version = "0.1.0"
 source = { editable = "packages/mcp-redmine" }
 dependencies = [
@@ -593,16 +593,16 @@ requires-dist = [
 ]
 
 [[package]]
-name = "foo-platform"
+name = "coworkers-platform"
 version = "0.1.0"
 source = { editable = "packages/platform" }
 dependencies = [
     { name = "cryptography" },
     { name = "fastapi" },
-    { name = "foo-mcp-bookstack" },
-    { name = "foo-mcp-gitea" },
-    { name = "foo-mcp-mattermost" },
-    { name = "foo-mcp-redmine" },
+    { name = "coworkers-mcp-bookstack" },
+    { name = "coworkers-mcp-gitea" },
+    { name = "coworkers-mcp-mattermost" },
+    { name = "coworkers-mcp-redmine" },
     { name = "genai-prices" },
     { name = "httpx" },
     { name = "openinference-instrumentation-pydantic-ai" },
@@ -622,10 +622,10 @@ dependencies = [
 requires-dist = [
     { name = "cryptography", specifier = "==50.0.2" },
     { name = "fastapi", specifier = "==0.165.0" },
-    { name = "foo-mcp-bookstack", editable = "packages/mcp-bookstack" },
-    { name = "foo-mcp-gitea", editable = "packages/mcp-gitea" },
-    { name = "foo-mcp-mattermost", editable = "packages/mcp-mattermost" },
-    { name = "foo-mcp-redmine", editable = "packages/mcp-redmine" },
+    { name = "coworkers-mcp-bookstack", editable = "packages/mcp-bookstack" },
+    { name = "coworkers-mcp-gitea", editable = "packages/mcp-gitea" },
+    { name = "coworkers-mcp-mattermost", editable = "packages/mcp-mattermost" },
+    { name = "coworkers-mcp-redmine", editable = "packages/mcp-redmine" },
     { name = "genai-prices", specifier = "==0.2.5" },
     { name = "httpx", specifier = "==0.28.1" },
     { name = "openinference-instrumentation-pydantic-ai", specifier = "==0.1.40" },

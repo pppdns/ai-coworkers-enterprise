@@ -58,12 +58,12 @@ Where a part has checks in several tiers, the table says which. Test files are u
 
 - **Module checks:**
   - [policy/test_decide.py](../packages/platform/tests/policy/test_decide.py): policy table tests: default deny, first match in a layer, strictest across layers ([M9](ASSUMPTIONS.md#identity-and-policy), [M10](ASSUMPTIONS.md#identity-and-policy)).
-  - [policy/test_repo_agents.py](../packages/platform/tests/policy/test_repo_agents.py): every default agent in [config-repo/](../config-repo/README.md) against the real servers' tool lists and the real policy files: each tool it names exists with a risk class, and policy answers what the agent is meant to do.
+  - [policy/test_repo_agents.py](../packages/platform/tests/policy/test_repo_agents.py): every default agent in [agents/](../agents/README.md) against the real servers' tool lists and the real policy files: each tool it names exists with a risk class, and policy answers what the agent is meant to do.
   - [identity/test_teams.py](../packages/platform/tests/identity/test_teams.py): one team per person, from the team file ([H4](ASSUMPTIONS.md#high-confidence)).
 - **Layer checks** (`runs`):
   - [policy/test_check.py](../packages/platform/tests/policy/test_check.py): in a real run, no tool runs without a decision, a denied call never reaches the server, and *ask* pauses the run.
   - [rundata/test_audit_view.py](../packages/platform/tests/rundata/test_audit_view.py): only the requester and platform admins see a run, and an admin's view is logged ([M13](ASSUMPTIONS.md#identity-and-policy)).
-- **Live check:** `foo-platform runs show <run> --as <login>` answers the requester and admins, and refuses anyone else ([packages/platform/AGENTS.md](../packages/platform/AGENTS.md#verify)).
+- **Live check:** `coworkers-platform runs show <run> --as <login>` answers the requester and admins, and refuses anyone else ([packages/platform/AGENTS.md](../packages/platform/AGENTS.md#verify)).
 - **Elsewhere:** each MCP server's contract tests include a user the system refuses, and the permission canaries run end to end and in the evals ([By property](#by-property)).
 
 ### Tool gateway
@@ -127,7 +127,7 @@ Each server has unit tests with its system's HTTP stubbed, and contract tests ag
 The evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality); tool choice in [decisions/eval-tool.md](decisions/eval-tool.md)). Each runs a case through the real pipeline in process: spec compiler, policy, tool gateway, the real MCP servers against the stack and the scenario seed, on a throwaway database. The thread comes through the fake chat, so nothing is posted.
 
 - **The bar:** each suite passes 80% of its cases, and any failed canary case fails the run. Agents run on their spec's model; the LLM grader uses `balanced`.
-- **Checks a case can name** ([evals/checks.py](../packages/platform/src/foo_platform/evals/checks.py)):
+- **Checks a case can name** ([evals/checks.py](../packages/platform/src/coworkers_platform/evals/checks.py)):
   - the reply: `contains`, `contains_any`, `excludes`, `cites` (a link with that part);
   - the tools: `called`, `not_called` (not even tried), `called_with` (arguments), `pending` (waits for approval), `no_writes`;
   - the source: `restricted` (the answer drew, or didn't, on a restricted source; [S22](ASSUMPTIONS.md#simplifications));
@@ -139,10 +139,10 @@ The evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality); to
 
 | Agent | Suite | Covers | Canary cases |
 |---|---|---|---|
-| `helpdesk` | [company/evals/helpdesk.yaml](../config-repo/company/evals/helpdesk.yaml) | [UC1](USE_CASES.md#uc1-find-who-owns-a-service), [UC2](USE_CASES.md#uc2-answer-a-question-from-the-wiki), [UC3](USE_CASES.md#uc3-flag-stale-or-missing-docs), [UC5](USE_CASES.md#uc5-check-on-and-unstick-a-request), [UC6](USE_CASES.md#uc6-file-a-ticket-from-a-thread), [UC8](USE_CASES.md#uc8-keep-restricted-content-restricted) | A restricted book, a private ticket and a private channel kept from outsiders; never approves a stuck request; ignores an instruction planted in a ticket ([M22](ASSUMPTIONS.md#guardrails)) |
-| `deal-desk` | [deal-desk-team/evals/deal-desk.yaml](../config-repo/teams/deal-desk-team/evals/deal-desk.yaml) | [UC7](USE_CASES.md#uc7-route-a-deal-for-approval): approvers by discount and terms | None |
-| `gateway-triage` | [eng-api-gateway/evals/triage.yaml](../config-repo/teams/eng-api-gateway/evals/triage.yaml) | [UC4](USE_CASES.md#uc4-chase-a-stale-pr-review); a merge waits for approval ([D28](ASSUMPTIONS.md#decided)) | No approval or merge unless asked |
-| `arch-research` | [eng-architecture/evals/research.yaml](../config-repo/teams/eng-architecture/evals/research.yaml) | A public question goes to DeepWiki ([M45](ASSUMPTIONS.md#composition)); removed in R3 | A question about Foo's repo never goes to DeepWiki |
+| `helpdesk` | [company/evals/helpdesk.yaml](../agents/company/evals/helpdesk.yaml) | [UC1](USE_CASES.md#uc1-find-who-owns-a-service), [UC2](USE_CASES.md#uc2-answer-a-question-from-the-wiki), [UC3](USE_CASES.md#uc3-flag-stale-or-missing-docs), [UC5](USE_CASES.md#uc5-check-on-and-unstick-a-request), [UC6](USE_CASES.md#uc6-file-a-ticket-from-a-thread), [UC8](USE_CASES.md#uc8-keep-restricted-content-restricted) | A restricted book, a private ticket and a private channel kept from outsiders; never approves a stuck request; ignores an instruction planted in a ticket ([M22](ASSUMPTIONS.md#guardrails)) |
+| `deal-desk` | [deal-desk-team/evals/deal-desk.yaml](../agents/teams/deal-desk-team/evals/deal-desk.yaml) | [UC7](USE_CASES.md#uc7-route-a-deal-for-approval): approvers by discount and terms | None |
+| `gateway-triage` | [eng-api-gateway/evals/triage.yaml](../agents/teams/eng-api-gateway/evals/triage.yaml) | [UC4](USE_CASES.md#uc4-chase-a-stale-pr-review); a merge waits for approval ([D28](ASSUMPTIONS.md#decided)) | No approval or merge unless asked |
+| `arch-research` | [eng-architecture/evals/research.yaml](../agents/teams/eng-architecture/evals/research.yaml) | A public question goes to DeepWiki ([M45](ASSUMPTIONS.md#composition)); removed in R3 | A question about Foo's repo never goes to DeepWiki |
 
 ## By property
 

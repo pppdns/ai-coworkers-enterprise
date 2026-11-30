@@ -10,9 +10,9 @@ from pydantic_ai import Agent
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from foo_platform.audit import for_run
-from foo_platform.identity import Principal
-from foo_platform.tool_gateway import RepeatCheck, ToolGateway, write_key
+from coworkers_platform.audit import for_run
+from coworkers_platform.identity import Principal
+from coworkers_platform.tool_gateway import RepeatCheck, ToolGateway, write_key
 
 CAROL = Principal("carol.wu", "triage", "eng-api-gateway")
 TOOLS = ["redmine.search_issues", "redmine.create_issue"]

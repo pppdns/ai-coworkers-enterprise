@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from foo_platform.db.migrations import Migration, MigrationError, discover, plan
+from coworkers_platform.db.migrations import Migration, MigrationError, discover, plan
 
 
 def m(version: int, sql: str = "SELECT 1;") -> Migration:

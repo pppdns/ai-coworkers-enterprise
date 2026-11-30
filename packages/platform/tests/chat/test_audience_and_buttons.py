@@ -6,8 +6,8 @@ from collections.abc import Callable
 
 import pytest
 
-from foo_platform.chat import Action, sign_action, verify_action, with_source_note
-from foo_platform.chat.mattermost import SOURCE_NOTE
+from coworkers_platform.chat import Action, sign_action, verify_action, with_source_note
+from coworkers_platform.chat.mattermost import SOURCE_NOTE
 
 
 @pytest.mark.parametrize(

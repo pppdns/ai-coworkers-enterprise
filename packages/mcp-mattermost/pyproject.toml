@@ -1,7 +1,7 @@
 [project]
-name = "foo-mcp-mattermost"
+name = "coworkers-mcp-mattermost"
 version = "0.1.0"
-description = "Mattermost MCP server for Foo's agent platform (M4). Never imports the core (M40)."
+description = "Mattermost MCP server for the agent platform (M4). Never imports the core (M40)."
 requires-python = ">=3.14"
 dependencies = [
     "fastmcp-slim[server]==4.2.4",
@@ -9,7 +9,7 @@ dependencies = [
 ]
 
 [project.scripts]
-foo-mcp-mattermost = "foo_mcp_mattermost.__main__:main"
+coworkers-mcp-mattermost = "coworkers_mcp_mattermost.__main__:main"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]

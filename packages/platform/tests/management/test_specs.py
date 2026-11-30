@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from foo_platform.management import SpecError, list_specs, load_spec
+from coworkers_platform.management import SpecError, list_specs, load_spec
 
-REPO_CONFIG = Path(__file__).parents[4] / "config-repo"
+REPO_CONFIG = Path(__file__).parents[4] / "agents"
 GOOD = {
     "version": 1,
     "description": "d",

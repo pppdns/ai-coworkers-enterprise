@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Layer checks (M36, M39): one layer against its real neighbour in the running takehome stack.
+# Layer checks (M36, M39): one layer against its real neighbour in the running coworkers-dev stack.
 #
 # Usage:
 #   scripts/test-layer db     the migration runner against a throwaway database on the shared
@@ -37,26 +37,26 @@
 #   scripts/test-layer model
 #                             the model gateway against the real upstreams (paid, cents): a
 #                             multi-turn run with tools through Vercel (AI_GATEWAY_API_KEY in the
-#                             root .env) and Anthropic directly (FOO_ANTHROPIC_API_KEY), checking
+#                             root .env) and Anthropic directly (COWORKERS_ANTHROPIC_API_KEY), checking
 #                             thinking blocks, prompt caching and pricing (D20, M28). A route
 #                             without a key is skipped. Needs no stack.
 #   Extra arguments after the layer go to pytest (runs, mcp-redmine, model), e.g. -k crash.
 #
-# Needs the stack up with the platform image built (docker compose -p takehome up -d --wait).
+# Needs the stack up with the platform image built (docker compose -p coworkers-dev up -d --wait).
 # Cleans up after itself, also on failure (mcp-redmine leaves its closed test tickets in
 # platform-tests). Prints one line per step; exits 1 on a failure.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
-DC=(docker compose -p takehome)
+DC=(docker compose -p coworkers-dev)
 
 fail() { echo "FAIL  $*"; exit 1; }
 ok() { echo "ok    $*"; }
 
 layer_db() {
   # Globals, not locals: the EXIT trap runs after this function returns.
-  db="foo_platform_layer_$$"
+  db="coworkers_platform_layer_$$"
   tmp=$(mktemp -d)
   psql_admin() { "${DC[@]}" exec -T postgres psql -U mmuser -d "${1}" -Atqc "$2"; }
   cleanup() {
@@ -68,12 +68,12 @@ layer_db() {
   # Two statements in one file, as real migrations have, applied in one transaction.
   printf 'CREATE TABLE layer_check (id integer PRIMARY KEY, name text);\nCREATE INDEX layer_check_name ON layer_check (name);\n' > "$tmp/0001_create.sql"
   printf 'INSERT INTO layer_check VALUES (1);\n' > "$tmp/0002_insert.sql"
-  psql_admin mattermost "CREATE DATABASE $db OWNER foo_platform" >/dev/null
+  psql_admin mattermost "CREATE DATABASE $db OWNER coworkers_platform" >/dev/null
 
   # The app image's migrate role, as the platform's own database user (password: docker-compose.yml).
   migrate() {
     "${DC[@]}" run --rm --no-deps -T -v "$tmp:/migrations:ro" \
-      -e "FOO_DATABASE_URL=postgresql://foo_platform:platformpass@postgres:5432/$db" \
+      -e "COWORKERS_DATABASE_URL=postgresql://coworkers_platform:platformpass@postgres:5432/$db" \
       platform-api migrate --dir /migrations 2>&1
   }
 
@@ -102,8 +102,8 @@ db_port() {
   fi
   ok "db-port forwards 127.0.0.1:55432 to postgres"
   # Dev passwords from docker-compose.yml: the server's admin and the platform's role.
-  export FOO_TEST_ADMIN_DATABASE_URL=postgresql://mmuser:mmpass@127.0.0.1:55432/mattermost
-  export FOO_TEST_DATABASE_URL=postgresql://foo_platform:platformpass@127.0.0.1:55432/foo_platform
+  export COWORKERS_TEST_ADMIN_DATABASE_URL=postgresql://mmuser:mmpass@127.0.0.1:55432/mattermost
+  export COWORKERS_TEST_DATABASE_URL=postgresql://coworkers_platform:platformpass@127.0.0.1:55432/coworkers_platform
 }
 
 layer_runs() {
@@ -143,7 +143,7 @@ layer_mcp_redmine() {
   local url=http://localhost:3080
   redmine_test_project "$url"
   db_port
-  FOO_TEST_REDMINE_URL=$url FOO_TEST_REDMINE_API_KEY=$REDMINE_KEY \
+  COWORKERS_TEST_REDMINE_URL=$url COWORKERS_TEST_REDMINE_API_KEY=$REDMINE_KEY \
     uv run --no-sync pytest -m redmine packages/mcp-redmine/tests packages/platform/tests "$@" ||
     fail "redmine tests failed"
   ok "contract tests and the repeat proof passed"
@@ -177,7 +177,7 @@ gitea_test_repo() {
 layer_mcp_gitea() {
   local url=http://localhost:3000
   gitea_test_repo "$url"
-  FOO_TEST_GITEA_URL=$url FOO_TEST_GITEA_TOKEN=$GITEA_TOKEN \
+  COWORKERS_TEST_GITEA_URL=$url COWORKERS_TEST_GITEA_TOKEN=$GITEA_TOKEN \
     uv run --no-sync pytest -m gitea packages/mcp-gitea/tests "$@" || fail "gitea tests failed"
   ok "contract tests passed"
 }
@@ -225,7 +225,7 @@ SQL
 layer_mcp_bookstack() {
   local url=http://localhost:6875
   bookstack_test_book "$url"
-  FOO_TEST_BOOKSTACK_URL=$url FOO_TEST_BOOKSTACK_TOKEN=$BOOKSTACK_TOKEN FOO_TEST_BOOKSTACK_BOOK=$BOOKSTACK_BOOK \
+  COWORKERS_TEST_BOOKSTACK_URL=$url COWORKERS_TEST_BOOKSTACK_TOKEN=$BOOKSTACK_TOKEN COWORKERS_TEST_BOOKSTACK_BOOK=$BOOKSTACK_BOOK \
     uv run --no-sync pytest -m bookstack packages/mcp-bookstack/tests "$@" || fail "bookstack tests failed"
   ok "contract tests passed"
 }
@@ -236,7 +236,7 @@ layer_mcp_mattermost() {
     -d '{"login_id": "admin", "password": "Foo-Admin-2026!"}' | awk -F': ' 'tolower($1) == "token" {print $2}' | tr -d '\r') ||
     fail "Mattermost isn't answering at $mm"
   [ -n "$token" ] || fail "couldn't sign the Mattermost admin in"
-  FOO_TEST_MM_URL=$mm FOO_TEST_MM_ADMIN_TOKEN=$token \
+  COWORKERS_TEST_MM_URL=$mm COWORKERS_TEST_MM_ADMIN_TOKEN=$token \
     uv run --no-sync pytest -m mm_reads packages/mcp-mattermost/tests "$@" || fail "mattermost read tests failed"
   ok "contract tests passed"
 }
@@ -246,7 +246,7 @@ layer_mattermost() {
   curl -sf -o /dev/null "$mm/api/v4/system/ping" || fail "Mattermost isn't answering at $mm"
   redmine_test_project "$url"
   db_port
-  FOO_TEST_REDMINE_URL=$url FOO_TEST_REDMINE_API_KEY=$REDMINE_KEY FOO_TEST_MATTERMOST_URL=$mm \
+  COWORKERS_TEST_REDMINE_URL=$url COWORKERS_TEST_REDMINE_API_KEY=$REDMINE_KEY COWORKERS_TEST_MATTERMOST_URL=$mm \
     uv run --no-sync pytest -m mattermost packages/platform/tests "$@" ||
     fail "end-to-end tests failed"
   ok "end-to-end tests passed"
@@ -259,7 +259,7 @@ layer_model() {
       [[ $name =~ ^[A-Z_][A-Z0-9_]*$ ]] && [ -z "${!name:-}" ] && export "$name=$value"
     done < .env
   fi
-  FOO_TEST_LIVE_MODELS=1 uv run --no-sync pytest -m live -rs -s packages/platform/tests "$@" ||
+  COWORKERS_TEST_LIVE_MODELS=1 uv run --no-sync pytest -m live -rs -s packages/platform/tests "$@" ||
     fail "live model tests failed"
   ok "live model tests passed"
 }

@@ -41,17 +41,17 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from foo_platform.agents import RunLimits
-from foo_platform.api import create_app
-from foo_platform.bootstrap import ensure_mattermost_bots
-from foo_platform.chat import bot_secret, load_mattermost
-from foo_platform.model_gateway import ModelGateway
-from foo_platform.runs import Runtime, run_worker
-from foo_platform.secrets import SecretsStore
-from foo_platform.settings import Settings
-from foo_platform.tool_gateway import REDMINE_SECRET, ToolGateway, build_servers
+from coworkers_platform.agents import RunLimits
+from coworkers_platform.api import create_app
+from coworkers_platform.bootstrap import ensure_mattermost_bots
+from coworkers_platform.chat import bot_secret, load_mattermost
+from coworkers_platform.model_gateway import ModelGateway
+from coworkers_platform.runs import Runtime, run_worker
+from coworkers_platform.secrets import SecretsStore
+from coworkers_platform.settings import Settings
+from coworkers_platform.tool_gateway import REDMINE_SECRET, ToolGateway, build_servers
 
-REPO_CONFIG = Path(__file__).parents[4] / "config-repo"
+REPO_CONFIG = Path(__file__).parents[4] / "agents"
 TEAM, AGENT, BOT = "eng-api-gateway", "e2e", "platform-e2e"
 ADMIN_PASSWORD = "Foo-Admin-2026!"  # the seed's (README)
 
@@ -137,7 +137,7 @@ def _config(root: Path) -> None:
 async def platform(
     session_db_url: str, tmp_path_factory: pytest.TempPathFactory
 ) -> AsyncIterator[Platform]:
-    mm_url = os.environ["FOO_TEST_MATTERMOST_URL"]
+    mm_url = os.environ["COWORKERS_TEST_MATTERMOST_URL"]
     root = tmp_path_factory.mktemp("config")
     _config(root)
     port = _free_port()
@@ -149,7 +149,7 @@ async def platform(
         mattermost_public_url=mm_url,
         mattermost_actions_url=f"http://host.docker.internal:{port}/mattermost/actions",
         mattermost_admin_password=SecretStr(ADMIN_PASSWORD),
-        redmine_url=os.environ["FOO_TEST_REDMINE_URL"],
+        redmine_url=os.environ["COWORKERS_TEST_REDMINE_URL"],
         secrets_key=SecretStr(secrets_key),
     )
     store = SecretsStore(secrets_key)
@@ -164,7 +164,7 @@ async def platform(
     async with pool.connection() as conn:
         assert await store.get(conn, bot_secret(BOT), kind="api_key") == token
         await store.put(
-            conn, REDMINE_SECRET, os.environ["FOO_TEST_REDMINE_API_KEY"], kind="api_key"
+            conn, REDMINE_SECRET, os.environ["COWORKERS_TEST_REDMINE_API_KEY"], kind="api_key"
         )
         servers = await build_servers(conn, store, settings)
         chat = await load_mattermost(conn, store, settings)
@@ -230,8 +230,8 @@ async def platform(
     await asyncio.sleep(1)  # the WebSocket connects in the lifespan's background
 
     redmine = httpx.AsyncClient(
-        base_url=os.environ["FOO_TEST_REDMINE_URL"],
-        headers={"X-Redmine-API-Key": os.environ["FOO_TEST_REDMINE_API_KEY"]},
+        base_url=os.environ["COWORKERS_TEST_REDMINE_URL"],
+        headers={"X-Redmine-API-Key": os.environ["COWORKERS_TEST_REDMINE_API_KEY"]},
         timeout=20,
     )
     try:

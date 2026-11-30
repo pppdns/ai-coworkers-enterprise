@@ -30,7 +30,7 @@ case "${1:-}" in
     # The platform's own server (packages/mcp-redmine), read-only, as the admin key's account.
     # --isolated: its own cached environment, so the workspace's .venv is left alone.
     export REDMINE_URL=http://localhost:3080
-    exec uv run --directory "$ROOT" --frozen --isolated --package foo-mcp-redmine foo-mcp-redmine ;;
+    exec uv run --directory "$ROOT" --frozen --isolated --package coworkers-mcp-redmine coworkers-mcp-redmine ;;
   redmine-community)
     # Wiki pages, time entries, projects and the rest our server doesn't cover yet (MS4).
     export REDMINE_URL=http://localhost:3080 REDMINE_MCP_TRANSPORT=stdio REDMINE_MCP_READ_ONLY=true
@@ -47,9 +47,9 @@ case "${1:-}" in
     exec npx -y "$PLAYWRIGHT_MCP" --isolated ;;
   postgres)
     # The platform's database as a read-only role, on the stack's network (Postgres has no host port).
-    export POSTGRES_HOST=postgres POSTGRES_PORT=5432 POSTGRES_DATABASE=foo_platform \
-      POSTGRES_USER=foo_platform_ro POSTGRES_PASSWORD="$POSTGRES_RO_PASSWORD"
-    exec docker run -i --rm --network takehome_default \
+    export POSTGRES_HOST=postgres POSTGRES_PORT=5432 POSTGRES_DATABASE=coworkers_platform \
+      POSTGRES_USER=coworkers_platform_ro POSTGRES_PASSWORD="$POSTGRES_RO_PASSWORD"
+    exec docker run -i --rm --network coworkers-dev_default \
       -e POSTGRES_HOST -e POSTGRES_PORT -e POSTGRES_DATABASE -e POSTGRES_USER -e POSTGRES_PASSWORD \
       "$TOOLBOX" --prebuilt postgres --stdio ;;
   headers)

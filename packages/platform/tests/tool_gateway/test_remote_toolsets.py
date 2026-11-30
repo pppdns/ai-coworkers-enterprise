@@ -12,10 +12,10 @@ from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCall
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.tools import ToolDefinition
 
-from foo_platform.identity import Principal
-from foo_platform.management import RemoteServer
-from foo_platform.policy import risk_of
-from foo_platform.tool_gateway import ToolGateway, result_audience
+from coworkers_platform.identity import Principal
+from coworkers_platform.management import RemoteServer
+from coworkers_platform.policy import risk_of
+from coworkers_platform.tool_gateway import ToolGateway, result_audience
 
 CAROL = Principal("carol.wu", "research", "eng-architecture")
 CONFIG = RemoteServer.model_validate(

@@ -12,13 +12,13 @@ from typing import Any
 
 import httpx
 import pytest
+from coworkers_mcp_mattermost import build_server
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
-from foo_mcp_mattermost import build_server
 
 pytestmark = pytest.mark.mm_reads
 
-URL = os.environ.get("FOO_TEST_MM_URL", "")
+URL = os.environ.get("COWORKERS_TEST_MM_URL", "")
 API = URL + "/api/v4"
 
 
@@ -36,7 +36,7 @@ def _sign_in(login: str, password: str) -> httpx.Client:
 def world() -> Iterator[dict[str, Any]]:
     admin = httpx.Client(
         base_url=API,
-        headers={"Authorization": f"Bearer {os.environ['FOO_TEST_MM_ADMIN_TOKEN']}"},
+        headers={"Authorization": f"Bearer {os.environ['COWORKERS_TEST_MM_ADMIN_TOKEN']}"},
         timeout=20,
     )
     lena = _sign_in("lena.rossi", "Foo-User-2026!")
@@ -76,7 +76,7 @@ def _as(login: str) -> dict[str, Any]:
 
 
 async def _call(tool: str, args: dict[str, Any], login: str) -> Any:
-    server = build_server(URL, os.environ["FOO_TEST_MM_ADMIN_TOKEN"])
+    server = build_server(URL, os.environ["COWORKERS_TEST_MM_ADMIN_TOKEN"])
     async with Client(server) as client:
         result = await client.call_tool(tool, args, meta=_as(login))
     content = result.structured_content or {}

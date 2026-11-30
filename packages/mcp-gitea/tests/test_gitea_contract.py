@@ -15,9 +15,9 @@ from typing import Any
 
 import httpx
 import pytest
+from coworkers_mcp_gitea import build_server
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
-from foo_mcp_gitea import build_server
 
 pytestmark = pytest.mark.gitea
 
@@ -29,7 +29,9 @@ def _as(login: str) -> dict[str, Any]:
 
 
 async def _call(tool: str, args: dict[str, Any], login: str) -> Any:
-    server = build_server(os.environ["FOO_TEST_GITEA_URL"], os.environ["FOO_TEST_GITEA_TOKEN"])
+    server = build_server(
+        os.environ["COWORKERS_TEST_GITEA_URL"], os.environ["COWORKERS_TEST_GITEA_TOKEN"]
+    )
     async with Client(server) as client:
         result = await client.call_tool(tool, args, meta=_as(login))
     content = result.structured_content or {}
@@ -40,10 +42,10 @@ def _open_pr_as(author: str) -> int:
     """A throwaway branch with one file and its pull request, made directly as ``author``."""
     token = uuid.uuid4().hex[:10]
     headers = {
-        "Authorization": f"token {os.environ['FOO_TEST_GITEA_TOKEN']}",
+        "Authorization": f"token {os.environ['COWORKERS_TEST_GITEA_TOKEN']}",
         "Sudo": author,
     }
-    api = os.environ["FOO_TEST_GITEA_URL"] + "/api/v1/repos/" + REPO
+    api = os.environ["COWORKERS_TEST_GITEA_URL"] + "/api/v1/repos/" + REPO
     with httpx.Client(headers=headers, timeout=20) as http:
         http.post(
             f"{api}/contents/notes/{token}.md",

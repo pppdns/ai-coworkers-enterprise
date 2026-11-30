@@ -11,16 +11,16 @@ from typing import Any
 
 import httpx
 import pytest
+from coworkers_mcp_redmine import build_server
 from fakes.runtime import Harness, message, write_spec
-from foo_mcp_redmine import build_server
 from psycopg_pool import AsyncConnectionPool
 from pydantic_ai import RunContext
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import ToolCallPart
 
-from foo_platform.audit import for_run
-from foo_platform.runs import load_run, submit
-from foo_platform.tool_gateway import ToolGateway
+from coworkers_platform.audit import for_run
+from coworkers_platform.runs import load_run, submit
+from coworkers_platform.tool_gateway import ToolGateway
 
 pytestmark = [pytest.mark.db, pytest.mark.redmine]
 
@@ -45,8 +45,8 @@ class FailOnceAfterWrite(AbstractCapability[Any]):
 def _redmine(method: str, path: str, **kwargs: Any) -> httpx.Response:
     resp = httpx.request(
         method,
-        os.environ["FOO_TEST_REDMINE_URL"] + path,
-        headers={"X-Redmine-API-Key": os.environ["FOO_TEST_REDMINE_API_KEY"]},
+        os.environ["COWORKERS_TEST_REDMINE_URL"] + path,
+        headers={"X-Redmine-API-Key": os.environ["COWORKERS_TEST_REDMINE_API_KEY"]},
         **kwargs,
     )
     resp.raise_for_status()
@@ -66,7 +66,7 @@ async def test_a_repeated_write_files_one_ticket(db_url: str, tmp_path: Path) ->
     )
     write_spec(tmp_path)
     server = build_server(
-        os.environ["FOO_TEST_REDMINE_URL"], os.environ["FOO_TEST_REDMINE_API_KEY"]
+        os.environ["COWORKERS_TEST_REDMINE_URL"], os.environ["COWORKERS_TEST_REDMINE_API_KEY"]
     )
     async with AsyncConnectionPool(db_url, open=False) as pool:
         await submit(pool, message(by="lena.rossi"), config_dir=tmp_path)

@@ -3,8 +3,8 @@
 import pytest
 from pydantic_ai.models.anthropic import AnthropicModel
 
-from foo_platform.model_gateway import ModelGateway, ModelGatewayError, Route
-from foo_platform.settings import load_settings
+from coworkers_platform.model_gateway import ModelGateway, ModelGatewayError, Route
+from coworkers_platform.settings import load_settings
 
 MODELS = {"default": "claude-opus-5-5", "fast": "claude-haiku-5-5"}
 
@@ -27,7 +27,8 @@ def test_each_route_reaches_its_upstream(
 
 
 @pytest.mark.parametrize(
-    ("route", "hint"), [("vercel", "AI_GATEWAY_API_KEY"), ("anthropic", "FOO_ANTHROPIC_API_KEY")]
+    ("route", "hint"),
+    [("vercel", "AI_GATEWAY_API_KEY"), ("anthropic", "COWORKERS_ANTHROPIC_API_KEY")],
 )
 def test_a_missing_key_fails_with_what_to_set(route: Route, hint: str) -> None:
     with pytest.raises(ModelGatewayError, match=hint):
@@ -40,12 +41,12 @@ def test_an_unknown_entry_is_refused() -> None:
 
 
 def test_the_key_follows_the_route_and_empty_means_unset(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("FOO_DATABASE_URL", "postgresql://app@db/app")
-    monkeypatch.delenv("FOO_LLM_ROUTE", raising=False)  # a developer's machine may set it
-    monkeypatch.setenv("FOO_AI_GATEWAY_API_KEY", "vercel-key-1")
-    monkeypatch.setenv("FOO_ANTHROPIC_API_KEY", "")  # what Compose passes when it's unset
+    monkeypatch.setenv("COWORKERS_DATABASE_URL", "postgresql://app@db/app")
+    monkeypatch.delenv("COWORKERS_LLM_ROUTE", raising=False)  # a developer's machine may set it
+    monkeypatch.setenv("COWORKERS_AI_GATEWAY_API_KEY", "vercel-key-1")
+    monkeypatch.setenv("COWORKERS_ANTHROPIC_API_KEY", "")  # what Compose passes when it's unset
     assert load_settings().llm_api_key() == "vercel-key-1"
-    monkeypatch.setenv("FOO_LLM_ROUTE", "anthropic")
+    monkeypatch.setenv("COWORKERS_LLM_ROUTE", "anthropic")
     s = load_settings()
     assert s.anthropic_api_key is None
     assert s.llm_api_key() is None

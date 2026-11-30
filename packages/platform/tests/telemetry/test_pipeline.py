@@ -13,7 +13,7 @@ from pydantic_ai import Agent
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart, ToolReturnPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from foo_platform.telemetry import (
+from coworkers_platform.telemetry import (
     JsonFormatter,
     build_tracer_provider,
     get_redactor,

@@ -9,9 +9,9 @@ from typing import Any
 
 import httpx
 import pytest
+from coworkers_mcp_bookstack import build_server
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
-from foo_mcp_bookstack import build_server
 
 LENA = {"act_as": "lena.rossi", "agent": "helpdesk", "run_id": "r1"}
 EDITOR, PEOPLE = 2, 5

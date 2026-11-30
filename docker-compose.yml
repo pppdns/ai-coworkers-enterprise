@@ -9,24 +9,24 @@
 #   Phoenix     http://localhost:6006   traces
 # Shared by the platform's containers: one image (S1), a role each.
 x-platform-env: &platform-env
-  FOO_DATABASE_URL: postgresql://foo_platform:platformpass@postgres:5432/foo_platform
-  FOO_PHOENIX_URL: http://phoenix:6006
-  FOO_SECRETS_DIR: /run/platform-secrets
-  FOO_LOG_LEVEL: INFO
-  FOO_REDMINE_URL: http://redmine:3000
-  FOO_REDMINE_PUBLIC_URL: http://localhost:3080
-  FOO_GITEA_URL: http://gitea:3000
-  FOO_GITEA_PUBLIC_URL: http://localhost:3000
-  FOO_BOOKSTACK_URL: http://wiki:80
-  FOO_BOOKSTACK_PUBLIC_URL: http://localhost:6875
-  FOO_PLATFORM_ADMINS: admin  # comma-separated logins that may read any run (M13); each view is audited
-  FOO_MATTERMOST_URL: http://mattermost:8065
-  FOO_MATTERMOST_PUBLIC_URL: http://localhost:8065
-  FOO_MATTERMOST_ACTIONS_URL: http://platform-api:8000/mattermost/actions  # approval buttons
+  COWORKERS_DATABASE_URL: postgresql://coworkers_platform:platformpass@postgres:5432/coworkers_platform
+  COWORKERS_PHOENIX_URL: http://phoenix:6006
+  COWORKERS_SECRETS_DIR: /run/platform-secrets
+  COWORKERS_LOG_LEVEL: INFO
+  COWORKERS_REDMINE_URL: http://redmine:3000
+  COWORKERS_REDMINE_PUBLIC_URL: http://localhost:3080
+  COWORKERS_GITEA_URL: http://gitea:3000
+  COWORKERS_GITEA_PUBLIC_URL: http://localhost:3000
+  COWORKERS_BOOKSTACK_URL: http://wiki:80
+  COWORKERS_BOOKSTACK_PUBLIC_URL: http://localhost:6875
+  COWORKERS_PLATFORM_ADMINS: admin  # comma-separated logins that may read any run (M13); each view is audited
+  COWORKERS_MATTERMOST_URL: http://mattermost:8065
+  COWORKERS_MATTERMOST_PUBLIC_URL: http://localhost:8065
+  COWORKERS_MATTERMOST_ACTIONS_URL: http://platform-api:8000/mattermost/actions  # approval buttons
 
 x-platform: &platform
   build: .
-  image: foo-platform:dev
+  image: coworkers-platform:dev
   restart: unless-stopped
   environment: *platform-env
   volumes:
@@ -250,7 +250,7 @@ services:
         os.execv(sys.executable, [sys.executable, "-m", "phoenix.server.main", "serve"])
     command: []
     environment:
-      PHOENIX_SQL_DATABASE_URL: postgresql://phoenix:phoenixpass@postgres:5432/foo_platform
+      PHOENIX_SQL_DATABASE_URL: postgresql://phoenix:phoenixpass@postgres:5432/coworkers_platform
       PHOENIX_SQL_DATABASE_SCHEMA: phoenix
       PHOENIX_ENABLE_AUTH: "true"
       PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD: &phoenix-admin-password Foo-Admin-2026!
@@ -290,12 +290,12 @@ services:
         condition: service_started  # it has no healthcheck; the bootstrap waits for its ping
     environment:
       <<: *platform-env
-      FOO_PHOENIX_SECRETS_DIR: /run/phoenix-secrets
-      FOO_PHOENIX_ADMIN_PASSWORD: *phoenix-admin-password
-      FOO_REDMINE_ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin (README)
-      FOO_MATTERMOST_ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin (README)
-      FOO_GITEA_ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin, foo-admin (README)
-      FOO_BOOKSTACK_ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin, admin@foo.example (README)
+      COWORKERS_PHOENIX_SECRETS_DIR: /run/phoenix-secrets
+      COWORKERS_PHOENIX_ADMIN_PASSWORD: *phoenix-admin-password
+      COWORKERS_REDMINE_ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin (README)
+      COWORKERS_MATTERMOST_ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin (README)
+      COWORKERS_GITEA_ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin, foo-admin (README)
+      COWORKERS_BOOKSTACK_ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin, admin@foo.example (README)
     volumes:
       - platform-secrets:/run/platform-secrets
       - phoenix-secrets:/run/phoenix-secrets:ro
@@ -310,8 +310,8 @@ services:
       - "127.0.0.1:8090:8000"
     environment:
       <<: *platform-env
-      FOO_API_HOST: 0.0.0.0
-      FOO_API_PORT: "8000"
+      COWORKERS_API_HOST: 0.0.0.0
+      COWORKERS_API_PORT: "8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
       interval: 5s
@@ -325,12 +325,12 @@ services:
     environment:
       <<: *platform-env
       # The platform's LLM key (S20, D20), from the root .env or the shell; empty means none,
-      # and runs then fail saying what to set. FOO_LLM_ROUTE=anthropic is the per-machine switch.
-      FOO_LLM_ROUTE: ${FOO_LLM_ROUTE:-vercel}
-      FOO_AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-}
-      FOO_ANTHROPIC_API_KEY: ${FOO_ANTHROPIC_API_KEY:-}
+      # and runs then fail saying what to set. COWORKERS_LLM_ROUTE=anthropic is the per-machine switch.
+      COWORKERS_LLM_ROUTE: ${COWORKERS_LLM_ROUTE:-vercel}
+      COWORKERS_AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-}
+      COWORKERS_ANTHROPIC_API_KEY: ${COWORKERS_ANTHROPIC_API_KEY:-}
     healthcheck:
-      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/foo-platform-worker.heartbeat') > 30)"]
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/coworkers-platform-worker.heartbeat') > 30)"]
       interval: 5s
       timeout: 5s
       retries: 20

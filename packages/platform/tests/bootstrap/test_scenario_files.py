@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from foo_platform.bootstrap import ScenarioError, load_scenarios, render
+from coworkers_platform.bootstrap import ScenarioError, load_scenarios, render
 
 SEED = Path(__file__).parents[4] / "scenario-seed"
 

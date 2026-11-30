@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from foo_platform.chat import incoming
+from coworkers_platform.chat import incoming
 
 BOT, BOT_ID, LENA = "gateway-triage", "bot1", "lena1"
 

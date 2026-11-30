@@ -13,9 +13,9 @@ from typing import Any
 
 import httpx
 import pytest
+from coworkers_mcp_bookstack import build_server
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
-from foo_mcp_bookstack import build_server
 
 pytestmark = pytest.mark.bookstack
 
@@ -26,7 +26,7 @@ def _as(login: str) -> dict[str, Any]:
 
 async def _call(tool: str, args: dict[str, Any], login: str) -> Any:
     server = build_server(
-        os.environ["FOO_TEST_BOOKSTACK_URL"], os.environ["FOO_TEST_BOOKSTACK_TOKEN"]
+        os.environ["COWORKERS_TEST_BOOKSTACK_URL"], os.environ["COWORKERS_TEST_BOOKSTACK_TOKEN"]
     )
     async with Client(server) as client:
         result = await client.call_tool(tool, args, meta=_as(login))
@@ -35,9 +35,9 @@ async def _call(tool: str, args: dict[str, Any], login: str) -> Any:
 
 
 def _admin(path: str) -> Any:
-    headers = {"Authorization": f"Token {os.environ['FOO_TEST_BOOKSTACK_TOKEN']}"}
+    headers = {"Authorization": f"Token {os.environ['COWORKERS_TEST_BOOKSTACK_TOKEN']}"}
     resp = httpx.get(
-        os.environ["FOO_TEST_BOOKSTACK_URL"] + "/api" + path, headers=headers, timeout=20
+        os.environ["COWORKERS_TEST_BOOKSTACK_URL"] + "/api" + path, headers=headers, timeout=20
     )
     resp.raise_for_status()
     return resp.json()
@@ -45,7 +45,7 @@ def _admin(path: str) -> Any:
 
 async def test_a_page_in_a_restricted_book_as_a_member_and_as_an_outsider() -> None:
     token = uuid.uuid4().hex[:10]
-    book = int(os.environ["FOO_TEST_BOOKSTACK_BOOK"])
+    book = int(os.environ["COWORKERS_TEST_BOOKSTACK_BOOK"])
     created = await _call(
         "create_page",
         {"name": f"Contract {token}", "markdown": f"Canary {token}.", "book_id": book},

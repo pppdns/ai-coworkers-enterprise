@@ -1,15 +1,15 @@
 [project]
-name = "foo-platform"
+name = "coworkers-platform"
 version = "0.1.0"
 description = "Foo Corp's agent platform: the core app (S1)."
 requires-python = ">=3.14"
 dependencies = [
     "cryptography==50.0.2",
     "fastapi==0.165.0",
-    "foo-mcp-bookstack",
-    "foo-mcp-gitea",
-    "foo-mcp-mattermost",
-    "foo-mcp-redmine",
+    "coworkers-mcp-bookstack",
+    "coworkers-mcp-gitea",
+    "coworkers-mcp-mattermost",
+    "coworkers-mcp-redmine",
     "genai-prices==0.2.5",
     "httpx==0.28.1",
     "openinference-instrumentation-pydantic-ai==0.1.40",
@@ -26,14 +26,14 @@ dependencies = [
 ]
 
 [project.scripts]
-foo-platform = "foo_platform.cli:main"
+coworkers-platform = "coworkers_platform.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]
 build-backend = "uv_build"
 
 [tool.uv.sources]
-foo-mcp-bookstack = { workspace = true }
-foo-mcp-gitea = { workspace = true }
-foo-mcp-mattermost = { workspace = true }
-foo-mcp-redmine = { workspace = true }
+coworkers-mcp-bookstack = { workspace = true }
+coworkers-mcp-gitea = { workspace = true }
+coworkers-mcp-mattermost = { workspace = true }
+coworkers-mcp-redmine = { workspace = true }

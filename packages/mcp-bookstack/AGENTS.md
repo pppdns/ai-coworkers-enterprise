@@ -1,10 +1,10 @@
-# BookStack MCP server: `foo-mcp-bookstack`
+# BookStack MCP server: `coworkers-mcp-bookstack`
 
 Instructions for coding agents working on the platform's BookStack MCP server. The repo-wide rules are in the [root AGENTS.md](../../AGENTS.md); the pattern is the Redmine server's ([packages/mcp-redmine/AGENTS.md](../mcp-redmine/AGENTS.md)); the design is in [M4](../../docs/ASSUMPTIONS.md#composition), [M11](../../docs/ASSUMPTIONS.md#identity-and-policy) and [S4](../../docs/ASSUMPTIONS.md#simplifications).
 
 ## What it is
 
-- **Package:** import name `foo_mcp_bookstack`. `build_server(base_url, token, …)`, where `token` is `<id>:<secret>` of the shared `foo-agents` account (Admin role), from the secrets store (`bookstack.token`, made by the bootstrap's `bookstack` part).
+- **Package:** import name `coworkers_mcp_bookstack`. `build_server(base_url, token, …)`, where `token` is `<id>:<secret>` of the shared `foo-agents` account (Admin role), from the secrets store (`bookstack.token`, made by the bootstrap's `bookstack` part).
 - **Tools and risk classes:** read `search`, `get_page`; write `comment_on_page`; hard_write `create_page`, `update_page` (the card shows the new text).
 - **BookStack can't act as another user,** so the server checks the requester's own permission before every read and write (M11):
   - the requester is the BookStack user with email `<login>@foo.example`, and their roles;
@@ -13,7 +13,7 @@ Instructions for coding agents working on the platform's BookStack MCP server. T
 - **A comment needs the requester's own role permission** (`comment-create-all`); BookStack has none per page. The seed gives it only to Admin; the bootstrap adds it to Editor, every employee's role, so a requester whose roles still lack it is refused.
 - **Writes go through `foo-agents`** and name the requester and agent: the revision's changelog (`… (for @lena.rossi via the Foo agent helpdesk)`), or a line at the end of a comment. A created page is then owned by the requester.
 - **Audience:** `public` when the Editor role, which every employee has, may view the page; else `restricted`.
-- **Stdio entry point:** `foo-mcp-bookstack`, read-only, as the token's own account (`BOOKSTACK_URL`, `BOOKSTACK_TOKEN`).
+- **Stdio entry point:** `coworkers-mcp-bookstack`, read-only, as the token's own account (`BOOKSTACK_URL`, `BOOKSTACK_TOKEN`).
 
 ## Rules for this package
 

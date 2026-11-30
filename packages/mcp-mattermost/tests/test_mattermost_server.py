@@ -8,9 +8,9 @@ from typing import Any
 
 import httpx
 import pytest
+from coworkers_mcp_mattermost import build_server
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
-from foo_mcp_mattermost import build_server
 
 LENA = {"act_as": "lena.rossi", "agent": "helpdesk", "run_id": "r1"}
 POST = {"id": "p" * 26, "channel_id": "c1", "user_id": "u2", "message": "hi", "create_at": 1}

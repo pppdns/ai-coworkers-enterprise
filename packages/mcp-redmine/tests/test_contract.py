@@ -12,9 +12,9 @@ import uuid
 from typing import Any
 
 import pytest
+from coworkers_mcp_redmine import build_server
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
-from foo_mcp_redmine import build_server
 
 pytestmark = pytest.mark.redmine
 
@@ -27,7 +27,7 @@ def _as(login: str | None) -> dict[str, Any] | None:
 
 async def _call(tool: str, args: dict[str, Any], login: str | None) -> Any:
     server = build_server(
-        os.environ["FOO_TEST_REDMINE_URL"], os.environ["FOO_TEST_REDMINE_API_KEY"]
+        os.environ["COWORKERS_TEST_REDMINE_URL"], os.environ["COWORKERS_TEST_REDMINE_API_KEY"]
     )
     async with Client(server) as client:
         result = await client.call_tool(tool, args, meta=_as(login))

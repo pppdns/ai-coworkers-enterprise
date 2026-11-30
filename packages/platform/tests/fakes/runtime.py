@@ -30,15 +30,15 @@ from pydantic_ai.messages import (
 from pydantic_ai.models import ModelRequestContext
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
+from coworkers_platform import jobs
+from coworkers_platform.agents import RunLimits
+from coworkers_platform.chat import FakeChat
+from coworkers_platform.events import Event
+from coworkers_platform.model_gateway import ModelGateway
+from coworkers_platform.runs import Runtime, execute
+from coworkers_platform.runs.execute import give_up_or_retry
+from coworkers_platform.tool_gateway import ToolGateway
 from fakes.redmine import FakeRedmine
-from foo_platform import jobs
-from foo_platform.agents import RunLimits
-from foo_platform.chat import FakeChat
-from foo_platform.events import Event
-from foo_platform.model_gateway import ModelGateway
-from foo_platform.runs import Runtime, execute
-from foo_platform.runs.execute import give_up_or_retry
-from foo_platform.tool_gateway import ToolGateway
 
 TEAM, AGENT, REQUESTER = "eng-api-gateway", "triage", "carol.wu"
 OUTSIDER = "dan.ng"  # in another team: the team's policy lets him read only

@@ -322,7 +322,7 @@ Removed on 2026-11-30 with the move to a fixed, developer-maintained set of agen
 
 ### F43. Run status in Mattermost
 
-- **Replaces:** a run's audit log, read with `foo-platform runs show` by its requester or a platform admin ([M13](ASSUMPTIONS.md#identity-and-policy)), and its trace in Phoenix.
+- **Replaces:** a run's audit log, read with `coworkers-platform runs show` by its requester or a platform admin ([M13](ASSUMPTIONS.md#identity-and-policy)), and its trace in Phoenix.
 - **Why not now:** the reply in the thread already shows what a run did, and the web console ([F13](#f13-web-console)) is the planned place for run status.
 - **Adopt when:** people want to check on their runs from chat.
 - **How it fits:** `/agent runs` answers ephemerally with the caller's recent runs and their status, read through the module that filters run data by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)). For an agent's owner team it adds a metadata view of the agent's runs, never their content ([M44](ASSUMPTIONS.md#composition)). `/agent help` lists the agents in a channel and what each does.

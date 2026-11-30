@@ -25,9 +25,9 @@ Check the load first (`uptime`) and run these one at a time.
 
 | Changed | Run |
 |---|---|
-| A migration or the runner (`db`) | `docker compose -p takehome build platform-api`, then `scripts/test-layer db`: it runs the built image, not your working tree. Then `scripts/test-layer runs` for the tables |
+| A migration or the runner (`db`) | `docker compose -p coworkers-dev build platform-api`, then `scripts/test-layer db`: it runs the built image, not your working tree. Then `scripts/test-layer runs` for the tables |
 | Events, jobs, audit, runs, the gateways, agents (anything with a `db` test) | `scripts/test-layer runs` (host pytest on throwaway databases through the dev-only `db-port`, `127.0.0.1:55432`); pass `-k <name>` to narrow it. These tests are skipped by `scripts/check`, so it alone isn't enough |
-| Compose, the Dockerfile, `platform-init/`, the bootstrap, settings | `docker compose -p takehome up -d --wait --build platform-init phoenix platform-bootstrap platform-api platform-worker`, twice: the second run recreates nothing but the one-shots. Then the live checks in [packages/platform/AGENTS.md](../../../packages/platform/AGENTS.md#verify) |
+| Compose, the Dockerfile, `platform-init/`, the bootstrap, settings | `docker compose -p coworkers-dev up -d --wait --build platform-init phoenix platform-bootstrap platform-api platform-worker`, twice: the second run recreates nothing but the one-shots. Then the live checks in [packages/platform/AGENTS.md](../../../packages/platform/AGENTS.md#verify) |
 | Logging, tracing or redaction (`telemetry`) | `scripts/check telemetry`, then the "Redaction reaches Phoenix" live check |
 | An MCP server | `scripts/test-layer mcp-<system>` (`mcp-redmine`, `mcp-gitea`, `mcp-bookstack`, `mcp-mattermost`): contract tests as test users against the seeded system |
 | The scenario seed (`scenario-seed/`, the bootstrap's `scenarios` part) | `scripts/check bootstrap` (the files load), then run the part twice on a throwaway database: the second run records every object and creates none |

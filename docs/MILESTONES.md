@@ -61,7 +61,7 @@ flowchart LR
 
 ## What planning found
 
-Facts from the analysis on 2026-11-30 that several milestones rely on. Paths are under `packages/platform/src/foo_platform/` unless they say otherwise.
+Facts from the analysis on 2026-11-30 that several milestones rely on. Paths are under `packages/platform/src/coworkers_platform/` (`foo_platform` before R2) unless they say otherwise.
 
 - **The core is generic already:** runs, jobs, events, policy, audit, model gateway, telemetry, rundata and the check tiers name no system.
 - **The four systems are wired in through a few lists:**
@@ -72,7 +72,7 @@ Facts from the analysis on 2026-11-30 that several milestones rely on. Paths are
 - **Acting as the requester is different in each MCP server,** all through one admin account per system ([S4](ASSUMPTIONS.md#simplifications), [S12](ASSUMPTIONS.md#simplifications)): Redmine switches user, Gitea uses `Sudo`, BookStack re-implements BookStack's permission rules, Mattermost checks membership and mints a short-lived token. A connector owns its strategy.
 - **Mattermost is the deepest coupling.** `chat/interface.py`'s `ChatInterface` covers only what the worker posts. Intake (`chat/intake.py`, `api/mattermost.py`), the approval callback, bot provisioning (`bootstrap/mattermost.py`), `Event.source` (`events/model.py`), the spec's `bot` rule (`management/specs.py`) and the worker's wiring (`cli/worker.py`) are Mattermost-only.
 - **Identity is implicit:** the Mattermost username is the login in every system (`api/mattermost.py`); BookStack maps it to `<login>@foo.example`.
-- **The interview seed (`seed/`) underlies nearly everything:** the admin logins the bootstrap uses, 6,040 users, the 4,225-line `config-repo/company/teams.yaml`, `scenario-seed/` (which creates no users, channels, projects, books or repos of its own), all four MCP contract suites, the end-to-end tests, the evals, `scripts/test-layer`, `.agents/mcp/tokens.sh` and the `foo-env` skill. Without it the bootstrap can't log in. About 470 references to seed logins sit outside `teams.yaml`; `lena.rossi` and `ada.tanaka` are about 40% of them.
+- **The interview seed (`seed/`) underlies nearly everything:** the admin logins the bootstrap uses, 6,040 users, the 4,225-line `agents/company/teams.yaml`, `scenario-seed/` (which creates no users, channels, projects, books or repos of its own), all four MCP contract suites, the end-to-end tests, the evals, `scripts/test-layer`, `.agents/mcp/tokens.sh` and the `foo-env` skill. Without it the bootstrap can't log in. About 470 references to seed logins sit outside `teams.yaml`; `lena.rossi` and `ada.tanaka` are about 40% of them.
 - **The most seed-coupled code** is `bootstrap/scenarios.py` (typed seed objects per system) and `evals/runner.py` (admin clients and undo per tool), about 1,000 lines.
 
 ## Phase A. Clean slate
@@ -98,7 +98,7 @@ Facts from the analysis on 2026-11-30 that several milestones rely on. Paths are
 ### R3. Remove team self-service
 
 - **Goal:** only the agents and tools in this repo exist; teams can't add servers by config ([D29](ASSUMPTIONS.md#decided)).
-- **Scope:** delete the remote MCP servers ([M45](ASSUMPTIONS.md#composition)): `management/remote.py`, the remote path in `tool_gateway/gateway.py`, `config-repo/teams/eng-architecture/` (the DeepWiki config, the `research` agent and its suite), `config-repo/examples/mcp/`, their tests, the live check and their docs. Remove M45 and its mentions from the docs.
+- **Scope:** delete the remote MCP servers ([M45](ASSUMPTIONS.md#composition)): `management/remote.py`, the remote path in `tool_gateway/gateway.py`, `agents/teams/eng-architecture/` (the DeepWiki config, the `research` agent and its suite), `agents/examples/mcp/`, their tests, the live check and their docs. Remove M45 and its mentions from the docs.
 - **Decide first:** nothing open.
 - **Fast check:** `scripts/check management tool_gateway policy`.
 - **Done when:** `scripts/verify` passes; a spec naming a tool that no built-in server has is refused at load (a test).
@@ -160,7 +160,7 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 ### R8. Move agents, tests and evals to the new seed
 
 - **Goal:** everything that ran on the interview seed runs on the new one.
-- **Scope:** the three existing agents' specs and policies (`helpdesk`, `triage`, `deal-desk`) for the new company's teams; the support team's policy, ready for `support-desk` in R14; the team file; the scenario cases folded into the seed's storylines; the MCP contract tests, the end-to-end tests and `scripts/test-layer` on the new people and places; eval cases rewritten from the storylines; `.agents/mcp/tokens.sh` and the `foo-env` skill; [USE_CASES.md](USE_CASES.md) gets its evidence from the new seed; the remaining `foo` names (`foo.example`, team `foo`, `foo-agents`, the passwords).
+- **Scope:** the three existing agents' specs and policies (`helpdesk`, `triage`, `deal-desk`) for the new company's teams; the support team's policy, ready for `support-desk` in R14; the team file; the scenario cases folded into the seed's storylines; the MCP contract tests, the end-to-end tests and `scripts/test-layer` on the new people and places; eval cases rewritten from the storylines; `.agents/mcp/tokens.sh` and the `foo-env` skill; [USE_CASES.md](USE_CASES.md) gets its evidence from the new seed; the remaining `foo` names (`foo.example`, team `foo`, `foo-agents` and its "Foo Agents" display names, the passwords) and the "(via the Foo agent …)" signature the MCP servers add to writes, which the eval undo code and contract tests match.
 - **Fast check:** `scripts/check`, then one eval case per agent (`scripts/eval <agent> --case <name>`).
 - **Done when:** `scripts/verify` and `scripts/eval` pass on the new stack, every canary included.
 

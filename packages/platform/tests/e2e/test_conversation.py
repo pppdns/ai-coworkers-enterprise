@@ -15,14 +15,14 @@ import pytest
 from e2e.conftest import BOT, Platform, answer, call_then_answer
 from e2e.driver import Person, wait_for
 
-from foo_platform.chat.mattermost import SOURCE_NOTE
-from foo_platform.rundata import audit_view
+from coworkers_platform.chat.mattermost import SOURCE_NOTE
+from coworkers_platform.rundata import audit_view
 
 pytestmark = [pytest.mark.mattermost, pytest.mark.asyncio(loop_scope="session")]
 
 
 def _kind(post: dict[str, Any]) -> str | None:
-    return (post.get("props") or {}).get("foo_kind")
+    return (post.get("props") or {}).get("coworkers_kind")
 
 
 async def _bot_post(
@@ -166,8 +166,8 @@ async def test_a_restricted_answer_is_noted_and_canaries_stay_with_who_may_read_
 
     # Nor through the run's data (M13): Lena's run is hers and the admins' alone, and Ada's
     # run holds no trace of it.
-    run_id = uuid.UUID(reply["props"]["foo_run"])
-    ada_run = uuid.UUID(answer["props"]["foo_run"])
+    run_id = uuid.UUID(reply["props"]["coworkers_run"])
+    ada_run = uuid.UUID(answer["props"]["coworkers_run"])
     async with p.pool.connection() as conn:
         assert await audit_view(conn, run_id, "ada.tanaka", admins=["admin"]) is None
         view = await audit_view(conn, run_id, "lena.rossi", admins=["admin"])
@@ -177,7 +177,7 @@ async def test_a_restricted_answer_is_noted_and_canaries_stay_with_who_may_read_
 
 
 def _link(post_id: str) -> str:
-    return f"{os.environ['FOO_TEST_MATTERMOST_URL']}/_redirect/pl/{post_id}"
+    return f"{os.environ['COWORKERS_TEST_MATTERMOST_URL']}/_redirect/pl/{post_id}"
 
 
 async def _contains(who: Person, channel_id: str, since: int, text: str) -> bool:

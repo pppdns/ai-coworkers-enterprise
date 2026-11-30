@@ -41,10 +41,10 @@
       "Bash(gh pr diff *)",
       "Bash(gh pr checks *)",
       "Bash(gh pr status*)",
-      "Bash(docker compose -p takehome ps)",
-      "Bash(docker compose -p takehome ps *)",
-      "Bash(docker compose -p takehome logs *)",
-      "Bash(docker compose -p takehome config*)",
+      "Bash(docker compose -p coworkers-dev ps)",
+      "Bash(docker compose -p coworkers-dev ps *)",
+      "Bash(docker compose -p coworkers-dev logs *)",
+      "Bash(docker compose -p coworkers-dev config*)",
       "Bash(docker compose config*)"
     ],
     "ask": [

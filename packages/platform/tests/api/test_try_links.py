@@ -7,8 +7,8 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from foo_platform.api import create_app
-from foo_platform.settings import Settings
+from coworkers_platform.api import create_app
+from coworkers_platform.settings import Settings
 
 pytestmark = pytest.mark.db
 

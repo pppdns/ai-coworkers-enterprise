@@ -7,8 +7,8 @@ import pytest
 from fakes.rows import insert_run
 from psycopg_pool import AsyncConnectionPool
 
-from foo_platform.audit import for_run
-from foo_platform.rundata import audit_view
+from coworkers_platform.audit import for_run
+from coworkers_platform.rundata import audit_view
 
 pytestmark = pytest.mark.db
 ADMINS = ["admin"]

@@ -105,7 +105,7 @@ Decided with the user on 2026-11-30, when the project was repurposed. The build 
   - **Why:** it adds no markup to token prices, and it's config, not a dependency: keys and accounting stay in our module.
   - **The switch** is for local evals and for anyone with only an Anthropic key. Without it, everything goes through Vercel, including CI.
   - **Verified on 2026-11-29** (`scripts/test-layer model`, a two-turn run with tool calls through each route): Vercel sends signed thinking blocks back unchanged, later requests read the prompt cache, and the run is priced like a direct one. Caching uses per-block breakpoints (instructions, tool definitions, the last message), which both routes accept.
-  - **Settings:** `FOO_LLM_ROUTE` is `vercel` (the default) or `anthropic`; the keys are `AI_GATEWAY_API_KEY` in the root `.env`, which Compose hands to the worker as `FOO_AI_GATEWAY_API_KEY`, and `FOO_ANTHROPIC_API_KEY`. Without a key the stack still starts, and runs fail saying what to set. The model list keeps Anthropic's IDs; the gateway turns them into Vercel's (`anthropic/claude-opus-5.5`) and prices Vercel's answers under Anthropic's ID.
+  - **Settings:** `COWORKERS_LLM_ROUTE` is `vercel` (the default) or `anthropic`; the keys are `AI_GATEWAY_API_KEY` in the root `.env`, which Compose hands to the worker as `COWORKERS_AI_GATEWAY_API_KEY`, and `COWORKERS_ANTHROPIC_API_KEY`. Without a key the stack still starts, and runs fail saying what to set. The model list keeps Anthropic's IDs; the gateway turns them into Vercel's (`anthropic/claude-opus-5.5`) and prices Vercel's answers under Anthropic's ID.
   - *Alternatives:* Pydantic AI Gateway, which logs only to Logfire, and we chose Phoenix ([M25](#observability-and-quality)); calling the provider directly by default; LiteLLM, ruled out after its supply-chain compromises. Details: [research](research/model-gateway/README.md).
 - **D22. Company data may be sent to hosted LLM APIs.** Model calls go to a hosted provider through [D20](#decided). Each deployment brings its own key.
   - **Anthropic models first,** with sensible defaults ([M28](#observability-and-quality)). OpenAI models and benchmarks come in [R17](MILESTONES.md#r17-model-benchmarks-and-a-second-provider); they need the Vercel key, because the switch only reaches Anthropic ([D20](#decided)).
@@ -139,10 +139,10 @@ Decided with the user on 2026-11-30, when the project was repurposed. The build 
 - **H2. Today people start agents only in chat.** Schedules come in [R15](MILESTONES.md#r15-scheduled-work); assigning a ticket or a PR review to an agent from the git or ticket tool is deferred ([S18](#simplifications), [F28](FUTURE_WORK.md#f28-more-entry-points)).
 - **H3. Each agent has its own identity in chat,** as a separate bot account. In the other tools, agents share one account ([S12](#simplifications)). An agent only listens in channels it has been added to. Adding it is how a team opts in, and removing it revokes access.
   - **The bots** (decided 2026-11-29): the bootstrap makes one per agent spec, named by the spec's `bot` field ([M2](#composition)), with its access token in the secrets store ([M12](#identity-and-policy)). A new bot joins the chat team and its owning team's `team-<team>` channel; an existing one is never added back, so a team's removal sticks. *Alternatives:* the file name as the username, which Mattermost's 22-character limit and uniqueness make awkward; one shared bot, which loses H3.
-- **H4. "Team" means a unit of the organisation, not a chat team.** One lookup, with one entry point, works out a person's team. Today it reads a frozen team file, `config-repo/company/teams.yaml`, generated once from the interview seed ([S19](#simplifications)); [D33](#decided) replaces it with a directory connector in R11, and R8 replaces the file's content.
+- **H4. "Team" means a unit of the organisation, not a chat team.** One lookup, with one entry point, works out a person's team. Today it reads a frozen team file, `agents/company/teams.yaml`, generated once from the interview seed ([S19](#simplifications)); [D33](#decided) replaces it with a directory connector in R11, and R8 replaces the file's content.
   - **The file lists each team with its name, department and members' logins.** A person is in one team.
   - **One list of members, not one per tool:** people have the same login in every tool, until R11 maps accounts per connector.
-  - **A team's ID is a slug** that names its folder under `config-repo/teams/` and matches its channel (`team-<id>`).
+  - **A team's ID is a slug** that names its folder under `agents/teams/` and matches its channel (`team-<id>`).
   - **A run's team is the agent's owning team** ([M8](#identity-and-policy)). The requester's own team only decides whether policy treats them as a member of it ([M9](#identity-and-policy)).
   - **Someone who isn't in the file** is a member of none.
 - **H6. The seed's restricted content tests permission handling:** private channels, private ticket projects, restricted wiki books. The evals test it with synthetic canaries planted in the same kinds of places ([M38](#verification)).
@@ -226,8 +226,8 @@ Decided with the user on 2026-11-30, when the project was repurposed. The build 
 - **M13. Run data is read through one module that filters by the reader.** It builds on the audit log's single query module ([S3](#simplifications)).
   - **Every row of run data records its team and its requester, if there is one:** events, jobs, run state and the audit log.
   - **A run's content is visible to its requester and to platform admins.** Others see only what the run posted to them ([M23](#guardrails)). Runs with no requester, such as scheduled scans ([F41](FUTURE_WORK.md#f41-scheduled-work)), are visible to platform admins only. Admin views are audit-logged.
-  - **Platform admins are a list of logins in the app's settings,** `FOO_PLATFORM_ADMINS`, comma-separated (decided 2026-11-29). *Alternative:* the chat tool's system-admin role, which would make chat admins platform admins too.
-  - **Built in MS2:** `rundata.audit_view`, and `foo-platform runs show <run> --as <login>` on top of it ([M39](#verification)). An unknown run gets the same answer as someone else's.
+  - **Platform admins are a list of logins in the app's settings,** `COWORKERS_PLATFORM_ADMINS`, comma-separated (decided 2026-11-29). *Alternative:* the chat tool's system-admin role, which would make chat admins platform admins too.
+  - **Built in MS2:** `rundata.audit_view`, and `coworkers-platform runs show <run> --as <login>` on top of it ([M39](#verification)). An unknown run gets the same answer as someone else's.
   - **The boundary is the person, not the team** ([D4](#decided)). A run can read a private source its requester can reach, so a teammate or channel member mustn't see its tool results.
   - **A permission canary reads run data as the wrong person** ([M38](#verification)).
   - **Postgres row-level security is deferred** ([S16](#simplifications), [F26](FUTURE_WORK.md#f26-postgres-row-level-security)).
@@ -345,7 +345,7 @@ Decided with the user on 2026-11-30, when the project was repurposed. The build 
   - `scripts/eval` for the evals with a real model (paid)
 
   They're scripts in `scripts/`, next to `check-docs`, not a Makefile (decided 2026-11-28). Each prints one line per step and a short summary of what failed.
-  - **Runs can be inspected from the command line:** `foo-platform runs show <run> --as <login>` prints a run's steps, policy decisions, approvals and errors from the audit log. Logs are JSON.
+  - **Runs can be inspected from the command line:** `coworkers-platform runs show <run> --as <login>` prints a run's steps, policy decisions, approvals and errors from the audit log. Logs are JSON.
 - **M42. Ruff lints and formats, ty checks types** (decided 2026-11-28, for the module checks in [M36](#verification)).
   - *Why:* both are from Astral, like uv ([M40](#delivery)); they're fast enough for checks that take seconds; one tool replaces Black, isort and Flake8; both have official coding-agent skills ([.agents/AGENTS.md](../.agents/AGENTS.md#installed)).
   - *Trade-off:* ty is still beta (0.0.x on 2026-11-28), so a rule may change between versions. Pin it exactly like every dependency. If it blocks real work, switch to Pyright.
@@ -376,13 +376,13 @@ Decided with the user on 2026-11-30, when the project was repurposed. The build 
   - **One lockfile** keeps the MCP client in the core and the MCP servers on the same protocol version ([M32](#delivery)).
   - **One image installs every package** ([M30](#delivery)).
   - *Alternatives:* one flat package, where boundaries rest on convention; or a repo per MCP server, which adds versioning and loses atomic changes.
-- **M41. Agents, policies and eval suites live in `config-repo/` in this repo, and ship in the app image** ([D29](#decided)). The loader reads that folder (`settings.config_dir`). It also holds the team file ([H4](#high-confidence)).
+- **M41. Agents, policies and eval suites live in `agents/` in this repo, and ship in the app image** ([D29](#decided)). The loader reads that folder (`settings.config_dir`). It also holds the team file ([H4](#high-confidence)).
   - **A one-shot bootstrap does all first-start setup,** each part arriving with its milestone: migrations, the app's Phoenix API key and clearing Phoenix's forced password change ([tracing-ui.md](decisions/tracing-ui.md#secrets-and-sign-in)); the tools' credentials ([M12](#identity-and-policy)); bot accounts and their tokens ([H3](#high-confidence)); the scenario seed ([D19](#decided)). It runs the app image in a bootstrap role ([S1](#simplifications)). [R4](MILESTONES.md#r4-connector-registry-and-agent-resolution) turns the fixed sequence into each connector's own part.
   - **It only creates what's missing,** so a restart changes nothing and `down -v` brings back the defaults ([D18](#decided)).
-  - The folder's name is a leftover of the Gitea config repo it was meant to become; renaming it is part of [R2](MILESTONES.md#r2-rename-to-a-neutral-working-name) or later.
+  - The folder was named after the Gitea config repo it was meant to become, until [R2](MILESTONES.md#r2-rename-to-a-neutral-working-name) renamed it `agents/`.
 - **M43. The core package is split into flat modules, one per component, in layers** (decided 2026-11-28; the tree is in [ARCHITECTURE.md](ARCHITECTURE.md#repo-layout)).
   - **One module per component or concern,** each a subpackage named after it ([Components](ARCHITECTURE.md#components)). A change usually stays in one folder, and a module check can target it ([M36](#verification)).
-  - **The import name is `foo_platform`** until [R2](MILESTONES.md#r2-rename-to-a-neutral-working-name), because `platform` would shadow Python's standard module. Code sits in `src/`, so tests import the installed package, not the working directory.
+  - **The import name is `<name>_platform`,** `coworkers_platform` under the working name ([D36](#decided)), because `platform` alone would shadow Python's standard module. Code sits in `src/`, so tests import the installed package, not the working directory.
   - **A module's public API is what its `__init__.py` exports.** Other modules import only that.
   - **Imports go down the layers,** never up. Within a layer, imports are allowed if they make no cycle.
     1. Entry points: `cli`, `api`, `evals`, `bootstrap`

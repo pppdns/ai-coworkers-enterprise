@@ -19,6 +19,7 @@ dev = [
 [tool.ruff]
 line-length = 100
 target-version = "py314"
+extend-include = ["scripts/rename-project"]  # a Python script without the .py suffix
 extend-exclude = ["docs/research", ".agents/skills"]  # spike scripts; copied third-party skills
 
 [tool.ruff.lint]
@@ -27,7 +28,7 @@ extend-select = ["B", "I", "UP", "SIM", "S", "T20", "RUF", "ASYNC"]
 ignore = ["S101"]  # assert is how pytest checks
 
 [tool.ruff.lint.isort]
-known-first-party = ["foo_platform"]
+known-first-party = ["coworkers_platform"]
 
 [tool.ruff.lint.per-file-ignores]
 "packages/*/tests/**" = ["S105", "S106"]  # tests hold fake secrets on purpose
@@ -56,12 +57,12 @@ markers = [
 # between modules of one layer. "(x)" marks a module that doesn't exist yet; drop the
 # parentheses when it's created. exhaustive: a new module fails until it's listed here.
 [tool.importlinter]
-root_packages = ["foo_platform", "foo_mcp_redmine", "foo_mcp_gitea", "foo_mcp_bookstack", "foo_mcp_mattermost"]
+root_packages = ["coworkers_platform", "coworkers_mcp_redmine", "coworkers_mcp_gitea", "coworkers_mcp_bookstack", "coworkers_mcp_mattermost"]
 
 [[tool.importlinter.contracts]]
 name = "Core module layers (M43)"
 type = "layers"
-containers = ["foo_platform"]
+containers = ["coworkers_platform"]
 exhaustive = true
 layers = [
     "cli : api : evals : bootstrap : (triggers)",
@@ -77,5 +78,5 @@ layers = [
 [[tool.importlinter.contracts]]
 name = "MCP servers never import the core (M40)"
 type = "forbidden"
-source_modules = ["foo_mcp_redmine", "foo_mcp_gitea", "foo_mcp_bookstack", "foo_mcp_mattermost"]
-forbidden_modules = ["foo_platform"]
+source_modules = ["coworkers_mcp_redmine", "coworkers_mcp_gitea", "coworkers_mcp_bookstack", "coworkers_mcp_mattermost"]
+forbidden_modules = ["coworkers_platform"]

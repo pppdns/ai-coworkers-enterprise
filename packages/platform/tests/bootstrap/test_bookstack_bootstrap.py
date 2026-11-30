@@ -8,7 +8,7 @@ import json
 import httpx
 import pytest
 
-from foo_platform.bootstrap.bookstack import COMMENT_PERMISSIONS, editors_may_comment
+from coworkers_platform.bootstrap.bookstack import COMMENT_PERMISSIONS, editors_may_comment
 
 EDITOR = ["page-view-all", "page-update-all", "comment-update-own"]
 

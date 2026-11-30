@@ -10,9 +10,9 @@ from typing import Any
 
 import httpx
 import pytest
+from coworkers_mcp_redmine import build_server
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
-from foo_mcp_redmine import build_server
 
 LENA = {"act_as": "lena.rossi", "agent": "triage", "run_id": "r1"}
 ISSUE = {

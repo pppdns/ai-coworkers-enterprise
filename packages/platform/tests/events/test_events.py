@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from foo_platform.events import ApprovalPayload, Event, MessagePayload
+from coworkers_platform.events import ApprovalPayload, Event, MessagePayload
 
 
 def _event(**overrides: Any) -> dict[str, Any]:

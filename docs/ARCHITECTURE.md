@@ -65,7 +65,7 @@ flowchart TB
 | Trigger adapter | Schedules, including scheduled scans ([R15](MILESTONES.md#r15-scheduled-work)) | Not designed | [M19](ASSUMPTIONS.md#triggers) |
 | Events and jobs | One event format, duplicate check, one queue | Outline | [S2](ASSUMPTIONS.md#simplifications), [M18](ASSUMPTIONS.md#execution) |
 | Execution | Pydantic AI's agent loop, runs that resume, waits, budgets | Outline | [M14](ASSUMPTIONS.md#execution), [M17](ASSUMPTIONS.md#execution), [M32](ASSUMPTIONS.md#delivery) |
-| Management | Loads versioned specs and policies from `config-repo/` in the app image | Outline | [M2](ASSUMPTIONS.md#composition), [M41](ASSUMPTIONS.md#delivery) |
+| Management | Loads versioned specs and policies from `agents/` in the app image | Outline | [M2](ASSUMPTIONS.md#composition), [M41](ASSUMPTIONS.md#delivery) |
 | Policy | Default-deny layered rules, risk classes, approval decisions | Outline | [M9](ASSUMPTIONS.md#identity-and-policy), [M10](ASSUMPTIONS.md#identity-and-policy) |
 | Tool gateway | Policy check, credentials, acting as the user, no repeated writes | Outline | [M4](ASSUMPTIONS.md#composition), [M15](ASSUMPTIONS.md#execution), [S4](ASSUMPTIONS.md#simplifications) |
 | Model gateway | Provider access through Pydantic AI, the platform's key ([S20](ASSUMPTIONS.md#simplifications)), token accounting | Outline | [M28](ASSUMPTIONS.md#observability-and-quality) |
@@ -132,7 +132,7 @@ stateDiagram-v2
 
 - **Decided:** one of the platform's capabilities saves the run's messages after every step, tool results included ([M14](ASSUMPTIONS.md#execution)). The tables are in [Data and storage](#data-and-storage).
 - **Decided:** a worker holds a lease on the job it runs and renews it. An expired lease is how a crash is noticed ([M14](ASSUMPTIONS.md#execution)). One worker runs a set number of jobs at once ([M18](ASSUMPTIONS.md#execution)).
-- **Decided (MS1):** the values, all settings (`FOO_*`): a 30 s lease renewed every 10 s; 3 attempts, then the run fails; a retry waits 2^attempt s (at most 60), jittered ([M16](ASSUMPTIONS.md#execution)); 4 jobs at once per worker; a worker wakes on `NOTIFY foo_jobs` and also looks every 5 s ([S2](ASSUMPTIONS.md#simplifications)). Default run limits: 30 model requests, 400,000 tokens, $5 and 600 s of running time; a spec can only lower them ([M17](ASSUMPTIONS.md#execution)).
+- **Decided (MS1):** the values, all settings (`COWORKERS_*`): a 30 s lease renewed every 10 s; 3 attempts, then the run fails; a retry waits 2^attempt s (at most 60), jittered ([M16](ASSUMPTIONS.md#execution)); 4 jobs at once per worker; a worker wakes on `NOTIFY coworkers_jobs` and also looks every 5 s ([S2](ASSUMPTIONS.md#simplifications)). Default run limits: 30 model requests, 400,000 tokens, $5 and 600 s of running time; a spec can only lower them ([M17](ASSUMPTIONS.md#execution)).
 - **Decided (MS1):** one wait for approvals and late results ([M14](ASSUMPTIONS.md#execution)). Answers collect on the run's row; once every call it waits on has one, a continue job is queued. A limit, a bad spec or a missing provider fails the run at once; other errors are retried.
 - **Decided (MS1, MS2, MS3):** the checks around the loop, outermost first: the outer slot (tracing), the policy check, the progress post (MS3), the audit entry for each model call, the repeat check, then the save after each step. Waits are raised outside the tool call, because an MCP server can't raise them across the protocol: an approval by the policy check.
 
@@ -141,11 +141,11 @@ stateDiagram-v2
 **Outline.** [D4](ASSUMPTIONS.md#decided), [M8](ASSUMPTIONS.md#identity-and-policy)–[M13](ASSUMPTIONS.md#identity-and-policy), [S4](ASSUMPTIONS.md#simplifications).
 - Every run carries a principal: requester, agent and team. The team is the agent's owning team. A scheduled run ([F41](FUTURE_WORK.md#f41-scheduled-work)) would have no requester, so that team would stand in for the person.
 - Effective permissions are the overlap of agent grants, the requester's access and team policy.
-- **Decided:** a person's team comes from a frozen team file, `config-repo/company/teams.yaml` ([H4](ASSUMPTIONS.md#high-confidence)); a directory connector replaces it in [R11](MILESTONES.md#r11-identity-mapping-and-the-directory) ([D33](ASSUMPTIONS.md#decided)). A run's team is the agent's owning team; the requester's team only decides whether rules treat them as a member.
+- **Decided:** a person's team comes from a frozen team file, `agents/company/teams.yaml` ([H4](ASSUMPTIONS.md#high-confidence)); a directory connector replaces it in [R11](MILESTONES.md#r11-identity-mapping-and-the-directory) ([D33](ASSUMPTIONS.md#decided)). A run's team is the agent's owning team; the requester's team only decides whether rules treat them as a member.
 - **Decided:** the rule format ([M9](ASSUMPTIONS.md#identity-and-policy)). Inside a layer the first matching rule decides, and no match means deny. Across the company, team and agent layers the strictest answer wins. The agent's layer is the `tools` list of its spec.
 
 ```yaml
-# config-repo/company/policy.yaml
+# agents/company/policy.yaml
 version: 1
 rules:
   - {tools: ["*"], risk: [read, write], effect: allow}        # the risk-class defaults (M10)
@@ -153,7 +153,7 @@ rules:
 ```
 
 ```yaml
-# config-repo/teams/eng-api-gateway/policy.yaml
+# agents/teams/eng-api-gateway/policy.yaml
 version: 1
 rules:
   - {tools: ["redmine.*"], requester: member, effect: allow}                 # the team's own people
@@ -163,7 +163,7 @@ rules:
 - With these two files and an agent whose `tools` list names `redmine.close_issue` (`hard_write`): a team member's call gets *ask*, because the agent and the team say allow, the company says ask, and the strictest wins. The same call from someone outside the team gets *deny*, because no team rule matches. A tool that isn't in the agent's `tools` list is denied whatever the other layers say.
 - **Decided (MS2):** the policy check is a capability around every tool call, outside the other checks ([M32](ASSUMPTIONS.md#delivery)). It audit-logs each decision with every layer's answer. *Deny* ends the call as a failure the model sees, *ask* pauses the run until the requester answers, and an approved call is logged again with `approved: true`. A tool with no risk class is denied by a fourth layer, `platform`. The file schemas are in `management`, the engine in `policy`.
 - **Decided (MS2):** acting as the requester in Redmine. The tool gateway builds the Redmine server with the API key of `foo-agents`, the shared agent account and a Redmine admin ([S12](ASSUMPTIONS.md#simplifications)). The server sends `X-Redmine-Switch-User` with the requester from each call's metadata ([S4](ASSUMPTIONS.md#simplifications)).
-- **Decided (MS2):** reads of run data go through `rundata` ([M13](ASSUMPTIONS.md#identity-and-policy)). The requester and the logins in `FOO_PLATFORM_ADMINS` see a run's audit entries; nobody else does, and an admin's view is logged as `run_viewed`.
+- **Decided (MS2):** reads of run data go through `rundata` ([M13](ASSUMPTIONS.md#identity-and-policy)). The requester and the logins in `COWORKERS_PLATFORM_ADMINS` see a run's audit entries; nobody else does, and an admin's view is logged as `run_viewed`.
 - **Not designed:** mapping a requester to a different account per connector ([R11](MILESTONES.md#r11-identity-mapping-and-the-directory)).
 - **Not designed:** matching on a tool's arguments. The company-wide deny on restricted sources, which needs it, is deferred ([D25](ASSUMPTIONS.md#decided), [F39](FUTURE_WORK.md#f39-company-wide-deny-on-restricted-sources)).
 
@@ -206,12 +206,12 @@ rules:
 
 ## Platform-agent configuration
 
-**Outline.** Versioned specs and policies per team in `config-repo/`, in this repo, shipped in the app image and read by the loader ([M2](ASSUMPTIONS.md#composition), [M41](ASSUMPTIONS.md#delivery)). Developers change them in code, reviewed like any change ([D29](ASSUMPTIONS.md#decided)).
+**Outline.** Versioned specs and policies per team in `agents/`, in this repo, shipped in the app image and read by the loader ([M2](ASSUMPTIONS.md#composition), [M41](ASSUMPTIONS.md#delivery)). Developers change them in code, reviewed like any change ([D29](ASSUMPTIONS.md#decided)).
 
 - **Decided:** spec schema v1 ([M2](ASSUMPTIONS.md#composition)). The folder gives the team and the file name gives the agent's name; unknown fields are rejected.
 
 ```yaml
-# config-repo/teams/eng-api-gateway/agents/triage.yaml
+# agents/teams/eng-api-gateway/agents/triage.yaml
 version: 1
 description: Files and follows up tickets for the API Gateway team.
 model: default            # an entry in the platform's model list, not a provider
@@ -246,7 +246,7 @@ limits:                   # optional; can only lower the platform's defaults (M1
 
 **Outline.** All model calls go through the model gateway ([M28](ASSUMPTIONS.md#observability-and-quality)), a thin module over Pydantic AI's model layer.
 - **Decided:** upstream calls go through Vercel AI Gateway's Anthropic Messages endpoint; a per-machine switch calls Anthropic directly, for local evals and for anyone with only an Anthropic key ([D20](ASSUMPTIONS.md#decided)). A live multi-turn test with tools showed Vercel passes thinking blocks and caching through (MS3).
-- **Decided (MS3):** the switch is `FOO_LLM_ROUTE` (`vercel` or `anthropic`) with `FOO_AI_GATEWAY_API_KEY` or `FOO_ANTHROPIC_API_KEY`; only the worker gets them. Caching uses per-block breakpoints on the instructions, the tool definitions and the last message.
+- **Decided (MS3):** the switch is `COWORKERS_LLM_ROUTE` (`vercel` or `anthropic`) with `COWORKERS_AI_GATEWAY_API_KEY` or `COWORKERS_ANTHROPIC_API_KEY`; only the worker gets them. Caching uses per-block breakpoints on the instructions, the tool definitions and the last message.
 - **Decided:** Anthropic models first. Our pick for the model list is Claude Opus 5.5 as the default, with two cheaper entries ([M28](ASSUMPTIONS.md#observability-and-quality)). OpenAI models join the list in [R17](MILESTONES.md#r17-model-benchmarks-and-a-second-provider), which benchmarks every entry.
 - **Not designed:** how OpenAI models are reached ([AQ17](#open-design-questions)).
 
@@ -272,7 +272,7 @@ packages/
   mcp-redmine/
   mcp-bookstack/
   mcp-mattermost/
-config-repo/         the built-in agents, policies, team file and eval suites, shipped in the image (M41)
+agents/         the built-in agents, policies, team file and eval suites, shipped in the image (M41)
 platform-init/       one-shot setup of the platform's database, roles and generated secrets (M30)
 Dockerfile           the app image, one per role (S1)
 scripts/             project-wide scripts: check, test-layer, check-docs, setup-git-hooks
@@ -286,7 +286,7 @@ seed/, *-init/       the interview's seed and its restore, until R9
 
 ```
 packages/platform/
-  src/foo_platform/
+  src/coworkers_platform/
     cli/            entry point: api, worker and bootstrap roles; run inspection (runs show, M39)
     api/            HTTP: health; Mattermost callbacks (MS3)
     bootstrap/      one-shot first-start setup, a part per milestone (M41)
@@ -302,7 +302,7 @@ packages/platform/
     secrets/        secrets store (M12)
     events/         event format, intake, duplicate check (M19)
     jobs/           queue with a cap on parallel runs (M18)
-    management/     loads specs and policies from config-repo/ (M41)
+    management/     loads specs and policies from agents/ (M41)
     db/             connection pool, migrations
     telemetry/      JSON logs, OpenTelemetry, redaction (D13)
     settings/       app settings from the environment

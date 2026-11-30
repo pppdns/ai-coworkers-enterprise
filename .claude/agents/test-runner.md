@@ -15,4 +15,4 @@ You run and fix tests for the change you were given. The `verify` skill says whi
 5. Fix the application code when the test correctly catches a bug. Fix the test only when its expectation is outdated because of an intentional change. Keep fixes minimal and keep each test's intent.
 6. Report briefly: passed, failed (with the error), what you fixed and why, and anything you couldn't run.
 
-Stop every process you started before you finish. Never reset or restart the shared `takehome` stack.
+Stop every process you started before you finish. Never reset or restart the shared `coworkers-dev` stack.

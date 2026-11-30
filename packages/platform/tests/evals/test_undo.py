@@ -16,7 +16,7 @@ from typing import Any, cast
 import httpx
 import pytest
 
-from foo_platform.evals import runner
+from coworkers_platform.evals import runner
 
 LOGGED = datetime(2026, 11, 29, 12, 0, 30, tzinfo=UTC)  # when the case's call was logged
 

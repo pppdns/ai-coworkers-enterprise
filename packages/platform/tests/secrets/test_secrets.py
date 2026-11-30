@@ -6,8 +6,8 @@ import os
 import pytest
 from psycopg_pool import AsyncConnectionPool
 
-from foo_platform.secrets import SecretsError, SecretsStore
-from foo_platform.telemetry import get_redactor
+from coworkers_platform.secrets import SecretsError, SecretsStore
+from coworkers_platform.telemetry import get_redactor
 
 KEY, OTHER_KEY = os.urandom(32).hex(), os.urandom(32).hex()
 

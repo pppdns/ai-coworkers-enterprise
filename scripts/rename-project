@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+# ruff: noqa: S603, S607, T201 - a command-line script that runs git from PATH and prints its result
+"""Rename the project's working name everywhere it's used (D36 in docs/ASSUMPTIONS.md).
+
+    scripts/rename-project --from coworkers --to <new-name>
+
+In tracked text files and paths it renames:
+  <from>_platform          the core's Python package, its database and roles
+  <from>-platform          the core's distribution, CLI, image and Phoenix project
+  <from>_mcp_, <from>-mcp- the MCP server packages
+  <FROM>_                  the environment variable prefix
+  <from>_jobs/_kind/_run   the queue's NOTIFY channel and the chat post properties
+  <from>-dev               the development stack's Compose project
+
+The first rename, from the take-home's names (--from foo), also renames the Compose project
+`takehome`, the `foo-env` skill and the `config-repo/` folder.
+
+It skips seed/ and docs/research/ (data and history) and docs/MILESTONES.md, which records
+the renames themselves. A second run with the same names changes nothing. Afterwards run
+`uv lock`, `scripts/check`, and recreate the stack: the Compose project and database names
+change (AGENTS.md, Environment).
+"""
+
+import argparse
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SKIP_PREFIXES = ("seed/", "docs/research/")
+SKIP_FILES = {"docs/MILESTONES.md"}
+NAME = re.compile(r"[a-z][a-z0-9]*")
+
+
+def rules(old: str, new: str) -> list[tuple[re.Pattern[str], str]]:
+    """The (pattern, replacement) pairs, most specific first. Each name starts a token."""
+    left = r"(?<![A-Za-z0-9_-])"
+    pairs = [
+        (f"{old}_platform", f"{new}_platform"),
+        (f"{old}-platform", f"{new}-platform"),
+        (f"{old}_mcp_", f"{new}_mcp_"),
+        (f"{old}-mcp-", f"{new}-mcp-"),
+        (f"{old}_jobs", f"{new}_jobs"),
+        (f"{old}_kind", f"{new}_kind"),
+        (f"{old}_run", f"{new}_run"),
+        (f"{old}-dev", f"{new}-dev"),
+        (f"{old.upper()}_", f"{new.upper()}_"),
+    ]
+    if old == "foo":
+        pairs += [("takehome", f"{new}-dev"), ("foo-env", "dev-env"), ("config-repo", "agents")]
+    out = []
+    for before, after in pairs:
+        # `_run` and `_kind` must end the token, so `foo_runs` or `foo_kinda` stay as they are.
+        right = r"(?![A-Za-z0-9])" if before.endswith(("_run", "_kind", "_jobs")) else ""
+        out.append((re.compile(left + re.escape(before) + right), after))
+    return out
+
+
+def rename_text(text: str, compiled: list[tuple[re.Pattern[str], str]]) -> str:
+    for pattern, after in compiled:
+        text = pattern.sub(after, text)
+    return text
+
+
+def tracked() -> list[str]:
+    out = subprocess.run(
+        ["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True
+    ).stdout
+    return [p for p in out.decode().split("\0") if p]
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawTextHelpFormatter
+    )
+    parser.add_argument("--from", dest="old", required=True)
+    parser.add_argument("--to", dest="new", required=True)
+    args = parser.parse_args()
+    for name in (args.old, args.new):
+        if not NAME.fullmatch(name):
+            parser.error(f"{name!r}: use lowercase letters and digits, starting with a letter")
+    compiled = rules(args.old, args.new)
+
+    changed = 0
+    for path in tracked():
+        if path.startswith(SKIP_PREFIXES) or path in SKIP_FILES:
+            continue
+        full = ROOT / path
+        if full.is_symlink():
+            target = os.readlink(full)
+            new_target = rename_text(target, compiled)
+            if new_target != target:
+                full.unlink()
+                full.symlink_to(new_target)
+                changed += 1
+            continue
+        if not full.is_file():
+            continue
+        data = full.read_bytes()
+        if b"\0" in data:
+            continue
+        try:
+            text = data.decode()
+        except UnicodeDecodeError:
+            continue
+        new_text = rename_text(text, compiled)
+        if new_text != text:
+            full.write_text(new_text)
+            changed += 1
+
+    moved = 0
+    for path in tracked():
+        if path.startswith(SKIP_PREFIXES):
+            continue
+        new_path = rename_text(path, compiled)
+        if new_path != path:
+            (ROOT / new_path).parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["git", "mv", path, new_path], cwd=ROOT, check=True)
+            moved += 1
+
+    print(f"{changed} files edited, {moved} paths moved")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

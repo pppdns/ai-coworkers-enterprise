@@ -14,12 +14,12 @@ import pytest
 from pydantic_ai import Agent
 from pydantic_ai.messages import ModelResponse, ThinkingPart, ToolCallPart
 
-from foo_platform.model_gateway import ModelGateway, Route
-from foo_platform.settings import Settings
+from coworkers_platform.model_gateway import ModelGateway, Route
+from coworkers_platform.settings import Settings
 
 pytestmark = pytest.mark.live
 
-KEYS = {"vercel": "AI_GATEWAY_API_KEY", "anthropic": "FOO_ANTHROPIC_API_KEY"}
+KEYS = {"vercel": "AI_GATEWAY_API_KEY", "anthropic": "COWORKERS_ANTHROPIC_API_KEY"}
 
 # Long enough to be cached: the models' minimum cacheable prompt is a few thousand tokens.
 CATALOG = "\n".join(
