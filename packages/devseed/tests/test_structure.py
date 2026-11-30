@@ -44,8 +44,13 @@ def _members(s: Structure, kind: str, key: str) -> frozenset[str]:
         ("channel", "town-square", ["julia.becker", "rosa.lindqvist"], ["petra.novak"]),
         ("repo-reader", "infra", ["olivia.marsh"], ["marco.ferreira", "julia.becker"]),
         ("repo-reader", "it-tools", [], ["olivia.marsh", "marco.ferreira"]),
-        ("role", "audience-finance-ops", ["theo.vandermeer", "rosa.lindqvist"], ["julia.becker"]),
-        ("role", "audience-people-confidential", ["fatima.benali"], ["rosa.lindqvist"]),
+        (
+            "role",
+            "audience-book-finance-ops",
+            ["theo.vandermeer", "rosa.lindqvist"],
+            ["julia.becker"],
+        ),
+        ("role", "audience-book-people-confidential", ["fatima.benali"], ["rosa.lindqvist"]),
         ("team", "eng-ingest", ["tobias.brandt", "marco.ferreira"], ["petra.novak"]),
     ],
 )

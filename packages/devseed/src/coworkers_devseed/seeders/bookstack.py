@@ -1,7 +1,7 @@
 """BookStack (connector ``bookstack``, type docs): people, audience roles, books, permissions.
 
 BookStack's permissions are per role, so every current person has the Editor role (they read
-and edit public books), and each restricted book or page has a role ``audience-<key>`` holding
+and edit public books), and each restricted book or page has a role ``audience-book-<key>`` or ``audience-page-<key>`` holding
 its audience. A restricted book drops the fallback permissions, so only its role (and admins)
 can see it. People who left keep their account with no role.
 """

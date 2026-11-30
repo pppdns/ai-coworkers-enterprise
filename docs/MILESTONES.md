@@ -197,6 +197,7 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
   - **R7c tickets:** projects, trackers, tickets with journals, status changes, assignees and links.
   - **R7d docs:** books, chapters and pages, with revisions, some stale and some contradicting newer ones on purpose.
 - **Backdating** ([D34](ASSUMPTIONS.md#decided)), links and the seed day: as decided in [R6](#r6-seed-engine-from-empty-tools-to-the-companys-structure)'s status. Each step builds its content stage on its connector's structure snapshot, and the ledger with the first step.
+- **R7d:** a page narrower than its book gets its `audience-page-<key>` role (R6 makes the roles) in the page's permissions, with no fallback.
 - **Before writing a storyline's content:** twenty storyline beats written before the Monday anchor fall on a Saturday or Sunday (for example the stale review's "12 days" message at `-2d`); shift them to weekdays and keep their facts in step. The checker flags the content, not the beats.
 - **Fast check:** `scripts/seed check`, then seeding that connector from its snapshot of R6's structure.
 - **Done when (each step):** counts in the tool match the files; a fresh subagent that reads the tool through the platform's MCP server finds every storyline's facts and reports anything that reads as fake or inconsistent, and those reports are fixed.

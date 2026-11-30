@@ -17,6 +17,8 @@ from coworkers_devseed.seeders.base import Changes, Probe, check
 from coworkers_devseed.stack import ADMIN_LOGIN, ADMIN_PASSWORD, TOOLS, USER_PASSWORD
 from coworkers_devseed.structure import Structure
 
+# What a team must match; `permission` isn't here: with units_map Gitea reports it as "none".
+DRIFT = ("description", "units_map", "includes_all_repositories", "can_create_org_repo")
 UNITS = ("repo.code", "repo.issues", "repo.pulls", "repo.releases", "repo.wiki", "repo.projects")
 
 
@@ -79,6 +81,10 @@ def _org_and_teams(http: httpx.Client, s: Structure, changes: Changes) -> dict[s
     teams = {t["name"]: t for t in _pages(http, f"/orgs/{s.org}/teams")}
     ids: dict[str, int] = {}
     accounts = {p.login for p in s.accounts("git")}
+    for name in sorted(set(teams) - {t.key for t in s.teams} - {"Owners"}):
+        # a team that's gone from the seed, or made by hand; its access goes with it
+        if changes.change("team", f"{name}: delete"):
+            check(http.delete(f"/teams/{teams[name]['id']}"), f"delete team {name}")
     for t in s.teams:
         body = {
             "name": t.key, "description": t.name, "permission": "write",
@@ -93,7 +99,7 @@ def _org_and_teams(http: httpx.Client, s: Structure, changes: Changes) -> dict[s
                 http.post(f"/orgs/{s.org}/teams", json=body), f"create team {t.key}"
             ).json()
         # With units_map, Gitea reports `permission` as "none" and keeps the access per unit.
-        elif team.get("description") != t.name or team.get("units_map") != body["units_map"]:
+        elif any(team.get(k) != body[k] for k in DRIFT):
             if changes.change("team", t.key):
                 check(http.patch(f"/teams/{team['id']}", json=body), f"edit team {t.key}")
         else:
@@ -126,6 +132,13 @@ def _repos(http: httpx.Client, s: Structure, changes: Changes, team_ids: dict[st
             else:
                 changes.ok("repo")
         collaborators = {u["login"] for u in _pages(http, f"/repos/{s.org}/{r.key}/collaborators")}
+        for login in sorted(set(r.readers) & collaborators):  # still read-only?
+            perm = http.get(f"/repos/{s.org}/{r.key}/collaborators/{login}/permission").json()
+            if perm.get("permission") != "read" and changes.change(
+                "collaborator", f"{r.key}: {login} → read"
+            ):
+                body = {"permission": "read"}
+                check(http.put(f"/repos/{s.org}/{r.key}/collaborators/{login}", json=body), login)
         _reconcile(
             changes, "collaborator", r.key, collaborators - {ADMIN_LOGIN}, set(r.readers),
             add=lambda login, key=r.key: http.put(

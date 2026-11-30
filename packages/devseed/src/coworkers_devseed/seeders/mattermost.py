@@ -10,6 +10,9 @@ one of the company's places, so it's archived.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from typing import Any
+
 import httpx
 
 from coworkers_devseed.seeders.base import Changes, Probe, check
@@ -27,6 +30,16 @@ def _login(username: str, password: str) -> httpx.Client:
         raise StackError(f"mattermost refused {username}'s sign-in: HTTP {resp.status_code}")
     http.headers["Authorization"] = f"Bearer {resp.headers['Token']}"
     return http
+
+
+def _pages(http: httpx.Client, path: str) -> Iterator[dict[str, Any]]:
+    page = 0
+    while True:
+        items = check(http.get(path, params={"page": page, "per_page": 200}), path).json()
+        yield from items
+        if len(items) < 200:
+            return
+        page += 1
 
 
 def seed(s: Structure, changes: Changes) -> None:
@@ -87,11 +100,7 @@ def _team(
         changes.ok("team")
     active = {users[p.login] for p in s.accounts("chat") if p.active and p.login in users}
     have = {
-        m["user_id"]
-        for m in check(
-            http.get(f"/teams/{team['id']}/members", params={"per_page": 200}), "team"
-        ).json()
-        if not m.get("delete_at")
+        m["user_id"] for m in _pages(http, f"/teams/{team['id']}/members") if not m.get("delete_at")
     }
     names = {uid: login for login, uid in users.items()}
     for uid in sorted(active - have):
@@ -146,8 +155,7 @@ def _members(
     me: str,
     names: dict[str, str],
 ) -> None:
-    resp = http.get(f"/channels/{channel}/members", params={"per_page": 200})
-    have: set[str] = {m["user_id"] for m in check(resp, key).json()}
+    have: set[str] = {m["user_id"] for m in _pages(http, f"/channels/{channel}/members")}
     if key == DEFAULT_CHANNEL:
         have -= {me}  # the admin, a team member, can't leave it either
     for uid in sorted(want - have):

@@ -741,6 +741,12 @@ class _Org:
                 elif self.teams[x.owner].dissolved is not None:
                     c.problem("places.yaml", f"{kind}[{i}].owner", f"{x.owner} is dissolved")
                 self.audience("places.yaml", f"{kind}[{i}].audience", x.audience)
+                restricted = isinstance(x.audience, Audience)
+                if kind in ("repos", "projects") and restricted and x.owner not in x.audience.teams:
+                    # the owner team writes there, so it must be one of the readers
+                    c.problem(
+                        "places.yaml", f"{kind}[{i}].owner", f"{x.owner} isn't in its audience"
+                    )
                 if isinstance(x.audience, Audience):
                     for j, login in enumerate(x.audience.people):
                         who = self.people.get(login)

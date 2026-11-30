@@ -194,6 +194,7 @@ def _private_people_ticket_for_outsider(data: Any) -> None:
             _repo("infra", codeowners={"*": ["eng-ingest"], "docs/": ["product"]}),
             "product isn't in the repo's audience",
         ),
+        (PLACES, _repo("infra", owner="sales"), "sales isn't in its audience"),
         (PEOPLE, _person("grace.oduya", no_access=["chat"]), (CHAT, "has no account in chat")),
         (PEOPLE, _person("theo.vandermeer", no_access=["chat"]), (PLACES, "no account in chat")),
         (PEOPLE, _person("liam.oconnell", no_access=["git"]), None),  # nothing of theirs there

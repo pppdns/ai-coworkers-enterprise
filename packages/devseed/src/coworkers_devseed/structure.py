@@ -9,7 +9,7 @@ membership rules decided with the user on 2026-11-30 (``docs/MILESTONES.md``, R6
 - **Tickets:** the owner team develops; a restricted project's audience reports; a ticket's
   assignees from outside the owner team get the assignee role.
 - **Docs:** everyone edits public books; each restricted book or page gets a role holding its
-  audience.
+  audience (``audience-book-<key>``, ``audience-page-<key>``).
 - **People who left** have accounts (their old work is authored by them) but no memberships;
   ``no_access`` people have no account in that tool. Dissolved teams aren't made.
 """
@@ -250,13 +250,15 @@ def load(seed_dir: Path) -> Structure:
     books = []
     for b in places.books:
         aud = audience(b.audience)
-        role = f"audience-{b.key}" if aud is not None else None
+        role = f"audience-book-{b.key}" if aud is not None else None
         if role is not None and aud is not None:
             roles.append(Role(role, frozenset(aud & can["docs"])))
         about = f"Owned by {team_names.get(b.owner, b.owner)}."
         books.append(Book(b.key, b.name, about, role))
     for key, aud in narrower_pages:
-        roles.append(Role(f"audience-{key}", frozenset((audience(aud) or set()) & can["docs"])))
+        roles.append(
+            Role(f"audience-page-{key}", frozenset((audience(aud) or set()) & can["docs"]))
+        )
 
     return Structure(
         org=company.domain.split(".")[0],

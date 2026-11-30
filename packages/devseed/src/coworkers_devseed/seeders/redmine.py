@@ -205,7 +205,7 @@ def probe(s: Structure) -> list[Probe]:
         for p in s.projects:
             inside = set(teams.get(p.owner, ())) | {
                 m for t in p.reporter_teams for m in teams.get(t, ())
-            } | set(p.reporters)  # fmt: skip
+            } | set(p.reporters) | set(p.assignees)  # fmt: skip
             who_in = min(inside) if inside else None
             who_out = next((login for login in accounts if login not in inside), None)
             for who, expect in ((who_in, True), (who_out, not p.private)):
