@@ -1,13 +1,13 @@
 # The company itself: who it is, where it works, and who it works with (BIBLE.md tells the story).
 # Dates are offsets from the seed day: "-2190d" is 2,190 days ago.
 version: 1
-name: Tallyfern
-domain: tallyfern.example
+name: Meterwise
+domain: meterwise.example
 founded: -2190d
 product:
-  name: Tallyfern
+  name: Meterwise
   summary: >-
-    A usage-based billing API. Customers send usage events; Tallyfern meters them, rates them
+    A usage-based billing API. Customers send usage events; Meterwise meters them, rates them
     against price plans and issues invoices, collected through the customer's payment processor.
   regions:
     - {key: us-1, name: US (Virginia), since: -2100d}
@@ -75,16 +75,16 @@ organizations:
     name: Corvid Pay
     kind: partner
     domain: corvidpay.example
-    about: The payment processor most customers collect invoices through; Tallyfern syncs invoices to it.
+    about: The payment processor most customers collect invoices through; Meterwise syncs invoices to it.
     contacts:
       - {name: Felipe Arango, title: Partner Engineer, email: felipe.arango@corvidpay.example}
   - key: brackenbooks
     name: Brackenbooks
     kind: partner
     domain: brackenbooks.example
-    about: Accounting software; Tallyfern exports invoices and revenue to it.
+    about: Accounting software; Meterwise exports invoices and revenue to it.
   - key: stratoform
     name: Stratoform Cloud
     kind: vendor
     domain: stratoform.example
-    about: The cloud provider Tallyfern runs on (regions us-1 and eu-1).
+    about: The cloud provider Meterwise runs on (regions us-1 and eu-1).

@@ -3,7 +3,7 @@
 # and people who can see it; anything with an audience is restricted, and private in its tool.
 version: 1
 
-# Chat (one Mattermost team, `tallyfern`). Every team also has a public channel team-<key>.
+# Chat (one Mattermost team, `meterwise`). Every team also has a public channel team-<key>.
 channels:
   - {key: town-square, name: Town Square, owner: leadership, purpose: Company-wide chatter.}
   - {key: announcements, name: Announcements, owner: leadership, purpose: Company news, launches and all-hands notes.}
@@ -57,7 +57,7 @@ channels:
     purpose: Disputes, privileged advice and anything legal that isn't a contract review.
     audience: {people: [elif.demir, zoe.lambert, theo.vandermeer, rosa.lindqvist]}
 
-# Git (one Gitea organization, `tallyfern`). `codeowners` maps paths to the teams that own them.
+# Git (one Gitea organization, `meterwise`). `codeowners` maps paths to the teams that own them.
 repos:
   - key: ingest-api
     owner: eng-ingest

@@ -1,5 +1,5 @@
-# Tallyfern's teams. Members come from people.yaml (each person's `team`); a person is in one team.
-# In every tool a team keeps its key: the Gitea team, the CODEOWNERS entry (@tallyfern/<key>) and
+# Meterwise's teams. Members come from people.yaml (each person's `team`); a person is in one team.
+# In every tool a team keeps its key: the Gitea team, the CODEOWNERS entry (@meterwise/<key>) and
 # the public channel team-<key>.
 version: 1
 teams:
