@@ -76,8 +76,8 @@ people:
     tz: Europe/Lisbon
     joined: -1300d
     voice: Blunt during incidents, warm after them; leads the on-call rotation.
-  - login: felix.moreau
-    name: Felix Moreau
+  - login: felix.amoah
+    name: Felix Amoah
     title: Site Reliability Engineer
     team: eng-ingest
     manager: marco.ferreira

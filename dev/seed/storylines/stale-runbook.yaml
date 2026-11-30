@@ -9,7 +9,7 @@ summary: >-
   owner. The ledger repo's CODEOWNERS names Billing, and its docs/runbook.md describes the
   scheduled job that replaced the host. The repo's docs/credentials.md lists the Corvid Pay key,
   but no runbook says how to rotate it.
-cast: [felix.moreau, gideon.marlowe, diego.alvarez, olivia.marsh, grace.oduya]
+cast: [felix.amoah, gideon.marlowe, diego.alvarez, olivia.marsh, grace.oduya]
 places:
   channels: [eng, deploys]
   repos: [ledger, infra]

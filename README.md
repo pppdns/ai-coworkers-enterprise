@@ -116,12 +116,13 @@ Needs [uv](https://docs.astral.sh/uv/) and Node. The platform is Python 3.14 in 
 
 ```sh
 scripts/setup-git-hooks        # once per clone: fast checks on staged files before each commit
-scripts/check                  # all module checks: lint, format, types, import layers, tests, docs (seconds)
+scripts/check                  # all module checks: lint, format, types, import layers, tests, the seed, docs (seconds)
 scripts/check telemetry        # one module
 scripts/test-layer db          # a layer against the running stack
 scripts/test-layer runs        # the database-backed tests, crash and resume included (starts db-port)
 scripts/test-layer mattermost  # end to end against the real Mattermost and Redmine, with a scripted model
 scripts/test-layer model       # the real model through each route (paid, cents)
+scripts/seed check             # the development seed's files, offline (dev/seed/)
 scripts/verify                 # all of the above, before merging (--live adds the paid model check)
 scripts/eval                   # the agents' evals with a real model (paid, under a dollar)
 scripts/rename-project --from coworkers --to NAME   # the final rename (D36); then recreate the stack

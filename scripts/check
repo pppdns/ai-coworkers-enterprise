@@ -23,7 +23,7 @@ servers=()
 for arg in "$@"; do
   case $arg in
     --staged) staged=1 ;;
-    -h | --help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "unknown option: $arg" >&2; exit 2 ;;
     mcp-* | devseed)
       [ -d "packages/$arg" ] || { echo "no such package: packages/$arg" >&2; exit 2; }
@@ -76,7 +76,7 @@ uv sync --frozen --all-packages --quiet || { echo "uv sync failed" >&2; exit 1; 
 if [ $staged -eq 1 ]; then
   py=() md=() seed=0
   while IFS= read -r f; do
-    case $f in dev/seed/*) seed=1 ;; esac  # deletions too: a removed file can break references
+    case $f in dev/seed/* | packages/devseed/*) seed=1 ;; esac  # deletions too: they can break references
     [ -f "$f" ] || continue
     case $f in
       docs/research/* | .agents/skills/*.py) ;;  # spike scripts and copied skills: not ours to lint
