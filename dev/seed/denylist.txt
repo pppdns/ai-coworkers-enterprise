@@ -1,0 +1,70 @@
+# Words the seed must never contain, matched case-insensitively as whole words in every text value.
+# One per line; `#` starts a comment. Add a name whenever one slips in.
+
+# The interview seed, which this seed replaces (R9 removes it)
+Foo Corp
+foo.example
+lena.rossi
+ada.tanaka
+ines.weber
+alex.bianchi
+harper.petrov
+avery.ibrahim
+avery.petrov
+nadia.sato
+jordan.hughes
+jordan.silva
+ines.eriksen
+ezra.eriksen
+ezra.haddad
+blake.yamamoto
+
+# Other fictional companies with an owner
+Pied Piper
+Hooli
+Initrode
+Initech
+Vehement Capital
+
+# The tools themselves: content says "the wiki", "the tracker", so a new connector seeds it too
+Mattermost
+Gitea
+Redmine
+BookStack
+
+# Real companies and products most likely to slip into a billing company's history
+Stripe
+Chargebee
+Recurly
+Zuora
+Paddle
+PayPal
+Adyen
+Braintree
+Visa
+Mastercard
+QuickBooks
+Xero
+NetSuite
+Salesforce
+HubSpot
+AWS
+Amazon
+Google
+GCP
+Azure
+Microsoft
+Slack
+GitHub
+GitLab
+Jira
+Confluence
+Notion
+Okta
+Zoom
+Figma
+Twilio
+Datadog
+PagerDuty
+Snowflake
+Shopify

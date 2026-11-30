@@ -1,0 +1,90 @@
+# The company itself: who it is, where it works, and who it works with (BIBLE.md tells the story).
+# Dates are offsets from the seed day: "-2190d" is 2,190 days ago.
+version: 1
+name: Tallyfern
+domain: tallyfern.example
+founded: -2190d
+product:
+  name: Tallyfern
+  summary: >-
+    A usage-based billing API. Customers send usage events; Tallyfern meters them, rates them
+    against price plans and issues invoices, collected through the customer's payment processor.
+  regions:
+    - {key: us-1, name: US (Virginia), since: -2100d}
+    - {key: eu-1, name: EU (Frankfurt), since: -200d}
+offices:
+  - {key: lisbon, city: Lisbon, tz: Europe/Lisbon}
+  - {key: new-york, city: New York, tz: America/New_York}
+organizations:
+  # Customers
+  - key: halden-robotics
+    name: Halden Robotics
+    kind: customer
+    domain: haldenrobotics.example
+    plan: enterprise
+    since: -820d
+    about: Warehouse robots, billed to their own customers per robot-hour.
+    contacts:
+      - {name: Ingrid Solberg, title: VP Finance, email: ingrid.solberg@haldenrobotics.example}
+      - {name: Ulrich Marchetti, title: Platform Lead, email: ulrich.marchetti@haldenrobotics.example}
+  - key: saltmarsh-games
+    name: Saltmarsh Games
+    kind: customer
+    domain: saltmarshgames.example
+    plan: growth
+    since: -500d
+    about: Multiplayer game servers, billed per player-hour.
+    contacts:
+      - {name: Dara Whelan, title: CTO, email: dara.whelan@saltmarshgames.example}
+  - key: orrin-health
+    name: Orrin Health
+    kind: customer
+    domain: orrinhealth.example
+    plan: enterprise
+    since: -400d
+    about: A telehealth API in the EU, billed per consultation; its data must stay in the EU.
+    contacts:
+      - {name: Katrin Vogel, title: Head of Compliance, email: katrin.vogel@orrinhealth.example}
+      - {name: Mateo Ibarra, title: Billing Engineer, email: mateo.ibarra@orrinhealth.example}
+  - key: kelpie-logistics
+    name: Kelpie Logistics
+    kind: customer
+    domain: kelpielogistics.example
+    plan: enterprise
+    since: -1100d
+    about: Fleet telematics in Europe and Japan, billed per vehicle-kilometre in EUR and JPY.
+    contacts:
+      - {name: Aiko Brennan, title: Finance Systems Manager, email: aiko.brennan@kelpielogistics.example}
+  # Prospects in the deal desk's pipeline
+  - key: quarry-analytics
+    name: Quarry Analytics
+    kind: prospect
+    domain: quarryanalytics.example
+    about: A query engine for data teams that wants to bill per terabyte scanned.
+    contacts:
+      - {name: Lorenzo Pike, title: VP Engineering, email: lorenzo.pike@quarryanalytics.example}
+  - key: velvetline-telecom
+    name: Velvetline Telecom
+    kind: prospect
+    domain: velvetline.example
+    about: An SMS and voice API provider with a strict procurement team.
+    contacts:
+      - {name: Simone Achterberg, title: Procurement Director, email: simone.achterberg@velvetline.example}
+  # Partners
+  - key: corvid-pay
+    name: Corvid Pay
+    kind: partner
+    domain: corvidpay.example
+    about: The payment processor most customers collect invoices through; Tallyfern syncs invoices to it.
+    contacts:
+      - {name: Felipe Arango, title: Partner Engineer, email: felipe.arango@corvidpay.example}
+  - key: brackenbooks
+    name: Brackenbooks
+    kind: partner
+    domain: brackenbooks.example
+    about: Accounting software; Tallyfern exports invoices and revenue to it.
+  - key: stratoform
+    name: Stratoform Cloud
+    kind: vendor
+    domain: stratoform.example
+    about: The cloud provider Tallyfern runs on (regions us-1 and eu-1).

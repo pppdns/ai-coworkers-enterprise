@@ -1,0 +1,62 @@
+# Tallyfern's teams. Members come from people.yaml (each person's `team`); a person is in one team.
+# In every tool a team keeps its key: the Gitea team, the CODEOWNERS entry (@tallyfern/<key>) and
+# the public channel team-<key>.
+version: 1
+teams:
+  - key: leadership
+    name: Leadership
+    department: leadership
+    lead: rosa.lindqvist
+    purpose: The founders and the chief of staff. Team leads join the private leadership channel.
+  - key: eng-ingest
+    name: Ingest
+    department: engineering
+    lead: marco.ferreira
+    purpose: >-
+      The public events API, the SDKs, the event pipeline and the production infrastructure.
+      Runs the on-call rotation for the whole platform.
+  - key: eng-billing
+    name: Billing
+    department: engineering
+    lead: olivia.marsh
+    purpose: >-
+      Rating, invoicing, the ledger, the customer dashboard and the payment and accounting
+      integrations. Took over the usage export after the Data Platform team was dissolved.
+  - key: product
+    name: Product
+    department: product
+    lead: nora.castellanos
+    purpose: Product management, design and the public API documentation.
+  - key: support
+    name: Support
+    department: customer
+    lead: carmen.ruiz
+    purpose: Customer support in three time zones, escalations to engineering, the knowledge base.
+  - key: sales
+    name: Sales
+    department: go-to-market
+    lead: victor.lindgren
+    purpose: Account executives, the deal desk, sales engineering and customer success.
+  - key: it
+    name: IT and Security
+    department: operations
+    lead: henrik.aalto
+    purpose: Laptops, accounts and access requests, the VPN, and security (incidents, keys, audits).
+  - key: people-ops
+    name: People
+    department: operations
+    lead: fatima.benali
+    purpose: Hiring, onboarding, benefits, leave and employee relations.
+  - key: finance
+    name: Finance and Legal
+    department: operations
+    lead: theo.vandermeer
+    purpose: Accounting, the month-end close, purchasing, contracts and legal review.
+  - key: data-platform
+    name: Data Platform
+    department: engineering
+    lead: petra.novak
+    dissolved: -340d
+    purpose: >-
+      Owned the usage export and the analytics warehouse. Dissolved in the reorg; its services
+      moved to Billing, and some wiki pages still name it.

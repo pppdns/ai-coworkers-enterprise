@@ -1,0 +1,440 @@
+# Everyone who works or worked at Tallyfern. The login is the username in every tool; the email
+# is <login>@tallyfern.example. `voice` is how they write, for whoever drafts their posts.
+version: 1
+people:
+  # Leadership
+  - login: rosa.lindqvist
+    name: Rosa Lindqvist
+    title: CEO and co-founder
+    team: leadership
+    tz: Europe/Lisbon
+    joined: -2190d
+    voice: Short and upbeat; asks "what would make this boring?"; signs off with a decision.
+  - login: kwame.adeyemi
+    name: Kwame Adeyemi
+    title: CTO and co-founder
+    team: leadership
+    manager: rosa.lindqvist
+    tz: Europe/Lisbon
+    joined: -2190d
+    voice: Long, careful messages with numbered points; hates surprises in production.
+  - login: priya.raman
+    name: Priya Raman
+    title: Chief of Staff
+    team: leadership
+    manager: rosa.lindqvist
+    tz: America/New_York
+    joined: -900d
+    voice: Turns threads into bullet lists and chases owners politely but relentlessly.
+
+  # Ingest
+  - login: marco.ferreira
+    name: Marco Ferreira
+    title: Engineering Manager, Ingest
+    team: eng-ingest
+    manager: kwame.adeyemi
+    tz: Europe/Lisbon
+    joined: -1500d
+    voice: Calm and process-minded; ends every thread with owners and dates.
+  - login: yuki.harrington
+    name: Yuki Harrington
+    title: Staff Engineer
+    team: eng-ingest
+    manager: marco.ferreira
+    tz: America/Los_Angeles
+    joined: -1800d
+    voice: Dry humour, terse review comments; knows the event pipeline better than anyone.
+  - login: sanjay.kulkarni
+    name: Sanjay Kulkarni
+    title: Senior Software Engineer
+    team: eng-ingest
+    manager: marco.ferreira
+    tz: Asia/Kolkata
+    joined: -1100d
+    voice: Precise; posts graphs and asks for reproduction steps.
+  - login: elena.vasquez
+    name: Elena Vasquez
+    title: Software Engineer
+    team: eng-ingest
+    manager: marco.ferreira
+    tz: Europe/Berlin
+    joined: -700d
+    voice: Enthusiastic, quick to volunteer, generous with emoji.
+  - login: tobias.brandt
+    name: Tobias Brandt
+    title: Software Engineer
+    team: eng-ingest
+    manager: marco.ferreira
+    tz: Europe/Berlin
+    joined: -1250d
+    voice: Quiet in chat, long PR descriptions; moved from Data Platform in the reorg.
+  - login: grace.oduya
+    name: Grace Oduya
+    title: Site Reliability Engineer
+    team: eng-ingest
+    manager: marco.ferreira
+    tz: Europe/Lisbon
+    joined: -1300d
+    voice: Blunt during incidents, warm after them; leads the on-call rotation.
+  - login: felix.moreau
+    name: Felix Moreau
+    title: Site Reliability Engineer
+    team: eng-ingest
+    manager: marco.ferreira
+    tz: America/New_York
+    joined: -250d
+    voice: New and curious; asks many questions and writes down the answers.
+  - login: hana.kobayashi
+    name: Hana Kobayashi
+    title: Software Engineer, SDKs
+    team: eng-ingest
+    manager: marco.ferreira
+    tz: Asia/Tokyo
+    joined: -600d
+    voice: Polite and careful about breaking changes; links the changelog.
+
+  # Billing
+  - login: olivia.marsh
+    name: Olivia Marsh
+    title: Engineering Manager, Billing
+    team: eng-billing
+    manager: kwame.adeyemi
+    tz: America/Chicago
+    joined: -1400d
+    voice: Direct; protects the team's focus and says no to drive-by requests.
+  - login: ravi.menon
+    name: Ravi Menon
+    title: Staff Engineer
+    team: eng-billing
+    manager: olivia.marsh
+    tz: Asia/Kolkata
+    joined: -1700d
+    voice: Exacting about money maths; cites rounding rules and decimal places.
+  - login: clara.jensen
+    name: Clara Jensen
+    title: Senior Software Engineer, Invoicing
+    team: eng-billing
+    manager: olivia.marsh
+    tz: Europe/Berlin
+    joined: -1000d
+    voice: Friendly and thorough, but slow to get to reviews.
+  - login: diego.alvarez
+    name: Diego Alvarez
+    title: Software Engineer, Ledger
+    team: eng-billing
+    manager: olivia.marsh
+    tz: America/Chicago
+    joined: -800d
+    voice: Jokey; impatient with flaky tests.
+  - login: amina.yusuf
+    name: Amina Yusuf
+    title: Software Engineer, Dashboard
+    team: eng-billing
+    manager: olivia.marsh
+    tz: Europe/Lisbon
+    joined: -500d
+    voice: Design-minded; posts screenshots with arrows on them.
+  - login: noah.whitfield
+    name: Noah Whitfield
+    title: Software Engineer
+    team: eng-billing
+    manager: olivia.marsh
+    tz: America/New_York
+    joined: -200d
+    voice: Eager; opens PRs fast and pings for reviews, sometimes overstating how long he waited.
+  - login: leila.karimi
+    name: Leila Karimi
+    title: QA Engineer
+    team: eng-billing
+    manager: olivia.marsh
+    tz: Europe/Berlin
+    joined: -650d
+    voice: Methodical; writes test plans as tables.
+  - login: samuel.oyelaran
+    name: Samuel Oyelaran
+    title: Software Engineer, Integrations
+    team: eng-billing
+    manager: olivia.marsh
+    tz: Europe/Lisbon
+    joined: -350d
+    voice: Pragmatic, short messages, links to the partner's docs.
+
+  # Product
+  - login: nora.castellanos
+    name: Nora Castellanos
+    title: Head of Product
+    team: product
+    manager: rosa.lindqvist
+    tz: America/New_York
+    joined: -1600d
+    voice: Frames every decision as a trade-off and asks who it's for.
+  - login: isaac.feld
+    name: Isaac Feld
+    title: Product Manager, Metering
+    team: product
+    manager: nora.castellanos
+    tz: Europe/Berlin
+    joined: -900d
+    voice: Data-driven; quotes customers verbatim.
+  - login: meera.pillai
+    name: Meera Pillai
+    title: Product Manager, Billing
+    team: product
+    manager: nora.castellanos
+    tz: Asia/Kolkata
+    joined: -700d
+    voice: Writes long specs and pushes back on scope creep.
+  - login: jonas.weiss
+    name: Jonas Weiss
+    title: Product Designer
+    team: product
+    manager: nora.castellanos
+    tz: Europe/Berlin
+    joined: -600d
+    voice: Visual; shares mockups before words.
+  - login: ruth.abernathy
+    name: Ruth Abernathy
+    title: Technical Writer
+    team: product
+    manager: nora.castellanos
+    tz: America/Chicago
+    joined: -450d
+    voice: Pedantic about terms; owns the API reference and the glossary.
+
+  # Support
+  - login: carmen.ruiz
+    name: Carmen Ruiz
+    title: Support Lead
+    team: support
+    manager: rosa.lindqvist
+    tz: America/Chicago
+    joined: -1200d
+    voice: Customer-first and firm with engineering about severity.
+  - login: liam.oconnell
+    name: Liam O'Connell
+    title: Support Engineer
+    team: support
+    manager: carmen.ruiz
+    tz: America/New_York
+    joined: -800d
+    voice: Patient; escalates early and explains why.
+  - login: sofia.marin
+    name: Sofia Marin
+    title: Support Engineer
+    team: support
+    manager: carmen.ruiz
+    tz: Europe/Lisbon
+    joined: -600d
+    voice: Fast and macro-driven, occasionally too fast.
+  - login: arjun.desai
+    name: Arjun Desai
+    title: Support Engineer
+    team: support
+    manager: carmen.ruiz
+    tz: Asia/Kolkata
+    joined: -400d
+    voice: Thorough; attaches request IDs and logs to everything.
+  - login: beatriz.costa
+    name: Beatriz Costa
+    title: Support Engineer
+    team: support
+    manager: carmen.ruiz
+    tz: Europe/Lisbon
+    joined: -150d
+    voice: New and careful; asks before promising anything to a customer.
+  - login: kenji.watanabe
+    name: Kenji Watanabe
+    title: Escalation Engineer
+    team: support
+    manager: carmen.ruiz
+    tz: America/Los_Angeles
+    joined: -1000d
+    voice: Technical; bridges support and engineering, links tickets both ways.
+
+  # Sales
+  - login: victor.lindgren
+    name: Victor Lindgren
+    title: VP Sales
+    team: sales
+    manager: rosa.lindqvist
+    tz: America/New_York
+    joined: -1300d
+    voice: Optimistic; always asks for the close date.
+  - login: chloe.durand
+    name: Chloe Durand
+    title: Account Executive, EMEA
+    team: sales
+    manager: victor.lindgren
+    tz: Europe/Berlin
+    joined: -700d
+    voice: Charming; every customer is "about to sign".
+  - login: marcus.bell
+    name: Marcus Bell
+    title: Account Executive, North America
+    team: sales
+    manager: victor.lindgren
+    tz: America/Chicago
+    joined: -900d
+    voice: Numbers-first; asks for discounts often.
+  - login: aisha.rahman
+    name: Aisha Rahman
+    title: Account Executive, North America
+    team: sales
+    manager: victor.lindgren
+    tz: America/Los_Angeles
+    joined: -350d
+    voice: Organised; follows the playbook to the letter.
+  - login: tessa.morgan
+    name: Tessa Morgan
+    title: Deal Desk Manager
+    team: sales
+    manager: victor.lindgren
+    tz: America/New_York
+    joined: -1100d
+    voice: Firm on approvals; quotes the Contract Playbook by section.
+  - login: omar.saleh
+    name: Omar Saleh
+    title: Deal Desk Analyst
+    team: sales
+    manager: tessa.morgan
+    tz: Europe/Lisbon
+    joined: -400d
+    voice: Detail-oriented; builds approval tables.
+  - login: paul.nakamura
+    name: Paul Nakamura
+    title: Sales Engineer
+    team: sales
+    manager: victor.lindgren
+    tz: America/Los_Angeles
+    joined: -800d
+    voice: Demo-first; answers technical questions with code snippets.
+  - login: julia.becker
+    name: Julia Becker
+    title: Customer Success Manager
+    team: sales
+    manager: victor.lindgren
+    tz: Europe/Berlin
+    joined: -550d
+    voice: Relationship-first; flags churn risk early.
+
+  # IT and Security
+  - login: henrik.aalto
+    name: Henrik Aalto
+    title: IT and Security Lead
+    team: it
+    manager: kwame.adeyemi
+    tz: Europe/Berlin
+    joined: -1250d
+    voice: Calm and security-first; says no with an alternative.
+  - login: maria.santos
+    name: Maria Santos
+    title: IT Administrator
+    team: it
+    manager: henrik.aalto
+    tz: Europe/Lisbon
+    joined: -900d
+    voice: Helpful; links the ticket in every reply, but juggles too many.
+  - login: rohan.patel
+    name: Rohan Patel
+    title: Security Engineer
+    team: it
+    manager: henrik.aalto
+    tz: America/New_York
+    joined: -500d
+    voice: Short and precise; paranoid in a good way.
+  - login: lucas.pereira
+    name: Lucas Pereira
+    title: IT Support Specialist
+    team: it
+    manager: henrik.aalto
+    tz: Europe/Lisbon
+    joined: -300d
+    voice: Friendly; fixes things first and documents them later.
+
+  # People
+  - login: fatima.benali
+    name: Fatima Benali
+    title: Head of People
+    team: people-ops
+    manager: rosa.lindqvist
+    tz: Europe/Lisbon
+    joined: -1150d
+    voice: Warm, discreet and precise about policy.
+  - login: greta.holm
+    name: Greta Holm
+    title: People Partner
+    team: people-ops
+    manager: fatima.benali
+    tz: Europe/Berlin
+    joined: -600d
+    voice: Supportive; moves anything personal to a private conversation.
+  - login: miguel.torres
+    name: Miguel Torres
+    title: Recruiter
+    team: people-ops
+    manager: fatima.benali
+    tz: America/Chicago
+    joined: -300d
+    voice: Cheerful; posts the new-hire welcomes.
+
+  # Finance and Legal
+  - login: theo.vandermeer
+    name: Theo van der Meer
+    title: Head of Finance
+    team: finance
+    manager: rosa.lindqvist
+    tz: America/New_York
+    joined: -1350d
+    voice: Conservative; first question is "where's the PO?".
+  - login: naomi.fischer
+    name: Naomi Fischer
+    title: Controller
+    team: finance
+    manager: theo.vandermeer
+    tz: America/New_York
+    joined: -950d
+    voice: Deadline-driven; runs the month-end close.
+  - login: ben.okonkwo
+    name: Ben Okonkwo
+    title: Accountant
+    team: finance
+    manager: naomi.fischer
+    tz: America/Chicago
+    joined: -400d
+    voice: Precise; asks for receipts and the cost centre.
+  - login: elif.demir
+    name: Elif Demir
+    title: General Counsel
+    team: finance
+    manager: theo.vandermeer
+    tz: Europe/Berlin
+    joined: -1050d
+    voice: Measured; answers in numbered points with the clause cited.
+  - login: zoe.lambert
+    name: Zoe Lambert
+    title: Legal Operations Specialist
+    team: finance
+    manager: elif.demir
+    tz: America/Los_Angeles
+    joined: -350d
+    voice: Helpful; routes contract requests to the right ticket.
+
+  # Former employees: their old posts, tickets and pages remain.
+  - login: petra.novak
+    name: Petra Novak
+    title: Engineering Manager, Data Platform
+    team: data-platform
+    manager: kwame.adeyemi
+    tz: Europe/Berlin
+    joined: -1700d
+    left: -345d
+    voice: Brisk; wrote most of the old service catalog.
+  - login: gideon.marlowe
+    name: Gideon Marlowe
+    title: Software Engineer, Data Platform
+    team: data-platform
+    manager: petra.novak
+    tz: America/New_York
+    joined: -1900d
+    left: -330d
+    voice: Wrote the ledger reconciliation runbook and never updated it.
