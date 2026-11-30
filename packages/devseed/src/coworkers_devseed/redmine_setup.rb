@@ -5,6 +5,7 @@
 #   - the REST API on, sign-in required, no self-registration
 #   - Redmine's default data in English (trackers, statuses, roles, priorities), once
 #   - the extra trackers SEED_TRACKERS (space-separated), with Bug's workflows
+#   - the roles private tickets need: Developer sees them all, Assignee only its own
 login = ENV.fetch("SEED_ADMIN_LOGIN")
 admin = User.find_by(login: login) || User.find_by(login: "admin")
 raise "no admin account to take over" if admin.nil?
@@ -31,5 +32,17 @@ ENV.fetch("SEED_TRACKERS").split.each do |name|
   # also when a run stopped between making the tracker and copying its workflows
   WorkflowRule.copy(bug, nil, tracker, nil) unless WorkflowRule.exists?(tracker_id: tracker.id)
 end
+
+# Roles for the seed's private tickets (R6c): the owner team (Developer) sees every private
+# ticket of its project; a ticket's assignee from another team gets Assignee, which can work on
+# tickets like a Developer but sees only the private ones it filed or is assigned.
+developer = Role.find_by!(name: "Developer")
+developer.update!(issues_visibility: "all") unless developer.issues_visibility == "all"
+assignee = Role.find_by(name: "Assignee") || Role.new(name: "Assignee")
+assignee.assignable = true
+assignee.issues_visibility = "default"
+assignee.permissions = developer.permissions
+assignee.save! if assignee.changed?
+WorkflowRule.copy(nil, developer, nil, assignee) unless WorkflowRule.exists?(role_id: assignee.id)
 
 puts "redmine setup done"
