@@ -27,6 +27,8 @@ from coworkers_platform.telemetry import (
 )
 
 log = logging.getLogger("coworkers_platform")
+# The project's earlier names; scripts/rename-project adds each old one.
+PAST_NAMES = ("FOO",)
 
 
 def _start(settings: Settings, enabled: connectors.Enabled, role: str, *, tracing: bool) -> None:
@@ -157,12 +159,15 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("agents", help="list the agents and whether each is on (R4)")
     args = parser.parse_args(argv)
 
-    # The take-home's prefix, renamed in R2 (D36): settings would ignore it without a word, or
-    # fail on a missing value it was meant to set. Before settings load, so it's seen either
-    # way; spelled in two parts so scripts/rename-project leaves it alone.
-    old = "FOO" + "_"
-    if stale := sorted(name for name in os.environ if name.startswith(old)):
-        print(f"ignoring variables with the old prefix {old}: {', '.join(stale)}", file=sys.stderr)  # noqa: T201
+    # The project's past names (D36): settings would ignore their variables without a word, or
+    # fail on a missing value one was meant to set. Before settings load, so it's seen either
+    # way. Bare names, which scripts/rename-project leaves alone and adds the old name to.
+    for past in PAST_NAMES:
+        old = past + "_"
+        if stale := sorted(name for name in os.environ if name.upper().startswith(old)):
+            print(  # noqa: T201
+                f"ignoring variables with the old prefix {old}: {', '.join(stale)}", file=sys.stderr
+            )
     # Before R4 a connector's settings had one underscore (COWORKERS_REDMINE_URL); they'd now be
     # ignored and leave the connector off without a word.
     # Settings read names in any case, so the check does too.

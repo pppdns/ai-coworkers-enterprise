@@ -37,10 +37,12 @@ if [ -f .env ]; then  # personal keys (D20); a value already in the environment 
     [[ $name =~ ^[A-Z_][A-Z0-9_]*$ ]] && [ -z "${!name:-}" ] && export "$name=$value"
   done < .env
 fi
-old=FOO''_  # the take-home's prefix, renamed in R2 (D36); in two parts so scripts/rename-project leaves it
-if stale=$(compgen -e | grep "^$old"); then
-  echo "WARN  ignoring variables with the old prefix $old: $(echo $stale)" >&2
-fi
+past_names=(FOO)  # the project's earlier names (D36); scripts/rename-project adds each old one
+for past in "${past_names[@]}"; do
+  if stale=$(compgen -e | grep "^${past}_"); then
+    echo "WARN  ignoring variables with the old prefix ${past}_: $(echo $stale)" >&2
+  fi
+done
 if [ -n "${AI_GATEWAY_API_KEY:-}" ] && [ -z "${COWORKERS_AI_GATEWAY_API_KEY:-}" ]; then
   export COWORKERS_AI_GATEWAY_API_KEY=$AI_GATEWAY_API_KEY
 fi

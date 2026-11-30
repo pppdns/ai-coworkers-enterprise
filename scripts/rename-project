@@ -4,26 +4,30 @@
 
     scripts/rename-project --from coworkers --to <new-name>
 
-In tracked text files and paths it renames:
-  <from>_platform          the core's Python package, its database and roles
-  <from>-platform          the core's distribution, CLI, image and Phoenix project
-  <from>_mcp_, <from>-mcp- the MCP server packages
+In tracked text files and paths it renames every name that starts with the old one:
+  <from>_<x>, <from>-<x>   packages (coworkers_platform, coworkers_mcp_*, coworkers_devseed),
+                           distributions, the CLI, the image, the database and roles, the
+                           Compose project (coworkers-dev), the queue channel, post properties
   <FROM>_                  the environment variable prefix
-  <from>_jobs/_kind/_run   the queue's NOTIFY channel and the chat post properties
-  <from>-dev               the development stack's Compose project
+The bare word (as in "agentic coworkers") stays. It adds the old name to the past names the
+CLI and scripts/eval warn about, so variables left with the old prefix aren't ignored silently.
 
 The first rename, from the take-home's names, ran in R2 with a few one-off extras (the old
 Compose project, skill and config folder names); see git history (docs/MILESTONES.md, R2).
 
 It skips seed/ and docs/research/ (data and history), docs/MILESTONES.md, which records the
-renames themselves, and this script. A second run with the same names changes nothing. Afterwards run
-`uv lock`, `scripts/check`, and recreate the stack: the Compose project and database names
-change (AGENTS.md, Environment).
+renames themselves (its paths go stale: update them by hand), and this script. A second run
+with the same names changes nothing. It lists any token still starting with the old name.
+Afterwards:
+  - rename the variables in your own untracked .env (it isn't touched);
+  - run `uv lock` and `scripts/check`;
+  - recreate the stack: the Compose project and database names change (AGENTS.md, Environment).
 """
 
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -32,28 +36,36 @@ ROOT = Path(__file__).resolve().parent.parent
 SKIP_PREFIXES = ("seed/", "docs/research/")
 SKIP_FILES = {"docs/MILESTONES.md", "scripts/rename-project"}
 NAME = re.compile(r"[a-z][a-z0-9]*")
+LEFT = r"(?<![A-Za-z0-9_-])"  # the name starts a token
+# The lists of past names the CLI and scripts/eval warn about (bare, so no rule renames them).
+PAST = (
+    (re.compile(r"^PAST_NAMES = (\([^)]*\))", re.MULTILINE), "python"),
+    (re.compile(r"^past_names=(\([^)]*\))", re.MULTILINE), "bash"),
+)
+
+
+def _names(names: list[str], lang: str) -> str:
+    if lang == "bash":
+        return "(" + " ".join(names) + ")"
+    quoted = ", ".join(f'"{n}"' for n in names)
+    return f"({quoted},)" if len(names) == 1 else f"({quoted})"
 
 
 def rules(old: str, new: str) -> list[tuple[re.Pattern[str], str]]:
-    """The (pattern, replacement) pairs, most specific first. Each name starts a token."""
-    left = r"(?<![A-Za-z0-9_-])"
-    pairs = [
-        (f"{old}_platform", f"{new}_platform"),
-        (f"{old}-platform", f"{new}-platform"),
-        (f"{old}_mcp_", f"{new}_mcp_"),
-        (f"{old}-mcp-", f"{new}-mcp-"),
-        (f"{old}_jobs", f"{new}_jobs"),
-        (f"{old}_kind", f"{new}_kind"),
-        (f"{old}_run", f"{new}_run"),
-        (f"{old}-dev", f"{new}-dev"),
-        (f"{old.upper()}_", f"{new.upper()}_"),
+    """``old_x``/``old-x`` → ``new_x``/``new-x`` for any x, and ``OLD_`` → ``NEW_``."""
+    return [
+        (re.compile(LEFT + re.escape(old) + r"(?=[_-][a-z0-9])"), new),
+        (re.compile(LEFT + re.escape(old.upper()) + "_"), f"{new.upper()}_"),
     ]
-    out = []
-    for before, after in pairs:
-        # `_run` and `_kind` must end the token, so `foo_runs` or `foo_kinda` stay as they are.
-        right = r"(?![A-Za-z0-9])" if before.endswith(("_run", "_kind", "_jobs")) else ""
-        out.append((re.compile(left + re.escape(before) + right), after))
-    return out
+
+
+def add_past_name(text: str, old: str) -> str:
+    name = old.upper()
+    for pattern, lang in PAST:
+        match = pattern.search(text)
+        if match and name not in (names := re.findall(r"[A-Z][A-Z0-9]*", match[1])):
+            text = text[: match.start(1)] + _names([name, *names], lang) + text[match.end(1) :]
+    return text
 
 
 def rename_text(text: str, compiled: list[tuple[re.Pattern[str], str]]) -> str:
@@ -103,12 +115,13 @@ def main() -> int:
             text = data.decode()
         except UnicodeDecodeError:
             continue
-        new_text = rename_text(text, compiled)
+        new_text = add_past_name(rename_text(text, compiled), args.old)
         if new_text != text:
             full.write_text(new_text)
             changed += 1
 
     moved = 0
+    emptied: set[Path] = set()
     for path in tracked():
         if path.startswith(SKIP_PREFIXES):
             continue
@@ -116,9 +129,29 @@ def main() -> int:
         if new_path != path:
             (ROOT / new_path).parent.mkdir(parents=True, exist_ok=True)
             subprocess.run(["git", "mv", path, new_path], cwd=ROOT, check=True)
+            emptied.add((ROOT / path).parent)
             moved += 1
+    # A moved package leaves its folder behind with only bytecode caches in it.
+    for folder in sorted(emptied, key=lambda p: len(p.parts), reverse=True):
+        if folder.is_dir() and all(
+            "__pycache__" in f.parts for f in folder.rglob("*") if f.is_file()
+        ):
+            shutil.rmtree(folder)
 
     print(f"{changed} files edited, {moved} paths moved")
+    left = re.compile(LEFT + f"({re.escape(args.old)}[_-]|{re.escape(args.old.upper())}_)")
+    for path in tracked():
+        if path.startswith(SKIP_PREFIXES) or path in SKIP_FILES:
+            continue
+        full = ROOT / path
+        if full.is_file() and not full.is_symlink():
+            try:
+                text = full.read_text()
+            except UnicodeDecodeError:
+                continue
+            for n, line in enumerate(text.splitlines(), 1):
+                if left.search(line):
+                    print(f"left with the old name: {path}:{n}: {line.strip()[:100]}")
     return 0
 
 
