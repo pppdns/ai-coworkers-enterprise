@@ -25,7 +25,7 @@ The **Simplifications** (`S`) are decided too. Each trades a small capability fo
 Decided with the user on 2026-11-30, when the project was repurposed. The build order that follows from them is [MILESTONES.md](MILESTONES.md).
 
 - **D29. An open source platform with a fixed, developer-maintained set of agents and connectors.** A company runs it against its own tools; its developers extend it in code. Teams don't add agents, tools or MCP servers themselves.
-  - **Built-in agents first:** `helpdesk` (company-wide), and engineering `triage`, `support-desk` and `deal-desk` (team agents, [M44](#composition)).
+  - **Built-in agents first:** `helpdesk` (company-wide), and the team agents ([M44](#composition)) engineering `triage` and `deal-desk`, which exist, and `support-desk`, added in [R14](MILESTONES.md#r14-more-agent-skills).
   - **Why:** reviewed code and specs are simpler and safer than per-team configuration, and the platform's value is in the connectors, the checks and the agents that come with it.
   - *Replaces:* team self-service through a config repo in Gitea (the removed S7), teams' remote MCP servers ([M45](#composition)), the setup form and self-service grants.
   - *Alternatives:* keep the config repo but limit merges to admins; a deployment folder where operators add specs but no tools. Both keep a second way to change agents that this stage doesn't need.

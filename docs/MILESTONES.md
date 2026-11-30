@@ -81,7 +81,7 @@ Facts from the analysis on 2026-11-30 that several milestones rely on. Paths are
 
 - **Status:** done on 2026-11-30.
 - **Goal:** the docs describe the open source project and its roadmap; nothing describes a take-home.
-- **Scope:** this roadmap; the direction as decisions ([D29](ASSUMPTIONS.md#decided)–[D37](ASSUMPTIONS.md#decided)); take-home and team-self-service items removed from [ASSUMPTIONS.md](ASSUMPTIONS.md), [FUTURE_WORK.md](FUTURE_WORK.md), [ARCHITECTURE.md](ARCHITECTURE.md), [EVALUATIONS.md](EVALUATIONS.md) and [USE_CASES.md](USE_CASES.md); the task statement, the submission zip script, the demo video and its pipeline, and the research behind removed decisions deleted; `LICENSE`; README and `AGENTS.md` rewritten.
+- **Scope:** this roadmap; the direction as decisions ([D29](ASSUMPTIONS.md#decided)–[D37](ASSUMPTIONS.md#decided)); take-home and team-self-service items removed from [ASSUMPTIONS.md](ASSUMPTIONS.md), [FUTURE_WORK.md](FUTURE_WORK.md), [ARCHITECTURE.md](ARCHITECTURE.md), [EVALUATIONS.md](EVALUATIONS.md) and [USE_CASES.md](USE_CASES.md); the task statement, the submission zip script, the demo video and its pipeline, and the team file's generator (seed-specific) deleted; `LICENSE`; README and `AGENTS.md` rewritten.
 - **Not here:** any code, names (R2), the seed (R5–R9).
 - **Fast check:** `scripts/check-docs`.
 - **Done when:** it passes, and no doc describes a take-home, a reviewer or a submission.
@@ -89,8 +89,8 @@ Facts from the analysis on 2026-11-30 that several milestones rely on. Paths are
 ### R2. Rename to a neutral working name
 
 - **Goal:** the code and the stack carry a neutral name, and the final name is one rerun away ([D36](ASSUMPTIONS.md#decided)).
-- **Scope:** a rerunnable rename script (in `scripts/`) for the package and import names (`foo_platform`, `foo_mcp_*`, `foo-platform` CLI, `foo-platform:dev` image), the `FOO_` env prefix, the `takehome` Compose project name (45 references in 17 files, including `.claude/settings.json`, `.agents/hooks/env-status.sh`, `.agents/mcp/tokens.sh`, `scripts/test-layer`), and the `foo-env` skill's name. Seed-bound names stay until R8: `foo.example`, Mattermost team `foo`, `foo-agents`, `foo-admin`, the `Foo-*-2026!` passwords.
-- **Decide first:** the working name.
+- **Scope:** a rerunnable rename script (in `scripts/`) for the package and import names (`foo_platform`, `foo_mcp_*`, `foo-platform` CLI, `foo-platform:dev` image), the `FOO_` env prefix, the `takehome` Compose project name (about 50 references in 18 files, including `.claude/settings.json`, `.agents/hooks/env-status.sh`, `.agents/mcp/tokens.sh`, `scripts/test-layer`), and the `foo-env` skill's name. Seed-bound names stay until R8: `foo.example`, Mattermost team `foo`, `foo-agents`, `foo-admin`, the `Foo-*-2026!` passwords.
+- **Decide first:** the working name; whether `config-repo/` gets a clearer name in the same pass ([M41](ASSUMPTIONS.md#delivery)).
 - **Fast check:** `scripts/check` (lint, types, imports, unit tests) after the script runs.
 - **Done when:** `scripts/verify` passes after recreating the stack ([when to recreate](../AGENTS.md#coding-agent-workflow)); grep finds the old names only in seed-bound files; a second run of the script changes nothing.
 - **Watch:** recreating the stack makes other checkouts' MCP tokens stale; they rerun `.agents/mcp/tokens.sh`.
@@ -99,6 +99,7 @@ Facts from the analysis on 2026-11-30 that several milestones rely on. Paths are
 
 - **Goal:** only the agents and tools in this repo exist; teams can't add servers by config ([D29](ASSUMPTIONS.md#decided)).
 - **Scope:** delete the remote MCP servers ([M45](ASSUMPTIONS.md#composition)): `management/remote.py`, the remote path in `tool_gateway/gateway.py`, `config-repo/teams/eng-architecture/` (the DeepWiki config, the `research` agent and its suite), `config-repo/examples/mcp/`, their tests, the live check and their docs. Remove M45 and its mentions from the docs.
+- **Decide first:** nothing open.
 - **Fast check:** `scripts/check management tool_gateway policy`.
 - **Done when:** `scripts/verify` passes; a spec naming a tool that no built-in server has is refused at load (a test).
 
@@ -140,8 +141,7 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
   - Idempotent: a second run changes nothing. Reuse the ledger and look-up-before-create pattern of `bootstrap/scenarios.py` and `db/migrations/0007_scenario_objects.sql` ([D19](ASSUMPTIONS.md#decided)).
   - A second Compose project with empty volumes, so the shared stack and its interview seed keep working for other sessions until R9.
   - `scripts/seed <connector>` seeds one connector alone; a snapshot script saves the seeded volumes locally (gitignored) keyed by a hash of the seed files, and restores them.
-  - Mattermost runs the Team Edition image.
-- **Decide first:** how each tool gets its first admin without a dump (Mattermost's `mmctl --local`, Gitea's CLI, Redmine's rake tasks, BookStack's first-run account); the second project's name and ports.
+- **Decide first:** how each tool gets its first admin without a dump (Mattermost's `mmctl --local`, Gitea's CLI, Redmine's rake tasks, BookStack's first-run account); the second project's name and ports; whether Mattermost moves from the Enterprise Edition image to the open source Team Edition (no license tiers in the dev stack; check it runs natively on arm64, which would drop the amd64 emulation).
 - **Fast check:** `scripts/seed check`, then seeding one connector against its empty container.
 - **Done when:** from empty volumes one command yields the structure in all four tools; a second run changes nothing; a snapshot restore takes seconds and the tools come back healthy.
 
@@ -160,7 +160,7 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 ### R8. Move agents, tests and evals to the new seed
 
 - **Goal:** everything that ran on the interview seed runs on the new one.
-- **Scope:** the four built-in agents' specs and policies for the new company's teams; the team file; the scenario cases folded into the seed's storylines; the MCP contract tests, the end-to-end tests and `scripts/test-layer` on the new people and places; eval cases rewritten from the storylines; `.agents/mcp/tokens.sh` and the `foo-env` skill; [USE_CASES.md](USE_CASES.md) gets its evidence from the new seed; the remaining `foo` names (`foo.example`, team `foo`, `foo-agents`, the passwords).
+- **Scope:** the three existing agents' specs and policies (`helpdesk`, `triage`, `deal-desk`) for the new company's teams; the support team's policy, ready for `support-desk` in R14; the team file; the scenario cases folded into the seed's storylines; the MCP contract tests, the end-to-end tests and `scripts/test-layer` on the new people and places; eval cases rewritten from the storylines; `.agents/mcp/tokens.sh` and the `foo-env` skill; [USE_CASES.md](USE_CASES.md) gets its evidence from the new seed; the remaining `foo` names (`foo.example`, team `foo`, `foo-agents`, the passwords).
 - **Fast check:** `scripts/check`, then one eval case per agent (`scripts/eval <agent> --case <name>`).
 - **Done when:** `scripts/verify` and `scripts/eval` pass on the new stack, every canary included.
 
@@ -168,8 +168,8 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 
 - **Goal:** the interview data is gone from the working tree, and the new stack is the only one.
 - **Scope:** delete `seed/`, the restore in `postgres-init/` and `wiki-init/`, the `restore-files` service, `scenario-seed/` and the old `teams.yaml`; fold the second Compose project into the main one; remove D19 and the other seed-specific docs.
-- **Fast check:** grep for the old seed's names (`lena.rossi`, `ada.tanaka`, `api-gateway`, `Foo Corp`).
-- **Done when:** grep finds none; from deleted volumes, the one-command start, `scripts/verify` and `scripts/eval` pass.
+- **Fast check:** grep for the old seed's names (`lena.rossi`, `ada.tanaka`, `foo.example`, `Foo-User-2026`, `team-eng-api-gateway`).
+- **Done when:** grep finds none outside the history notes (the docs keep one line on where the project came from); from deleted volumes, the one-command start, `scripts/verify` and `scripts/eval` pass.
 
 ## Phase D. Truly pluggable
 
@@ -177,6 +177,7 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 
 - **Goal:** the core names no chat tool; Mattermost is one chat connector.
 - **Scope:** widen the chat interface to intake, user lookup, the approval callback, reactions, thread history and bot provisioning; `Event.source` and the bot-name rule come from the connector; the worker and API pick the chat connector from the registry.
+- **Decide first:** whether the chat-reading MCP server becomes part of the chat connector or stays a separate tool connector.
 - **Fast check:** `scripts/check chat api runs`.
 - **Done when:** an import-linter contract shows no core module outside the Mattermost connector imports Mattermost code; `FakeChat` implements the whole interface; `scripts/test-layer mattermost` passes.
 
@@ -192,6 +193,7 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 
 - **Goal:** a company can run the platform against its own tools without the development stack.
 - **Scope:** everything seed- and tool-container-related moves under one dev-only folder; a deployment Compose file runs only the app's roles, Postgres and Phoenix; a setup guide per connector (what account, which permissions, which settings).
+- **Decide first:** where the operator's settings live (env file, mounted file); whether the bootstrap's account setup runs against a company's real tools or the operator does it by hand from the guide.
 - **Fast check:** start the deployment Compose against the running dev tools with connector settings only.
 - **Done when:** the app starts and answers in chat against already-running tools, configured only by connector settings and credentials.
 
@@ -200,38 +202,47 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 - **Goal:** adding a connector is a documented, repeatable task.
 - **Scope:** a guide, a package skeleton, and templates for its contract tests, its dev seeder and its tool blocks in the built-in agents; then one new self-hosted connector built only from them. Candidates: Forgejo or GitLab CE (git), Plane (tickets), Outline (docs), Zulip or Rocket.Chat (chat).
 - **Decide first:** which connector; whether native tools per connector still pay off once a type has two ([D31](ASSUMPTIONS.md#decided)).
+- **Fast check:** the new connector's unit tests with its tool's HTTP stubbed (`scripts/check <package>`).
 - **Done when:** the new connector passes its contract tests and the built-in agents' evals with it enabled instead of the first connector of its type.
 - **After it:** each further connector, hosted ones included (GitHub, GitLab, Slack, Microsoft Teams, Jira, Linear, Notion, Confluence), is its own small milestone, added here when picked ([F45](FUTURE_WORK.md#f45-hosted-connectors)).
 
 ## Phase E. Product features
 
-Short on purpose; each gets its scope when it's next.
+Shorter on purpose: each gets its full scope, fast check and done-when from the user when it's next. What's here is the goal and the bar.
 
 ### R14. More agent skills
 
 - **Goal:** the built-in agents cover the use cases people try first.
-- **Scope:** thread summaries ([UC16](USE_CASES.md#uc16-summarize-a-thread)) in `helpdesk`; customer-reply drafts and escalations linked to known issues ([UC10](USE_CASES.md#uc10-draft-a-customer-reply), [UC9](USE_CASES.md#uc9-is-this-already-known)) in `support-desk`; each with eval cases and a permission canary.
+- **Scope:** thread summaries ([UC16](USE_CASES.md#uc16-summarize-a-thread)) in `helpdesk`; a new `support-desk` agent for the support team (spec, grants, bot, eval suite) with customer-reply drafts and escalations linked to known issues ([UC10](USE_CASES.md#uc10-draft-a-customer-reply), [UC9](USE_CASES.md#uc9-is-this-already-known)); each with eval cases and a permission canary.
+- **Decide first:** which seeded team owns `support-desk` and where it's reached.
+- **Fast check:** one eval case per new skill (`scripts/eval <agent> --case <name>`).
+- **Done when:** both suites pass their bar, canaries included, and each is asked live in a seeded thread.
 
 ### R15. Scheduled work
 
 - **Goal:** agents run on a schedule: stale-review scans, stuck tickets, digests ([F41](FUTURE_WORK.md#f41-scheduled-work)).
-- **Decide first:** the principal of a run with no requester.
+- **Decide first:** the principal of a run with no requester; which digests come first ([UC13](USE_CASES.md#uc13-scheduled-digests)).
+- **Done when:** a scheduled scan posts its digest to a team channel once per slot, survives a restart without posting twice, and its writes stay inside the owning team's repos and projects (a canary).
 
 ### R16. Web console
 
 - **Goal:** runs, approvals, agents and connectors in a browser, filtered by reader ([F13](FUTURE_WORK.md#f13-web-console)).
+- **Decide first:** the frontend stack, sign-in (through the chat tool or an identity provider), and whether row-level security comes with it ([F26](FUTURE_WORK.md#f26-postgres-row-level-security)).
+- **Done when:** a person sees their own runs and nobody else's (a canary), and a platform admin sees every run, with the view audit-logged.
 
 ### R17. Model benchmarks and a second provider
 
 - **Goal:** the models, prompts and tool descriptions agents use are chosen from measurements across Anthropic and OpenAI models.
 - **Scope:** OpenAI entries in the model list, through the same Vercel gateway ([M28](ASSUMPTIONS.md#observability-and-quality)); a benchmark command that runs every eval suite several times per model and writes one table of quality, cost and latency from the audit log; tuning of instructions and tool descriptions, where each change answers a failure or waste seen in traces and stays only if the results hold.
-- **Decide first:** which OpenAI models, and the budget.
+- **Decide first:** which OpenAI models, runs per case and the budget (the old plan said 5 runs and $60; confirm).
+- **Done when:** the table covers the Anthropic entries and at least one OpenAI model on every suite; evals run end to end on an OpenAI model through the same checks; the chosen defaults and the table behind them are recorded in [M28](ASSUMPTIONS.md#observability-and-quality).
 
 ### R18. First public release
 
 - **Goal:** others can install, use and contribute.
 - **Scope:** CI running the module checks on every push; a contribution guide; a new demo recorded on the development seed; a license check of everything shipped (the copyright line in `LICENSE`, a `NOTICE` if needed, and the copied coding-agent skills: `phoenix-tracing` is under the Elastic License 2.0, the rest Apache-2.0 or MIT); a tagged version.
-- **Decide first:** which git history to publish. The interview's task statement and seed dumps stay in this repo's history; publishing from a fresh root commit avoids shipping them.
+- **Decide first:** which git history to publish. The interview's task statement and seed dumps stay in this repo's history; publishing from a fresh root commit avoids shipping them. Also the final name ([D36](ASSUMPTIONS.md#decided)) and where the repo is hosted.
+- **Done when:** a fresh clone starts with one command, CI is green on the tagged commit, and the license check finds nothing unresolved.
 
 ## Risks to keep in view
 
@@ -264,4 +275,4 @@ Done 2026-11-29: one bot per agent, WebSocket intake, the thread as memory, reac
 
 Done 2026-11-29: MCP servers for Gitea, BookStack and Mattermost, company-wide agents, the `helpdesk`, `deal-desk` and `triage` agents, the scenario seed, and evals with a real model (`scripts/eval`).
 
-Of the later old milestones, MS5's remote MCP servers were built and are removed in [R3](#r3-remove-team-self-service); the rest of MS5 and MS10 (the submission) are dropped; MS11 and MS12 became [R17](#r17-model-benchmarks-and-a-second-provider) and [R14](#r14-more-agent-skills); MS6 became [R15](#r15-scheduled-work).
+Of the later old milestones, MS5's remote MCP servers were built and are removed in [R3](#r3-remove-team-self-service); the rest of MS5 and MS10 (the submission) are dropped; MS11 and MS12 became [R17](#r17-model-benchmarks-and-a-second-provider) and [R14](#r14-more-agent-skills); MS6 became [R15](#r15-scheduled-work); MS7 and MS8 stay future work ([F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot), [F21](FUTURE_WORK.md#f21-coding-agent-backends)); MS9's setup form is dropped with team self-service, and its gates were built.

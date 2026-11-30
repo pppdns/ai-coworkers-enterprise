@@ -6,7 +6,7 @@ The list was first mined from the interview seed's 2,031 chat posts (2026-11-28)
 
 ## Summary
 
-Priority: **Core** = built, with eval cases; **Next** = on the roadmap; **Later** = needs a feature outside the roadmap; **Out** = not agent work.
+Priority: **Core** = built, with eval cases; **Next** = on the roadmap; **Later** = not on the roadmap yet; **Out** = not agent work.
 
 | ID | Use case | Agent | Connector types | Writes | Priority |
 |---|---|---|---|---|---|
@@ -20,8 +20,8 @@ Priority: **Core** = built, with eval cases; **Next** = on the roadmap; **Later*
 | [UC8](#uc8-keep-restricted-content-restricted) | Keep restricted content restricted | all | all | none | Core (canaries) |
 | [UC9](#uc9-is-this-already-known) | Is this already known? Incident and duplicate triage | `support-desk`, `triage` | tickets, chat, docs, git | ticket link, post | Next ([R14](MILESTONES.md#r14-more-agent-skills)) |
 | [UC10](#uc10-draft-a-customer-reply) | Draft a customer reply from approved macros | `support-desk` | docs, tickets | draft only | Next ([R14](MILESTONES.md#r14-more-agent-skills)) |
-| [UC11](#uc11-check-a-draft-against-policy) | Check a draft against policy | `helpdesk` | docs | none | Next |
-| [UC12](#uc12-first-pass-pr-review-and-coding-handoff) | First-pass PR review (coding handoff deferred) | `triage` | git | review comment | Next |
+| [UC11](#uc11-check-a-draft-against-policy) | Check a draft against policy | `helpdesk` | docs | none | Later |
+| [UC12](#uc12-first-pass-pr-review-and-coding-handoff) | First-pass PR review (coding handoff deferred) | `triage` | git | review comment | Later |
 | [UC16](#uc16-summarize-a-thread) | Summarize a thread | `helpdesk` | chat | none | Next ([R14](MILESTONES.md#r14-more-agent-skills)) |
 | [UC13](#uc13-scheduled-digests) | Scheduled digests | team agents | all | post | Next ([R15](MILESTONES.md#r15-scheduled-work)) |
 | [UC14](#uc14-answers-held-outside-the-connected-tools) | Answers held outside the connected tools | all | none | none | Later |
