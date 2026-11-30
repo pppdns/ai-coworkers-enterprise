@@ -51,6 +51,11 @@ channels:
     owner: people-ops
     purpose: Payroll runs, compensation changes and corrections.
     audience: {teams: [people-ops], people: [theo.vandermeer, naomi.fischer]}
+  - key: finance-close
+    name: Finance Close
+    owner: finance
+    purpose: The month-end close, day by day.
+    audience: {teams: [finance, leadership]}
   - key: legal-matters
     name: Legal Matters
     owner: finance

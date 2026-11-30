@@ -109,3 +109,18 @@ threads:
         at: "-6d 15:02"
         text: |
           @kenji.watanabe can you take a look when you're on?
+  - key: deploy-thread
+    channel: deploys
+    posts:
+      - by: elena.vasquez
+        at: "-21d 08:04"
+        text: |
+          Deploying event-pipeline 2.31 to us-1: the dedup cache moves to the shared store ({ref:dedup-shared-store}). eu-1 follows tomorrow if us-1 stays quiet.
+      - by: elena.vasquez
+        at: "-21d 08:11"
+        text: |
+          2.31 is live in us-1. Consumer lag normal.
+      - by: grace.oduya
+        at: "-21d 14:27"
+        text: |
+          Rolled us-1 back to 2.30 (incident in #incidents). The eu-1 rollout of 2.31 is cancelled.

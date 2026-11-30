@@ -12,7 +12,7 @@ summary: >-
   linked to the incident, the second isn't.
 cast: [grace.oduya, tobias.brandt, sanjay.kulkarni, yuki.harrington, marco.ferreira, elena.vasquez, olivia.marsh, liam.oconnell, sofia.marin, carmen.ruiz, kenji.watanabe]
 places:
-  channels: [incidents, team-eng-ingest, support-escalations]
+  channels: [deploys, incidents, team-eng-ingest, support-escalations]
   repos: [event-pipeline]
   projects: [ingest, support, billing]
   books: [engineering]
@@ -27,6 +27,9 @@ timeline:
   - {at: "-12d 15:20", what: "Saltmarsh Games escalates; Kenji links the incident ticket."}
   - {at: "-6d 10:15", what: "Halden Robotics escalates; Sofia files a new ticket without the link."}
 facts:
+  - id: deploy
+    text: "event-pipeline 2.31, with the shared-store change, went live in us-1 at 08:10 UTC on the incident day; its eu-1 rollout was cancelled, which is why only us-1 was hit."
+    sources: [deploy-thread]
   - id: window
     text: "Duplicates were accepted from 08:10 to 14:25 UTC on the incident day (21 days ago), in us-1 only."
     sources: [incident-thread, incident-ticket, postmortem]

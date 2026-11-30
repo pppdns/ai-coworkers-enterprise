@@ -435,6 +435,6 @@ people:
     team: data-platform
     manager: petra.novak
     tz: America/New_York
-    joined: -1900d
+    joined: -1690d
     left: -330d
     voice: Wrote the ledger reconciliation runbook and never updated it.

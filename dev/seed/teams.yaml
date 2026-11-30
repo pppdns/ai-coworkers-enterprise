@@ -31,7 +31,7 @@ teams:
     name: Support
     department: customer
     lead: carmen.ruiz
-    purpose: Customer support in three time zones, escalations to engineering, the knowledge base.
+    purpose: Customer support across five time zones, escalations to engineering, the knowledge base.
   - key: sales
     name: Sales
     department: go-to-market
