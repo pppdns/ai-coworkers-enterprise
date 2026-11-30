@@ -15,6 +15,7 @@ import os
 import shutil
 import subprocess
 import sys
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -120,10 +121,14 @@ def _state(tool: Tool) -> Path:
 
 def state(tool: Tool) -> str | None:
     """What the tool's volumes hold, as ``<stage>:<hash>``, when a snapshot was saved or loaded
-    or a stage written since; None when unknown. Content is rebuilt on the structure alone, so
-    the content stage needs to know whether the volumes hold anything else (R7)."""
+    since they were made; None when unknown. Content is rebuilt on the bare structure, so the
+    content stage needs to know whether the volumes hold anything else (R7)."""
     path = _state(tool)
-    return path.read_text().strip() or None if path.exists() else None
+    if not path.exists():
+        return None
+    value, _, made = path.read_text().strip().partition(" ")
+    # volumes removed and made again by hand hold nothing the marker says
+    return value or None if made == stack.created(tool) else None
 
 
 def mark(tool: Tool, value: str | None) -> None:
@@ -133,7 +138,60 @@ def mark(tool: Tool, value: str | None) -> None:
         path.unlink(missing_ok=True)
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(value + "\n")
+    path.write_text(f"{value} {stack.created(tool)}\n")
+
+
+def forget(tool: Tool) -> None:
+    """Drop both markers, for volumes that were removed."""
+    mark(tool, None)
+    _loading(tool).unlink(missing_ok=True)
+
+
+@dataclass(frozen=True)
+class Step:
+    """What ``scripts/seed up`` does with one tool, in order."""
+
+    load: str | None = None  # the stage whose snapshot replaces the volumes first
+    remove: bool = False  # empty the volumes first
+    seed: bool = False  # seed the structure (set up from scratch when no snapshot matches)
+    write: bool = False  # write the content and save its snapshot
+    note: str = ""  # what was done, when nothing else is
+
+
+def decide(
+    *,
+    writer: bool,
+    stage: str,
+    empty: bool,
+    volumes: bool,
+    held: str | None,
+    structure: str,
+    content: str | None,
+    snapshots: frozenset[str],
+) -> Step:
+    """What to do with a tool. ``writer``: it has content (R7); ``stage``: how far ``up`` goes;
+    ``empty``: no volumes, or a load into them was cut short; ``volumes``: they exist; ``held``:
+    its state marker; ``structure``/``content``: the hashes of its stages now; ``snapshots``:
+    which of the two stages have a snapshot for those hashes.
+
+    Content is never reconciled (R7), so a tool with a writer is seeded or written only on its
+    bare structure; anything else in its volumes is replaced. A tool without one is reconciled
+    in place, as in R6."""
+    bare = f"{STRUCTURE}:{structure}"
+    if not writer:
+        if empty and STRUCTURE in snapshots:
+            return Step(load=STRUCTURE, note="restored its structure snapshot")
+        return Step(remove=empty and volumes, seed=True)
+    write = stage == CONTENT
+    if write and not empty and held == f"{CONTENT}:{content}":
+        return Step(note="content up to date")
+    if write and CONTENT in snapshots:
+        return Step(load=CONTENT, note="restored its content snapshot")
+    if not empty and held == bare:
+        return Step(seed=True, write=write)
+    if STRUCTURE in snapshots:
+        return Step(load=STRUCTURE, write=write, note="restored its structure snapshot")
+    return Step(remove=volumes, seed=True, write=write)
 
 
 def _loading(tool: Tool) -> Path:

@@ -52,15 +52,17 @@ case "${1:-}" in
     # (packages/devseed/src/coworkers_devseed/stack.py), so each launch signs in for itself
     # and nothing goes stale after a reset.
     ADMIN=sysadmin ADMIN_PW='Seed-Admin-2026!'
+    up() { curl -s -o /dev/null --max-time 5 "$1" || { echo "the seed's $2 isn't up: run scripts/seed up $2" >&2; exit 1; }; }
     run_ours() { exec uv run --directory "$ROOT" --frozen --isolated --package "coworkers-mcp-$1" "coworkers-mcp-$1"; }
     case "$1" in
       seed-redmine)
-        export REDMINE_URL=http://localhost:13080
+        export REDMINE_URL=http://localhost:13080; up "$REDMINE_URL" redmine
         REDMINE_API_KEY=$(curl -sf -u "$ADMIN:$ADMIN_PW" "$REDMINE_URL/my/account.json" | jq -r .user.api_key)
         export REDMINE_API_KEY
         run_ours redmine ;;
       seed-gitea)
-        export GITEA_URL=http://localhost:13000
+        export GITEA_URL=http://localhost:13000; up "$GITEA_URL" gitea
+        # A token per launch, never deleted: revoking one would break other sessions' servers.
         GITEA_TOKEN=$(curl -sf -u "$ADMIN:$ADMIN_PW" -H 'Content-Type: application/json' \
           "$GITEA_URL/api/v1/users/$ADMIN/tokens" \
           -d "{\"name\":\"seed-mcp-$(date +%s)-$$\",\"scopes\":[\"read:repository\",\"read:user\",\"read:organization\",\"read:issue\"]}" | jq -r .sha1)
@@ -68,12 +70,12 @@ case "${1:-}" in
         run_ours gitea ;;
       seed-bookstack)
         # The admin's fixed dev token (admins.py).
-        export BOOKSTACK_URL=http://localhost:16875
+        export BOOKSTACK_URL=http://localhost:16875; up "$BOOKSTACK_URL" bookstack
         export BOOKSTACK_TOKEN=seedadmintokenid0000000000000001:seedadmintokensecret000000000001
         run_ours bookstack ;;
       seed-mattermost)
         # Reads as one person (MATTERMOST_AS); Mattermost has no account that sees every place.
-        export MATTERMOST_URL=http://localhost:18065 MATTERMOST_TEAM=meterwise
+        export MATTERMOST_URL=http://localhost:18065 MATTERMOST_TEAM=meterwise; up "$MATTERMOST_URL" mattermost
         export MATTERMOST_AS="${SEED_MATTERMOST_AS:-rosa.lindqvist}"
         MATTERMOST_TOKEN=$(curl -sf -i "$MATTERMOST_URL/api/v4/users/login" \
           -d "{\"login_id\":\"$ADMIN\",\"password\":\"$ADMIN_PW\"}" | tr -d '\r' | awk 'tolower($1)=="token:" {print $2}')

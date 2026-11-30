@@ -116,6 +116,14 @@ def has_volumes(tool: Tool) -> bool:
     return done.returncode == 0
 
 
+def created(tool: Tool) -> str:
+    """When the tool's first volume was made, or "" without one: it tells volumes made again
+    apart from the ones a state marker was written for."""
+    cmd = ["docker", "volume", "inspect", "-f", "{{.CreatedAt}}", volume(tool.volumes[0])]
+    done = subprocess.run(cmd, capture_output=True, text=True, check=False)  # noqa: S603 - ours
+    return done.stdout.strip().replace(" ", "_") if done.returncode == 0 else ""
+
+
 def remove(tool: Tool) -> None:
     """Remove the tool's containers and volumes, so it starts empty."""
     compose("rm", "--stop", "--force", *tool.services)
@@ -124,3 +132,14 @@ def remove(tool: Tool) -> None:
     done = subprocess.run(cmd, capture_output=True, text=True, check=False)  # noqa: S603 - ours
     if done.returncode != 0:
         raise StackError(f"removing {tool.connector}'s volumes failed: {done.stderr.strip()}")
+
+
+def pipe_in(service: str, data: bytes, *cmd: str, user: str | None = None) -> None:
+    """Run a command in a running service's container with ``data`` on its standard input,
+    such as a tar stream to unpack."""
+    opts = ["-T"] + (["-u", user] if user else [])
+    args = ["docker", "compose", "-p", PROJECT, "-f", str(COMPOSE_FILE), "exec", *opts, service]
+    done = subprocess.run([*args, *cmd], input=data, capture_output=True, check=False)  # noqa: S603 - ours
+    if done.returncode != 0:
+        detail = (done.stderr or done.stdout or b"").decode(errors="replace").strip()
+        raise StackError(f"`{' '.join(cmd)}` in {service} failed: {detail[-2000:]}")

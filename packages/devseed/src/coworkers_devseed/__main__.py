@@ -96,48 +96,45 @@ def _up(tools: list[Tool], stage: str) -> int:
 
     Content (R7): never reconciled. A tool already holding this content stays; else its content
     snapshot is restored; else it's put back to the bare structure (its snapshot, or empty
-    volumes seeded again), the content is written and a content snapshot saved."""
+    volumes seeded again), the content is written and a content snapshot saved. A tool with
+    content is seeded only on its bare structure, also with ``--stage structure``
+    (``snapshot.decide``)."""
     started = time.monotonic()
     p = _plan(tools, stage)
-    done: dict[str, str] = {}  # connector → what was done, for tools that need nothing more
-    restored: set[str] = set()  # structure restored, content still to write
+    steps: dict[str, snapshot.Step] = {}
     for tool in tools:
         name = tool.connector
-        empty = not stack.has_volumes(tool) or snapshot.interrupted(tool)
-        held = snapshot.state(tool)
-        sdig = p.structure_digest[name]
-        if name in p.content_digest:
-            cdig = p.content_digest[name]
-            if not empty and held == f"{CONTENT}:{cdig}":
-                done[name] = "content up to date"
-                continue
-            if (snap := snapshot.find(tool, CONTENT, cdig)) is not None:
-                snapshot.load(tool, snap)
-                done[name] = "restored its content snapshot"
-                continue
-            if held == f"{STRUCTURE}:{sdig}" and not empty:
-                continue  # the bare structure already; seeding checks it
-            if (snap := snapshot.find(tool, STRUCTURE, sdig)) is not None:
-                snapshot.load(tool, snap)
-                restored.add(name)
-            elif not empty:
-                stack.remove(tool)  # holds something else; start again from empty
-                snapshot.mark(tool, None)
-        elif empty and (snap := snapshot.find(tool, STRUCTURE, sdig)) is not None:
+        cdig = p.content_digest.get(name)
+        found = {STRUCTURE: snapshot.find(tool, STRUCTURE, p.structure_digest[name])}
+        if cdig is not None:
+            found[CONTENT] = snapshot.find(tool, CONTENT, cdig)
+        volumes = stack.has_volumes(tool)
+        step = snapshot.decide(
+            writer=name in WRITERS,
+            stage=stage,
+            empty=not volumes or snapshot.interrupted(tool),
+            volumes=volumes,
+            held=snapshot.state(tool),
+            structure=p.structure_digest[name],
+            content=cdig,
+            snapshots=frozenset(k for k, v in found.items() if v is not None),
+        )
+        if step.remove:
+            stack.remove(tool)
+            snapshot.forget(tool)
+        if step.load is not None and (snap := found[step.load]) is not None:
             snapshot.load(tool, snap)
-            done[name] = "restored its structure snapshot"
+        steps[name] = step
     stack.up([x for t in tools for x in t.services])
     for tool in tools:
-        name = tool.connector
-        if (name in done or name in restored) and not admins.ready(tool):
+        name, step = tool.connector, steps[tool.connector]
+        if step.load is not None and not admins.ready(tool):
             raise stack.StackError(f"{name}: restored, but the admin can't sign in")
-        if name in done:
-            say(f"{name}: {done[name]}, {tool.url}")
-            continue
-        what = []
-        if name not in restored:
+        what = [step.note] if step.note else []
+        if step.seed:
             what.append(_seed_structure(tool, p))
-        if name in p.content_digest and p.content is not None:
+        if step.write and p.content is not None:
+            snapshot.mark(tool, None)  # neither bare nor written until the snapshot is saved
             what.append(WRITERS[name].write(p.content, p.s))
             snapshot.save(tool, CONTENT, p.content_digest[name])
             what.append("content snapshot saved")
@@ -187,27 +184,41 @@ def _verify(tools: list[Tool]) -> int:
     return 1 if failed else 0
 
 
-def _top(tool: Tool, p: _Plan) -> tuple[str, str]:
-    """The stage and hash a tool's snapshot is saved under: its content's if it has a writer."""
-    if tool.connector in p.content_digest:
-        return CONTENT, p.content_digest[tool.connector]
-    return STRUCTURE, p.structure_digest[tool.connector]
-
-
 def _snapshot(tools: list[Tool]) -> int:
+    """Save each tool under the stage its volumes hold now, which must be a current one."""
     p = _plan(tools, CONTENT)
     for tool in tools:
         if not admins.ready(tool):
             raise stack.StackError(f"{tool.connector} isn't set up; run `scripts/seed up` first")
-        path = snapshot.save(tool, *_top(tool, p))
+        held = snapshot.state(tool) if stack.has_volumes(tool) else None
+        current = {f"{STRUCTURE}:{p.structure_digest[tool.connector]}"}
+        if tool.connector in p.content_digest:
+            current.add(f"{CONTENT}:{p.content_digest[tool.connector]}")
+        if tool.connector not in WRITERS and held is None:
+            held = f"{STRUCTURE}:{p.structure_digest[tool.connector]}"  # reconciled in place (R6)
+        if held not in current:
+            raise stack.StackError(
+                f"{tool.connector}: its volumes don't hold the current structure or content "
+                f"({held or 'unknown'}); run `scripts/seed up {tool.connector}` instead"
+            )
+        stage, digest = held.split(":", 1)
+        path = snapshot.save(tool, stage, digest)
         say(f"{tool.connector}: saved {path}")
     return 0
 
 
 def _restore(tools: list[Tool]) -> int:
+    """Each tool's content snapshot, or its structure snapshot when it has no content."""
     started = time.monotonic()
     p = _plan(tools, CONTENT)
-    found = [(t, snapshot.find(t, *_top(t, p))) for t in tools]
+    found = []
+    for t in tools:
+        snap = None
+        if t.connector in p.content_digest:
+            snap = snapshot.find(t, CONTENT, p.content_digest[t.connector])
+        if snap is None:
+            snap = snapshot.find(t, STRUCTURE, p.structure_digest[t.connector])
+        found.append((t, snap))
     if missing := [t.connector for t, snap in found if snap is None]:
         raise stack.StackError(f"no snapshot for the current inputs of: {', '.join(missing)}")
     for tool, snap in found:
@@ -261,7 +272,7 @@ def main(argv: list[str] | None = None) -> int:
             case "down":
                 stack.compose("down", "--volumes", "--remove-orphans")
                 for tool in TOOLS.values():
-                    snapshot.mark(tool, None)
+                    snapshot.forget(tool)
                 say(
                     f"removed {stack.PROJECT} and its volumes; snapshots stay in {snapshot.cache_root()}"
                 )
