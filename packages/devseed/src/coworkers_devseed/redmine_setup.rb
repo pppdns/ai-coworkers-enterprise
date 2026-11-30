@@ -1,0 +1,36 @@
+# The seed's Redmine setup that has no API (R6b), piped to `rails runner -` by admins.py with
+# its values in the environment. Safe to rerun: it only sets what differs.
+#   - the first admin: Redmine's migrations make `admin`/`admin` with a forced password change;
+#     it becomes SEED_ADMIN_LOGIN with SEED_ADMIN_PASSWORD
+#   - the REST API on, sign-in required, no self-registration
+#   - Redmine's default data in English (trackers, statuses, roles, priorities), once
+#   - the extra trackers SEED_TRACKERS (space-separated), with Bug's workflows
+login = ENV.fetch("SEED_ADMIN_LOGIN")
+admin = User.find_by(login: login) || User.find_by(login: "admin")
+raise "no admin account to take over" if admin.nil?
+
+admin.login = login
+admin.firstname = ENV.fetch("SEED_ADMIN_FIRSTNAME")
+admin.lastname = ENV.fetch("SEED_ADMIN_LASTNAME")
+admin.mail = ENV.fetch("SEED_ADMIN_MAIL")
+admin.password = admin.password_confirmation = ENV.fetch("SEED_ADMIN_PASSWORD")
+admin.must_change_passwd = false
+admin.admin = true
+admin.status = User::STATUS_ACTIVE
+admin.save!
+
+Setting.rest_api_enabled = "1"
+Setting.login_required = "1"
+Setting.self_registration = "0"
+
+Redmine::DefaultData::Loader.load("en") if Redmine::DefaultData::Loader.no_data?
+
+bug = Tracker.find_by!(name: "Bug")
+ENV.fetch("SEED_TRACKERS").split.each do |name|
+  next if Tracker.exists?(name: name)
+
+  tracker = Tracker.create!(name: name, default_status: bug.default_status)
+  WorkflowRule.copy(bug, nil, tracker, nil)
+end
+
+puts "redmine setup done"

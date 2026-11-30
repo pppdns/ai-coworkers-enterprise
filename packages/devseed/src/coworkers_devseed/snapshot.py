@@ -1,0 +1,105 @@
+"""Snapshots of a seeded tool's volumes (R6b, D35), so a reset takes seconds.
+
+One snapshot per connector and stage, in a machine-wide cache shared by every worktree
+(``~/.cache/coworkers/seed/<connector>-<stage>-<hash>/``), never in the repo. The hash covers
+what the stage depends on: the tool's Compose services as Compose resolves them, the devseed
+code that sets it up, and the seed files it reads. A changed input gives a new hash, so a stale
+snapshot is never restored; saving one prunes that connector's older snapshots of the stage.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+from collections.abc import Iterable
+from datetime import UTC, datetime
+from pathlib import Path
+
+from coworkers_devseed import stack
+from coworkers_devseed.stack import Tool
+
+# Runs tar against the volumes; the stack already pulls it for its databases.
+HELPER_IMAGE = "postgres:16-alpine"
+PACKAGE = Path(__file__).parent
+# Each stage's own code, besides the tool's services. Later stages add theirs.
+STAGE_CODE: dict[str, tuple[str, ...]] = {
+    "admin": ("stack.py", "admins.py", "redmine_setup.rb"),
+}
+
+
+def cache_root() -> Path:
+    base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+    return Path(base) / "coworkers" / "seed"
+
+
+def fingerprint(tool: Tool, stage: str, inputs: Iterable[Path] = ()) -> str:
+    """The hash of everything the stage's result depends on."""
+    h = hashlib.sha256()
+    h.update(stack.compose("config", *tool.services).encode())
+    for name in STAGE_CODE[stage]:
+        h.update(name.encode() + b"\0" + (PACKAGE / name).read_bytes())
+    for path in sorted(inputs):
+        h.update(str(path).encode() + b"\0" + path.read_bytes())
+    return h.hexdigest()[:16]
+
+
+def _dir(tool: Tool, stage: str, digest: str) -> Path:
+    return cache_root() / f"{tool.connector}-{stage}-{digest}"
+
+
+def find(tool: Tool, stage: str, digest: str) -> Path | None:
+    path = _dir(tool, stage, digest)
+    return path if (path / "manifest.json").exists() else None
+
+
+def _docker(*args: str) -> None:
+    cmd = ["docker", *args]
+    done = subprocess.run(cmd, capture_output=True, text=True, check=False)  # noqa: S603 - ours
+    if done.returncode != 0:
+        raise stack.StackError(f"`docker {' '.join(args)}` failed: {done.stderr.strip()[-2000:]}")
+
+
+def save(tool: Tool, stage: str, digest: str) -> Path:
+    """Stop the tool, tar its volumes into the cache, start it again; the snapshot's folder."""
+    final = _dir(tool, stage, digest)
+    work = final.with_name(final.name + ".partial")
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    stack.compose("stop", *tool.services)
+    try:
+        for vol in tool.volumes:
+            _docker(
+                "run", "--rm", "-v", f"{stack.volume(vol)}:/v:ro", "-v", f"{work}:/out",
+                HELPER_IMAGE, "tar", "-C", "/v", "--numeric-owner", "-czf", f"/out/{vol}.tar.gz", ".",
+            )  # fmt: skip
+    finally:
+        stack.up(tool.services)
+    manifest = {
+        "connector": tool.connector,
+        "stage": stage,
+        "hash": digest,
+        "volumes": list(tool.volumes),
+        "saved_at": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+    (work / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    shutil.rmtree(final, ignore_errors=True)
+    work.rename(final)
+    for old in cache_root().glob(f"{tool.connector}-{stage}-*"):
+        if old != final:
+            shutil.rmtree(old, ignore_errors=True)
+    return final
+
+
+def load(tool: Tool, path: Path) -> None:
+    """Replace the tool's volumes with the snapshot's, leaving it stopped; start it with
+    ``stack.up``, so several tools warm up at once."""
+    stack.compose("rm", "--stop", "--force", *tool.services)
+    stack.compose("create", *tool.services)  # the volumes, with Compose's labels
+    for vol in tool.volumes:
+        _docker(
+            "run", "--rm", "-v", f"{stack.volume(vol)}:/v", "-v", f"{path}:/in:ro", HELPER_IMAGE,
+            "sh", "-c", f"find /v -mindepth 1 -delete && tar -C /v --numeric-owner -xzpf /in/{vol}.tar.gz",
+        )  # fmt: skip

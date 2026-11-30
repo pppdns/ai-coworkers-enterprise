@@ -1,0 +1,212 @@
+# The development seed's tools (R6, D34): empty on first start, filled by `scripts/seed up`.
+# A second Compose project, `coworkers-seed`, beside the shared `coworkers-dev` stack and its
+# interview seed, until R9 folds it into docker-compose.yml. Run it through scripts/seed, which
+# passes `-p coworkers-seed -f dev/compose.yaml`. Everything binds to localhost only.
+#   Mattermost  http://localhost:18065   chat
+#   Gitea       http://localhost:13000   git
+#   BookStack   http://localhost:16875   docs
+#   Redmine     http://localhost:13080   tickets
+# Each tool has its own database container and named volumes, so one connector's volumes can be
+# saved and restored alone (scripts/seed snapshot / restore). No bind mounts: a relative one
+# would make `up` from another checkout recreate the service (.agents/LEARNINGS.md).
+# The passwords here are development constants, the same in packages/devseed (stack.py).
+name: coworkers-seed
+
+x-db-health: &db-health
+  interval: 5s
+  timeout: 5s
+  retries: 30
+
+services:
+  mattermost-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mattermost
+      POSTGRES_PASSWORD: mattermostpass
+      POSTGRES_DB: mattermost
+    volumes:
+      - mattermost-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mattermost -d mattermost"]
+      <<: *db-health
+
+  mattermost:
+    # Team Edition, the open source build: no license tiers in the dev stack (R6b). Neither it
+    # nor the Enterprise image ships arm64 (checked through 12.2.0-rc1), so Apple silicon
+    # runs it emulated.
+    image: mattermost/mattermost-team-edition:11.5.0
+    platform: linux/amd64
+    restart: unless-stopped
+    depends_on:
+      mattermost-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18065:8065"
+    environment:
+      TZ: UTC
+      MM_SQLSETTINGS_DRIVERNAME: postgres
+      MM_SQLSETTINGS_DATASOURCE: postgres://mattermost:mattermostpass@mattermost-db:5432/mattermost?sslmode=disable&connect_timeout=10
+      MM_SERVICESETTINGS_SITEURL: http://localhost:18065
+      # mmctl --local over a socket inside the container, for the first admin (R6b)
+      MM_SERVICESETTINGS_ENABLELOCALMODE: "true"
+      MM_TEAMSETTINGS_ENABLEOPENSERVER: "false"
+      # no telemetry or calls home
+      MM_LOGSETTINGS_ENABLEDIAGNOSTICS: "false"
+      MM_LOGSETTINGS_ENABLESENTRY: "false"
+      MM_SERVICESETTINGS_ENABLESECURITYFIXALERT: "false"
+      MM_ANNOUNCEMENTSETTINGS_ADMINNOTICESENABLED: "false"
+      MM_ANNOUNCEMENTSETTINGS_USERNOTICESENABLED: "false"
+      MM_EMAILSETTINGS_SENDPUSHNOTIFICATIONS: "false"
+      MM_EMAILSETTINGS_SENDEMAILNOTIFICATIONS: "false"
+      # no plugins: the image enables its prepackaged Agents plugin, which D15 rules out, and Calls
+      MM_PLUGINSETTINGS_ENABLE: "false"
+      MM_PLUGINSETTINGS_AUTOMATICPREPACKAGEDPLUGINS: "false"
+      MM_PLUGINSETTINGS_ENABLEREMOTEMARKETPLACE: "false"
+    volumes:
+      - mattermost-data:/mattermost/data
+      - mattermost-config:/mattermost/config
+    healthcheck:
+      # the image has no shell; mmctl answers over the local-mode socket once the server is up
+      test: ["CMD", "/mattermost/bin/mmctl", "--local", "system", "status"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+
+  gitea-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gitea
+      POSTGRES_PASSWORD: giteapass
+      POSTGRES_DB: gitea
+    volumes:
+      - gitea-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gitea -d gitea"]
+      <<: *db-health
+
+  gitea:
+    image: gitea/gitea:1.24
+    restart: unless-stopped
+    depends_on:
+      gitea-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:13000:3000"
+    environment:
+      USER_UID: "1000"
+      USER_GID: "1000"
+      GITEA__database__DB_TYPE: postgres
+      GITEA__database__HOST: gitea-db:5432
+      GITEA__database__NAME: gitea
+      GITEA__database__USER: gitea
+      GITEA__database__PASSWD: giteapass
+      GITEA__server__ROOT_URL: http://localhost:13000/
+      GITEA__server__DISABLE_SSH: "true"
+      GITEA__security__INSTALL_LOCK: "true"
+      GITEA__service__DISABLE_REGISTRATION: "true"
+      GITEA__service__REQUIRE_SIGNIN_VIEW: "true"
+      GITEA__webhook__ALLOWED_HOST_LIST: "*"
+      GITEA__server__OFFLINE_MODE: "true"
+      GITEA__cron_0x2E_update_checker__ENABLED: "false"
+    volumes:
+      - gitea-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:3000/api/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  wiki-db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: wikiroot
+      MARIADB_DATABASE: bookstack
+      MARIADB_USER: bookstack
+      MARIADB_PASSWORD: bookstackpass
+    volumes:
+      - wiki-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      <<: *db-health
+
+  wiki:
+    image: lscr.io/linuxserver/bookstack:v26.09-ls286
+    restart: unless-stopped
+    depends_on:
+      wiki-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:16875:80"
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: UTC
+      APP_URL: http://localhost:16875
+      APP_KEY: base64:ZGV2LXNlZWQtd2lraS1rZXktb25seS0zMi1ieXRlcyE=
+      DB_HOST: wiki-db
+      DB_PORT: "3306"
+      DB_DATABASE: bookstack
+      DB_USERNAME: bookstack
+      DB_PASSWORD: bookstackpass
+      API_REQUESTS_PER_MIN: "100000"
+      AVATAR_URL: "false"
+    volumes:
+      - wiki-data:/config
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://localhost/login || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  redmine-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: redmine
+      POSTGRES_PASSWORD: redminepass
+      POSTGRES_DB: redmine
+    volumes:
+      - redmine-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U redmine -d redmine"]
+      <<: *db-health
+
+  redmine:
+    image: redmine:6.0
+    restart: unless-stopped
+    depends_on:
+      redmine-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:13080:3000"
+    environment:
+      REDMINE_DB_POSTGRES: redmine-db
+      REDMINE_DB_DATABASE: redmine
+      REDMINE_DB_USERNAME: redmine
+      REDMINE_DB_PASSWORD: redminepass
+      REDMINE_SECRET_KEY_BASE: dev-seed-redmine-secret-key-base
+      SECRET_KEY_BASE: dev-seed-redmine-secret-key-base
+      RAILS_ENV: production
+    volumes:
+      - redmine-files:/usr/src/redmine/files
+    healthcheck:
+      test: ["CMD-SHELL", "ruby -rnet/http -e 'exit Net::HTTP.get_response(URI(\"http://localhost:3000/\")).code.to_i < 500 ? 0 : 1'"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 60s
+
+volumes:
+  mattermost-db:
+  mattermost-data:
+  mattermost-config:
+  gitea-db:
+  gitea-data:
+  wiki-db:
+  wiki-data:
+  redmine-db:
+  redmine-files:

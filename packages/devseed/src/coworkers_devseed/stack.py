@@ -1,0 +1,116 @@
+"""The seed's tools (R6b): the ``coworkers-seed`` Compose project in ``dev/compose.yaml``.
+
+Each tool is one connector's (by the registry's names, R4): its services, the volumes a
+snapshot saves, and where the host reaches it. Paths are relative to the repo root, where
+``scripts/seed`` runs. The logins and passwords are development constants, as in the Compose
+file; nothing here is a secret.
+"""
+
+from __future__ import annotations
+
+import subprocess
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+PROJECT = "coworkers-seed"
+COMPOSE_FILE = Path("dev/compose.yaml")
+
+# The first admin in every tool (Gitea reserves `admin`), and every seeded person's password.
+ADMIN_LOGIN = "sysadmin"
+ADMIN_NAME = "Seed Admin"
+ADMIN_PASSWORD = "Seed-Admin-2026!"  # noqa: S105 - a dev constant, as in dev/compose.yaml
+USER_PASSWORD = "Seed-User-2026!"  # noqa: S105 - a dev constant
+
+
+@dataclass(frozen=True)
+class Tool:
+    connector: str  # the registry's name for it
+    app: str  # the service the seeder talks to
+    services: tuple[str, ...]  # the app and its database
+    volumes: tuple[str, ...]  # what a snapshot saves, without the project prefix
+    url: str  # from the host
+
+
+TOOLS: dict[str, Tool] = {
+    t.connector: t
+    for t in (
+        # The registry's order (connectors.CONNECTORS).
+        Tool(
+            "redmine",
+            "redmine",
+            ("redmine-db", "redmine"),
+            ("redmine-db", "redmine-files"),
+            "http://localhost:13080",
+        ),
+        Tool(
+            "gitea",
+            "gitea",
+            ("gitea-db", "gitea"),
+            ("gitea-db", "gitea-data"),
+            "http://localhost:13000",
+        ),
+        Tool(
+            "bookstack",
+            "wiki",
+            ("wiki-db", "wiki"),
+            ("wiki-db", "wiki-data"),
+            "http://localhost:16875",
+        ),
+        Tool(
+            "mattermost",
+            "mattermost",
+            ("mattermost-db", "mattermost"),
+            ("mattermost-db", "mattermost-data", "mattermost-config"),
+            "http://localhost:18065",
+        ),
+    )
+}
+
+
+class StackError(Exception):
+    pass
+
+
+def compose(*args: str, input: str | None = None, capture: bool = True) -> str:
+    """Run ``docker compose`` on the seed project; its output, or ``StackError`` with it."""
+    cmd = ["docker", "compose", "-p", PROJECT, "-f", str(COMPOSE_FILE), *args]
+    done = subprocess.run(  # noqa: S603 - docker with our own arguments
+        cmd, input=input, capture_output=capture, text=True, check=False
+    )
+    if done.returncode != 0:
+        detail = (done.stderr or done.stdout or "").strip() if capture else ""
+        raise StackError(f"`{' '.join(cmd[2:])}` failed: {detail[-2000:]}")
+    return done.stdout if capture else ""
+
+
+def up(services: Sequence[str] = ()) -> None:
+    """Start the services (all by default) and wait until they're healthy."""
+    compose("up", "-d", "--wait", *services)
+
+
+def exec_in(
+    service: str,
+    *cmd: str,
+    user: str | None = None,
+    env: dict[str, str] | None = None,
+    input: str | None = None,
+) -> str:
+    """Run a command in a running service's container; its output."""
+    opts = ["-T"] + (["-u", user] if user else [])
+    for key, value in (env or {}).items():
+        opts += ["-e", f"{key}={value}"]
+    return compose("exec", *opts, service, *cmd, input=input)
+
+
+def volume(name: str) -> str:
+    """A volume's Docker name."""
+    return f"{PROJECT}_{name}"
+
+
+def has_volumes(tool: Tool) -> bool:
+    """Whether the tool's volumes exist, so it has been started or restored before."""
+    names = [volume(v) for v in tool.volumes]
+    cmd = ["docker", "volume", "inspect", *names]
+    done = subprocess.run(cmd, capture_output=True, check=False)  # noqa: S603 - ours
+    return done.returncode == 0

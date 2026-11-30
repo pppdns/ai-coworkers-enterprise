@@ -2,14 +2,21 @@
 # The development seed (R5-R9, D34): its files are in dev/seed/.
 #
 # Usage:
-#   scripts/seed check [DIR]    check the seed's files offline: formats, references, dates,
-#                               audiences, canaries, domains and the denylist (seconds)
+#   scripts/seed check [DIR]        check the seed's files offline: formats, references, dates,
+#                                   audiences, canaries, domains and the denylist (seconds)
+#   scripts/seed up [CONNECTOR...]  start the seed's tools (Compose project coworkers-seed,
+#                                   dev/compose.yaml); restore each empty one from its snapshot,
+#                                   else make its admin and save a snapshot (all by default)
+#   scripts/seed snapshot [CONNECTOR...]   save the tools' volumes to ~/.cache/coworkers/seed
+#   scripts/seed restore [CONNECTOR...]    replace the tools' volumes with their snapshots
+#   scripts/seed down               remove the seed's tools and volumes; snapshots stay
 #
-# Needs uv. Prints one line per problem (file: path: message) and exits 1 if there is any.
+# CONNECTOR is redmine, gitea, bookstack or mattermost. Never touches the shared coworkers-dev
+# stack. Needs uv; all but check need Docker. Exits 1 on a problem, saying what.
 set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 2
 case ${1:-} in
-  -h | --help | "") sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h | --help | "") sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 esac
 exec uv run --no-sync python -m coworkers_devseed "$@"
