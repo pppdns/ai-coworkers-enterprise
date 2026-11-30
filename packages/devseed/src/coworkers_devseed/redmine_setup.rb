@@ -2,7 +2,7 @@
 # its values in the environment. Safe to rerun: it only sets what differs.
 #   - the first admin: Redmine's migrations make `admin`/`admin` with a forced password change;
 #     it becomes SEED_ADMIN_LOGIN with SEED_ADMIN_PASSWORD
-#   - the REST API on, sign-in required, no self-registration
+#   - the REST API on, sign-in required, no self-registration, Markdown text
 #   - Redmine's default data in English (trackers, statuses, roles, priorities), once
 #   - the extra trackers SEED_TRACKERS (space-separated), with Bug's workflows
 #   - the roles private tickets need: Developer sees them all, Assignee only its own
@@ -23,6 +23,7 @@ admin.save!
 Setting.rest_api_enabled = "1"
 Setting.login_required = "1"
 Setting.self_registration = "0"
+Setting.text_formatting = "common_mark" # the seed's text is Markdown (R7c)
 
 Redmine::DefaultData::Loader.load("en") if Redmine::DefaultData::Loader.no_data?
 

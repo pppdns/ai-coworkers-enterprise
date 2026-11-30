@@ -35,7 +35,7 @@ _STRUCTURE_CODE = (
 )  # fmt: skip
 STAGE_CODE: dict[str, tuple[str, ...]] = {
     STRUCTURE: _STRUCTURE_CODE,
-    CONTENT: (*_STRUCTURE_CODE, "content.py", "writers/{connector}.py"),
+    CONTENT: (*_STRUCTURE_CODE, "content.py", "writers/{connector}.py", "redmine_content.rb"),
 }
 
 

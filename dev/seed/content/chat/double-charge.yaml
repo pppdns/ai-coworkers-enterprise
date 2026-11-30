@@ -104,7 +104,7 @@ threads:
       - by: sofia.marin
         at: "-6d 10:20"
         text: |
-          Halden Robotics finance (Ingrid) reports double robot-hours on one day a few weeks ago and wants it corrected before they pay. New ticket: {ref:escalation-halden}. Can someone from Billing check?
+          Halden Robotics finance (Ingrid) reports double robot-hours on one day two weeks ago and wants it corrected before they pay. New ticket: {ref:escalation-halden}. Can someone from Billing check?
       - by: carmen.ruiz
         at: "-6d 15:02"
         text: |
