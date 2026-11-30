@@ -43,11 +43,7 @@ def _args(args: Any) -> dict[str, Any]:
 
 
 def result_audience(tool_def: ToolDefinition, result: Any) -> str:
-    """A remote server's audience is stamped from its config (M45) and wins over anything its
-    result claims; the platform's servers mark each object in the result."""
-    stamped = ((tool_def.metadata or {}).get("meta") or {}).get("audience")
-    if stamped in ("public", "restricted"):
-        return stamped
+    """Who may read a result (M23): the platform's servers mark each object in it."""
     return audience_of(result)
 
 

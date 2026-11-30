@@ -21,10 +21,11 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
-# "<server>.<tool>", the name the policy layer and the tool gateway use (M9, M4). A remote
-# server's tool names may have hyphens (M45).
-TOOL_PART = re.compile(r"^[a-z0-9_-]+$")
-_TOOL = re.compile(r"^[a-z0-9_-]+\.[a-z0-9_-]+$")
+# "<server>.<tool>", the name the policy layer and the tool gateway use (M9, M4).
+_TOOL = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
+# The built-in MCP servers a spec's tools may name (D29). R4 replaces this list with the
+# connector registry.
+SERVERS: frozenset[str] = frozenset({"redmine", "gitea", "bookstack", "mattermost"})
 # Mattermost's rule for usernames, bots included: a letter, then 2 to 21 of [a-z0-9._-].
 BOT = re.compile(r"^[a-z][a-z0-9._-]{2,21}$")
 
@@ -61,6 +62,8 @@ class Spec(BaseModel):
         for tool in tools:
             if not _TOOL.match(tool):
                 raise ValueError(f"tool {tool!r} isn't <server>.<tool>")
+            if tool.split(".", 1)[0] not in SERVERS:
+                raise ValueError(f"tool {tool!r} names no built-in MCP server")
         return tools
 
 

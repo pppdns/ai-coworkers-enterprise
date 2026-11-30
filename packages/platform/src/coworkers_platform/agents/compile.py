@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -16,7 +16,7 @@ from coworkers_platform.agents.progress import Progress, ReportFn
 from coworkers_platform.agents.state import SaveState, SaveStateFn
 from coworkers_platform.audit import AuditCapability
 from coworkers_platform.identity import Principal
-from coworkers_platform.management import LoadedSpec, PolicyLayers, RemoteServer
+from coworkers_platform.management import LoadedSpec, PolicyLayers
 from coworkers_platform.model_gateway import ModelGateway
 from coworkers_platform.policy import PolicyCheck
 from coworkers_platform.tool_gateway import RepeatCheck, ToolGateway
@@ -44,13 +44,11 @@ def build(
     save_state: SaveStateFn,
     policy: PolicyLayers,
     member: bool,
-    remote: Mapping[str, RemoteServer] | None = None,
     outer: Sequence[AbstractCapability[Any]] = (),
     progress: ReportFn | None = None,
 ) -> CompiledAgent:
     """``policy`` holds the company and team layers, and ``member`` says whether the requester
-    counts as a member of the agent's team (M9). ``remote`` holds the team's remote MCP servers
-    the spec's tools name (M45). ``outer`` holds what wraps the platform's
+    counts as a member of the agent's team (M9). ``outer`` holds what wraps the platform's
     checks: tracing, and in tests the fakes that stand in for later wait sources. ``progress``
     hears the name of each tool call the policy check lets through (D9)."""
     spec = loaded.spec
@@ -72,7 +70,7 @@ def build(
         models.resolve(spec.model),
         name=f"{loaded.team}/{loaded.agent}",
         instructions=spec.instructions,
-        toolsets=tools.toolsets(spec.tools, principal=principal, run_id=run_id, remote=remote),
+        toolsets=tools.toolsets(spec.tools, principal=principal, run_id=run_id),
         capabilities=capabilities,
         output_type=[str, DeferredToolRequests],
     )

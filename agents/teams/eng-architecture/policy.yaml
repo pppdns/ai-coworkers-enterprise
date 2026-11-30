@@ -1,8 +1,0 @@
-# The Architecture team's layer of policy (M9): the tools the platform team granted it (M7).
-# DeepWiki is outside Foo, so only the team's own people use it; anyone may use the reads.
-version: 1
-rules:
-  - {tools: ["deepwiki.*"], requester: member, effect: allow}
-  - {tools: ["gitea.search_repos", "gitea.get_file", "gitea.list_dir"], effect: allow}
-  - {tools: ["bookstack.search", "bookstack.get_page"], effect: allow}
-  - {tools: ["mattermost.get_thread", "mattermost.get_user"], effect: allow}

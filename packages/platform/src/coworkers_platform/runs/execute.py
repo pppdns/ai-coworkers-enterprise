@@ -36,7 +36,7 @@ from coworkers_platform.chat import ChatInterface, PendingCall, ThreadPost
 from coworkers_platform.events import MessagePayload
 from coworkers_platform.identity import team_directory
 from coworkers_platform.jobs import Job
-from coworkers_platform.management import SpecError, load_policies, load_remote_servers, load_spec
+from coworkers_platform.management import SpecError, load_policies, load_spec
 from coworkers_platform.model_gateway import ModelGateway, ModelGatewayError
 from coworkers_platform.runs import store
 from coworkers_platform.telemetry import get_redactor
@@ -168,12 +168,9 @@ async def execute(rt: Runtime, job: Job, owner: str) -> None:
 async def _run(rt: Runtime, run: store.RunRow, job: Job, owner: str) -> None:
     principal = run.principal
     try:
-        # Read on every job, so a changed spec, policy, team file or remote MCP server (M45)
-        # applies from the next one.
+        # Read on every job, so a changed spec, policy or team file applies from the next one.
         loaded = load_spec(rt.config_dir, run.team, run.agent)
         policy = load_policies(rt.config_dir, run.team)
-        servers = {tool.split(".", 1)[0] for tool in loaded.spec.tools}
-        remote = load_remote_servers(rt.config_dir, run.team, servers)
         member = team_directory(rt.config_dir).is_member(principal)
     except SpecError as e:
         raise RunFailed(str(e)) from e
@@ -201,7 +198,6 @@ async def _run(rt: Runtime, run: store.RunRow, job: Job, owner: str) -> None:
             save_state=save,
             policy=policy,
             member=member,
-            remote=remote,
             outer=rt.outer,
             progress=lambda step: rt.chat.progress(run.reply_to, run.id, step),
         )

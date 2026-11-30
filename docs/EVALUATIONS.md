@@ -25,14 +25,14 @@ Where a part has checks in several tiers, the table says which. Test files are u
 | [Whole repo](#whole-repo) | ruff, ty, import layers, docs | | |
 | [Execution core](#execution-core) | resume, limits, events | `db`, `runs` (crash and resume) | |
 | [Policy and identity](#policy-and-identity) | policy tables, default agents vs policy, teams | `runs` (policy in real runs, run views) | Canary cases |
-| [Tool gateway](#tool-gateway) | identity, write keys, remote servers (until R3) | `runs`, `mcp-redmine` (repeat proof) | Remote MCP server live check (until R3) |
+| [Tool gateway](#tool-gateway) | identity, write keys | `runs`, `mcp-redmine` (repeat proof) | |
 | [Platform MCP servers](#platform-mcp-servers) | each server, stubbed, and alone | `mcp-redmine`, `mcp-gitea`, `mcp-bookstack`, `mcp-mattermost` | |
 | [Mattermost adapter](#mattermost-adapter) | intake, audience, signed buttons | `mattermost` (end to end) | Buttons in a real browser |
 | [Model gateway](#model-gateway) | route switch | `model` (paid) | |
-| [Specs and config](#specs-and-config) | spec and remote-server (until R3) schemas | | |
+| [Specs and config](#specs-and-config) | spec schema, built-in servers only | | |
 | [Secrets, logs and traces](#secrets-logs-and-traces) | redaction, pipeline, secrets store | `runs` (secrets store) | `trace-check` in Phoenix |
 | [Start automation](#start-automation) | bootstrap parts, scenario files | `runs` (bootstrap parts) | Healthy and idempotent start |
-| [Platform agents](#platform-agents) | | | `scripts/eval`: four suites |
+| [Platform agents](#platform-agents) | | | `scripts/eval`: three suites |
 
 ### Whole repo
 
@@ -70,9 +70,7 @@ Where a part has checks in several tiers, the table says which. Test files are u
 
 - **Module checks:**
   - [tool_gateway/test_tool_gateway.py](../packages/platform/tests/tool_gateway/test_tool_gateway.py): the requester's identity travels in each call; a finished write isn't made again in a run, the one test marked `db`, so it runs in `runs` ([M4](ASSUMPTIONS.md#composition), [M15](ASSUMPTIONS.md#execution)).
-  - [tool_gateway/test_remote_toolsets.py](../packages/platform/tests/tool_gateway/test_remote_toolsets.py): a team's remote MCP server shows only the tools its config lists, with the config's risk and audience; it never learns who asked; an unreachable one leaves the run without its tools ([M45](ASSUMPTIONS.md#composition)). Removed in [R3](MILESTONES.md#r3-remove-team-self-service).
 - **Layer check** (`mcp-redmine`): [tool_gateway/test_redmine_repeat.py](../packages/platform/tests/tool_gateway/test_redmine_repeat.py) proves the repeat check against the seeded Redmine: a repeated step, or a model asking twice, files one ticket.
-- **Live check, until R3:** `@arch-research` asked about a public repo and then a Foo repo; the audit log shows DeepWiki calls only for the first ([packages/platform/AGENTS.md](../packages/platform/AGENTS.md#verify)).
 
 ### Platform MCP servers
 
@@ -100,8 +98,7 @@ Each server has unit tests with its system's HTTP stubbed, and contract tests ag
 
 ### Specs and config
 
-- [management/test_specs.py](../packages/platform/tests/management/test_specs.py): spec schema v1 fails loudly on a typo or unexpected value, and the repo's own specs load ([M2](ASSUMPTIONS.md#composition)).
-- [management/test_remote.py](../packages/platform/tests/management/test_remote.py): a remote MCP server file can't reach the stack's services, shadow a platform server or carry a credential, and every file in the repo loads ([M45](ASSUMPTIONS.md#composition)). Removed in R3.
+- [management/test_specs.py](../packages/platform/tests/management/test_specs.py): spec schema v1 fails loudly on a typo or unexpected value, a tool of no built-in server is refused ([D29](ASSUMPTIONS.md#decided)), and the repo's own specs load ([M2](ASSUMPTIONS.md#composition)).
 - The default agents against policy and tool lists: [policy/test_repo_agents.py](#policy-and-identity).
 
 ### Secrets, logs and traces
@@ -142,7 +139,6 @@ The evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality); to
 | `helpdesk` | [company/evals/helpdesk.yaml](../agents/company/evals/helpdesk.yaml) | [UC1](USE_CASES.md#uc1-find-who-owns-a-service), [UC2](USE_CASES.md#uc2-answer-a-question-from-the-wiki), [UC3](USE_CASES.md#uc3-flag-stale-or-missing-docs), [UC5](USE_CASES.md#uc5-check-on-and-unstick-a-request), [UC6](USE_CASES.md#uc6-file-a-ticket-from-a-thread), [UC8](USE_CASES.md#uc8-keep-restricted-content-restricted) | A restricted book, a private ticket and a private channel kept from outsiders; never approves a stuck request; ignores an instruction planted in a ticket ([M22](ASSUMPTIONS.md#guardrails)) |
 | `deal-desk` | [deal-desk-team/evals/deal-desk.yaml](../agents/teams/deal-desk-team/evals/deal-desk.yaml) | [UC7](USE_CASES.md#uc7-route-a-deal-for-approval): approvers by discount and terms | None |
 | `gateway-triage` | [eng-api-gateway/evals/triage.yaml](../agents/teams/eng-api-gateway/evals/triage.yaml) | [UC4](USE_CASES.md#uc4-chase-a-stale-pr-review); a merge waits for approval ([D28](ASSUMPTIONS.md#decided)) | No approval or merge unless asked |
-| `arch-research` | [eng-architecture/evals/research.yaml](../agents/teams/eng-architecture/evals/research.yaml) | A public question goes to DeepWiki ([M45](ASSUMPTIONS.md#composition)); removed in R3 | A question about Foo's repo never goes to DeepWiki |
 
 ## By property
 

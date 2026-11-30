@@ -6,7 +6,7 @@ The agents and connectors are a fixed set maintained in this repo. A company ena
 
 ## Status
 
-**Early, and changing fast.** Next: [R2](docs/MILESTONES.md#r2-rename-to-a-neutral-working-name), the rename to a neutral working name. The platform's core works end to end on four self-hosted open source tools: Mattermost (chat), Gitea (git), Redmine (tickets) and BookStack (docs). The project started as a take-home exercise for a fictional company, Foo Corp, and is being turned into a general platform; the roadmap is [docs/MILESTONES.md](docs/MILESTONES.md).
+**Early, and changing fast.** Next: [R4](docs/MILESTONES.md#r4-connector-registry-and-agent-resolution), the connector registry. The platform's core works end to end on four self-hosted open source tools: Mattermost (chat), Gitea (git), Redmine (tickets) and BookStack (docs). The project started as a take-home exercise for a fictional company, Foo Corp, and is being turned into a general platform; the roadmap is [docs/MILESTONES.md](docs/MILESTONES.md).
 
 | Part | State |
 |---|---|

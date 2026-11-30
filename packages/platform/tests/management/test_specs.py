@@ -37,6 +37,7 @@ def test_a_spec_loads_with_its_team_agent_and_version(tmp_path: Path) -> None:
         GOOD | {"tool": ["redmine.search_issues"]},  # a typo of a field name
         GOOD | {"version": 2},
         GOOD | {"tools": ["search_issues"]},  # no server part
+        GOOD | {"tools": ["deepwiki.ask_wiki_question"]},  # not a built-in server (D29)
         GOOD | {"limits": {"steps": 0}},
         GOOD | {"limits": {"step": 5}},
         GOOD | {"bot": "9lives"},  # Mattermost usernames start with a letter

@@ -1,5 +1,5 @@
-"""Platform-agent config from ``agents/`` (M2, M41): specs, policy files, the team file and
-teams' remote MCP servers (M45). The loader takes a directory, the one in the app image."""
+"""Platform-agent config from ``agents/`` (M2, M41): specs, policy files and the team file.
+The loader takes a directory, the one in the app image."""
 
 from coworkers_platform.management.policies import (
     Effect,
@@ -9,13 +9,8 @@ from coworkers_platform.management.policies import (
     Rule,
     load_policies,
 )
-from coworkers_platform.management.remote import (
-    PLATFORM_SERVERS,
-    RemoteServer,
-    load_remote_server,
-    load_remote_servers,
-)
 from coworkers_platform.management.specs import (
+    SERVERS,
     Limits,
     LoadedSpec,
     Spec,
@@ -26,13 +21,12 @@ from coworkers_platform.management.specs import (
 from coworkers_platform.management.teams import Team, TeamFile, load_teams
 
 __all__ = [
-    "PLATFORM_SERVERS",
+    "SERVERS",
     "Effect",
     "Limits",
     "LoadedSpec",
     "PolicyFile",
     "PolicyLayers",
-    "RemoteServer",
     "Risk",
     "Rule",
     "Spec",
@@ -41,8 +35,6 @@ __all__ = [
     "TeamFile",
     "list_specs",
     "load_policies",
-    "load_remote_server",
-    "load_remote_servers",
     "load_spec",
     "load_teams",
 ]

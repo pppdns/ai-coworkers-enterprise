@@ -41,9 +41,9 @@ flowchart LR
 | ID | Milestone | Status |
 |---|---|---|
 | R1 | Direction, roadmap and doc cleanup | Done |
-| R2 | Rename to a neutral working name | Next |
-| R3 | Remove team self-service | Not started |
-| R4 | Connector registry and agent resolution | Not started |
+| R2 | Rename to a neutral working name | Done |
+| R3 | Remove team self-service | Done |
+| R4 | Connector registry and agent resolution | Next |
 | R5 | Seed design: the company and the format | Not started |
 | R6 | Seed engine: from empty tools to the company's structure | Not started |
 | R7 | Seed content, one connector type at a time | Not started |
@@ -88,6 +88,7 @@ Facts from the analysis on 2026-11-30 that several milestones rely on. Paths are
 
 ### R2. Rename to a neutral working name
 
+- **Status:** done on 2026-11-30. The working name is `coworkers`, chosen with the user: `coworkers_platform` (package, database, roles), `coworkers-platform` (distribution, CLI, image, Phoenix project), `coworkers_mcp_*`, `COWORKERS_`, Compose project `coworkers-dev`, skill `dev-env`, and `config-repo/` became `agents/`. The CLI isn't a bare `coworkers`, so a later rename can't hit prose. `scripts/rename-project --from coworkers --to <name>` does the final rename. The take-home's own repo runs its stack as `takehome` on the same ports; it was stopped with its volumes kept ([LEARNINGS](../.agents/LEARNINGS.md#the-take-homes-own-stack-holds-the-same-ports)).
 - **Goal:** the code and the stack carry a neutral name, and the final name is one rerun away ([D36](ASSUMPTIONS.md#decided)).
 - **Scope:** a rerunnable rename script (in `scripts/`) for the package and import names (`foo_platform`, `foo_mcp_*`, `foo-platform` CLI, `foo-platform:dev` image), the `FOO_` env prefix, the `takehome` Compose project name (about 50 references in 18 files, including `.claude/settings.json`, `.agents/hooks/env-status.sh`, `.agents/mcp/tokens.sh`, `scripts/test-layer`), and the `foo-env` skill's name. Seed-bound names stay until R8: `foo.example`, Mattermost team `foo`, `foo-agents`, `foo-admin`, the `Foo-*-2026!` passwords.
 - **Decide first:** the working name; whether `config-repo/` gets a clearer name in the same pass ([M41](ASSUMPTIONS.md#delivery)).
@@ -97,6 +98,7 @@ Facts from the analysis on 2026-11-30 that several milestones rely on. Paths are
 
 ### R3. Remove team self-service
 
+- **Status:** done on 2026-11-30. Teams' remote MCP servers, the `research` agent and DeepWiki are gone; a spec naming a tool of no built-in server is refused at load (`management.SERVERS`, until R4's registry).
 - **Goal:** only the agents and tools in this repo exist; teams can't add servers by config ([D29](ASSUMPTIONS.md#decided)).
 - **Scope:** delete the remote MCP servers ([M45](ASSUMPTIONS.md#composition)): `management/remote.py`, the remote path in `tool_gateway/gateway.py`, `agents/teams/eng-architecture/` (the DeepWiki config, the `research` agent and its suite), `agents/examples/mcp/`, their tests, the live check and their docs. Remove M45 and its mentions from the docs.
 - **Decide first:** nothing open.

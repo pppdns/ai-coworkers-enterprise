@@ -31,6 +31,12 @@ Group entries by area. Keep each one to a few lines.
 - **Do:** compare with the running containers' label, `docker inspect coworkers-dev-postgres-1 --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}'`. Naming only the platform services (`up -d --wait --build platform-init phoenix platform-bootstrap platform-api platform-worker`) keeps `wiki-db` up but still recreates `postgres`, a dependency of `platform-init`. If it isn't your checkout, check no run is in progress (`select status, count(*) from runs group by 1` in `coworkers_platform`) and say in your report that `postgres` restarted. Ask before an unnamed `up` from a worktree.
 - **Seen:** 2026-11-29, 2x
 
+### The take-home's own stack holds the same ports
+
+- **When:** starting `coworkers-dev` while the original take-home repo's stack runs. That repo (`kraken-takehome-foo`, a separate checkout) still uses Compose project `takehome` with the same ports, so `up` fails on a port, or a `takehome-*` container answers instead of ours. Its `takehome_*` volumes are its data, not ours.
+- **Do:** check `docker ps --format '{{.Names}}'`. Ask the user before touching it; stop it with `docker compose -p takehome stop` from its folder, which keeps its volumes. Never `down -v` it.
+- **Seen:** 2026-11-30, 1x
+
 ## Shell
 
 ### zsh expands `*` in unquoted arguments

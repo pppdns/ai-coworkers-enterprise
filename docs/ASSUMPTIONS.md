@@ -27,7 +27,7 @@ Decided with the user on 2026-11-30, when the project was repurposed. The build 
 - **D29. An open source platform with a fixed, developer-maintained set of agents and connectors.** A company runs it against its own tools; its developers extend it in code. Teams don't add agents, tools or MCP servers themselves.
   - **Built-in agents first:** `helpdesk` (company-wide), and the team agents ([M44](#composition)) engineering `triage` and `deal-desk`, which exist, and `support-desk`, added in [R14](MILESTONES.md#r14-more-agent-skills).
   - **Why:** reviewed code and specs are simpler and safer than per-team configuration, and the platform's value is in the connectors, the checks and the agents that come with it.
-  - *Replaces:* team self-service through a config repo in Gitea (the removed S7), teams' remote MCP servers ([M45](#composition)), the setup form and self-service grants.
+  - *Replaces:* team self-service through a config repo in Gitea (the removed S7), teams' remote MCP servers (M45, removed in R3), the setup form and self-service grants.
   - *Alternatives:* keep the config repo but limit merges to admins; a deployment folder where operators add specs but no tools. Both keep a second way to change agents that this stage doesn't need.
 - **D30. Integrations are connectors, grouped by type, added in code.** The types are `chat`, `git`, `tickets` and `docs`, with more as needed. A deployment enables the connectors for the tools it uses.
   - **The first set is self-hosted and open source:** Mattermost (chat), Gitea (git), Redmine (tickets), BookStack (docs), the four the platform already supports. They run in the development stack, so iteration needs no accounts or network.
@@ -183,7 +183,6 @@ Decided with the user on 2026-11-30, when the project was repurposed. The build 
   - **Each run records two teams:** its `team` is the owner team, as for any agent ([H4](#high-confidence)), and `requester_team` is the requester's own. Who sees the content stays as in [M13](#identity-and-policy).
   - **Its bot joins the chat team and no channel:** people DM it or add it to a channel ([H3](#high-confidence)).
   - **Not built:** cost charged back to the requester's team ([F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets), [F33](FUTURE_WORK.md#f33-usage-reports)), and scheduled runs for company-wide agents ([F41](FUTURE_WORK.md#f41-scheduled-work)).
-- **M45. Teams add remote MCP servers by config.** **Reversed** on 2026-11-30 by [D29](#decided); the code is removed in [R3](MILESTONES.md#r3-remove-team-self-service), which also deletes this item. Until then `teams/<team>/mcp/<name>.yaml` names a remote server, its tools and their risk classes; calls carry no identity; `auth` is `none` only. DeepWiki for the `research` agent is the one user.
 
 ### Identity and policy
 
