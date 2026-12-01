@@ -44,6 +44,12 @@ from coworkers_devseed.stack import ADMIN_LOGIN, ADMIN_PASSWORD, TOOLS, StackErr
 from coworkers_devseed.structure import Structure
 
 INSIDE = "/tmp/seed-git"  # noqa: S108 - inside the tool's container, which nothing shares
+# The API names the dump's review states differently.
+API_STATES = {
+    "APPROVED": "APPROVED",
+    "CHANGES_REQUESTED": "REQUEST_CHANGES",
+    "COMMENTED": "COMMENT",
+}
 REVIEW_STATES = {"approved": "APPROVED", "changes_requested": "CHANGES_REQUESTED",
                  "comment": "COMMENTED"}  # fmt: skip
 
@@ -528,20 +534,21 @@ def _verify_repo(
                 (r["user"]["login"], r["state"], r["body"], _utc(r["submitted_at"]), code)
             )
         want_reviews = [
-            (r["by"], r["state"], r["body"], _iso(c, r["at"]), []) for r in want["reviews"]
+            (r["by"], API_STATES[r["state"]], r["body"], _iso(c, r["at"]), [])
+            for r in want["reviews"]
         ]
         want_reviews += [
-            (x["by"], "COMMENTED", "", _iso(c, x["at"]), [(x["path"], x["text"])])
+            (x["by"], "COMMENT", "", _iso(c, x["at"]), [(x["path"], x["text"])])
             for x in want["comments"]
             if x["path"]
         ]
         if sorted(reviews, key=str) != sorted(want_reviews, key=str):
             diffs.append(f"~ {where}: reviews {reviews}, the files {want_reviews}")
-        # The tool lists as requested both open requests and whoever approved or asked for
-        # changes.
+        # The tool lists as requested both open requests and everyone who reviewed, a code
+        # comment included.
         requested = sorted(u["login"] for u in got.get("requested_reviewers") or [])
-        official = {r["by"] for r in want["reviews"] if r["state"] != "COMMENTED"}  # their latest
-        expect_requested = sorted(set(want["reviewers"]) | official)
+        reviewed = {r[0] for r in want_reviews}
+        expect_requested = sorted(set(want["reviewers"]) | reviewed)
         if requested != expect_requested:
             diffs.append(
                 f"~ {where}: requested reviewers {requested}, the files {expect_requested}"
