@@ -1,0 +1,676 @@
+# Background life in Support Escalations: customer questions and small problems escalated over the
+# company's life. Customers not in company.yaml are named by account number. The double charge,
+# the rounding bug and Orrin Health's data question are their storylines' tickets. Times are UTC.
+version: 1
+tickets:
+  - key: bg-sup-kelpie-old-key
+    project: support
+    tracker: support
+    subject: "Kelpie Logistics: events rejected after they rotated their API key"
+    by: carmen.ruiz
+    at: "-1090d 15:30"
+    description: |
+      Aiko Brennan (Finance Systems Manager) says about a third of their events get 401 since
+      they rotated their API key this morning. They're worried about missing usage on this
+      month's invoice.
+    status: closed
+    priority: high
+    assignee: carmen.ruiz
+    journal:
+      - {by: carmen.ruiz, at: "-1090d 15:35", assignee: carmen.ruiz, status: in_progress}
+      - by: carmen.ruiz
+        at: "-1090d 18:10"
+        text: |
+          Yuki found the 401s all come from one of their services, still on the old key. Told
+          Aiko which host; they updated it. The rejected events were retried by the SDK once the
+          key was right, so nothing is missing.
+        status: resolved
+      - by: carmen.ruiz
+        at: "-1088d 15:00"
+        text: Aiko confirmed their counts match. Closing.
+        status: closed
+
+  - key: bg-sup-halden-onboarding
+    project: support
+    tracker: support
+    subject: "Halden Robotics: check their robot-hour meter before go-live"
+    by: carmen.ruiz
+    at: "-812d 15:00"
+    description: |
+      Halden Robotics goes live this week. Ulrich Marchetti (Platform Lead) asks us to confirm their
+      robot-hour meter aggregates the way their contract prices it: sum of hours per robot per
+      day, rounded up to the next quarter hour.
+    status: closed
+    assignee: kenji.watanabe
+    journal:
+      - {by: carmen.ruiz, at: "-812d 15:05", assignee: kenji.watanabe}
+      - by: kenji.watanabe
+        at: "-811d 18:30"
+        text: |
+          The meter sums per robot per day; the rounding to a quarter hour is a plan setting, and
+          it was off. Turned on with Ravi's check, and Ulrich verified a sample day against their
+          own numbers.
+        status: resolved
+      - by: kenji.watanabe
+        at: "-805d 17:00"
+        text: First full week matches their numbers. Closing.
+        status: closed
+
+  - key: bg-sup-halden-invoice-role
+    project: support
+    tracker: support
+    subject: "Halden Robotics: finance users can't see invoices in the dashboard"
+    by: liam.oconnell
+    at: "-700d 14:30"
+    description: |
+      Ingrid Solberg (VP Finance) added two people from her team to the dashboard; they can see
+      usage but the invoices page is empty for them.
+    status: closed
+    assignee: kenji.watanabe
+    journal:
+      - {by: kenji.watanabe, at: "-700d 17:00", assignee: kenji.watanabe, status: in_progress}
+      - by: kenji.watanabe
+        at: "-699d 17:15"
+        text: |
+          They were added as "viewer", which doesn't include invoices. Ingrid changed them to
+          "finance" and both see invoices now. Liam, worth a macro?
+        status: resolved
+      - by: liam.oconnell
+        at: "-699d 18:00"
+        text: Yes, writing one. Closing.
+        status: closed
+
+  - key: bg-sup-saltmarsh-zero-meter
+    project: support
+    tracker: support
+    subject: "Saltmarsh Games: player-hour meter shows zero for their new game"
+    by: liam.oconnell
+    at: "-480d 15:00"
+    description: |
+      Dara Whelan (CTO) says their new title launched yesterday and its player-hours are zero on
+      the dashboard, though they see their servers sending events.
+    status: closed
+    priority: high
+    assignee: kenji.watanabe
+    journal:
+      - {by: kenji.watanabe, at: "-480d 17:00", assignee: kenji.watanabe, status: in_progress}
+      - by: kenji.watanabe
+        at: "-480d 19:30"
+        text: |
+          Events arrive fine. Their meter filters on `game` in a fixed list of titles, and the new
+          one isn't in it. Dara added it; the meter recalculates the last 48 hours on its own.
+        status: resolved
+      - by: liam.oconnell
+        at: "-476d 15:00"
+        text: Dara confirmed the hours are there. Closing.
+        status: closed
+
+  - key: bg-sup-halden-wrong-contact
+    project: support
+    tracker: support
+    subject: "Halden Robotics: invoice emails go to a contact who left"
+    by: sofia.marin
+    at: "-420d 10:30"
+    description: |
+      Ingrid Solberg says their invoice emails go to someone who left Halden in spring. She wants
+      them sent to their accounts payable address instead.
+    status: closed
+    priority: low
+    assignee: liam.oconnell
+    journal:
+      - {by: liam.oconnell, at: "-420d 14:00", assignee: liam.oconnell, status: in_progress}
+      - by: liam.oconnell
+        at: "-419d 14:30"
+        text: |
+          Billing contacts are something the customer can change themselves under Settings →
+          Billing. Walked Ingrid through it; she changed it.
+        status: closed
+
+  - key: bg-sup-export-missing-3307
+    project: support
+    tracker: support
+    subject: "Account 3307: nightly usage export missing for two days"
+    by: arjun.desai
+    at: "-336d 05:30"
+    description: |
+      Customer's bucket has no export files for the last two nights. Their bucket permissions
+      haven't changed (they sent the policy, attached). Export job IDs from their dashboard
+      attached too. Who owns the export now, after the reorg?
+    status: closed
+    priority: high
+    assignee: samuel.oyelaran
+    journal:
+      - by: kenji.watanabe
+        at: "-336d 17:00"
+        text: Billing owns it since the reorg; Samuel is the contact.
+        assignee: samuel.oyelaran
+      - by: samuel.oyelaran
+        at: "-335d 09:30"
+        text: |
+          The job's failure alert still went to the old Data Platform channel, which nobody reads
+          now. Cause: the job's service account expired with the old team's group. Renewed it and
+          re-ran both nights; files are in their bucket. Moving the alerts is on the handover list.
+        status: resolved
+      - by: arjun.desai
+        at: "-335d 11:00"
+        text: Customer confirmed both files. Closing.
+        status: closed
+    links:
+      - {kind: relates, to: bg-bil-usage-export-handover}
+
+  - key: bg-sup-saltmarsh-per-studio
+    project: support
+    tracker: feature
+    subject: "Saltmarsh Games: separate invoices per studio"
+    by: liam.oconnell
+    at: "-290d 14:30"
+    description: |
+      Saltmarsh Games has two studios with separate budgets and wants one invoice per studio
+      instead of one for the company.
+    status: closed
+    priority: low
+    assignee: liam.oconnell
+    journal:
+      - {by: liam.oconnell, at: "-290d 14:35", assignee: liam.oconnell, status: in_progress}
+      - by: meera.pillai
+        at: "-287d 06:00"
+        text: |
+          Sub-accounts already do this: each studio becomes a sub-account with its own invoice,
+          and the parent sees both. No change needed.
+      - by: liam.oconnell
+        at: "-283d 15:00"
+        text: Dara set up two sub-accounts with Kenji's help. Closing.
+        status: closed
+
+  - key: bg-sup-corvid-stuck-syncing
+    project: support
+    tracker: support
+    subject: "Invoices for three customers stuck in 'syncing' to Corvid Pay"
+    by: kenji.watanabe
+    at: "-234d 17:00"
+    description: |
+      Three customers' finalized invoices show "syncing" in the dashboard since yesterday and
+      aren't in their Corvid Pay accounts. Invoice IDs attached. One customer's payment run is
+      tomorrow.
+    status: closed
+    priority: high
+    assignee: samuel.oyelaran
+    journal:
+      - by: olivia.marsh
+        at: "-234d 18:00"
+        text: Samuel, first thing tomorrow please.
+        assignee: samuel.oyelaran
+      - by: samuel.oyelaran
+        at: "-231d 09:00"
+        text: |
+          Corvid Pay rejected them for a missing tax ID on the customer, a field they made
+          required that week (their changelog: https://docs.corvidpay.example/changelog). Our
+          retries gave up after an hour. Felipe Arango on their side confirmed. Tax IDs added,
+          re-synced; all three are in Corvid Pay now. Sync failures now alert Billing, not only
+          log.
+        status: resolved
+      - by: kenji.watanabe
+        at: "-231d 17:00"
+        text: Customers confirmed. Closing.
+        status: closed
+
+  - key: bg-sup-orrin-onboarding
+    project: support
+    tracker: support
+    subject: "Orrin Health: onboarding on eu-1"
+    by: kenji.watanabe
+    at: "-186d 17:30"
+    description: |
+      Orrin Health signed and is the first customer on eu-1. Onboarding with Mateo Ibarra
+      (Billing Engineer):
+
+      - [x] account created in eu-1;
+      - [x] API endpoint `api.eu-1.meterwise.example` and the SDK's region option;
+      - [ ] first test events (blocked, see Ingest's ticket);
+      - [ ] consultation meter checked against their contract.
+    status: closed
+    assignee: kenji.watanabe
+    journal:
+      - {by: kenji.watanabe, at: "-186d 17:35", assignee: kenji.watanabe, status: in_progress}
+      - by: kenji.watanabe
+        at: "-186d 18:00"
+        text: Test events go through since Sanjay's fix this morning.
+      - by: kenji.watanabe
+        at: "-180d 17:00"
+        text: Consultation meter matches their contract; Mateo signed off. Closing.
+        status: closed
+    links:
+      - {kind: relates, to: bg-ing-orrin-unknown-region}
+
+  - key: bg-sup-chart-timezone
+    project: support
+    tracker: bug
+    subject: "Account 4471: usage chart uses UTC days instead of the account's time zone"
+    by: sofia.marin
+    at: "-147d 10:00"
+    description: |
+      Customer in New York sees usage from 7 pm onwards on the next day's bar. Their account's
+      time zone is set to New York. Invoices are right; only the chart is off.
+    status: closed
+    priority: low
+    assignee: amina.yusuf
+    journal:
+      - {by: amina.yusuf, at: "-147d 11:00", assignee: amina.yusuf, status: in_progress}
+      - by: amina.yusuf
+        at: "-140d 14:00"
+        text: The chart groups by the account's time zone now. Screenshot with the before/after bars attached.
+        status: resolved
+      - by: sofia.marin
+        at: "-140d 15:30"
+        text: Customer happy. Closing.
+        status: closed
+
+  - key: bg-sup-halden-soc2
+    project: support
+    tracker: support
+    subject: "Halden Robotics: asks for our SOC 2 report"
+    by: liam.oconnell
+    at: "-125d 14:00"
+    description: |
+      Ingrid Solberg asks for our latest SOC 2 Type II report for their vendor review. I don't
+      know who can send it or whether they need an NDA first.
+    status: closed
+    assignee: liam.oconnell
+    journal:
+      - {by: liam.oconnell, at: "-125d 14:05", assignee: liam.oconnell, status: in_progress}
+      - by: zoe.lambert
+        at: "-125d 17:00"
+        text: |
+          Legal sends it, under NDA. Halden's NDA from their security questionnaire is still in
+          force, so no new one needed. I'll send it to Ingrid today and note it here.
+      - by: zoe.lambert
+        at: "-124d 22:00"
+        text: Sent.
+      - by: liam.oconnell
+        at: "-118d 14:00"
+        text: Ingrid confirmed receipt. Closing.
+        status: closed
+
+  - key: bg-sup-delete-test-meter
+    project: support
+    tracker: support
+    subject: "Account 5120: can't delete a test meter"
+    by: arjun.desai
+    at: "-101d 05:00"
+    description: |
+      Customer created a meter for testing and the dashboard has no delete button. They don't
+      want it on their invoices. Meter key: `test_api_calls`.
+    status: closed
+    priority: low
+    assignee: kenji.watanabe
+    journal:
+      - by: kenji.watanabe
+        at: "-101d 17:00"
+        text: |
+          Meters with events can't be deleted (the history would disappear), but archiving hides
+          them from the dashboard and invoices. It's under the meter's settings. It never had a
+          price, so it wasn't on any invoice.
+        assignee: kenji.watanabe
+        status: resolved
+      - by: arjun.desai
+        at: "-98d 05:00"
+        text: Customer archived it. Closing.
+        status: closed
+
+  - key: bg-sup-saltmarsh-login-loop
+    project: support
+    tracker: support
+    subject: "Saltmarsh Games: dashboard login loops back to the sign-in page"
+    by: sofia.marin
+    at: "-87d 09:30"
+    description: |
+      Dara Whelan signs in, lands on the dashboard for a second and is sent back to sign-in. Other
+      users at Saltmarsh are fine.
+    status: closed
+    assignee: sofia.marin
+    journal:
+      - {by: sofia.marin, at: "-87d 09:35", assignee: sofia.marin, status: in_progress}
+      - by: sofia.marin
+        at: "-87d 10:20"
+        text: |
+          Sent the "clear cookies for the dashboard" macro. Dara says it didn't help.
+      - by: kenji.watanabe
+        at: "-87d 17:00"
+        text: |
+          His browser blocks third-party cookies and he signs in from the old `app.` address,
+          which redirects. Bookmarking `dashboard.meterwise.example` directly works; the old
+          address should go away anyway.
+      - by: sofia.marin
+        at: "-84d 09:30"
+        text: Dara confirmed the new address works. Closing.
+        status: closed
+
+  - key: bg-sup-upgrade-refund
+    project: support
+    tracker: support
+    subject: "Account 1876: asks for a refund of a plan upgrade made by mistake"
+    by: beatriz.costa
+    at: "-80d 10:00"
+    description: |
+      A customer's developer upgraded them from the starter to the growth plan by mistake two days
+      ago. They ask for the upgrade to be undone and the prorated charge refunded. I haven't
+      promised anything.
+    status: closed
+    assignee: carmen.ruiz
+    journal:
+      - {by: carmen.ruiz, at: "-80d 15:00", assignee: carmen.ruiz, status: in_progress}
+      - by: carmen.ruiz
+        at: "-77d 15:30"
+        text: |
+          Billing downgraded the plan with no proration, and Finance approved the refund of the
+          prorated charge ($38.71). It goes back through their payment processor in 5-10 days.
+          Beatriz, you can tell them now.
+        status: resolved
+      - by: beatriz.costa
+        at: "-77d 17:00"
+        text: Told the customer; they thanked us. Closing.
+        status: closed
+
+  - key: bg-sup-halden-second-contact
+    project: support
+    tracker: support
+    subject: "Halden Robotics: add a second billing contact"
+    by: beatriz.costa
+    at: "-74d 10:00"
+    description: |
+      Ingrid Solberg wants invoice emails to go to accounts payable and to herself.
+    status: closed
+    priority: low
+    assignee: beatriz.costa
+    journal:
+      - by: beatriz.costa
+        at: "-74d 11:30"
+        text: |
+          Customers can add contacts under Settings → Billing; sent Ingrid the steps and she added
+          herself. Closing.
+        assignee: beatriz.costa
+        status: closed
+
+  - key: bg-sup-warn-dimension-limit
+    project: support
+    tracker: task
+    subject: Warn three accounts before the 1 KB dimension limit ships
+    by: arjun.desai
+    at: "-59d 05:30"
+    description: |
+      Ingest will reject dimension values over 1 KB. Three accounts sent bigger ones in the last
+      30 days (list from Sanjay attached). Email each of them with an example from their own
+      events and the date.
+    status: closed
+    assignee: arjun.desai
+    journal:
+      - {by: arjun.desai, at: "-59d 05:35", assignee: arjun.desai, status: in_progress}
+      - by: arjun.desai
+        at: "-52d 06:00"
+        text: All three answered; two already fixed their events, one will before the date. Ingest can deploy.
+        status: closed
+    links:
+      - {kind: blocks, to: bg-ing-dimension-size-limit}
+
+  - key: bg-sup-webhook-301
+    project: support
+    tracker: support
+    subject: "Account 2934: invoice.finalized webhook never arrives"
+    by: arjun.desai
+    at: "-55d 05:15"
+    description: |
+      Customer says they get no `invoice.finalized` webhooks since they moved their endpoint.
+      Delivery log for their account attached: every attempt shows status 301.
+    status: closed
+    assignee: kenji.watanabe
+    journal:
+      - by: kenji.watanabe
+        at: "-55d 17:00"
+        text: |
+          Their endpoint answers 301 to https on another path, and webhooks don't follow
+          redirects (on purpose). Asked them to register the final URL; they did, and the
+          retries delivered the missing events.
+        assignee: kenji.watanabe
+        status: resolved
+      - by: arjun.desai
+        at: "-54d 05:30"
+        text: Confirmed. Closing.
+        status: closed
+
+  - key: bg-sup-saltmarsh-launch-limit
+    project: support
+    tracker: support
+    subject: "Saltmarsh Games: higher rate limit for a launch weekend"
+    by: liam.oconnell
+    at: "-48d 15:00"
+    description: |
+      Saltmarsh launches a new season in two weeks and expects 4x their usual player-hours over
+      the first weekend. Dara Whelan asks whether their rate limit holds, and if not, can we
+      raise it for the weekend.
+    status: closed
+    assignee: kenji.watanabe
+    journal:
+      - {by: kenji.watanabe, at: "-48d 17:00", assignee: kenji.watanabe, status: in_progress}
+      - by: grace.oduya
+        at: "-47d 10:00"
+        text: |
+          4x their peak would hit their limit for about an hour each evening. Raised it to 3x the
+          usual for that week; on-call knows. The SDK batches, so they could also flush less often.
+      - by: kenji.watanabe
+        at: "-47d 17:00"
+        text: Told Dara both.
+        status: resolved
+      - by: liam.oconnell
+        at: "-40d 14:00"
+        text: Launch weekend went fine, no 429s per Dara. Closing.
+        status: closed
+
+  - key: bg-sup-rename-meters
+    project: support
+    tracker: support
+    subject: "Account 6052: rename meters without losing history"
+    by: sofia.marin
+    at: "-33d 10:00"
+    description: |
+      Customer wants to rename three meters to match their new product names. They're afraid the
+      history goes away.
+    status: resolved
+    priority: low
+    assignee: kenji.watanabe
+    journal:
+      - by: kenji.watanabe
+        at: "-33d 17:00"
+        text: |
+          The display name can change freely; the meter key can't, and the history hangs off the
+          key. Renaming in the dashboard only changes the display name.
+        assignee: kenji.watanabe
+        status: resolved
+      - by: sofia.marin
+        at: "-32d 09:00"
+        text: Customer renamed all three.
+        status: resolved
+
+  - key: bg-sup-kelpie-password-reset
+    project: support
+    tracker: support
+    subject: "Kelpie Logistics: a dashboard user never gets the password reset email"
+    by: beatriz.costa
+    at: "-26d 10:00"
+    description: |
+      One of Aiko Brennan's colleagues asks for a password reset and the email never arrives. Other
+      Kelpie users get theirs.
+    status: resolved
+    priority: low
+    assignee: beatriz.costa
+    journal:
+      - by: beatriz.costa
+        at: "-26d 11:30"
+        text: |
+          Our email log shows it was delivered and then bounced by Kelpie's mail filter. Their IT
+          allowed our sender address and the next reset arrived.
+        assignee: beatriz.costa
+        status: resolved
+
+  - key: bg-sup-413-batches
+    project: support
+    tracker: support
+    subject: "Account 7110: events API returns 413 for large batches"
+    by: arjun.desai
+    at: "-19d 05:00"
+    description: |
+      Customer sends batches of 2,000 events and gets 413 Payload Too Large. Request IDs
+      attached. Their batches are about 600 KB.
+    status: resolved
+    assignee: kenji.watanabe
+    journal:
+      - by: kenji.watanabe
+        at: "-19d 17:00"
+        text: |
+          The limit is 500 events or 1 MB per request, whichever comes first; the error message
+          says so since Ingest's change. Their SDK batch size was set by hand to 2,000. Default
+          (100) or anything up to 500 works.
+        assignee: kenji.watanabe
+        status: resolved
+      - by: arjun.desai
+        at: "-18d 05:30"
+        text: Customer set it to 500 and the 413s stopped.
+        status: resolved
+    links:
+      - {kind: relates, to: bg-ing-batch-limit-docs}
+
+  - key: bg-sup-orrin-po-number
+    project: support
+    tracker: feature
+    subject: "Orrin Health: show our purchase order number on the payment page"
+    by: sofia.marin
+    at: "-19d 09:30"
+    description: |
+      Mateo Ibarra (Billing Engineer) says their finance team matches payments by PO number and
+      the payment page their processor shows has none. Their PO number is on file with us.
+    status: waiting
+    assignee: kenji.watanabe
+    journal:
+      - by: kenji.watanabe
+        at: "-19d 17:00"
+        text: |
+          Our PDF has it; the processor's hosted page doesn't get it from us. Asked Billing
+          whether we can pass it along.
+        assignee: kenji.watanabe
+        status: waiting
+      - by: kenji.watanabe
+        at: "-4d 17:00"
+        text: |
+          Samuel has a PR for it: {ref:invoice-po-number}, waiting for review. No date promised to
+          Mateo.
+
+  - key: bg-sup-warn-old-events
+    project: support
+    tracker: task
+    subject: Warn 11 accounts before old events are rejected
+    by: arjun.desai
+    at: "-11d 05:30"
+    description: |
+      Ingest will reject events older than 35 days with `event_too_old`. Sanjay's list has 11
+      accounts that sent such events last month. Email each one with an example and the reason
+      (rating ignores them anyway).
+    status: in_progress
+    assignee: arjun.desai
+    journal:
+      - {by: arjun.desai, at: "-11d 05:35", assignee: arjun.desai, status: in_progress}
+      - by: arjun.desai
+        at: "-5d 06:00"
+        text: 8 of 11 answered. Chasing the other 3.
+    links:
+      - {kind: blocks, to: bg-ing-old-events-error}
+
+  - key: bg-sup-saltmarsh-invoice-bounce
+    project: support
+    tracker: support
+    subject: "Saltmarsh Games: invoice email bounced"
+    by: beatriz.costa
+    at: "-13d 10:30"
+    description: |
+      This month's invoice email to Saltmarsh's accounts payable address bounced ("mailbox
+      full"). Should I tell Dara Whelan, or wait for the retry?
+    status: closed
+    priority: low
+    assignee: beatriz.costa
+    journal:
+      - by: carmen.ruiz
+        at: "-13d 15:00"
+        text: Tell Dara, and attach the PDF to your reply. We don't retry bounces.
+        assignee: beatriz.costa
+      - by: beatriz.costa
+        at: "-12d 09:30"
+        text: Sent to Dara with the PDF; their AP mailbox is cleaned up now. Closing.
+        status: closed
+
+  - key: bg-sup-empty-usage-chart
+    project: support
+    tracker: support
+    subject: "Account 3390: usage chart is empty for last month"
+    by: liam.oconnell
+    at: "-7d 14:30"
+    description: |
+      Customer's usage chart shows nothing for last month, though the invoice for it has usage.
+      This month's chart is fine.
+    status: waiting
+    assignee: kenji.watanabe
+    journal:
+      - by: kenji.watanabe
+        at: "-7d 17:00"
+        text: |
+          The invoice is right, so the data's there. Asked the customer which meter they have
+          selected and for a screenshot; I suspect an archived meter.
+        assignee: kenji.watanabe
+        status: waiting
+
+  - key: bg-sup-bank-transfer
+    project: support
+    tracker: support
+    subject: "Account 8124: wants to pay by bank transfer instead of card"
+    by: beatriz.costa
+    at: "-5d 10:00"
+    description: |
+      A customer on the growth plan asks to pay invoices by bank transfer. I don't know whether we
+      allow it on growth, so I haven't answered yet.
+    status: waiting
+    assignee: beatriz.costa
+    journal:
+      - by: beatriz.costa
+        at: "-5d 10:05"
+        text: Asked in ask-finance; waiting for their answer before I reply.
+        assignee: beatriz.costa
+        status: waiting
+
+  - key: bg-sup-export-access-denied
+    project: support
+    tracker: support
+    subject: "Account 2210: export to their bucket fails with access denied"
+    by: arjun.desai
+    at: "-4d 05:00"
+    description: |
+      Since they moved to a new bucket, the nightly export fails with `access denied`. Their new
+      bucket policy and the export log lines are attached.
+    status: in_progress
+    assignee: kenji.watanabe
+    journal:
+      - by: kenji.watanabe
+        at: "-4d 17:30"
+        text: |
+          Their policy grants our export role write on the old bucket name only. Sent them the
+          line to change; waiting to see tonight's run before involving Billing.
+        assignee: kenji.watanabe
+        status: in_progress
+
+  - key: bg-sup-halden-staging-key
+    project: support
+    tracker: support
+    subject: "Halden Robotics: API key for a new staging environment"
+    by: liam.oconnell
+    at: "-3d 15:00"
+    description: |
+      Ulrich Marchetti (Platform Lead) asks for a separate API key for a new staging environment,
+      so test events never reach their production meters. Can they get a test-mode key, or does
+      it need a second account?
+    priority: low

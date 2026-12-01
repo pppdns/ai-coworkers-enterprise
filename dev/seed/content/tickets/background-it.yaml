@@ -1,0 +1,879 @@
+# Background life in IT Requests: laptops, accounts, access, VPN, office kit and tool reviews,
+# over the company's life. Access requests follow the IT Help access page: the owning team's lead
+# approves on the ticket, and IT grants. Times are UTC.
+version: 1
+tickets:
+  - key: bg-it-disk-encryption
+    project: it
+    tracker: task
+    subject: Turn on full-disk encryption on every company laptop
+    by: henrik.aalto
+    at: "-1236d 09:30"
+    description: |
+      We have 24 laptops and I can confirm encryption on 9 of them. Plan:
+
+      1. Push the encryption profile from device management.
+      2. Everyone restarts once; the recovery key goes to IT's vault, not to the owner's notes.
+      3. A laptop that isn't encrypted after two weeks loses VPN access.
+    status: closed
+    assignee: henrik.aalto
+    journal:
+      - {by: henrik.aalto, at: "-1236d 09:35", assignee: henrik.aalto, status: in_progress}
+      - by: henrik.aalto
+        at: "-1229d 15:10"
+        text: 21 of 24 done. Three people were travelling; reminded them directly.
+      - by: henrik.aalto
+        at: "-1221d 10:00"
+        text: All 24 encrypted, recovery keys in the vault. Closing.
+        status: closed
+
+  - key: bg-it-onboard-fatima
+    project: it
+    tracker: request
+    subject: Laptop and accounts for Fatima Benali, Head of People
+    by: rosa.lindqvist
+    at: "-1158d 10:15"
+    description: |
+      Fatima starts in a week, based in Lisbon. Standard laptop, all the usual accounts, and
+      she'll need the payroll provider's admin login handed over from me.
+    status: closed
+    assignee: henrik.aalto
+    journal:
+      - {by: henrik.aalto, at: "-1158d 11:00", assignee: henrik.aalto, status: in_progress}
+      - by: henrik.aalto
+        at: "-1151d 16:20"
+        text: |
+          Laptop is set up and on her desk. Accounts created. For the payroll provider: please
+          add her as an admin yourself and then remove your own access; I can't do it for you.
+      - by: rosa.lindqvist
+        at: "-1148d 09:40"
+        text: Done, and removed mine. Thanks Henrik.
+        status: closed
+
+  - key: bg-it-ny-vpn-drops
+    project: it
+    tracker: support
+    subject: VPN drops every few minutes from the New York office
+    by: victor.lindgren
+    at: "-1012d 15:30"
+    description: |
+      Since Monday the VPN disconnects every 3-5 minutes when I'm in the New York office. At home
+      it's fine. I have a customer demo next week that needs the production console.
+    status: closed
+    priority: high
+    assignee: henrik.aalto
+    journal:
+      - by: henrik.aalto
+        at: "-1011d 08:40"
+        text: |
+          Looking. Does anyone else in the office see it, or only you? And is it on the office
+          wifi or the cable at the desk?
+        assignee: henrik.aalto
+        status: in_progress
+      - by: victor.lindgren
+        at: "-1011d 14:05"
+        text: Wifi. Tessa sees it too.
+      - by: henrik.aalto
+        at: "-1011d 16:50"
+        text: |
+          The office router got a firmware update on Sunday that drops idle UDP sessions after
+          120 seconds. Rolled the router back and asked the building's provider to hold the
+          update. Should be stable now.
+        status: resolved
+      - by: victor.lindgren
+        at: "-1004d 15:10"
+        text: Solid all week. Demo went fine.
+        status: closed
+
+  - key: bg-it-onboard-elena
+    project: it
+    tracker: request
+    subject: Laptop and accounts for Elena Vasquez (Ingest, Berlin)
+    by: marco.ferreira
+    at: "-707d 09:45"
+    description: |
+      Elena joins Ingest on {date:-700d}, working from Berlin. Standard engineering laptop, git
+      with the eng-ingest team, the on-call paging group later (not in her first month), VPN.
+      Ship the laptop to her home address, which People has.
+    status: closed
+    assignee: maria.santos
+    journal:
+      - {by: maria.santos, at: "-707d 10:30", assignee: maria.santos, status: in_progress}
+      - by: maria.santos
+        at: "-703d 15:00"
+        text: Laptop shipped, tracking sent to Elena's personal email by People. Accounts ready.
+      - by: elena.vasquez
+        at: "-700d 08:20"
+        text: Everything works, even the VPN on the first try! Thank you 🙌
+        status: closed
+
+  - key: bg-it-kenji-prod-logs
+    project: it
+    tracker: request
+    subject: Read access to production logs in us-1 for escalations
+    by: kenji.watanabe
+    at: "-560d 17:30"
+    description: |
+      **What:** read-only access to the events API and pipeline logs in us-1.
+
+      **Why:** escalations. Today I paste request IDs into #eng and wait for someone in Ingest to
+      look them up; most of the time I only need to see whether the request arrived.
+
+      **How long:** ongoing.
+    status: closed
+    assignee: maria.santos
+    journal:
+      - by: marco.ferreira
+        at: "-559d 09:10"
+        text: Approved for read-only logs. Not the consoles.
+      - by: maria.santos
+        at: "-559d 10:05"
+        text: Granted the log reader role, nothing else. You'll need the VPN.
+        assignee: maria.santos
+        status: resolved
+      - by: kenji.watanabe
+        at: "-558d 16:30"
+        text: Works. Thanks both.
+        status: closed
+
+  - key: bg-it-support-vault
+    project: it
+    tracker: request
+    subject: Shared vault in the password manager for the Support team
+    by: carmen.ruiz
+    at: "-468d 15:20"
+    description: |
+      Support shares a few logins (the test customer accounts in the dashboard, the status page
+      editor). Right now they live in a pinned message, which I know is wrong. Can we get a shared
+      vault for the team?
+    status: closed
+    assignee: maria.santos
+    journal:
+      - {by: maria.santos, at: "-467d 09:20", assignee: maria.santos, status: in_progress}
+      - by: maria.santos
+        at: "-467d 11:45"
+        text: |
+          Vault "Support - shared" created, everyone in Support is a member. Please move the logins
+          in and delete the pinned message; I'll rotate the passwords that were in it once you say
+          they're moved.
+      - by: carmen.ruiz
+        at: "-466d 16:00"
+        text: Moved and the message is gone.
+      - by: maria.santos
+        at: "-465d 10:10"
+        text: Rotated all four. New ones are only in the vault.
+        status: closed
+
+  - key: bg-it-vpn-41-rollout
+    project: it
+    tracker: task
+    subject: Roll out VPN client 4.1 to every laptop
+    by: henrik.aalto
+    at: "-432d 09:00"
+    description: |
+      4.0 goes out of support next month. Push 4.1 from device management, and write a short
+      setup and troubleshooting page for IT Help while we're at it; the old one is a chat message.
+    status: closed
+    assignee: maria.santos
+    journal:
+      - {by: maria.santos, at: "-432d 10:00", assignee: maria.santos, status: in_progress}
+      - by: maria.santos
+        at: "-420d 15:30"
+        text: 4.1 is on 37 of 39 laptops. The other two are people on holiday; it installs when they're back online.
+      - by: maria.santos
+        at: "-418d 10:20"
+        text: "All done. Page is up: {ref:it-help-vpn}."
+        status: closed
+
+  - key: bg-it-offboard-petra
+    project: it
+    tracker: task
+    subject: "Offboarding: Petra Novak"
+    by: fatima.benali
+    at: "-353d 10:00"
+    description: |
+      Petra's last day is {date:-345d}. Lock her accounts at the end of that day, collect the
+      laptop, and move what she owns in the wiki and the password manager to Kwame until the
+      Data Platform services have new owners.
+    status: closed
+    assignee: maria.santos
+    journal:
+      - {by: maria.santos, at: "-353d 11:30", assignee: maria.santos, status: in_progress}
+      - by: maria.santos
+        at: "-343d 09:15"
+        text: |
+          Accounts locked, laptop received and wiped. Her password manager items are shared with
+          Kwame. Wiki pages keep her as the author; I didn't change owners on them.
+        status: closed
+
+  - key: bg-it-offboard-gideon
+    project: it
+    tracker: task
+    subject: "Offboarding: Gideon Marlowe"
+    by: fatima.benali
+    at: "-336d 10:30"
+    description: |
+      Gideon's last day is {date:-330d}. Same steps as Petra's: lock accounts at the end of the
+      day, laptop back, his items to Kwame.
+    status: closed
+    assignee: maria.santos
+    journal:
+      - {by: maria.santos, at: "-336d 11:00", assignee: maria.santos, status: in_progress}
+      - by: maria.santos
+        at: "-329d 10:40"
+        text: Done. Laptop came back by courier this morning.
+        status: closed
+    links:
+      - {kind: relates, to: bg-it-offboard-petra}
+
+  - key: bg-it-onboard-miguel
+    project: it
+    tracker: request
+    subject: Laptop and accounts for Miguel Torres, Recruiter (Chicago)
+    by: fatima.benali
+    at: "-308d 09:30"
+    description: |
+      Miguel starts on {date:-300d}, remote from Chicago. Standard laptop shipped to his home,
+      the usual accounts, plus a seat in the applicant tracking system (People owns it, I'll add
+      him there).
+    status: closed
+    assignee: maria.santos
+    journal:
+      - {by: maria.santos, at: "-308d 10:15", assignee: maria.santos, status: in_progress}
+      - by: maria.santos
+        at: "-304d 15:00"
+        text: Laptop delivered, accounts ready.
+      - by: miguel.torres
+        at: "-300d 15:30"
+        text: All set up, thanks Maria!
+        status: closed
+
+  - key: bg-it-onboard-felix
+    project: it
+    tracker: request
+    subject: Laptop and accounts for Felix Amoah (SRE, New York)
+    by: marco.ferreira
+    at: "-257d 09:00"
+    description: |
+      Felix joins Ingest as an SRE on {date:-250d}, from New York. Engineering laptop, git with
+      eng-ingest, the VPN, and the paging group once Grace has done his on-call onboarding.
+      Production access goes through its own request when he needs it.
+    status: closed
+    assignee: lucas.pereira
+    journal:
+      - {by: lucas.pereira, at: "-257d 10:00", assignee: lucas.pereira, status: in_progress}
+      - by: lucas.pereira
+        at: "-252d 14:30"
+        text: Laptop shipped to New York, tracking with People. Accounts created.
+      - by: felix.amoah
+        at: "-250d 14:20"
+        text: |
+          Got it, all working. One question: is there a list of which systems need the VPN? I
+          found the IT Help page, writing down the rest as I go.
+      - by: lucas.pereira
+        at: "-250d 15:00"
+        text: The VPN page has the list. Anything missing from it, tell Maria and she'll add it.
+        status: closed
+
+  - key: bg-it-review-whiteboard
+    project: it
+    tracker: request
+    subject: "Security review: online whiteboard app for architecture sessions"
+    by: tobias.brandt
+    at: "-229d 09:20"
+    description: |
+      **Tool:** an online whiteboard app (vendor at whiteboard.example).
+
+      **For:** design sessions in Ingest; we draw on photos of paper now.
+
+      **Data:** architecture diagrams, no customer data.
+
+      **Cost:** 8 seats, about $640 a year.
+
+      Following the new tools page.
+    status: closed
+    assignee: rohan.patel
+    journal:
+      - {by: henrik.aalto, at: "-229d 10:00", assignee: rohan.patel}
+      - by: rohan.patel
+        at: "-227d 15:10"
+        text: |
+          Reviewed. Data in the EU, sign-in with company accounts, admin can remove users,
+          vendor staff access logged. Approved on two conditions: company sign-in only (no
+          personal accounts), and no customer names on boards.
+        status: resolved
+      - by: tobias.brandt
+        at: "-224d 09:30"
+        text: Thanks. Bought through the expenses flow; added the conditions to our team page.
+      - by: maria.santos
+        at: "-222d 10:00"
+        text: Added to the approved list.
+        status: closed
+
+  - key: bg-it-eu1-console-access
+    project: it
+    tracker: request
+    subject: eu-1 production console access for the on-call rotation
+    by: grace.oduya
+    at: "-206d 09:40"
+    description: |
+      **What:** console access in eu-1, same as the us-1 role the on-call group has.
+
+      **Why:** eu-1 goes live in a few days and on-call has to be able to act there.
+
+      **Who:** the on-call group (currently 6 people).
+
+      **How long:** ongoing.
+    status: closed
+    priority: high
+    assignee: maria.santos
+    journal:
+      - by: marco.ferreira
+        at: "-206d 10:10"
+        text: Approved, same scope as us-1.
+      - by: maria.santos
+        at: "-203d 11:30"
+        text: Granted to the on-call group; anyone added to the group later gets it too.
+        assignee: maria.santos
+        status: resolved
+      - by: grace.oduya
+        at: "-202d 09:00"
+        text: Checked with two of us. Works.
+        status: closed
+
+  - key: bg-it-dashboard-admin-support
+    project: it
+    tracker: request
+    subject: Dashboard admin tools for the Support team (read-only)
+    by: arjun.desai
+    at: "-178d 06:30"
+    description: |
+      **What:** read-only access to the dashboard's admin tools: look up a customer's users,
+      plans and invoices.
+
+      **Why:** we ask Billing for screenshots several times a week; customers wait for it.
+
+      **Who:** everyone in Support (6 people).
+
+      **How long:** ongoing.
+
+      Carmen is my manager and agrees.
+    status: closed
+    assignee: maria.santos
+    journal:
+      - by: carmen.ruiz
+        at: "-178d 15:00"
+        text: +1, this would save us a lot of back and forth.
+      - by: olivia.marsh
+        at: "-178d 16:20"
+        text: Approved for read-only. Write actions (credits, plan changes) stay with Billing.
+      - by: maria.santos
+        at: "-175d 10:00"
+        text: Granted read-only to the Support group.
+        assignee: maria.santos
+        status: closed
+
+  - key: bg-it-onboard-beatriz
+    project: it
+    tracker: request
+    subject: Laptop and accounts for Beatriz Costa (Support, Lisbon)
+    by: carmen.ruiz
+    at: "-157d 15:00"
+    description: |
+      Beatriz starts on {date:-150d} in the Lisbon office. Standard laptop, the usual accounts,
+      the Support shared vault, and read-only dashboard admin like the rest of the team.
+    status: closed
+    assignee: lucas.pereira
+    journal:
+      - {by: lucas.pereira, at: "-154d 09:30", assignee: lucas.pereira, status: in_progress}
+      - by: lucas.pereira
+        at: "-150d 09:10"
+        text: Laptop handed over at the office this morning, everything works.
+        status: closed
+
+  - key: bg-it-guest-wifi
+    project: it
+    tracker: task
+    subject: Rotate the Lisbon guest wifi password
+    by: lucas.pereira
+    at: "-131d 10:00"
+    description: |
+      The guest password has been the same since before I joined and it's written on the
+      whiteboard in the kitchen. Rotating it every quarter from now on.
+    status: closed
+    priority: low
+    assignee: lucas.pereira
+    journal:
+      - by: lucas.pereira
+        at: "-131d 16:40"
+        text: Rotated. New one is on the card at reception, not on the whiteboard.
+        assignee: lucas.pereira
+        status: closed
+
+  - key: bg-it-vpn-untrusted-ruth
+    project: it
+    tracker: support
+    subject: VPN says "device not trusted" after the OS update
+    by: ruth.abernathy
+    at: "-123d 15:30"
+    description: |
+      I updated my laptop last night and now the VPN client says "device not trusted" and won't
+      connect. I restarted twice. I need the VPN for the docs staging site.
+    status: closed
+    assignee: maria.santos
+    journal:
+      - {by: maria.santos, at: "-122d 09:00", assignee: maria.santos, status: in_progress}
+      - by: maria.santos
+        at: "-122d 15:20"
+        text: |
+          The update resets the device certificate, so restarting won't help. Uninstall the
+          client, install 4.2 from the software portal, then re-enrol the laptop in the access
+          portal. You're the third one this week; I'm adding this to the VPN page.
+      - by: ruth.abernathy
+        at: "-122d 16:10"
+        text: That did it. "Re-enrol" is the word I'd never have guessed.
+        status: resolved
+      - by: maria.santos
+        at: "-119d 11:20"
+        text: "Page updated: {ref:it-help-vpn}."
+        status: closed
+
+  - key: bg-it-diego-battery
+    project: it
+    tracker: support
+    subject: Laptop trackpad is lifting, I think the battery is swelling
+    by: diego.alvarez
+    at: "-82d 16:10"
+    description: |
+      The trackpad on my laptop sits a few millimetres higher on one side than last week and
+      clicks on its own. The internet says battery. Not a joke ticket,
+      although I'd like it to be.
+    status: closed
+    priority: high
+    assignee: lucas.pereira
+    journal:
+      - by: lucas.pereira
+        at: "-82d 16:30"
+        text: |
+          Please stop using it now and unplug it; keep it somewhere it can't get hot. I'm shipping
+          you a replacement today and a prepaid box for the old one. Your files are in your
+          backups, but push anything local to git before you power it off.
+        assignee: lucas.pereira
+        status: in_progress
+      - by: diego.alvarez
+        at: "-82d 17:05"
+        text: Pushed, powered off, sitting on a tile floor like a bomb in a movie.
+      - by: lucas.pereira
+        at: "-80d 09:20"
+        text: Replacement delivered (tracking says so). Send the old one back when you can.
+      - by: diego.alvarez
+        at: "-75d 15:40"
+        text: New one set up, old one shipped back.
+        status: resolved
+      - by: lucas.pereira
+        at: "-73d 10:00"
+        text: Received and sent for recycling.
+        status: closed
+
+  - key: bg-it-vpn-sanjay
+    project: it
+    tracker: support
+    subject: VPN fails with "tunnel failed" after this week's OS update
+    by: sanjay.kulkarni
+    at: "-68d 06:10"
+    description: |
+      After the OS update the VPN client shows "tunnel failed" after about 20 seconds. Client log
+      attached. On-call next week, so I need it before then.
+    status: closed
+    assignee: maria.santos
+    journal:
+      - by: maria.santos
+        at: "-68d 09:40"
+        text: |
+          That's the update resetting the device certificate: uninstall the client, reinstall 4.2
+          from the software portal, then re-enrol in the access portal. Steps are on
+          {ref:it-help-vpn}.
+        assignee: maria.santos
+        status: resolved
+      - by: sanjay.kulkarni
+        at: "-67d 05:30"
+        text: Reinstalled and re-enrolled, connects fine now.
+        status: closed
+
+  - key: bg-it-vpn-noah
+    project: it
+    tracker: support
+    subject: VPN keeps dropping since yesterday's update
+    by: noah.whitfield
+    at: "-67d 14:30"
+    description: |
+      VPN connects and then drops after a minute or two, every time, since I took the update
+      yesterday. Restarted three times. Is something down?
+    status: closed
+    assignee: maria.santos
+    journal:
+      - by: maria.santos
+        at: "-67d 15:10"
+        text: |
+          Nothing's down, it's the same as {ref:bg-it-vpn-sanjay}: reinstall 4.2 and re-enrol the
+          laptop. Restarting doesn't fix it. The VPN page has the steps.
+        assignee: maria.santos
+        status: resolved
+      - by: noah.whitfield
+        at: "-67d 16:00"
+        text: Worked, thanks! Sorry, should have checked the page first.
+        status: closed
+    links:
+      - {kind: relates, to: bg-it-vpn-sanjay}
+
+  - key: bg-it-invoicing-replica-leila
+    project: it
+    tracker: request
+    subject: Read access to the invoicing database replica for test data checks
+    by: leila.karimi
+    at: "-56d 09:15"
+    description: |
+      **What:** read-only access to the invoicing database's replica in us-1.
+
+      **Why:** to compare invoice drafts against what the test plans expect without asking
+      Ravi or Clara to run queries for me.
+
+      **How long:** ongoing; review it with the others every quarter.
+    status: closed
+    assignee: maria.santos
+    journal:
+      - by: maria.santos
+        at: "-55d 10:30"
+        text: |
+          @olivia.marsh this is Billing's system: can you approve on this ticket? Read-only, the
+          replica only.
+        assignee: maria.santos
+        status: waiting
+      - by: olivia.marsh
+        at: "-55d 15:20"
+        text: Approved, replica and read-only.
+        status: in_progress
+      - by: maria.santos
+        at: "-54d 09:10"
+        text: Granted. You'll need the VPN for it.
+        status: resolved
+      - by: leila.karimi
+        at: "-54d 13:00"
+        text: Checked, works.
+        status: closed
+
+  - key: bg-it-review-survey-tool
+    project: it
+    tracker: request
+    subject: "Security review: survey tool for customer satisfaction surveys"
+    by: julia.becker
+    at: "-52d 09:30"
+    description: |
+      **Tool:** a survey service (surveys.example) to send a short satisfaction survey to
+      customers' finance contacts after each renewal.
+
+      **Data:** contact names and email addresses of about 40 customer contacts, and their
+      answers.
+
+      **Cost:** about $1,100 a year.
+
+      I haven't signed up for the trial, as the page says.
+    status: resolved
+    assignee: rohan.patel
+    journal:
+      - {by: henrik.aalto, at: "-52d 10:15", assignee: rohan.patel}
+      - by: rohan.patel
+        at: "-49d 15:00"
+        text: |
+          Questions sent to the vendor: where the data is stored, whether we can delete responses,
+          and who at the vendor can read them.
+        status: waiting
+      - by: rohan.patel
+        at: "-42d 14:30"
+        text: |
+          Answers are fine: EU storage, deletion on request, support access only with our
+          permission. Approved with company sign-in only. Keep the survey to contact details and
+          answers; no invoice amounts in questions.
+        status: resolved
+
+  - key: bg-it-broken-monitor
+    project: it
+    tracker: support
+    subject: Monitor at desk 3.12 in Lisbon has a dead stripe down the middle
+    by: jonas.weiss
+    at: "-45d 08:40"
+    description: |
+      A vertical line of dead pixels, about 2 cm wide. For colour work it's useless. Photo
+      attached.
+    status: closed
+    priority: low
+    assignee: lucas.pereira
+    journal:
+      - {by: lucas.pereira, at: "-45d 10:00", assignee: lucas.pereira, status: in_progress}
+      - by: lucas.pereira
+        at: "-45d 15:30"
+        text: Swapped with the spare from the storage room; the broken one goes back under warranty.
+        status: closed
+
+  - key: bg-it-partners-alias
+    project: it
+    tracker: support
+    subject: billing-partners@ forwards to an old group with people who left
+    by: samuel.oyelaran
+    at: "-38d 10:20"
+    description: |
+      Corvid Pay's partner engineer emails billing-partners@meterwise.example. The alias still
+      forwards to the old Data Platform group, so I only see the mails when someone forwards them.
+      It should go to the eng-billing team.
+    status: closed
+    assignee: maria.santos
+    journal:
+      - by: maria.santos
+        at: "-35d 11:00"
+        text: |
+          Pointed billing-partners@ at the eng-billing group and removed the old group, which had
+          no current members left anyway. Checked the other aliases: data-platform@ forwards
+          nowhere now, so I left it bouncing.
+        assignee: maria.santos
+        status: resolved
+      - by: samuel.oyelaran
+        at: "-35d 14:00"
+        text: Got a test mail through. Thanks.
+        status: closed
+
+  - key: bg-it-auditor-accounts
+    project: it
+    tracker: request
+    subject: Temporary read-only accounts for the external auditors (three weeks)
+    by: naomi.fischer
+    at: "-33d 15:00"
+    description: |
+      **What:** two read-only accounts on the finance shared drive, folder "Audit - FY", for the
+      external audit firm (auditor1@ and auditor2@ at audit-firm.example).
+
+      **Why:** the annual audit fieldwork.
+
+      **How long:** three weeks from {date:-31d}; remove them after.
+    status: closed
+    assignee: maria.santos
+    journal:
+      - by: theo.vandermeer
+        at: "-33d 15:30"
+        text: Approved for the audit folder only, read-only, for three weeks.
+      - by: maria.santos
+        at: "-32d 09:20"
+        text: Created both, scoped to the audit folder, expiring on {date:-10d}.
+        assignee: maria.santos
+        status: resolved
+      - by: maria.santos
+        at: "-10d 09:10"
+        text: Both accounts expired and are removed. Closing.
+        status: closed
+
+  - key: bg-it-review-grammar-extension
+    project: it
+    tracker: request
+    subject: "Security review: grammar-checking browser extension"
+    by: ruth.abernathy
+    at: "-26d 15:10"
+    description: |
+      **Tool:** a grammar and style checker that runs as a browser extension (vendor at
+      writewell.example).
+
+      **For:** the docs and the launch copy; I'd like the whole Product team to have it.
+
+      **Cost:** $12 per person per month.
+    status: rejected
+    assignee: rohan.patel
+    journal:
+      - {by: henrik.aalto, at: "-26d 16:00", assignee: rohan.patel}
+      - by: rohan.patel
+        at: "-24d 15:40"
+        text: |
+          Not approved. The extension sends the text of every field you type in to the vendor,
+          in every tab: the tracker, the dashboard's admin tools, chat. We can't limit it to the
+          docs.
+      - by: henrik.aalto
+        at: "-24d 16:10"
+        text: |
+          Alternative: the office suite's built-in style checker covers most of it and keeps the
+          text with us. If you need more for the launch copy, the vendor's desktop app that only
+          sees what you paste in could pass; file a new request for that one.
+        status: rejected
+      - by: ruth.abernathy
+        at: "-21d 15:00"
+        text: Fair. I'll try the built-in one first.
+
+  - key: bg-it-dock-charging
+    project: it
+    tracker: support
+    subject: Laptop doesn't charge from the USB-C dock at my Lisbon desk
+    by: yuki.harrington
+    at: "-20d 09:05"
+    description: |
+      Screens and keyboard work through the dock, charging doesn't. The same laptop charges from
+      the dock at the next desk. So, the dock.
+    status: resolved
+    priority: low
+    assignee: lucas.pereira
+    journal:
+      - by: lucas.pereira
+        at: "-20d 11:30"
+        text: |
+          Updated the dock's firmware; it was two versions behind and the old one caps power at
+          45 W on some ports. Try now?
+        assignee: lucas.pereira
+        status: waiting
+      - by: yuki.harrington
+        at: "-20d 12:10"
+        text: Charging. Thanks.
+        status: resolved
+      - by: lucas.pereira
+        at: "-19d 09:00"
+        text: Updated the other eleven docks on the floor while I was at it.
+        status: resolved
+
+  - key: bg-it-ergonomic-kit
+    project: it
+    tracker: request
+    subject: Ergonomic keyboard and mouse for my home office
+    by: liam.oconnell
+    at: "-18d 15:15"
+    description: |
+      My wrist has been complaining after long ticket days. I think IT orders ergonomic
+      kit. A split keyboard and a vertical mouse would be about $190 together.
+    status: resolved
+    priority: low
+    assignee: lucas.pereira
+    journal:
+      - by: lucas.pereira
+        at: "-17d 09:30"
+        text: Ordered both from our usual supplier, shipping to your home address on file.
+        assignee: lucas.pereira
+        status: in_progress
+      - by: liam.oconnell
+        at: "-13d 15:00"
+        text: Arrived and set up. Already better.
+        status: resolved
+
+  - key: bg-it-sales-playbook-kenji
+    project: it
+    tracker: request
+    subject: Read access to the Sales Playbook in the wiki
+    by: kenji.watanabe
+    at: "-12d 17:20"
+    description: |
+      **What:** read access to the Sales Playbook book.
+
+      **Why:** customers sometimes ask Support what their contract allows (SLA credits,
+      discounts on renewals), and I'd like to see the rules instead of guessing.
+
+      **How long:** ongoing.
+    status: rejected
+    assignee: maria.santos
+    journal:
+      - by: maria.santos
+        at: "-11d 09:30"
+        text: "@victor.lindgren the Sales Playbook is Sales' book: can you approve or decline here?"
+        assignee: maria.santos
+        status: waiting
+      - by: victor.lindgren
+        at: "-11d 15:10"
+        text: |
+          Declining, sorry Kenji: the playbook has our pricing approvals and stays with Sales,
+          Finance and leadership. For a specific customer's terms, ask in #deal-desk or ping the
+          account's AE; Tessa can answer what a contract allows.
+      - by: maria.santos
+        at: "-10d 09:00"
+        text: Closing as declined by the owner.
+        status: rejected
+      - by: kenji.watanabe
+        at: "-10d 17:00"
+        text: Makes sense. I'll use the deal desk.
+
+  - key: bg-it-vpn-paul
+    project: it
+    tracker: support
+    subject: VPN says "authentication failed"
+    by: paul.nakamura
+    at: "-10d 16:30"
+    description: |
+      Since this morning the VPN says "authentication failed". I changed my password yesterday
+      when it asked me to, if that matters. Demo prep this afternoon.
+    status: resolved
+    assignee: maria.santos
+    journal:
+      - by: maria.santos
+        at: "-10d 16:45"
+        text: |
+          It matters: sign out of the VPN client and sign back in with the new password. The
+          client keeps the old one until you do. {ref:it-help-vpn} has this one too.
+        assignee: maria.santos
+        status: resolved
+      - by: paul.nakamura
+        at: "-10d 17:00"
+        text: That was it. Thank you!
+        status: resolved
+
+  - key: bg-it-laptop-refresh-ravi
+    project: it
+    tracker: request
+    subject: Laptop refresh, mine is over four years old
+    by: ravi.menon
+    at: "-6d 05:20"
+    description: |
+      My laptop is from my second year here. The full rating-engine test suite takes 14 minutes
+      locally; colleagues with the current model report under 6. Battery lasts about an hour.
+    assignee: lucas.pereira
+    status: waiting
+    journal:
+      - by: lucas.pereira
+        at: "-6d 09:40"
+        text: |
+          You're due under the four-year refresh. The engineering model is out of stock with our
+          supplier until the end of the month; I've reserved one. Waiting on the delivery.
+        assignee: lucas.pereira
+        status: waiting
+
+  - key: bg-it-sales-ops-folder
+    project: it
+    tracker: request
+    subject: Shared drive folder for the Sales Ops reports
+    by: omar.saleh
+    at: "-5d 10:10"
+    description: |
+      I'd like a folder on the shared drive for the weekly pipeline and approval reports, editable
+      by Sales Ops (me and Tessa) and readable by everyone in Sales. Nothing from Finance goes in
+      it.
+
+  - key: bg-it-2fa-new-phone
+    project: it
+    tracker: support
+    subject: Two-factor prompts go to my old phone
+    by: carmen.ruiz
+    at: "-4d 15:30"
+    description: |
+      I switched phones over the weekend and the sign-in prompts still go to the old one, which is
+      now wiped. I'm signed in on my laptop for now but I'm scared to sign out.
+    status: in_progress
+    priority: high
+    assignee: lucas.pereira
+    journal:
+      - by: lucas.pereira
+        at: "-4d 16:00"
+        text: |
+          Don't sign out. I'll reset your second factor, but I need to confirm it's you on a video
+          call first: I've sent you an invite for tomorrow 15:00 UTC.
+        assignee: lucas.pereira
+        status: in_progress
+
+  - key: bg-it-ny-display
+    project: it
+    tracker: support
+    subject: Meeting room display in New York shows "no signal"
+    by: victor.lindgren
+    at: "-3d 15:40"
+    description: |
+      The big display in the New York meeting room says "no signal" with any laptop and either
+      cable. We have a customer in the room on Tuesday.
+    priority: high

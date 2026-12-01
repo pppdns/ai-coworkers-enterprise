@@ -1,0 +1,177 @@
+# Background life in Finance Requests: accounting set-up, purchase orders, pre-approvals for
+# expenses over $1,500 and a lost card. Times are UTC.
+version: 1
+tickets:
+  - key: bg-fin-brackenbooks-export
+    project: finance
+    tracker: task
+    subject: Export monthly invoices and revenue to Brackenbooks
+    by: theo.vandermeer
+    at: "-1300d 15:00"
+    description: |
+      I re-key every invoice into the accounting software by hand at month end. That stops this
+      quarter: Billing exports finalized invoices and payments to Brackenbooks nightly, and I
+      reconcile there.
+    status: closed
+    assignee: theo.vandermeer
+    journal:
+      - {by: theo.vandermeer, at: "-1300d 15:05", assignee: theo.vandermeer, status: in_progress}
+      - by: olivia.marsh
+        at: "-1291d 17:00"
+        text: Nightly export is live from invoicing; payments follow from the ledger next week.
+      - by: theo.vandermeer
+        at: "-1280d 15:00"
+        text: Both exports tie out to last month's bank statement. Closing.
+        status: closed
+
+  - key: bg-fin-conference-preapproval
+    project: finance
+    tracker: request
+    subject: "Pre-approval: conference tickets and travel for two engineers ($3,900)"
+    by: marco.ferreira
+    at: "-801d 09:30"
+    description: |
+      Yuki and Sanjay to the distributed systems conference in Berlin. Tickets $1,600, flights and
+      hotel about $2,300, total about $3,900. Cost centre: Ingest (ENG-110).
+    status: closed
+    assignee: naomi.fischer
+    journal:
+      - {by: naomi.fischer, at: "-801d 15:00", assignee: naomi.fischer, status: in_progress}
+      - by: theo.vandermeer
+        at: "-801d 18:00"
+        text: Approved. Book flights through the travel tool so they land on the right cost centre.
+      - by: naomi.fischer
+        at: "-798d 15:00"
+        text: Approved and noted. Receipts within 30 days of the trip, please.
+        status: closed
+
+  - key: bg-fin-stratoform-eur
+    project: finance
+    tracker: task
+    subject: Switch Stratoform Cloud's invoices to EUR
+    by: naomi.fischer
+    at: "-410d 15:00"
+    description: |
+      Stratoform Cloud bills us in USD from their US entity; most of our spend is in EUR now and we
+      lose on conversion every month. Their EU entity can bill in EUR from the next contract year.
+    status: closed
+    assignee: naomi.fischer
+    journal:
+      - {by: naomi.fischer, at: "-410d 15:05", assignee: naomi.fischer, status: in_progress}
+      - by: naomi.fischer
+        at: "-403d 16:00"
+        text: Stratoform confirmed; invoices come in EUR from the next billing cycle. Vendor record updated.
+        status: closed
+
+  - key: bg-fin-eu1-po
+    project: finance
+    tracker: request
+    subject: Purchase order for eu-1 reserved capacity
+    by: marco.ferreira
+    at: "-215d 09:00"
+    description: |
+      Reserved capacity for eu-1 with Stratoform Cloud for one year, about $48,000. It saves
+      about 30% against on-demand. Needs to be in place before eu-1 launches.
+    status: closed
+    priority: high
+    assignee: theo.vandermeer
+    journal:
+      - by: theo.vandermeer
+        at: "-215d 14:30"
+        text: Where's the PO? I need the quote from Stratoform attached before I can raise one.
+        assignee: theo.vandermeer
+        status: waiting
+      - by: marco.ferreira
+        at: "-214d 09:00"
+        text: Quote attached.
+        status: in_progress
+      - by: theo.vandermeer
+        at: "-208d 15:00"
+        text: PO raised and sent to Stratoform. Closing.
+        status: closed
+
+  - key: bg-fin-support-offsite
+    project: finance
+    tracker: request
+    subject: "Pre-approval: Support team offsite in Lisbon ($4,800)"
+    by: carmen.ruiz
+    at: "-75d 15:00"
+    description: |
+      Two days in Lisbon for the six of us: travel for the four outside Lisbon, a hotel, one team
+      dinner. About $4,800. Cost centre: Support (CS-300).
+    status: closed
+    assignee: naomi.fischer
+    journal:
+      - {by: naomi.fischer, at: "-75d 16:00", assignee: naomi.fischer, status: in_progress}
+      - by: naomi.fischer
+        at: "-73d 15:00"
+        text: Approved by Theo and me. Receipts within 30 days, with the cost centre on each.
+        status: closed
+
+  - key: bg-fin-sko-travel
+    project: finance
+    tracker: request
+    subject: "Pre-approval: North America sales kickoff travel ($6,200)"
+    by: victor.lindgren
+    at: "-31d 15:00"
+    description: |
+      Marcus, Aisha, Paul, Tessa and me in New York for two days of planning. Flights and hotels
+      about $6,200. Cost centre: Sales (SAL-400).
+    status: closed
+    assignee: naomi.fischer
+    journal:
+      - by: naomi.fischer
+        at: "-31d 16:00"
+        text: Over $5,000 needs Theo as well; waiting for him.
+        assignee: naomi.fischer
+        status: waiting
+      - by: theo.vandermeer
+        at: "-26d 15:00"
+        text: Approved. Hotel within the travel policy's city rate, please.
+        status: in_progress
+      - by: naomi.fischer
+        at: "-26d 15:30"
+        text: Approved and noted.
+        status: closed
+
+  - key: bg-fin-lost-card
+    project: finance
+    tracker: request
+    subject: Lost my company card
+    by: chloe.durand
+    at: "-12d 09:30"
+    audience: private
+    description: |
+      I lost my company card on the way back from a customer visit yesterday. No unknown charges
+      that I can see. I have two customer dinners next week.
+    status: resolved
+    priority: high
+    assignee: ben.okonkwo
+    journal:
+      - by: ben.okonkwo
+        at: "-12d 15:00"
+        text: |
+          Card blocked with the bank; a replacement is on its way to your home address, 3-5 days.
+          No charges after your last receipt. For the dinners before it arrives, pay personally
+          and claim it with the receipts.
+        assignee: ben.okonkwo
+        status: resolved
+      - by: chloe.durand
+        at: "-5d 09:00"
+        text: New card arrived and works. Thank you!
+        status: resolved
+
+  - key: bg-fin-design-seats
+    project: finance
+    tracker: request
+    subject: "Pre-approval: three more design tool seats ($1,800 a year)"
+    by: jonas.weiss
+    at: "-4d 09:00"
+    description: |
+      Amina and two people in Billing review mockups and need edit seats in the design tool,
+      which is already on IT's approved list. $50 a seat a month, $1,800 a year. Cost centre:
+      Product (PRD-500).
+    journal:
+      - by: theo.vandermeer
+        at: "-3d 15:00"
+        text: Where's the PO? Annual seats go through a PO, not the card; Ben can raise it once Nora approves here.

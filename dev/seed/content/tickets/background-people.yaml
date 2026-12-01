@@ -1,0 +1,105 @@
+# Background life in the restricted People Ops project: benefits, onboarding, hiring and the
+# engagement survey, by People only. Bland on purpose: no personal data. Times are UTC.
+version: 1
+tickets:
+  - key: bg-peo-benefits-renewal
+    project: people
+    tracker: task
+    subject: Renew the health insurance plans for Portugal and the US
+    by: fatima.benali
+    at: "-1102d 10:00"
+    description: |
+      Both plans renew next quarter. Compare the current providers' renewal offers with two
+      alternatives each; keep coverage at least as good, and tell everyone before open
+      enrolment.
+    status: closed
+    assignee: fatima.benali
+    journal:
+      - {by: fatima.benali, at: "-1102d 10:05", assignee: fatima.benali, status: in_progress}
+      - by: fatima.benali
+        at: "-1081d 15:00"
+        text: |
+          Renewed both with the current providers: Portugal at +4%, the US at +7% with a better
+          dental plan. Everyone got the summary and the enrolment dates by email.
+        status: closed
+
+  - key: bg-peo-onboarding-checklist
+    project: people
+    tracker: task
+    subject: Add the IT and access steps to the onboarding checklist
+    by: greta.holm
+    at: "-500d 09:00"
+    description: |
+      New hires keep asking on day one how to get production or finance access. The onboarding
+      checklist should say: accounts and laptop come from IT's onboarding ticket, and anything
+      beyond that is a request ticket in IT Requests.
+    status: closed
+    assignee: greta.holm
+    journal:
+      - {by: greta.holm, at: "-500d 09:05", assignee: greta.holm, status: in_progress}
+      - by: greta.holm
+        at: "-490d 10:00"
+        text: Checklist updated and checked with Henrik. Closing.
+        status: closed
+
+  - key: bg-peo-support-hire
+    project: people
+    tracker: task
+    subject: "Hiring: Support Engineer, Lisbon"
+    by: miguel.torres
+    at: "-200d 16:00"
+    description: |
+      Carmen's open role: Support Engineer in Lisbon, to cover European mornings. Loop: recruiter
+      screen (me), a written support exercise, a call with Carmen and Kenji, a final with Fatima.
+    status: closed
+    assignee: miguel.torres
+    journal:
+      - {by: miguel.torres, at: "-200d 16:05", assignee: miguel.torres, status: in_progress}
+      - by: miguel.torres
+        at: "-178d 16:00"
+        text: 41 applicants, 8 screens, 4 exercises, 2 finals. Offer out to the first choice.
+      - by: miguel.torres
+        at: "-171d 15:00"
+        text: Offer accepted. Beatriz Costa starts on {date:-150d}. IT's onboarding ticket is with Carmen.
+        status: closed
+
+  - key: bg-peo-engagement-survey
+    project: people
+    tracker: task
+    subject: Plan next year's engagement survey
+    by: greta.holm
+    at: "-40d 09:00"
+    description: |
+      Same 20 questions as last year so we can compare, plus three on remote work. Anonymous,
+      results only for groups of five or more. Draft timeline: questions agreed this month, survey
+      open for two weeks in the new year.
+    status: in_progress
+    assignee: greta.holm
+    journal:
+      - {by: greta.holm, at: "-40d 09:05", assignee: greta.holm, status: in_progress}
+      - by: fatima.benali
+        at: "-33d 10:00"
+        text: |
+          Looks good. Let's also ask whether people know where to find policies; the same
+          questions keep coming up in ask-people.
+      - by: greta.holm
+        at: "-19d 09:30"
+        text: Added it. Question list is final; survey tool set-up next.
+
+  - key: bg-peo-billing-role
+    project: people
+    tracker: task
+    subject: "Hiring: Senior Software Engineer, Billing"
+    by: miguel.torres
+    at: "-10d 15:00"
+    description: |
+      Olivia's approved role: Senior Software Engineer in Billing, remote in Europe or the
+      Americas. Job description agreed with Olivia; the loop is the same as the last engineering
+      hire.
+    status: in_progress
+    assignee: miguel.torres
+    journal:
+      - {by: miguel.torres, at: "-10d 15:05", assignee: miguel.torres, status: in_progress}
+      - by: miguel.torres
+        at: "-4d 16:00"
+        text: Posted. 23 applicants in the first four days; screens start next week.

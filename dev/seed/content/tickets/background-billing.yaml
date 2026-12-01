@@ -1,0 +1,490 @@
+# Background life in Billing Engineering: rating, invoicing, ledger, dashboard and usage-export
+# bugs and features over the company's life. The rounding bug, the credit notes and the stale
+# review belong to their storylines. Times are UTC.
+version: 1
+tickets:
+  - key: bg-bil-period-lines
+    project: billing
+    tracker: feature
+    subject: Show the billing period on every invoice line
+    by: rosa.lindqvist
+    at: "-1371d 10:00"
+    description: |
+      Our design partner's finance lead asked which month a line belongs to when usage from the
+      end of one month is invoiced in the next. Every line should say its period.
+    status: closed
+    assignee: olivia.marsh
+    journal:
+      - {by: olivia.marsh, at: "-1371d 15:00", assignee: olivia.marsh, status: in_progress}
+      - by: olivia.marsh
+        at: "-1365d 16:00"
+        text: Every line now has `period_start` and `period_end`, and the PDF prints them. Deployed.
+        status: closed
+
+  - key: bg-bil-tier-boundary
+    project: billing
+    tracker: bug
+    subject: A quantity exactly on a tier boundary is charged at the next tier's price
+    by: olivia.marsh
+    at: "-1361d 15:30"
+    description: |
+      Plan with tiers 0-1,000 at $0.10 and 1,001+ at $0.08. A quantity of exactly 1,000 rates the
+      last unit at $0.08. Tier upper bounds should be inclusive.
+    status: closed
+    assignee: ravi.menon
+    journal:
+      - {by: ravi.menon, at: "-1358d 05:00", assignee: ravi.menon, status: in_progress}
+      - by: ravi.menon
+        at: "-1354d 10:00"
+        text: |
+          Fixed: the comparison was `<` where the plan format says the upper bound is inclusive.
+          Added tests for a quantity below, on and above each boundary, for graduated and volume
+          tiers. Three invoices last month were affected, each by less than $0.05; the list is
+          attached for Carmen if any customer asks.
+        status: closed
+
+  - key: bg-bil-corvid-sync
+    project: billing
+    tracker: feature
+    subject: Sync finalized invoices to Corvid Pay
+    by: olivia.marsh
+    at: "-1110d 16:00"
+    description: |
+      Most of our customers collect through Corvid Pay and today they re-key our invoices into it.
+      When an invoice is finalized, create it in the customer's Corvid Pay account with the same
+      lines and totals, and store the Corvid Pay invoice ID on ours.
+    status: closed
+    priority: high
+    assignee: ravi.menon
+    journal:
+      - {by: ravi.menon, at: "-1109d 05:30", assignee: ravi.menon, status: in_progress}
+      - by: ravi.menon
+        at: "-1095d 10:00"
+        text: |
+          Live. Totals are sent in minor units, exactly as on our invoice; Corvid Pay never
+          recalculates them. Kelpie Logistics is the first customer on it.
+        status: resolved
+      - by: olivia.marsh
+        at: "-1092d 16:00"
+        text: Kelpie's first invoices synced cleanly. Closing.
+        status: closed
+
+  - key: bg-bil-kelpie-jpy-decimals
+    project: billing
+    tracker: bug
+    subject: "Kelpie Logistics: JPY invoices show two decimal places"
+    by: carmen.ruiz
+    at: "-1098d 16:30"
+    description: |
+      Kelpie Logistics' first JPY invoice draft shows amounts like ¥12,480.00. Their finance team
+      says yen invoices never show decimals.
+    status: closed
+    assignee: ravi.menon
+    journal:
+      - {by: ravi.menon, at: "-1097d 05:00", assignee: ravi.menon, status: in_progress}
+      - by: ravi.menon
+        at: "-1096d 06:30"
+        text: |
+          JPY has zero minor units; the PDF template formatted every currency with two decimals.
+          The template now reads the decimals from the currency. Amounts themselves were already
+          whole yen.
+        status: closed
+
+  - key: bg-bil-usage-per-meter
+    project: billing
+    tracker: feature
+    subject: "Dashboard: show usage per meter"
+    by: nora.castellanos
+    at: "-970d 15:00"
+    description: |
+      Customers with several meters only see a total on the dashboard and ask Support for the
+      split. Show a chart and a table per meter for the current period. Who it's for: the
+      customer's finance team, checking a bill before it's final.
+    status: closed
+    assignee: clara.jensen
+    journal:
+      - {by: olivia.marsh, at: "-969d 15:00", assignee: clara.jensen}
+      - by: clara.jensen
+        at: "-962d 09:30"
+        text: Started; a first version with a table, the chart after.
+        status: in_progress
+      - by: clara.jensen
+        at: "-951d 14:00"
+        text: Shipped, chart and table. Thanks Nora for the copy review!
+        status: closed
+
+  - key: bg-bil-credit-lines
+    project: billing
+    tracker: feature
+    subject: Show credit notes as negative lines on the invoice
+    by: carmen.ruiz
+    at: "-655d 15:30"
+    description: |
+      Credits are applied to the total but don't appear as a line, so customers see a total that
+      doesn't match the sum of the lines and write in. Show each credit note as its own negative
+      line with its reason.
+    status: closed
+    assignee: diego.alvarez
+    journal:
+      - {by: diego.alvarez, at: "-654d 16:00", assignee: diego.alvarez, status: in_progress}
+      - by: diego.alvarez
+        at: "-640d 18:00"
+        text: Credit notes are negative lines now, with the reason as the description. Synced to Corvid Pay the same way.
+        status: closed
+
+  - key: bg-bil-golden-totals
+    project: billing
+    tracker: task
+    subject: Golden totals test for each pricing model
+    by: leila.karimi
+    at: "-430d 09:00"
+    description: |
+      | Model | Plan | Quantity | Expected total |
+      |---|---|---|---|
+      | per unit | $0.002 | 1,234,567 | $2,469.13 |
+      | graduated | 3 tiers | on and around each boundary | 6 cases |
+      | volume | 3 tiers | on and around each boundary | 6 cases |
+      | package | 1,000 per $5 | 999, 1,000, 1,001 | $5, $5, $10 |
+
+      Every change to rating must keep these totals.
+    status: closed
+    assignee: leila.karimi
+    journal:
+      - {by: leila.karimi, at: "-430d 09:05", assignee: leila.karimi, status: in_progress}
+      - by: leila.karimi
+        at: "-423d 12:00"
+        text: Merged in rating-engine; CI runs them on every PR.
+        status: closed
+
+  - key: bg-bil-usage-export-handover
+    project: billing
+    tracker: task
+    subject: Take over the usage export from Data Platform
+    by: olivia.marsh
+    at: "-339d 15:00"
+    description: |
+      With the reorg, the usage export (repo `usage-export`) is Billing's. Handover list:
+
+      - [ ] repo write access and CODEOWNERS for eng-billing;
+      - [ ] the nightly job's alerts go to Billing, not the old Data Platform channel;
+      - [ ] README and runbook point at Billing;
+      - [ ] one walkthrough with Tobias, who knows the code.
+
+      Samuel owns it day to day.
+    status: closed
+    assignee: samuel.oyelaran
+    journal:
+      - by: olivia.marsh
+        at: "-339d 15:05"
+        assignee: samuel.oyelaran
+        status: in_progress
+      - by: samuel.oyelaran
+        at: "-332d 15:30"
+        text: "CODEOWNERS changed ({ref:usage-export-to-billing}). Alerts now go to the Billing channel. Walkthrough with Tobias booked."
+      - by: samuel.oyelaran
+        at: "-308d 10:30"
+        text: Walkthrough done; Tobias's notes are in the runbook draft.
+      - by: samuel.oyelaran
+        at: "-294d 13:00"
+        text: README and runbook point at Billing. Everything on the list is done.
+        status: closed
+
+  - key: bg-bil-corvid-502
+    project: billing
+    tracker: bug
+    subject: Corvid Pay sync gives up silently on 502s
+    by: samuel.oyelaran
+    at: "-306d 10:00"
+    description: |
+      Four invoices finalized last night never reached Corvid Pay. Their API returned 502 for
+      about ten minutes (their status page confirms), and our sync logs the error and moves on.
+      Nothing retries it. Their docs say to retry 5xx with backoff.
+    status: closed
+    priority: high
+    assignee: samuel.oyelaran
+    journal:
+      - {by: samuel.oyelaran, at: "-306d 10:05", assignee: samuel.oyelaran, status: in_progress}
+      - by: samuel.oyelaran
+        at: "-306d 11:40"
+        text: Re-synced the four by hand. Customers weren't affected beyond a few hours' delay.
+      - by: samuel.oyelaran
+        at: "-301d 14:00"
+        text: Merged in invoicing. 5xx and timeouts retry with backoff up to an hour, then alert.
+        status: closed
+
+  - key: bg-bil-eu1-invoices
+    project: billing
+    tracker: feature
+    subject: Build and store invoices for eu-1 customers in eu-1
+    by: meera.pillai
+    at: "-265d 06:30"
+    description: |
+      Spec summary: for accounts in eu-1, rating, invoice drafts, final invoices and the ledger
+      entries are created and stored in eu-1 only. The only thing that leaves is the finalized
+      invoice synced to the customer's payment processor, which the customer chooses.
+
+      Out of scope: moving existing us-1 customers.
+    status: closed
+    priority: high
+    assignee: ravi.menon
+    journal:
+      - {by: olivia.marsh, at: "-264d 15:00", assignee: ravi.menon}
+      - by: ravi.menon
+        at: "-262d 05:30"
+        text: Started. Rating and invoicing get a region from the account; the ledger gets its own eu-1 database.
+        status: in_progress
+      - by: ravi.menon
+        at: "-206d 06:00"
+        text: Running in eu-1. A test account's invoice went through draft, final and sync with no record in us-1.
+        status: resolved
+      - by: meera.pillai
+        at: "-199d 06:00"
+        text: Verified against the spec. Closing.
+        status: closed
+    links:
+      - {kind: relates, to: bg-ing-eu1-standup}
+
+  - key: bg-bil-plan-minimum
+    project: billing
+    tracker: feature
+    subject: "Dashboard: show the plan minimum on the usage page"
+    by: meera.pillai
+    at: "-203d 05:00"
+    description: |
+      Customers below their plan minimum see usage of $430 and then an invoice of $500 and write
+      to Support. Show the minimum on the usage page with "you'll be billed at least $500".
+    status: closed
+    priority: low
+    assignee: noah.whitfield
+    journal:
+      - {by: olivia.marsh, at: "-199d 15:00", assignee: noah.whitfield}
+      - by: noah.whitfield
+        at: "-199d 16:00"
+        text: On it! First PR coming today.
+        status: in_progress
+      - by: noah.whitfield
+        at: "-192d 19:00"
+        text: Merged. Shows the minimum and how far the customer is from it.
+        status: closed
+
+  - key: bg-bil-export-retention-lock
+    project: billing
+    tracker: bug
+    subject: Usage export fails for a bucket with a retention lock
+    by: arjun.desai
+    at: "-110d 05:30"
+    description: |
+      Account 2210's nightly export fails every night since they turned on a retention lock on
+      their bucket. Error from the export log: `overwrite not allowed by retention policy`.
+      Request IDs and the log lines attached.
+    status: closed
+    assignee: samuel.oyelaran
+    journal:
+      - {by: samuel.oyelaran, at: "-110d 10:00", assignee: samuel.oyelaran, status: in_progress}
+      - by: samuel.oyelaran
+        at: "-108d 11:20"
+        text: |
+          We write `usage-latest.csv` and overwrite it each night; a locked bucket refuses that.
+          Exports now also write a dated file, and the overwrite is skipped when it's refused.
+          Customer's export ran last night.
+        status: resolved
+      - by: arjun.desai
+        at: "-104d 05:00"
+        text: Confirmed by the customer. Closing.
+        status: closed
+
+  - key: bg-bil-tiers-out-of-order
+    project: billing
+    tracker: bug
+    subject: A plan with tiers out of order rated a negative line
+    by: leila.karimi
+    at: "-95d 08:30"
+    description: |
+      | Step | Result |
+      |---|---|
+      | Create a test plan with tiers 1,001+ then 0-1,000 | accepted |
+      | Rate 1,500 units | one line of -$40.00 |
+      | Expected | the plan is refused when it's saved |
+
+      Only in staging; no production plan has this today (checked all 412).
+    status: closed
+    assignee: ravi.menon
+    journal:
+      - {by: ravi.menon, at: "-95d 10:00", assignee: ravi.menon, status: in_progress}
+      - by: ravi.menon
+        at: "-88d 10:00"
+        text: Plans whose tiers aren't in ascending order are refused at save time now, with the offending tier in the error.
+        status: closed
+
+  - key: bg-bil-csv-currency
+    project: billing
+    tracker: bug
+    subject: "Dashboard: invoice CSV download has no currency column"
+    by: sofia.marin
+    at: "-80d 10:15"
+    description: |
+      Customers billed in two currencies can't tell EUR lines from USD lines in the CSV. The PDF
+      is fine.
+    status: resolved
+    priority: low
+    assignee: amina.yusuf
+    journal:
+      - {by: amina.yusuf, at: "-80d 11:00", assignee: amina.yusuf, status: in_progress}
+      - by: amina.yusuf
+        at: "-74d 14:00"
+        text: Added `currency` as the column after `amount`. Screenshot of the new header attached.
+        status: resolved
+
+  - key: bg-bil-header-contrast
+    project: billing
+    tracker: bug
+    subject: Table headers on the invoices page fail the contrast check
+    by: jonas.weiss
+    at: "-53d 09:00"
+    description: |
+      The grey header text on the invoices and usage tables is 3.1:1 against the background; the
+      accessibility guideline is 4.5:1. Mockup with the darker token attached.
+    status: closed
+    priority: low
+    assignee: amina.yusuf
+    journal:
+      - {by: amina.yusuf, at: "-52d 10:00", assignee: amina.yusuf}
+      - by: amina.yusuf
+        at: "-24d 14:00"
+        text: Merged with Jonas's token; 7.2:1 now. Sorry it took a while.
+        status: closed
+
+  - key: bg-bil-refund-dates
+    project: billing
+    tracker: bug
+    subject: "Ledger: Corvid Pay refunds posted on the wrong day near midnight"
+    by: diego.alvarez
+    at: "-41d 16:00"
+    description: |
+      Refunds Corvid Pay reports between 00:00 and 06:00 UTC are posted on the previous day: we
+      take the date from their local-time field instead of the UTC one. Totals are right, dates
+      are off by one, so the nightly reconciliation flags them every time.
+    status: resolved
+    assignee: diego.alvarez
+    journal:
+      - {by: diego.alvarez, at: "-41d 16:05", assignee: diego.alvarez, status: in_progress}
+      - by: diego.alvarez
+        at: "-34d 18:00"
+        text: Fixed and backfilled the 23 affected entries. Last night's reconciliation came out clean. 🧹
+        status: resolved
+
+  - key: bg-bil-unbalanced-test
+    project: billing
+    tracker: task
+    subject: Test that the ledger refuses unbalanced transactions
+    by: leila.karimi
+    at: "-38d 09:00"
+    description: |
+      We say the ledger only posts balanced transactions but no test proves it at the API level.
+
+      | Case | Expected |
+      |---|---|
+      | debits = credits | posted |
+      | debits > credits by 0.01 | refused, nothing written |
+      | one leg only | refused, nothing written |
+    status: closed
+    assignee: leila.karimi
+    journal:
+      - {by: leila.karimi, at: "-38d 09:05", assignee: leila.karimi, status: in_progress}
+      - by: leila.karimi
+        at: "-31d 11:00"
+        text: All three cases merged in ledger.
+        status: closed
+
+  - key: bg-bil-vat-wrap
+    project: billing
+    tracker: bug
+    subject: Invoice PDF wraps long VAT numbers onto two lines
+    by: beatriz.costa
+    at: "-27d 10:30"
+    description: |
+      A customer's VAT number is split across two lines on the PDF and their accounting system
+      can't read it. Example PDF attached; I didn't promise them a date.
+    status: resolved
+    priority: low
+    assignee: amina.yusuf
+    journal:
+      - {by: amina.yusuf, at: "-27d 11:30", assignee: amina.yusuf, status: in_progress}
+      - by: amina.yusuf
+        at: "-20d 15:00"
+        text: The tax ID field doesn't wrap anymore; the address block shrinks instead. Before/after attached.
+        status: resolved
+      - by: beatriz.costa
+        at: "-19d 10:00"
+        text: The customer confirmed the new PDF reads fine.
+        status: resolved
+
+  - key: bg-bil-slow-closed-periods
+    project: billing
+    tracker: bug
+    subject: Rating closed periods is slow for accounts with 200+ meters
+    by: ravi.menon
+    at: "-18d 05:00"
+    description: |
+      Rating a closed period takes 9 minutes for the two accounts with over 200 meters; everyone
+      else under 30 s. The service loads the price plan once per meter instead of once per
+      account. Not urgent; the nightly window has room. Noah, a good one to learn the service.
+    status: in_progress
+    priority: low
+    assignee: noah.whitfield
+    journal:
+      - by: ravi.menon
+        at: "-18d 05:05"
+        assignee: noah.whitfield
+      - by: noah.whitfield
+        at: "-17d 15:00"
+        text: Thanks Ravi! Reading the service now.
+        status: in_progress
+      - by: noah.whitfield
+        at: "-6d 16:30"
+        text: Draft fix caches the plan per account; one account went from 9 min to 40 s in staging. PR after the tier remainders one is reviewed.
+
+  - key: bg-bil-export-by-meter
+    project: billing
+    tracker: feature
+    subject: "Dashboard: let finance users export usage by meter as CSV"
+    by: julia.becker
+    at: "-11d 09:00"
+    description: |
+      Two of my accounts' finance teams rebuild the per-meter table from screenshots every month.
+      A CSV download on the usage page would save them hours. Churn risk is low, but it's a
+      daily annoyance.
+    journal:
+      - by: olivia.marsh
+        at: "-10d 15:30"
+        text: |
+          Reasonable, and it's in the backlog now. Not before prepaid credits ships; please don't
+          promise a date.
+
+  - key: bg-bil-plan-history
+    project: billing
+    tracker: feature
+    subject: Let Support see a customer's plan history
+    by: carmen.ruiz
+    at: "-5d 15:30"
+    description: |
+      When a customer disputes an invoice, the first question is which plan they were on that
+      month. The admin tools only show the current plan; we ask Billing every time. A read-only
+      list of plan changes with dates would do.
+    journal:
+      - by: olivia.marsh
+        at: "-4d 16:00"
+        text: |
+          Fair ask. Backlog for after the launch. In the meantime, the plan changes are in the
+          audit tab of the admin tools, three clicks away; I know it's not great.
+
+  - key: bg-bil-hourly-export
+    project: billing
+    tracker: feature
+    subject: Hourly usage exports for large customers
+    by: isaac.feld
+    at: "-4d 09:00"
+    description: |
+      Two enterprise customers want usage in their warehouse within the hour, not the next day.
+      Quote from one: "a nightly file is fine for invoices, not for watching spend". Could the
+      export run hourly for accounts that opt in?

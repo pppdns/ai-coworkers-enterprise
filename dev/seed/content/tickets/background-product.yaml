@@ -1,0 +1,165 @@
+# Background life in Product: docs, design and research tasks over the company's life. The
+# prepaid credits launch is its storyline's. Times are UTC.
+version: 1
+tickets:
+  - key: bg-pro-glossary
+    project: product
+    tracker: task
+    subject: One definition each for event, meter and aggregate
+    by: nora.castellanos
+    at: "-1501d 15:00"
+    description: |
+      The API docs, the dashboard and the sales deck use "event", "usage record" and "meter
+      reading" for the same thing. Pick one word per concept and write a glossary page the docs
+      link to.
+    status: closed
+    assignee: nora.castellanos
+    journal:
+      - {by: nora.castellanos, at: "-1501d 15:05", assignee: nora.castellanos, status: in_progress}
+      - by: nora.castellanos
+        at: "-1494d 16:00"
+        text: |
+          Glossary written. **Event:** one thing a customer reports. **Meter:** the rule that turns
+          events into a quantity. **Aggregate:** a meter's quantity for a period. Docs and the
+          dashboard updated; the sales deck is Sales' to fix.
+        status: closed
+
+  - key: bg-pro-invoice-preview-interviews
+    project: product
+    tracker: task
+    subject: "Customer interviews: what finance teams check before an invoice is final"
+    by: isaac.feld
+    at: "-880d 09:00"
+    description: |
+      Interview 6 customers' finance contacts about how they check a bill before it's final.
+      Hypothesis: they want a draft invoice they can see mid-month.
+    status: closed
+    assignee: isaac.feld
+    journal:
+      - {by: isaac.feld, at: "-880d 09:05", assignee: isaac.feld, status: in_progress}
+      - by: isaac.feld
+        at: "-866d 15:00"
+        text: |
+          Done, 6 interviews. 5 of 6 export usage to a spreadsheet and rebuild the invoice. Quote:
+          "I don't need a preview, I need to know nothing will surprise me." So: a projected
+          total on the usage page, not a draft invoice. Notes in the Product book.
+        status: closed
+
+  - key: bg-pro-idempotency-docs
+    project: product
+    tracker: task
+    subject: "API reference: document idempotency keys and the retry window"
+    by: ruth.abernathy
+    at: "-300d 16:00"
+    description: |
+      The API reference says "send an idempotency key" and nothing else. Customers ask how long a
+      key is remembered and what happens on a retry after that. Need from Ingest: the window and
+      the exact behaviour.
+    status: closed
+    assignee: ruth.abernathy
+    journal:
+      - {by: ruth.abernathy, at: "-300d 16:05", assignee: ruth.abernathy, status: in_progress}
+      - by: ruth.abernathy
+        at: "-294d 17:00"
+        text: |
+          Published. A key is remembered for 24 hours; a retry inside that window is accepted
+          and ignored, and one after it is counted as a new event. Yuki reviewed the wording.
+          "Idempotency key" is in the glossary now too.
+        status: closed
+
+  - key: bg-pro-eu1-launch-copy
+    project: product
+    tracker: task
+    subject: Launch copy for eu-1
+    by: ruth.abernathy
+    at: "-215d 16:00"
+    description: |
+      Announcement post, docs page and the email to EU prospects for the eu-1 launch. Draft
+      wording for the key sentence: "For accounts in eu-1, your events, usage and invoice records
+      are stored and processed in Frankfurt."
+    status: closed
+    assignee: ruth.abernathy
+    journal:
+      - {by: ruth.abernathy, at: "-215d 16:05", assignee: ruth.abernathy, status: in_progress}
+      - by: elif.demir
+        at: "-210d 09:30"
+        text: |
+          1. The key sentence is accurate and may stay. 2. Add that the finalized invoice is sent
+          to the customer's chosen payment processor. 3. No "GDPR compliant" or "certified"
+          anywhere.
+      - by: ruth.abernathy
+        at: "-201d 16:00"
+        text: Published with Elif's changes on launch day. Closing.
+        status: closed
+
+  - key: bg-pro-package-pricing-example
+    project: product
+    tracker: task
+    subject: "Pricing docs: explain package pricing with a worked example"
+    by: isaac.feld
+    at: "-70d 09:00"
+    description: |
+      Three customers this quarter misread package pricing as per-unit. Quote: "1,000 per $5 means
+      $0.005 each, right?" (it doesn't: 1,001 costs $10). The docs need a worked example.
+    status: resolved
+    assignee: ruth.abernathy
+    journal:
+      - {by: nora.castellanos, at: "-70d 14:00", assignee: ruth.abernathy}
+      - by: ruth.abernathy
+        at: "-63d 16:00"
+        text: |
+          Added a worked example for each pricing model, using the same numbers as the rating
+          engine's golden totals so they can't drift.
+        status: resolved
+
+  - key: bg-pro-forecast-research
+    project: product
+    tracker: task
+    subject: "Research: how customers forecast their monthly bill"
+    by: isaac.feld
+    at: "-40d 09:30"
+    description: |
+      Follow-up to the old invoice-preview interviews: talk to 8 customers about how they forecast
+      spend mid-month, now that the usage page shows the plan minimum.
+    status: in_progress
+    assignee: isaac.feld
+    journal:
+      - {by: isaac.feld, at: "-40d 09:35", assignee: isaac.feld, status: in_progress}
+      - by: isaac.feld
+        at: "-12d 15:00"
+        text: |
+          5 of 8 done. Strongest theme so far, quote: "I want an alert, not a chart." Writing up
+          after the last three.
+    links:
+      - {kind: relates, to: bg-pro-invoice-preview-interviews}
+
+  - key: bg-pro-glossary-credits
+    project: product
+    tracker: task
+    subject: "Glossary: add the prepaid credits terms"
+    by: ruth.abernathy
+    at: "-17d 16:00"
+    description: |
+      Before the launch copy: define **credit**, **credit balance**, **draw-down** and **expiry**
+      in the glossary, and use them the same way in the API reference and the dashboard. Credits
+      expire 12 months after purchase, as decided in the launch channel.
+    status: in_progress
+    assignee: ruth.abernathy
+    journal:
+      - {by: ruth.abernathy, at: "-17d 16:05", assignee: ruth.abernathy, status: in_progress}
+      - by: ruth.abernathy
+        at: "-5d 17:00"
+        text: |
+          Drafts for all four are in review with Meera. "Draw-down", not "burn": burn sounds like
+          a loss.
+
+  - key: bg-pro-empty-states
+    project: product
+    tracker: feature
+    subject: Dashboard empty states confuse new accounts
+    by: jonas.weiss
+    at: "-6d 09:00"
+    description: |
+      A new account sees an empty chart with "No data" and nothing else. Mockups attached: each
+      empty page says what will appear there and links to the first step (send an event, create a
+      meter, add a plan).

@@ -1,0 +1,589 @@
+# Background life in Ingest Engineering: events API and SDK bugs, pipeline tasks, small incidents
+# and on-call chores, over the company's life. The double charge's tickets are in
+# content/tickets/double-charge.yaml. Times are UTC.
+version: 1
+tickets:
+  - key: bg-ing-timestamp-500
+    project: ingest
+    tracker: bug
+    subject: Events API returns 500 when a timestamp has no time zone
+    by: yuki.harrington
+    at: "-1281d 10:00"
+    description: |
+      `POST /v1/events` with `"timestamp": "2021-03-04T10:00:00"` (no offset) returns a 500 and
+      logs a parse panic. It should be a 400 that says the offset is missing. Our design partner's
+      script does this about once a day.
+    status: closed
+    assignee: grace.oduya
+    journal:
+      - {by: grace.oduya, at: "-1281d 11:00", assignee: grace.oduya, status: in_progress}
+      - by: grace.oduya
+        at: "-1280d 15:20"
+        text: |
+          Returns 400 `timestamp_missing_offset` now, with the field in the error. Deployed to
+          us-1.
+        status: resolved
+      - by: yuki.harrington
+        at: "-1278d 09:00"
+        text: Their script got the 400 and they fixed it on their side. Closing.
+        status: closed
+
+  - key: bg-ing-sdk-retry-key
+    project: ingest
+    tracker: bug
+    subject: Python SDK generates a new idempotency key on every retry
+    by: carmen.ruiz
+    at: "-1179d 16:00"
+    description: |
+      A customer on the growth plan sees some events counted twice after timeouts. Their SDK debug
+      log shows each retry of the same event with a different `Idempotency-Key`. Shouldn't the
+      retry reuse the key?
+    status: closed
+    priority: high
+    assignee: yuki.harrington
+    journal:
+      - by: yuki.harrington
+        at: "-1176d 08:30"
+        text: Yes. The key is generated inside the retry loop instead of before it. Embarrassing; fixing.
+        assignee: yuki.harrington
+        status: in_progress
+      - by: yuki.harrington
+        at: "-1175d 14:10"
+        text: |
+          Fixed and released. The key is now made once per event, and there's a test that
+          retries three times and asserts one key. Carmen, the customer needs to upgrade the SDK;
+          Billing can credit the duplicates if they send the dates.
+        status: resolved
+      - by: carmen.ruiz
+        at: "-1172d 15:30"
+        text: Customer upgraded and the duplicates were credited. Closing.
+        status: closed
+
+  - key: bg-ing-retry-after
+    project: ingest
+    tracker: feature
+    subject: 429 responses should say when to retry
+    by: kenji.watanabe
+    at: "-990d 17:30"
+    description: |
+      Customers hitting the rate limit retry immediately and get another 429. A `Retry-After`
+      header with the seconds until the window resets would let the SDKs back off properly.
+    status: closed
+    assignee: sanjay.kulkarni
+    journal:
+      - by: marco.ferreira
+        at: "-987d 09:30"
+        text: Good idea and small. Sanjay, can you take it this sprint?
+        assignee: sanjay.kulkarni
+      - by: sanjay.kulkarni
+        at: "-984d 06:00"
+        text: |
+          Done: `Retry-After` on every 429, in whole seconds, rounded up. p50 is 1 s, p99 is 14 s
+          from last week's traffic. The SDKs don't read it yet; separate change.
+        status: resolved
+      - by: kenji.watanabe
+        at: "-962d 17:00"
+        text: Confirmed with the customer who asked. Closing.
+        status: closed
+
+  - key: bg-ing-incident-latency
+    project: ingest
+    tracker: bug
+    subject: "Incident: events API latency over 2 s in us-1 for 25 minutes"
+    by: grace.oduya
+    at: "-931d 13:40"
+    priority: urgent
+    description: |
+      p99 latency on `POST /v1/events` went from 180 ms to over 2 s at 13:15 UTC. No errors, just
+      slow. us-1 only.
+    status: closed
+    assignee: grace.oduya
+    journal:
+      - {by: grace.oduya, at: "-931d 13:41", assignee: grace.oduya, status: in_progress}
+      - by: grace.oduya
+        at: "-931d 13:55"
+        text: |
+          Cause: the API's database connection pool was exhausted after a config deploy halved it.
+          Reverted the config at 13:40; latency back to normal by 13:42. No events lost.
+        status: resolved
+      - by: grace.oduya
+        at: "-927d 14:00"
+        text: Fixed and deployed; the pool size now has a lower bound in the config check.
+        status: closed
+
+  - key: bg-ing-halden-rate-limit
+    project: ingest
+    tracker: task
+    subject: Raise Halden Robotics' event rate limit for their go-live
+    by: marco.ferreira
+    at: "-815d 09:15"
+    description: |
+      Halden Robotics goes live next week with about 3,000 robots reporting every minute, in
+      bursts at the top of the hour. Their limit is the default 500 requests per second. Sales
+      asked for 2,000.
+    status: closed
+    assignee: grace.oduya
+    journal:
+      - {by: grace.oduya, at: "-815d 10:00", assignee: grace.oduya, status: in_progress}
+      - by: grace.oduya
+        at: "-812d 15:00"
+        text: |
+          Set to 2,000 req/s for their account. Checked the pipeline has room for the bursts at
+          that rate: it does, with about 40% headroom.
+        status: resolved
+      - by: marco.ferreira
+        at: "-811d 09:00"
+        text: Closing; let's look at their real traffic in a month.
+        status: closed
+
+  - key: bg-ing-node-batching
+    project: ingest
+    tracker: feature
+    subject: "Node SDK: send events in batches"
+    by: isaac.feld
+    at: "-640d 09:45"
+    description: |
+      Three customers on Node send one request per event and hit rate limits. The Python SDK
+      batches; Node should too. Customer quote: "we'd happily wait 5 seconds if it meant 1
+      request instead of 400".
+    status: closed
+    assignee: hana.kobayashi
+    journal:
+      - by: marco.ferreira
+        at: "-595d 09:00"
+        text: Hana, a good first feature now you're settled in.
+        assignee: hana.kobayashi
+      - by: hana.kobayashi
+        at: "-594d 02:30"
+        text: |
+          Happy to. I'll match the Python SDK's defaults (flush at 100 events or 5 seconds) so
+          the docs can describe both the same way.
+        status: in_progress
+      - by: hana.kobayashi
+        at: "-560d 03:00"
+        text: Released as a minor version; batching is opt-in for now. Changelog entry has the details.
+        status: resolved
+      - by: isaac.feld
+        at: "-553d 09:30"
+        text: Two of the three customers moved to it already. Closing.
+        status: closed
+
+  - key: bg-ing-partitions-48
+    project: ingest
+    tracker: task
+    subject: Move the pipeline's consumers to 48 partitions
+    by: yuki.harrington
+    at: "-381d 09:30"
+    description: |
+      Consumer lag climbs every evening in us-1. 24 partitions is the ceiling for parallelism;
+      moving the events topic to 48 and doubling the consumers. Needs a maintenance window for
+      the rebalance.
+    status: closed
+    assignee: yuki.harrington
+    journal:
+      - {by: yuki.harrington, at: "-381d 09:31", assignee: yuki.harrington, status: in_progress}
+      - by: yuki.harrington
+        at: "-376d 10:15"
+        text: |
+          Done in this morning's window. Rebalance took 6 minutes, no lag after. Evening peak
+          lag yesterday: 9 s, down from 4 min.
+        status: resolved
+      - by: marco.ferreira
+        at: "-374d 09:00"
+        text: Nice. Closing.
+        status: closed
+
+  - key: bg-ing-eu1-standup
+    project: ingest
+    tracker: task
+    subject: "Stand up eu-1: events API, pipeline and on-call"
+    by: marco.ferreira
+    at: "-262d 09:00"
+    description: |
+      EU customers need their events to stay in the EU. Scope for Ingest:
+
+      - the events API and the pipeline in eu-1 (Frankfurt), at `api.eu-1.meterwise.example`;
+      - deploys to both regions from the same pipeline;
+      - on-call covers eu-1 from day one, with its own dashboards;
+      - SDKs take a region option.
+
+      Billing has its own ticket for invoicing in eu-1. Target: about 60 days.
+    status: closed
+    priority: high
+    assignee: grace.oduya
+    journal:
+      - {by: grace.oduya, at: "-262d 10:00", assignee: grace.oduya, status: in_progress}
+      - by: grace.oduya
+        at: "-231d 14:00"
+        text: Events API and pipeline running in eu-1 staging. Load test at 2x us-1's peak is fine.
+      - by: grace.oduya
+        at: "-202d 15:30"
+        text: Infra for eu-1 is merged; deploys go to both regions now. On-call dashboards ready.
+      - by: grace.oduya
+        at: "-200d 16:00"
+        text: eu-1 is live. No customers on it yet; the first one is expected within two weeks.
+        status: resolved
+      - by: marco.ferreira
+        at: "-199d 09:00"
+        text: Great work. Closing.
+        status: closed
+
+  - key: bg-ing-felix-oncall
+    project: ingest
+    tracker: task
+    subject: On-call onboarding for Felix
+    by: grace.oduya
+    at: "-245d 10:00"
+    description: |
+      Felix joins the rotation after:
+
+      - [ ] reading the on-call guide and the runbooks for the API and the pipeline;
+      - [ ] two shadow weeks with the primary;
+      - [ ] one game day (we break staging, he fixes it);
+      - [ ] one reverse-shadow week where he's primary and I'm backup.
+    status: closed
+    assignee: felix.amoah
+    journal:
+      - by: grace.oduya
+        at: "-245d 10:05"
+        assignee: felix.amoah
+        status: in_progress
+      - by: felix.amoah
+        at: "-238d 15:00"
+        text: |
+          Read everything. Questions I wrote down while reading: which alerts page vs. only post
+          in a channel, and who decides on a rollback at night. Grace answered both; I added the
+          answers to the on-call guide.
+      - by: felix.amoah
+        at: "-224d 19:30"
+        text: Game day done. Took me 35 minutes to find the broken config; next time faster.
+      - by: grace.oduya
+        at: "-217d 09:30"
+        text: Reverse shadow went well. Felix is in the rotation from next week. 🎉
+        status: closed
+
+  - key: bg-ing-orrin-unknown-region
+    project: ingest
+    tracker: bug
+    subject: "eu-1: events from Orrin Health rejected with 'unknown region'"
+    by: kenji.watanabe
+    at: "-187d 17:00"
+    description: |
+      Orrin Health's first test events to `api.eu-1.meterwise.example` come back 400
+      `unknown_region`. They use the Python SDK with `region="eu-1"`. Request IDs attached.
+    status: closed
+    priority: high
+    assignee: sanjay.kulkarni
+    journal:
+      - by: sanjay.kulkarni
+        at: "-186d 05:30"
+        text: |
+          The eu-1 API's allow-list of account regions was set from a config file that only had
+          `us-1` in it. Their account is correctly in eu-1; the API just didn't know eu-1 was a
+          valid value. Fixed and deployed to eu-1. Nothing was stored outside eu-1.
+        assignee: sanjay.kulkarni
+        status: resolved
+      - by: kenji.watanabe
+        at: "-186d 17:10"
+        text: Their test events go through now. Closing.
+        status: closed
+
+  - key: bg-ing-incident-eu1-503
+    project: ingest
+    tracker: bug
+    subject: "Incident: eu-1 events API returned 503 for 12 minutes"
+    by: grace.oduya
+    at: "-159d 10:20"
+    priority: urgent
+    description: |
+      eu-1's events API returned 503 for every request from 10:04 to 10:16 UTC. SDKs retried, so
+      we expect most events to have arrived late rather than not at all.
+    status: closed
+    assignee: grace.oduya
+    journal:
+      - {by: grace.oduya, at: "-159d 10:21", assignee: grace.oduya, status: in_progress}
+      - by: grace.oduya
+        at: "-159d 11:30"
+        text: |
+          The load balancer's health check pointed at a path the API removed in this morning's
+          release, so every instance was marked unhealthy. Fixed the check at 10:16. Checked with
+          Billing: no meters for the window are short; SDK retries covered it.
+        status: resolved
+      - by: grace.oduya
+        at: "-154d 14:00"
+        text: Fixed; the release checklist now covers health check paths.
+        status: closed
+
+  - key: bg-ing-python-eol
+    project: ingest
+    tracker: feature
+    subject: "Python SDK: drop Python versions past end of life"
+    by: hana.kobayashi
+    at: "-117d 02:30"
+    description: |
+      The Python SDK still tests on two Python versions that are past end of life. Proposal: drop
+      them in the next major version, announce it a month ahead in the changelog and the API
+      docs. 4% of last month's Python SDK traffic is on those versions, all from 6 accounts.
+    status: closed
+    assignee: hana.kobayashi
+    journal:
+      - by: marco.ferreira
+        at: "-117d 09:00"
+        text: Agreed. Please ask Support to email the 6 accounts before the release.
+        assignee: hana.kobayashi
+        status: in_progress
+      - by: hana.kobayashi
+        at: "-110d 03:00"
+        text: Support emailed them; release notes and the changelog are ready. Released.
+        status: closed
+
+  - key: bg-ing-lag-alert
+    project: ingest
+    tracker: task
+    subject: Alert when consumer lag passes five minutes
+    by: grace.oduya
+    at: "-88d 10:00"
+    description: |
+      We only notice consumer lag when Billing's meters look short. Page on-call when lag on any
+      partition passes 5 minutes for 5 minutes, in both regions.
+    status: closed
+    assignee: felix.amoah
+    journal:
+      - {by: felix.amoah, at: "-88d 14:00", assignee: felix.amoah, status: in_progress}
+      - by: felix.amoah
+        at: "-84d 18:30"
+        text: |
+          Alert is live in both regions. Ran it against the last 30 days: it would have fired
+          twice, both real. Runbook link is in the alert.
+        status: resolved
+      - by: grace.oduya
+        at: "-81d 09:00"
+        text: Closing. Thanks Felix.
+        status: closed
+
+  - key: bg-ing-batch-limit-docs
+    project: ingest
+    tracker: bug
+    subject: API reference says the batch limit is 1,000 events; the API takes 500
+    by: ruth.abernathy
+    at: "-80d 16:00"
+    description: |
+      A customer quoted the API reference ("up to 1,000 events per request") and got a 413 at
+      600. Which one is right? If it's the API, I'll fix the docs; if it's the docs, this is a
+      bug.
+    status: closed
+    assignee: sanjay.kulkarni
+    journal:
+      - by: sanjay.kulkarni
+        at: "-77d 05:00"
+        text: |
+          The API is right: 500 events or 1 MB per request, whichever comes first. The 1,000 was
+          in the first draft of the batch endpoint and never shipped. Please fix the docs; I've
+          added the limit to the 413's error message too.
+        assignee: sanjay.kulkarni
+        status: resolved
+      - by: ruth.abernathy
+        at: "-77d 16:30"
+        text: Docs fixed, "events" and "requests" now used the glossary way. Closing.
+        status: closed
+
+  - key: bg-ing-incident-aggregates-delay
+    project: ingest
+    tracker: bug
+    subject: "Incident: meter aggregates delayed 40 minutes in us-1"
+    by: felix.amoah
+    at: "-62d 14:10"
+    priority: urgent
+    description: |
+      Lag alert fired at 13:52 UTC. Aggregates for us-1 are 40 minutes behind. Events are
+      accepted normally; nothing lost so far.
+    status: closed
+    assignee: felix.amoah
+    journal:
+      - {by: felix.amoah, at: "-62d 14:11", assignee: felix.amoah, status: in_progress}
+      - by: felix.amoah
+        at: "-62d 15:05"
+        text: |
+          One consumer was stuck on a malformed event (a 4 MB dimension value) and the partition
+          behind it stopped. Skipped the event to the dead-letter queue at 14:40; lag back to 0
+          by 14:58. Customer impact: dashboards up to 40 minutes stale, no wrong totals.
+        status: resolved
+      - by: grace.oduya
+        at: "-62d 15:30"
+        text: |
+          Good handling. Follow-up: the API should reject dimension values that big in the first
+          place. I'll file it.
+      - by: felix.amoah
+        at: "-56d 18:00"
+        text: Fixed and deployed; notes are in the incident thread.
+        status: closed
+
+  - key: bg-ing-dimension-size-limit
+    project: ingest
+    tracker: feature
+    subject: Reject dimension values over 1 KB at the events API
+    by: grace.oduya
+    at: "-61d 09:30"
+    description: |
+      From {ref:bg-ing-incident-aggregates-delay}: a 4 MB dimension value stalled a consumer. The
+      API should reject any dimension value over 1 KB with a 400 that names the field.
+    status: closed
+    assignee: sanjay.kulkarni
+    journal:
+      - {by: marco.ferreira, at: "-61d 10:00", assignee: sanjay.kulkarni}
+      - by: sanjay.kulkarni
+        at: "-59d 06:30"
+        text: |
+          Checked last 30 days: 3 accounts sent values over 1 KB, all by mistake (stack traces as
+          dimensions). Support is telling them before we deploy.
+        status: in_progress
+      - by: sanjay.kulkarni
+        at: "-49d 05:45"
+        text: Deployed to both regions. The 400 is `dimension_value_too_large`.
+        status: closed
+    links:
+      - {kind: relates, to: bg-ing-incident-aggregates-delay}
+
+  - key: bg-ing-tls-renewal
+    project: ingest
+    tracker: task
+    subject: Renew the events API's TLS certificates before they expire
+    by: grace.oduya
+    at: "-54d 09:00"
+    description: |
+      us-1 and eu-1 certificates for the API expire in 3 weeks. Renewal is automatic for the
+      load balancers but the SDK test fixtures pin the old certificate's fingerprint.
+    status: closed
+    assignee: felix.amoah
+    journal:
+      - {by: felix.amoah, at: "-54d 14:00", assignee: felix.amoah, status: in_progress}
+      - by: felix.amoah
+        at: "-49d 17:00"
+        text: Renewed in both regions; fixtures updated to pin the issuer, not the leaf. No customer impact.
+        status: closed
+
+  - key: bg-ing-node-429-backoff
+    project: ingest
+    tracker: feature
+    subject: "Node SDK: back off on 429 by default"
+    by: kenji.watanabe
+    at: "-47d 17:15"
+    description: |
+      The Python and Go SDKs read `Retry-After` and back off; the Node SDK retries immediately
+      unless the customer configures it. Customers on Node keep getting 429 storms. Can it be
+      the default?
+    assignee: elena.vasquez
+    journal:
+      - by: marco.ferreira
+        at: "-46d 09:15"
+        text: Yes. Elena, after the dedup cache work.
+        assignee: elena.vasquez
+      - by: marco.ferreira
+        at: "-19d 14:30"
+        text: Still wanted; it waits until the incident follow-ups are done.
+
+  - key: bg-ing-broker-client
+    project: ingest
+    tracker: task
+    subject: Upgrade the broker client library in the event pipeline
+    by: tobias.brandt
+    at: "-35d 09:30"
+    description: |
+      The pipeline's broker client is three minor versions behind and the version we use has a
+      known issue with slow rebalances after a broker restart. The upgrade is API-compatible
+      according to the changelog; I read all three releases' notes and list the behaviour
+      changes in the PR description. Plan: staging for two days, then us-1, then eu-1.
+    status: closed
+    assignee: tobias.brandt
+    journal:
+      - {by: tobias.brandt, at: "-35d 09:31", assignee: tobias.brandt, status: in_progress}
+      - by: tobias.brandt
+        at: "-31d 14:00"
+        text: Live in both regions since this morning. Rebalance after a broker restart took 40 s in staging, down from 4 min.
+        status: resolved
+      - by: yuki.harrington
+        at: "-28d 09:10"
+        text: Closing.
+        status: closed
+
+  - key: bg-ing-old-events-error
+    project: ingest
+    tracker: feature
+    subject: Reject events older than 35 days with a clear error
+    by: isaac.feld
+    at: "-26d 09:20"
+    description: |
+      Events older than the rating window (35 days) are accepted and then silently ignored by
+      rating. Customers backfilling old data think it worked. Customer quote: "the API said 202,
+      so where are my events?" A 400 `event_too_old` would be honest.
+    status: in_progress
+    assignee: sanjay.kulkarni
+    journal:
+      - by: marco.ferreira
+        at: "-25d 09:00"
+        text: Agreed. Sanjay.
+        assignee: sanjay.kulkarni
+      - by: sanjay.kulkarni
+        at: "-12d 06:00"
+        text: |
+          Started. 0.3% of last month's events would have been rejected, from 11 accounts. Isaac,
+          can Support warn them first like with the dimension limit?
+        status: in_progress
+
+  - key: bg-ing-go-readme
+    project: ingest
+    tracker: bug
+    subject: Go SDK README example uses the old client constructor
+    by: paul.nakamura
+    at: "-13d 17:30"
+    description: |
+      The README's first example calls `meterwise.NewClient(key)`, which was removed two major
+      versions ago. A prospect copy-pasted it in a demo with me. Current one is
+      `meterwise.New(meterwise.WithAPIKey(key))`, I think?
+    status: in_progress
+    priority: low
+    assignee: hana.kobayashi
+    journal:
+      - by: hana.kobayashi
+        at: "-6d 01:30"
+        text: |
+          Yes, that's the current one. Thank you for reporting it. I'll fix the README and check
+          the other examples; the changelog already has the right one.
+        assignee: hana.kobayashi
+        status: in_progress
+
+  - key: bg-ing-eu1-broker-disk
+    project: ingest
+    tracker: task
+    subject: Disk usage alert on the broker hosts in eu-1
+    by: felix.amoah
+    at: "-10d 15:00"
+    description: |
+      eu-1 broker hosts are at 78% disk and growing about 2% a week. Retention is 7 days like
+      us-1, but eu-1 disks are half the size.
+    status: resolved
+    assignee: felix.amoah
+    journal:
+      - {by: felix.amoah, at: "-10d 15:01", assignee: felix.amoah, status: in_progress}
+      - by: felix.amoah
+        at: "-7d 16:00"
+        text: Resized the disks to match us-1 during the maintenance window. Now at 39%.
+        status: resolved
+
+  - key: bg-ing-staging-slow
+    project: ingest
+    tracker: bug
+    subject: Staging events API takes 3 s per request since this morning's deploy
+    by: elena.vasquez
+    at: "-5d 10:30"
+    description: |
+      Every request to the staging events API takes about 3 s since the 09:00 deploy, which makes
+      the SDK integration tests time out. Production is fine. Not sure what changed!
+    status: in_progress
+    assignee: grace.oduya
+    journal:
+      - by: grace.oduya
+        at: "-5d 11:15"
+        text: Taking it. Staging's database got a smaller instance in the same deploy; checking that first.
+        assignee: grace.oduya
+        status: in_progress

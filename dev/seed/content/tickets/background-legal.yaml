@@ -1,0 +1,115 @@
+# Background life in Legal Requests: templates, NDAs, DPAs, the subprocessor list and one
+# employee's outside activity. The deal desk's SLA reviews are their storyline's. Times are UTC.
+version: 1
+tickets:
+  - key: bg-leg-dpa-template
+    project: legal
+    tracker: task
+    subject: A standard data processing agreement for customers
+    by: elif.demir
+    at: "-1000d 09:00"
+    description: |
+      Every enterprise deal negotiates a DPA from the customer's template. We need our own, so
+      the default is ours and exceptions are visible.
+    status: closed
+    assignee: elif.demir
+    journal:
+      - {by: elif.demir, at: "-1000d 09:05", assignee: elif.demir, status: in_progress}
+      - by: elif.demir
+        at: "-985d 10:00"
+        text: |
+          1. Template published in the legal templates folder. 2. Annex 2 lists the subprocessors
+          and links the public list. 3. Account executives send ours first; changes come back to
+          a ticket here.
+        status: closed
+
+  - key: bg-leg-halden-nda
+    project: legal
+    tracker: request
+    subject: "Halden Robotics: mutual NDA for their security questionnaire"
+    by: marcus.bell
+    at: "-760d 16:00"
+    description: |
+      Halden Robotics' security team wants a mutual NDA before they send their vendor security
+      questionnaire and before we share our audit report. Their paper, attached.
+    status: closed
+    assignee: elif.demir
+    journal:
+      - {by: elif.demir, at: "-759d 09:00", assignee: elif.demir, status: in_progress}
+      - by: elif.demir
+        at: "-755d 10:00"
+        text: |
+          1. Signed on their paper with two changes: mutual, and a 3-year term (clause 7). 2. It
+          covers our audit reports, so future requests from Halden need no new NDA.
+        status: closed
+
+  - key: bg-leg-orrin-dpa
+    project: legal
+    tracker: request
+    subject: "Orrin Health: DPA with EU-only processing"
+    by: chloe.durand
+    at: "-196d 09:30"
+    description: |
+      Orrin Health is about to sign and wants our DPA with a clause that their data is processed
+      only in the EU. They'll be on eu-1 from the start. Katrin Vogel (Head of Compliance) is
+      their contact.
+    status: closed
+    priority: high
+    assignee: elif.demir
+    journal:
+      - {by: elif.demir, at: "-196d 10:00", assignee: elif.demir, status: in_progress}
+      - by: elif.demir
+        at: "-193d 14:00"
+        text: |
+          1. Clause 4.2 added: customer data for accounts in eu-1 is stored and processed in the
+          EU. 2. Exception named in the clause: the finalized invoice sent to the payment
+          processor the customer chooses. 3. Katrin accepted. Signed.
+        status: closed
+
+  - key: bg-leg-subprocessors
+    project: legal
+    tracker: task
+    subject: Update the public subprocessor list
+    by: zoe.lambert
+    at: "-88d 17:00"
+    description: |
+      The public subprocessor list still shows us-1 only and misses the email provider we
+      switched to last year. Draft of the new list attached for review.
+    status: closed
+    assignee: elif.demir
+    journal:
+      - {by: zoe.lambert, at: "-88d 17:05", assignee: elif.demir}
+      - by: elif.demir
+        at: "-81d 09:00"
+        text: |
+          1. Approved with eu-1 listed under Stratoform Cloud with its region. 2. Customers with
+          our DPA get 30 days' notice of a new subprocessor (Annex 2); Zoe, please send the
+          notice today.
+        status: resolved
+      - by: zoe.lambert
+        at: "-81d 17:00"
+        text: Notice sent to all DPA customers; list published.
+        status: closed
+
+  - key: bg-leg-outside-activity
+    project: legal
+    tracker: request
+    subject: "Outside activity: maintaining an open source library"
+    by: tobias.brandt
+    at: "-35d 09:00"
+    audience: private
+    description: |
+      I've been asked to co-maintain an open source data-format library in my own time. It's not
+      related to billing or metering. I wanted to check with Legal first. Anything I
+      should know?
+    status: closed
+    assignee: elif.demir
+    journal:
+      - {by: elif.demir, at: "-35d 10:00", assignee: elif.demir, status: in_progress}
+      - by: elif.demir
+        at: "-28d 09:30"
+        text: |
+          1. Fine: no conflict with our business. 2. Do it on your own equipment and time, and
+          don't contribute code written for Meterwise. 3. If we ever want to use the library, it
+          goes through the usual licence check like any other. Noted on your file.
+        status: closed

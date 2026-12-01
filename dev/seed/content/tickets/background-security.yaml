@@ -1,0 +1,125 @@
+# Background life in the restricted Security project: policies, the yearly penetration test,
+# access reviews and phishing tests, by IT and Security and the CTO. The leaked key's ticket is
+# its storyline's. Times are UTC.
+version: 1
+tickets:
+  - key: bg-sec-secrets-policy
+    project: security
+    tracker: task
+    subject: "Secrets policy: nothing secret in a repo, ever"
+    by: henrik.aalto
+    at: "-1245d 09:00"
+    description: |
+      Write the secrets policy and put it in `infra/security/`: secrets live in the secrets
+      manager, services read them at start-up, nothing secret in a repo or a chat message, and a
+      leaked secret is rotated first and investigated second.
+    status: closed
+    assignee: henrik.aalto
+    journal:
+      - {by: henrik.aalto, at: "-1245d 09:05", assignee: henrik.aalto, status: in_progress}
+      - by: kwame.adeyemi
+        at: "-1243d 14:00"
+        text: |
+          1. Agreed on all of it. 2. Add who to tell when a secret leaks, so nobody wonders at
+          2 a.m. 3. IT and Security should own `security/` in CODEOWNERS.
+      - by: henrik.aalto
+        at: "-1242d 14:00"
+        text: Both added and merged. Closing.
+        status: closed
+
+  - key: bg-sec-pentest
+    project: security
+    tracker: task
+    subject: Yearly penetration test and its findings
+    by: henrik.aalto
+    at: "-472d 09:00"
+    description: |
+      The external test runs in three weeks against the events API, the dashboard and the
+      admin tools in staging. Rohan coordinates and owns the fixes.
+    status: closed
+    assignee: rohan.patel
+    journal:
+      - {by: henrik.aalto, at: "-472d 09:05", assignee: rohan.patel, status: in_progress}
+      - by: rohan.patel
+        at: "-451d 15:00"
+        text: |
+          Report in. No critical findings. Two medium: the dashboard's session cookie lacked one
+          flag, and the admin tools allowed long-lived sessions. Three low. Fix owners agreed with
+          Olivia.
+      - by: rohan.patel
+        at: "-430d 15:00"
+        text: Both mediums fixed and retested by the testers. The lows are accepted with reasons in the report.
+        status: resolved
+      - by: kwame.adeyemi
+        at: "-430d 16:00"
+        text: Thanks, Rohan. Closing.
+        status: closed
+
+  - key: bg-sec-access-review
+    project: security
+    tracker: task
+    subject: Quarterly access review
+    by: rohan.patel
+    at: "-95d 15:00"
+    description: |
+      Review every production and finance access grant: still needed, still approved by the
+      owning team's lead. Remove anything unused for 90 days, as the access page says.
+    status: closed
+    assignee: maria.santos
+    journal:
+      - {by: rohan.patel, at: "-95d 15:05", assignee: maria.santos, status: in_progress}
+      - by: maria.santos
+        at: "-84d 10:00"
+        text: |
+          Reviewed 64 grants. Removed 9 unused for 90+ days (owners told), and 2 grants whose
+          approval wasn't on a ticket; both people re-requested properly.
+      - by: rohan.patel
+        at: "-81d 15:00"
+        text: Spot-checked 10; all good. Closing.
+        status: closed
+
+  - key: bg-sec-secret-scanning
+    project: security
+    tracker: task
+    subject: Scan every push for secrets
+    by: rohan.patel
+    at: "-56d 14:30"
+    description: |
+      Follow-up to the payment key committed to `dashboard` on {date:-60d}: a scanner in CI
+      should have caught it before merge. Add secret scanning to every repo's pushes, failing on
+      known key formats, with an allow-list for the visibly fake test keys.
+    status: closed
+    assignee: rohan.patel
+    journal:
+      - {by: rohan.patel, at: "-56d 14:35", assignee: rohan.patel, status: in_progress}
+      - by: rohan.patel
+        at: "-52d 17:00"
+        text: Merged in infra and enabled on all ten repos. Tested with a fake key on a branch; the push was refused.
+        status: resolved
+      - by: henrik.aalto
+        at: "-49d 09:00"
+        text: Closing.
+        status: closed
+
+  - key: bg-sec-phishing-sim
+    project: security
+    tracker: task
+    subject: Phishing simulation for everyone
+    by: rohan.patel
+    at: "-18d 15:00"
+    description: |
+      One simulated phishing email to everyone this month: a fake "shared document" sign-in page
+      on a look-alike domain we control. Results per team only, never per person. Everyone who
+      clicks gets the 5-minute refresher.
+    status: in_progress
+    assignee: rohan.patel
+    journal:
+      - {by: rohan.patel, at: "-18d 15:05", assignee: rohan.patel, status: in_progress}
+      - by: kwame.adeyemi
+        at: "-17d 14:00"
+        text: |
+          1. Fine by me. 2. Not during the launch week, please. 3. Tell the team leads after, not
+          before.
+      - by: rohan.patel
+        at: "-11d 15:00"
+        text: Scheduled for next week. Team leads get the results by team the day after.
