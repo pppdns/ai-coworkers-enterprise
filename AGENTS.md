@@ -67,7 +67,8 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
   - **[R7](docs/MILESTONES.md#r7-seed-content-engines-per-connector-then-storylines) is done** (2026-12-01): the seed's tools hold the company's whole history, its 15 storylines and background life, backdated and verified.
   - **[R8](docs/MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed) is done** (2026-12-01): the agents (`help-bot`, `triage-bot`, `deal-bot`), their evals, the tests, the live stack and the coding-agent tooling run on the development seed.
   - **[R9](docs/MILESTONES.md#r9-remove-the-old-seed) is done** (2026-12-01): the interview's seed and tools are gone; one stack, `coworkers-dev`, holds the seed's tools and the platform, started from scratch with `scripts/up`.
-  - **Next: [R10](docs/MILESTONES.md#r10-chat-as-a-connector-type),** chat as a connector type (Phase D).
+  - **[R10](docs/MILESTONES.md#r10-chat-as-a-connector-type) is done** (2026-12-01): chat is a connector type; the core names no chat tool, and Mattermost is one chat connector, with its intake, posting and bots in `connectors/mattermost/`.
+  - **Next: [R11](docs/MILESTONES.md#r11-identity-mapping-and-the-directory),** identity mapping and the directory (Phase D).
   - **Work one milestone per session.** Each milestone in [MILESTONES.md](docs/MILESTONES.md) lists its goal, scope, what to decide first with the user, its fast check and when it's done.
 - **Open questions:** each milestone's *Decide first* list ([MILESTONES.md](docs/MILESTONES.md)).
 - **Not designed yet:** see the section labels and the open design questions in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#open-design-questions).
@@ -154,7 +155,7 @@ For building the platform only; platform agents never use them. Versions, setup,
 
 High level only; see [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) for each part. One app with separate modules ([S1](docs/ASSUMPTIONS.md#simplifications)):
 
-- **Triggers:** Mattermost mentions, DMs and commands, all turned into one event format ([M19](docs/ASSUMPTIONS.md#triggers)). Schedules are deferred ([F41](docs/FUTURE_WORK.md#f41-scheduled-work)).
+- **Triggers:** mentions, DMs and commands in the chat connector's tool (Mattermost today), all turned into one event format ([M19](docs/ASSUMPTIONS.md#triggers), [R10](docs/MILESTONES.md#r10-chat-as-a-connector-type)). Schedules are deferred ([F41](docs/FUTURE_WORK.md#f41-scheduled-work)).
 - **Management:** platform-agent specs and policies in `agents/`, shipped in the app image ([M41](docs/ASSUMPTIONS.md#delivery)).
 - **Connectors:** one per company tool, grouped by type (chat, git, tickets, docs), each with its own MCP tools ([D30](docs/ASSUMPTIONS.md#decided), [D31](docs/ASSUMPTIONS.md#decided)). They're one list in code (`connectors`), each on only with `COWORKERS_<NAME>__ENABLED=true` and its settings ([R4](docs/MILESTONES.md#r4-connector-registry-and-agent-resolution)).
 - **Execution:** Pydantic AI's agent loop; runs save their state in Postgres and resume after a crash or a wait ([M14](docs/ASSUMPTIONS.md#execution), [M32](docs/ASSUMPTIONS.md#delivery)).
@@ -201,7 +202,7 @@ A coding agent's task is done only when a check it ran shows the work does what 
 | Agent loop and execution | `scripts/check agents runs`: unit tests with `FunctionModel` | `scripts/test-layer runs`: the crash-and-resume tests ([M38](docs/ASSUMPTIONS.md#verification)) in worker processes of their own, on throwaway databases; never by stopping the shared stack's worker |
 | Policy and permissions | `scripts/check policy identity`: policy table tests | `scripts/test-layer runs -k policy` (decisions in real runs) and the contract tests' denied user; check the denial and its audit entry ([D4](docs/ASSUMPTIONS.md#decided)) |
 | Platform MCP servers and tool gateway | `scripts/check mcp-redmine tool_gateway`: unit tests with the system's HTTP client stubbed | `scripts/test-layer mcp-redmine`: contract tests against the development seed's tool as its people, and the repeat check proven there |
-| Mattermost adapter and UI | `scripts/check chat api runs`: the trigger filter, the restricted-source note and signed buttons; runs with the fake chat interface | `scripts/test-layer mattermost`: the Mattermost test driver ([M37](docs/ASSUMPTIONS.md#verification)) in a throwaway channel; buttons and dialogs in a real browser (MCP `playwright`) |
+| Chat intake, the Mattermost connector and UI | `scripts/check chat api connectors runs`: the intake through any chat connector with the fake chat, Mattermost's trigger filter, the restricted-source note and signed buttons | `scripts/test-layer mattermost`: the Mattermost test driver ([M37](docs/ASSUMPTIONS.md#verification)) in a throwaway channel; buttons and dialogs in a real browser (MCP `playwright`) |
 | Database migrations | `scripts/check db`, then `scripts/test-layer db`: a throwaway database on the shared server, applied, rerun (nothing applies), an edited file refused, dropped | Inspect the schema; check existing rows survive |
 | Logs, traces and redaction | `scripts/check telemetry` (redaction table and pipeline tests) | Find the run's spans in Phoenix: the expected attributes are there, no secret is (`coworkers-platform trace-check`; [how](packages/platform/AGENTS.md#verify)) |
 | Compose and start automation | Run the start step you changed twice: the second run changes nothing | The stack comes up healthy, and again after the reset a from-scratch start needs ([when to reset](#coding-agent-workflow)) |

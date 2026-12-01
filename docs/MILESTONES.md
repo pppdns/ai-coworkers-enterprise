@@ -51,7 +51,7 @@ flowchart LR
 | R7 | Seed content: engines per connector, then storylines | Done |
 | R8 | Move agents, tests and evals to the new seed | Done |
 | R9 | Remove the old seed | Done |
-| R10 | Chat as a connector type | Not started |
+| R10 | Chat as a connector type | Done |
 | R11 | Identity mapping and the directory | Not started |
 | R12 | Dev stack and deployment split | Not started |
 | R13 | Connector kit and the first new connector | Not started |
@@ -284,6 +284,11 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 
 ### R10. Chat as a connector type
 
+- **Status:** done on 2026-12-01, in one merge.
+  - **Decided with the user on 2026-12-01** ([D30](ASSUMPTIONS.md#decided)): the read MCP server stays part of the chat connector, so tool blocks, grants and evals are unchanged; every agent is reached through the enabled chat connector, with no spec field for reach (`needs: [chat]` still means chat tools); at most one chat connector is on, and a second stops the start; the milestone merges unattended once its checks and an independent review pass.
+  - **Built:** the chat interface (`chat`) covers intake as well as posting: `listen`, `requester`, `acknowledge`, `notice`, and the approval callback (`parse_action`, `answered`, `refused`); `FakeChat` implements all of it. Mattermost's adapter, WebSocket intake and bot setup moved into `connectors/mattermost/`. `Connector` gained `chat` (its interface's loader) and `bot_rule`, which `Catalog` carries to the spec loader. The api's `ChatIntake` and the worker take the chat connector from the registry (`connectors.load_chat`); the callback is `POST /<connector>/actions`, so `/mattermost/actions` and its setting stay. `Event.source` is the connector's name, and migration 0009 widens its check to any lowercase name. A new import contract keeps the core outside the connector from importing Mattermost code; it passed on the old code too, since the adapter then sat in the core itself, so a grep backs it up (`grep -rni mattermost packages/platform/src/coworkers_platform --exclude-dir=mattermost` finds only the registry's list).
+  - **Changed on the way:** a click from a bot account is refused like someone else's; the callback answers 503 while no intake runs, since the core can't shape a chat tool's reply without its adapter; the picked-up reaction is best effort, like the others.
+  - **Checked:** `scripts/check`; `scripts/test-layer db`, `runs` and `mattermost` (the end-to-end test now gets its adapter from `connectors.load_chat`); one eval case per agent (all pass; deal-bot's `get_thread` errors on the eval's made-up thread happen on `main` too).
 - **Goal:** the core names no chat tool; Mattermost is one chat connector.
 - **Scope:** widen the chat interface to intake, user lookup, the approval callback, reactions, thread history and bot provisioning; `Event.source` and the bot-name rule come from the connector; the worker and API pick the chat connector from the registry.
 - **Decide first:** whether the chat-reading MCP server becomes part of the chat connector or stays a separate tool connector; how a spec says it's reached through chat when it uses no chat tools (since R4 a `need` must have a tool block, so `needs: [chat]` requires chat tools).

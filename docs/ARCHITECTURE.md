@@ -175,7 +175,7 @@ rules:
 |---|---|
 | `version` | `1`. It changes only when a field changes meaning; a new `kind` doesn't change it |
 | `id` | Given at intake |
-| `source` | `mattermost`; from [R10](MILESTONES.md#r10-chat-as-a-connector-type) the chat connector's name; `schedule` with schedules ([F41](FUTURE_WORK.md#f41-scheduled-work)) |
+| `source` | the chat connector's name, such as `mattermost` ([R10](MILESTONES.md#r10-chat-as-a-connector-type)); `schedule` with schedules ([F41](FUTURE_WORK.md#f41-scheduled-work)). Any lowercase name (`^[a-z][a-z0-9_]*$`), so a new connector needs no migration |
 | `kind` | `message` starts a run. `approval` continues a waiting one. Schedules would add `schedule` ([F41](FUTURE_WORK.md#f41-scheduled-work)) |
 | `dedup_key` | Unique per source event: `mattermost:post:<post id>:<team>/<agent>` for a message, so a post that mentions two agents starts a run for each; `approval:<run>:<tool call>:<login>` for an answer, so someone else's refused click doesn't use up the requester's (both changed in MS3). A second event with the same key is dropped |
 | `occurred_at` | When it happened at the source |
@@ -241,7 +241,8 @@ limits:                   # optional; can only lower the platform's defaults (M1
 - **Decided (MS3):** the chat adapter, not a tool, posts everything a run says to Mattermost ([AQ11](#open-design-questions), M43). Each server marks every object in a result `public` or `restricted`, and the gateway logs it with the result ([S22](ASSUMPTIONS.md#simplifications)). Since MS4 the answer goes where it was asked, with a note when it drew on a restricted source ([D27](ASSUMPTIONS.md#decided)).
 - **Decided (MS4):** servers for Gitea, BookStack and Mattermost (reads), each in its own package with contract tests ([packages/mcp-gitea](../packages/mcp-gitea/AGENTS.md), [packages/mcp-bookstack](../packages/mcp-bookstack/AGENTS.md), [packages/mcp-mattermost](../packages/mcp-mattermost/AGENTS.md)). Gitea acts as the requester through `Sudo`; BookStack and Mattermost can't, so their servers check the requester's own permissions first ([M11](ASSUMPTIONS.md#identity-and-policy)). Each system has a shared account the bootstrap makes ([S12](ASSUMPTIONS.md#simplifications)), named by each connector's `ACCOUNT_*` settings (R8a).
 - **Decided (R4):** the connector registry ([D30](ASSUMPTIONS.md#decided)). A connector is one object in one list in code (`connectors.CONNECTORS`): its name, type (`chat`, `git`, `tickets`, `docs`), settings model, credential name, MCP server and setup, its part of the bootstrap. No plugin discovery ([M3](ASSUMPTIONS.md#composition)). A deployment turns one on with `COWORKERS_<NAME>__ENABLED=true` and its settings (`COWORKERS_<NAME>__URL`, `__PUBLIC_URL`; for the setup, `__ADMIN_LOGIN`, `__ADMIN_PASSWORD` and the shared account's `__ACCOUNT_LOGIN`, `__ACCOUNT_NAME`, `__ACCOUNT_EMAIL` (R8a); Mattermost also `__TEAM` and `__ACTIONS_URL`, BookStack `__EMAIL_DOMAIN`, since its users have no username); an enabled one missing a required setting stops the start. The worker builds only the enabled connectors' servers, and the bootstrap sets up only those; one whose setup fails is left out with a log line, so the platform starts without it. `coworkers-platform agents` lists each agent, on or off, and why.
-- **Not designed:** chat as a connector type ([R10](MILESTONES.md#r10-chat-as-a-connector-type)); hosted connectors with per-user sign-in ([F45](FUTURE_WORK.md#f45-hosted-connectors)).
+- **Decided (R10):** chat is a connector type. The chat interface (`chat`) covers intake (listening for each bot, the requester's login, the picked-up mark, notes, the approval callback) as well as what runs say, and `FakeChat` implements all of it. A chat connector gives the registry its interface (`Connector.chat`) and its rule for bot names (`Connector.bot_rule`), which specs are checked against; the api and worker take it from the registry (`connectors.load_chat`). Mattermost's adapter, WebSocket intake and bot setup live in `connectors/mattermost/`, its read MCP server stays part of the same connector, and an import contract keeps the rest of the core from importing them. At most one chat connector is on; every agent is reached through it, with no spec field for reach.
+- **Not designed:** hosted connectors with per-user sign-in ([F45](FUTURE_WORK.md#f45-hosted-connectors)).
 
 ## Model access
 
@@ -293,12 +294,13 @@ packages/platform/
     cli/            entry point: api, worker and bootstrap roles; run inspection (runs show, M39); agents
     api/            HTTP: health; Mattermost callbacks (MS3)
     bootstrap/      one-shot first-start setup: migrations, Phoenix, each connector's setup (M41)
-    connectors/     the connector registry: one module per tool, its settings, server and setup (R4)
+    connectors/     the connector registry: one module per tool, its settings, server and setup (R4);
+                    mattermost/ is the chat connector: adapter, WebSocket intake, bots (R10)
     runs/           workers: saved state, resume, waits (M14)
     agents/         compiles a spec into a Pydantic AI agent with the platform checks (M32)
     tool_gateway/   MCP client, acting as the requester, repeat check (M4, S4, M15)
     model_gateway/  provider access, token accounting (M28)
-    chat/           chat interface and Mattermost adapter: intake, posts, approvals (MS3)
+    chat/           chat interface and its fake: intake, posts, approvals; signed buttons (MS3, R10)
     rundata/        run data as people read it, filtered by the reader (M13)
     policy/         policy engine, risk classes, approval decisions (M9, M10)
     identity/       principals and team lookup (M8, H4)
@@ -324,7 +326,7 @@ packages/platform/
 
   Secrets sit in two volumes: `phoenix-secrets` for Phoenix and the bootstrap, and `platform-secrets` for the app. The api and worker never mount the first.
 - **Decided:** a one-shot bootstrap sets up the four systems on first start and only creates what's missing ([M41](ASSUMPTIONS.md#delivery)).
-- **Decided (MS3):** one bot per agent, named in its spec, with its token in the secrets store ([H3](ASSUMPTIONS.md#high-confidence), answers AQ10). The `api` role holds each bot's WebSocket and serves `POST /mattermost/actions` for approval buttons; the `worker` posts as the bots. Only the worker gets the LLM key.
+- **Decided (MS3):** one bot per agent, named in its spec, with its token in the secrets store ([H3](ASSUMPTIONS.md#high-confidence), answers AQ10). The `api` role holds each bot's intake and serves `POST /<connector>/actions` (today `/mattermost/actions`) for approval buttons (R10); the `worker` posts as the bots. Only the worker gets the LLM key.
 
 ## Verification
 
