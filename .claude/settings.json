@@ -46,6 +46,8 @@
       "Bash(docker compose -p coworkers-dev logs *)",
       "Bash(docker compose -p coworkers-dev config*)",
       "Bash(docker compose config*)",
+      "Bash(docker *)",
+      "Bash(docker compose *)",
       "mcp__mattermost__post_message",
       "mcp__mattermost__update_message",
       "mcp__mattermost__delete_message",
@@ -63,14 +65,14 @@
       "mcp__mattermost__create_bookmark",
       "mcp__mattermost__update_bookmark",
       "mcp__mattermost__update_bookmark_sort_order",
-      "mcp__mattermost__delete_bookmark"
-    ],
-    "ask": [
+      "mcp__mattermost__delete_bookmark",
       "Bash(git push --force*)",
       "Bash(git push -f*)",
       "Bash(git push * --force*)",
       "Bash(git push * -f*)",
-      "Bash(git push * +*)",
+      "Bash(git push * +*)"
+    ],
+    "ask": [
       "Read(./.env)",
       "Read(./**/.env)",
       "Read(./**/.env.*)",
@@ -79,13 +81,7 @@
       "Edit(./**/.env.*)",
       "Write(./.env)",
       "Write(./**/.env)",
-      "Write(./**/.env.*)",
-      "Bash(docker compose down*)",
-      "Bash(docker compose * down*)",
-      "Bash(docker compose stop*)",
-      "Bash(docker compose * stop*)",
-      "Bash(docker compose restart*)",
-      "Bash(docker compose * restart*)"
+      "Write(./**/.env.*)"
     ],
     "deny": [
       "mcp__phoenix-docs__submit_feedback"
