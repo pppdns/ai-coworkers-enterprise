@@ -1,0 +1,919 @@
+# Background life in the business channels: routine questions in #ask-finance and #ask-legal,
+# ordinary deals within the Contract Playbook in #deal-desk, weekly updates in the Sales, Product
+# and Finance team channels, working notes in the launch channel, and bland routine in the
+# restricted finance-close and legal-matters channels. No storyline; times are UTC.
+version: 1
+threads:
+  # --- #ask-finance ------------------------------------------------------------------------------
+  - key: bg-fin-freelancer
+    channel: ask-finance
+    posts:
+      - by: ruth.abernathy
+        at: "-332d 15:00"
+        text: |
+          How do I pay a freelance illustrator for the API docs diagrams? They'll send an
+          invoice. Is that an expense, or a vendor thing?
+      - by: ben.okonkwo
+        at: "-332d 15:20"
+        text: |
+          A vendor thing. They fill in the vendor form (I'll send it), then they invoice
+          ap@meterwise.example with the PO number on it. Please don't pay them yourself and
+          expense it.
+      - by: theo.vandermeer
+        at: "-332d 15:30"
+        text: |
+          And raise the PO before they start work, not after. Where's the PO?
+      - by: ruth.abernathy
+        at: "-332d 15:45"
+        text: |
+          Raising it now. Thank you both.
+
+  - key: bg-fin-cost-centre
+    channel: ask-finance
+    posts:
+      - by: zoe.lambert
+        at: "-243d 16:00"
+        text: |
+          Which cost centre do Legal's expenses go to? The form has "Finance" and nothing for
+          Legal.
+      - by: ben.okonkwo
+        at: "-243d 16:15"
+        text: |
+          Legal is part of Finance and Legal, so use the Finance cost centre and write "Legal" in
+          the description. We split it out in the reports.
+      - by: zoe.lambert
+        at: "-243d 16:20"
+        text: |
+          Perfect, thanks Ben.
+
+  - key: bg-fin-test-account
+    channel: ask-finance
+    posts:
+      - by: samuel.oyelaran
+        at: "-157d 10:00"
+        text: |
+          Brackenbooks wants a paid test account for the export integration, 40 a month. Can I put
+          it on my card?
+      - by: ben.okonkwo
+        at: "-157d 14:00"
+        text: |
+          It's software, so a security review first: a request ticket in IT Requests. Once IT
+          approves it, raise a PO and we pay the vendor directly, no card.
+      - by: samuel.oyelaran
+        at: "-157d 14:10"
+        text: |
+          Even though they're a partner?
+      - by: ben.okonkwo
+        at: "-157d 14:30"
+        text: |
+          Yes. It holds our data the same way.
+      - by: samuel.oyelaran
+        at: "-157d 14:35"
+        text: |
+          Fair. Filing it.
+
+  - key: bg-fin-card-declined
+    channel: ask-finance
+    posts:
+      - by: chloe.durand
+        at: "-87d 07:30"
+        text: |
+          My company card was declined at the hotel in Paris this morning :( I'm here for a
+          client visit until Thursday. Help?
+      - by: naomi.fischer
+        at: "-87d 13:00"
+        text: |
+          Sorry Chloe, the card hit its monthly limit with your flights. I've raised it for this
+          month; try again now.
+      - by: chloe.durand
+        at: "-87d 13:15"
+        text: |
+          Worked, merci Naomi!
+      - by: naomi.fischer
+        at: "-87d 13:20"
+        text: |
+          If you travel more than usual next month, tell me in advance and I'll raise it ahead.
+
+  - key: bg-fin-cloud-bill
+    channel: ask-finance
+    posts:
+      - by: kwame.adeyemi
+        at: "-67d 13:00"
+        text: |
+          Question on the Stratoform invoice for last month:
+          1. It's up about 18% on the month before.
+          2. Usage is roughly flat.
+          Is that expected, or should Grace look at it?
+      - by: theo.vandermeer
+        at: "-67d 13:30"
+        text: |
+          Expected. The launch credits for the EU region ran out last month, so eu-1 is billed in
+          full from now on. It's in the budget.
+      - by: naomi.fischer
+        at: "-67d 13:40"
+        text: |
+          I'll add a line to the monthly report so it doesn't look like a surprise.
+      - by: kwame.adeyemi
+        at: "-67d 13:50"
+        text: |
+          Thank you, that's all I needed.
+
+  - key: bg-fin-lost-receipt
+    channel: ask-finance
+    posts:
+      - by: felix.amoah
+        at: "-53d 15:00"
+        text: |
+          Lost the receipt for a taxi from the airport (after the Lisbon team visit). Can I
+          still expense it?
+      - by: lucas.pereira
+        at: "-53d 15:10"
+        text: |
+          Just put it in without one, they never check small amounts.
+      - by: ben.okonkwo
+        at: "-53d 15:30"
+        text: |
+          We do check, Lucas :) Felix, we can't reimburse without a receipt. Ask the taxi company
+          for a copy, most of them send one by email from the booking.
+      - by: felix.amoah
+        at: "-53d 15:45"
+        text: |
+          Found it in the app. Submitting now.
+      - by: lucas.pereira
+        at: "-53d 15:50"
+        text: |
+          Noted, sorry!
+
+  - key: bg-fin-currency
+    channel: ask-finance
+    posts:
+      - by: meera.pillai
+        at: "-25d 13:30"
+        text: |
+          I paid for a customer workshop venue in rupees. Which exchange rate is used for the
+          reimbursement?
+      - by: ben.okonkwo
+        at: "-25d 14:00"
+        text: |
+          The rate on the day of the purchase. Enter the amount in rupees with the receipt, and
+          the expense tool converts it.
+      - by: meera.pillai
+        at: "-25d 14:10"
+        text: |
+          Thank you, Ben.
+
+  - key: bg-fin-venue-invoice
+    channel: ask-finance
+    posts:
+      - by: omar.saleh
+        at: "-12d 10:00"
+        text: |
+          The venue for the customer dinner sent their invoice to me. Who should it go to?
+      - by: ben.okonkwo
+        at: "-12d 14:00"
+        text: |
+          Forward it to ap@meterwise.example with the PO number in the subject.
+      - by: theo.vandermeer
+        at: "-12d 14:10"
+        text: |
+          Where's the PO?
+      - by: omar.saleh
+        at: "-12d 14:20"
+        text: |
+          Tessa raised it last month, the number is on the invoice already. Forwarding.
+      - by: ben.okonkwo
+        at: "-12d 14:40"
+        text: |
+          Got it, it's in the run for Friday.
+
+  # --- #ask-legal --------------------------------------------------------------------------------
+  - key: bg-legal-nda
+    channel: ask-legal
+    posts:
+      - by: marcus.bell
+        at: "-480d 15:00"
+        text: |
+          A prospect wants us to sign their NDA before a technical deep dive. Can I just sign it?
+          They're about to send it today.
+      - by: elif.demir
+        at: "-480d 15:20"
+        text: |
+          1. Offer ours first: our mutual NDA is in the contract templates folder and they
+             usually accept it.
+          2. If they insist on theirs, file it in Legal Requests and I'll review it within two
+             working days.
+          3. Please don't sign either yourself; signatures go through Legal.
+      - by: marcus.bell
+        at: "-480d 15:30"
+        text: |
+          Sending ours. Thanks Elif.
+
+  - key: bg-legal-logos
+    channel: ask-legal
+    posts:
+      - by: julia.becker
+        at: "-206d 09:00"
+        text: |
+          Can we put our customers' logos on the website? Two of my accounts said they'd be
+          happy to.
+      - by: elif.demir
+        at: "-206d 09:30"
+        text: |
+          Only with written permission from each customer, even if they said yes on a call. An
+          email from someone who can approve it is enough. Please keep the emails.
+      - by: zoe.lambert
+        at: "-206d 16:00"
+        text: |
+          I can track them: send me the emails and I'll file them with the contract.
+      - by: julia.becker
+        at: "-206d 16:10"
+        text: |
+          Will do, thank you both!
+
+  - key: bg-legal-licence
+    channel: ask-legal
+    posts:
+      - by: hana.kobayashi
+        at: "-98d 08:00"
+        text: |
+          Hello, a question about the SDKs: I would like to add a small library for retries to
+          the Python SDK. Its licence is permissive. Is there anything I must do before adding
+          it?
+      - by: elif.demir
+        at: "-98d 08:30"
+        text: |
+          Thank you for asking.
+          1. Permissive licences are fine; keep its licence notice in the package.
+          2. Copyleft licences need my review first, please.
+          3. Add it to the third-party list in the repo so we can answer customers who ask.
+      - by: hana.kobayashi
+        at: "-98d 08:40"
+        text: |
+          Understood. I will add the notice and update the list in the same PR.
+
+  - key: bg-legal-call-recording
+    channel: ask-legal
+    posts:
+      - by: paul.nakamura
+        at: "-59d 16:00"
+        text: |
+          Can I record demo calls so I can reuse the good bits for training?
+      - by: elif.demir
+        at: "-59d 16:20"
+        text: |
+          1. Only with everyone's consent, asked at the start of the call and recorded.
+          2. Internal training only; nothing customer-specific leaves the team.
+          3. Delete recordings after 90 days.
+      - by: zoe.lambert
+        at: "-59d 16:40"
+        text: |
+          I've added a consent line you can read out to the demo script template.
+      - by: paul.nakamura
+        at: "-59d 16:45"
+        text: |
+          Perfect, thanks both.
+
+  - key: bg-legal-partner-blog
+    channel: ask-legal
+    posts:
+      - by: ruth.abernathy
+        at: "-19d 15:00"
+        text: |
+          Brackenbooks has offered to co-write a blog post about the accounting export. Anything
+          Legal needs before I say yes?
+      - by: elif.demir
+        at: "-19d 15:30"
+        text: |
+          Happy for you to say yes. Three things:
+          1. No customer names without that customer's written consent.
+          2. Claims follow the marketing claims page in the handbook.
+          3. Send me the final draft before it's published; I'll turn it around in two days.
+      - by: ruth.abernathy
+        at: "-19d 15:40"
+        text: |
+          Noted, I'll file the draft in Legal Requests when it's ready.
+
+  # --- #deal-desk --------------------------------------------------------------------------------
+  - key: bg-deal-annual-prepay
+    channel: deal-desk
+    posts:
+      - by: marcus.bell
+        at: "-383d 16:00"
+        text: |
+          Logging per the Playbook: a mid-size analytics prospect in Denver, ~40M events/month,
+          growth plan, annual prepay. **8% off** list for paying the year up front. Standard SLA
+          and liability.
+      - by: tessa.morgan
+        at: "-383d 16:20"
+        text: |
+          Within your authority under §1. Logged. What's the close date?
+      - by: marcus.bell
+        at: "-383d 16:30"
+        text: |
+          End of the month.
+      - by: omar.saleh
+        at: "-383d 16:40"
+        text: |
+          Added to the approval table: AE decision, no further approvals.
+
+  - key: bg-deal-kelpie-japan
+    channel: deal-desk
+    posts:
+      - by: chloe.durand
+        at: "-241d 14:00"
+        text: |
+          Kelpie Logistics is adding their Japan fleet as a new meter, at list price, on their
+          current contract. Nothing non-standard. Just logging it here!
+      - by: tessa.morgan
+        at: "-241d 14:30"
+        text: |
+          Thanks Chloe. No approvals needed for list price on existing terms. Logged.
+      - by: julia.becker
+        at: "-241d 15:00"
+        text: |
+          I'll update their account plan and let Aiko know the new meter appears on next month's
+          invoice.
+
+  - key: bg-deal-annual-switch
+    channel: deal-desk
+    posts:
+      - by: aisha.rahman
+        at: "-150d 16:00"
+        text: |
+          Logging per §1: a growth-plan customer (a fitness app in Portland) moving from monthly
+          to annual billing at **5% off**. Standard terms otherwise.
+      - by: tessa.morgan
+        at: "-150d 16:15"
+        text: |
+          Within your authority. Logged.
+      - by: omar.saleh
+        at: "-150d 16:30"
+        text: |
+          In the table.
+
+  - key: bg-deal-twelve-percent
+    channel: deal-desk
+    posts:
+      - by: marcus.bell
+        at: "-74d 16:00"
+        text: |
+          A logistics prospect in Atlanta, enterprise, 2 years, ~120M events/month. They want
+          **12% off** list. Standard SLA and liability. Close date in two weeks.
+      - by: tessa.morgan
+        at: "-74d 16:15"
+        text: |
+          Over 10%, so per §1 it needs @victor.lindgren. Nothing else: standard SLA, standard
+          cap.
+      - by: victor.lindgren
+        at: "-74d 16:40"
+        text: |
+          Approved at 12% for two years at that volume. Close date still two weeks?
+      - by: marcus.bell
+        at: "-74d 16:45"
+        text: |
+          Yes, the 15th.
+      - by: omar.saleh
+        at: "-74d 17:00"
+        text: |
+          Logged: VP Sales approval, no legal review.
+
+  - key: bg-deal-monthly-summary
+    channel: deal-desk
+    posts:
+      - by: omar.saleh
+        at: "-45d 10:00"
+        text: |
+          Deal desk summary for last month:
+          | | Deals |
+          |---|---|
+          | Logged | 9 |
+          | Within AE authority | 7 |
+          | Approved by VP Sales | 2 |
+          | Legal reviews filed | 1 |
+          Full table in the sales ops folder.
+      - by: tessa.morgan
+        at: "-45d 14:00"
+        text: |
+          Thanks Omar. Reminder for everyone: log deals here even when they're within your
+          authority. The table only works if it's complete.
+      - by: victor.lindgren
+        at: "-45d 14:30"
+        text: |
+          Nice. What's the close date on the two big ones?
+
+  - key: bg-deal-multi-year
+    channel: deal-desk
+    posts:
+      - by: aisha.rahman
+        at: "-24d 16:00"
+        text: |
+          Logging per §1: a small growth-plan customer (a podcast host in Seattle) signing for 2
+          years at **3% off**. Standard SLA and liability.
+      - by: tessa.morgan
+        at: "-24d 16:20"
+        text: |
+          Within your authority. Logged.
+      - by: aisha.rahman
+        at: "-24d 16:30"
+        text: |
+          Order form out today.
+
+  # --- #team-sales -------------------------------------------------------------------------------
+  - key: bg-team-sales-update-472
+    channel: team-sales
+    posts:
+      - by: victor.lindgren
+        at: "-472d 15:00"
+        text: |
+          Weekly update: pipeline is the strongest it's been. Six deals in procurement, two in
+          legal review. Please update close dates in the CRM by Monday. What's slipping?
+      - by: marcus.bell
+        at: "-472d 15:20"
+        text: |
+          The Chicago one slips a month, their CFO is out.
+      - by: chloe.durand
+        at: "-472d 15:30"
+        text: |
+          My two in Germany are about to sign :)
+      - by: tessa.morgan
+        at: "-472d 15:40"
+        text: |
+          Reminder: non-standard terms go through #deal-desk before the order form, not after.
+
+  - key: bg-team-sales-qbrs
+    channel: team-sales
+    posts:
+      - by: julia.becker
+        at: "-180d 14:00"
+        text: |
+          QBR schedule for the quarter is in the shared calendar: 14 enterprise accounts, two
+          per week. AEs, please join yours. I flag churn risk in the prep notes.
+      - by: victor.lindgren
+        at: "-180d 14:20"
+        text: |
+          Great. Expansion opportunities in the notes too please.
+      - by: aisha.rahman
+        at: "-180d 16:00"
+        text: |
+          Added myself to all of mine.
+      - by: paul.nakamura
+        at: "-180d 16:10"
+        text: |
+          I can do a 10-minute demo of new features at each, if useful.
+
+  - key: bg-team-sales-update-63
+    channel: team-sales
+    posts:
+      - by: victor.lindgren
+        at: "-63d 15:00"
+        text: |
+          Weekly update: 11 open enterprise deals, 4 in procurement. New logos this quarter are
+          ahead of plan. What's the close date on everything in procurement?
+      - by: marcus.bell
+        at: "-63d 15:15"
+        text: |
+          Atlanta: the 15th. The other one: end of next month.
+      - by: chloe.durand
+        at: "-63d 15:20"
+        text: |
+          Two EMEA deals this month, both about to sign.
+      - by: aisha.rahman
+        at: "-63d 16:00"
+        text: |
+          One in procurement, close date the 30th.
+      - by: omar.saleh
+        at: "-63d 16:10"
+        text: |
+          CRM is updated with all of those.
+
+  - key: bg-team-sales-update-28
+    channel: team-sales
+    posts:
+      - by: victor.lindgren
+        at: "-28d 15:00"
+        text: |
+          Weekly update: good month. Renewals: Julia has three in progress, all healthy. New
+          deals: three in procurement. Please keep #deal-desk up to date.
+      - by: julia.becker
+        at: "-28d 15:10"
+        text: |
+          One renewal needs extra care after the invoice questions last quarter; I'll keep you
+          posted.
+      - by: paul.nakamura
+        at: "-28d 16:00"
+        text: |
+          Demo sandbox is updated with the dashboard's new usage charts.
+      - by: marcus.bell
+        at: "-28d 16:10"
+        text: |
+          Nice, using it Thursday.
+
+  - key: bg-team-sales-update-7
+    channel: team-sales
+    posts:
+      - by: victor.lindgren
+        at: "-7d 15:00"
+        text: |
+          Weekly update: busy week at the deal desk, thanks for logging everything. Prepaid
+          credits: Julia drafts the customer email once the launch date is set. What's the close date
+          on everything above 50k?
+      - by: chloe.durand
+        at: "-7d 15:10"
+        text: |
+          Both of mine this month.
+      - by: marcus.bell
+        at: "-7d 15:20"
+        text: |
+          One end of next week, one next month.
+      - by: aisha.rahman
+        at: "-7d 16:00"
+        text: |
+          Mine are logged in #deal-desk with dates.
+
+  # --- #team-product -----------------------------------------------------------------------------
+  - key: bg-team-product-update-560
+    channel: team-product
+    posts:
+      - by: nora.castellanos
+        at: "-560d 14:00"
+        text: |
+          Weekly update:
+          - Metering: Isaac is interviewing customers about aggregations. Who is it for: their
+            finance teams, mostly.
+          - Billing: Meera's tiered-pricing spec is in review.
+          - Design: Jonas has the first dashboard mockups.
+      - by: isaac.feld
+        at: "-560d 14:10"
+        text: |
+          Six interviews done. One quote: "We don't want more charts, we want fewer surprises."
+      - by: meera.pillai
+        at: "-560d 14:20"
+        text: |
+          Spec comments close Friday. Please no new features in the comments.
+      - by: jonas.weiss
+        at: "-560d 14:30"
+        text: |
+          Mockups in the design file, three options for the invoice view.
+
+  - key: bg-team-product-dashboard-review
+    channel: team-product
+    posts:
+      - by: jonas.weiss
+        at: "-230d 14:00"
+        text: |
+          Mockups for the new usage page. Option A: one chart per meter. Option B: one chart, a
+          picker for the meter. Thoughts?
+      - by: amina.yusuf
+        at: "-230d 14:10"
+        text: |
+          B is easier to build and works on small screens. A is nicer with three meters or fewer.
+      - by: isaac.feld
+        at: "-230d 14:20"
+        text: |
+          Median customer has 4 meters. B.
+      - by: nora.castellanos
+        at: "-230d 14:40"
+        text: |
+          Trade-off is clear. Who is it for? Finance people checking one meter at a time. B.
+      - by: jonas.weiss
+        at: "-230d 14:45"
+        text: |
+          B it is, I'll finalise this week.
+
+  - key: bg-team-product-update-70
+    channel: team-product
+    posts:
+      - by: nora.castellanos
+        at: "-70d 14:00"
+        text: |
+          Weekly update:
+          - Metering: Isaac's aggregation changes shipped to beta customers.
+          - Billing: Meera is starting the prepaid credits spec.
+          - Docs: Ruth is moving the API reference to the new layout.
+          - Design: usage page polish.
+      - by: meera.pillai
+        at: "-70d 14:15"
+        text: |
+          First draft of the spec in three weeks. I'll talk to Finance before writing anything
+          about revenue.
+      - by: ruth.abernathy
+        at: "-70d 14:30"
+        text: |
+          Half the reference is moved. The glossary links work.
+      - by: isaac.feld
+        at: "-70d 14:40"
+        text: |
+          Beta feedback is good so far, quotes in the research doc.
+
+  - key: bg-team-product-update-42
+    channel: team-product
+    posts:
+      - by: nora.castellanos
+        at: "-42d 14:00"
+        text: |
+          Weekly update:
+          - Prepaid credits: spec draft in review with Billing; published next week.
+          - Docs: API reference migration done, thanks Ruth.
+          - Design: Jonas starts on credits in the dashboard.
+      - by: meera.pillai
+        at: "-42d 14:10"
+        text: |
+          Ravi's comments are in, mostly about decimals.
+      - by: jonas.weiss
+        at: "-42d 14:20"
+        text: |
+          First sketches by Friday.
+
+  - key: bg-team-product-update-21
+    channel: team-product
+    posts:
+      - by: nora.castellanos
+        at: "-21d 14:00"
+        text: |
+          Weekly update:
+          - Prepaid credits: spec is published, launch channel opens this week.
+          - Metering: Isaac is collecting customer quotes on credits.
+          - Docs: glossary review.
+      - by: isaac.feld
+        at: "-21d 14:10"
+        text: |
+          Five calls booked this week.
+      - by: ruth.abernathy
+        at: "-21d 14:30"
+        text: |
+          Glossary review on Thursday, 30 minutes. Bring your favourite ambiguous term.
+
+  - key: bg-team-product-update-7
+    channel: team-product
+    posts:
+      - by: nora.castellanos
+        at: "-7d 14:00"
+        text: |
+          Weekly update:
+          - Prepaid credits: on track, details in the launch channel.
+          - Design: credits balance mockups reviewed.
+          - Docs: launch copy in draft.
+          - Next quarter's planning: product's plan is in.
+      - by: jonas.weiss
+        at: "-7d 14:10"
+        text: |
+          Final mockups attached to the spec.
+      - by: meera.pillai
+        at: "-7d 14:20"
+        text: |
+          Thanks Jonas. Scope is frozen.
+
+  # --- #team-finance -----------------------------------------------------------------------------
+  - key: bg-team-finance-update-640
+    channel: team-finance
+    posts:
+      - by: theo.vandermeer
+        at: "-640d 15:00"
+        text: |
+          Weekly update:
+          - Audit prep: Naomi's list is 80% done.
+          - Contracts: Elif has filed every signed contract in one place. Thank you.
+          - Purchasing: three purchases arrived without a PO this month. Please, POs first.
+      - by: naomi.fischer
+        at: "-640d 15:20"
+        text: |
+          The last 20% is mostly receipts from last year.
+      - by: elif.demir
+        at: "-640d 15:30"
+        text: |
+          The contract folder has an index now, sorted by renewal date.
+
+  - key: bg-team-finance-export-mapping
+    channel: team-finance
+    posts:
+      - by: naomi.fischer
+        at: "-262d 14:00"
+        text: |
+          The Brackenbooks export now maps credit notes to their own account. Ben, can you check
+          last month's credit notes landed there?
+      - by: ben.okonkwo
+        at: "-262d 14:30"
+        text: |
+          All 6 are in the new account. Balances tie to the ledger.
+      - by: theo.vandermeer
+        at: "-262d 14:40"
+        text: |
+          Good. Thanks both.
+
+  - key: bg-team-finance-update-49
+    channel: team-finance
+    posts:
+      - by: theo.vandermeer
+        at: "-49d 15:00"
+        text: |
+          Weekly update:
+          - Vendor renewals: Stratoform renews in three months; I'll start the conversation.
+          - Budget: next year's template goes to leads in a few weeks.
+          - Legal: Zoe has cleared the contract review backlog.
+      - by: zoe.lambert
+        at: "-49d 16:00"
+        text: |
+          Backlog is zero for the first time since I joined :tada:
+      - by: elif.demir
+        at: "-49d 16:10"
+        text: |
+          Thank you, Zoe.
+      - by: naomi.fischer
+        at: "-49d 16:20"
+        text: |
+          I'll pull last year's spend per vendor for the renewal.
+
+  - key: bg-team-finance-update-14
+    channel: team-finance
+    posts:
+      - by: theo.vandermeer
+        at: "-14d 15:00"
+        text: |
+          Weekly update:
+          - Close: last month closed on time, thanks Naomi and Ben.
+          - Credit notes for the incident are booked.
+          - Prepaid credits: Naomi is working with the auditors on revenue recognition.
+          - Budget template goes to leads tomorrow.
+      - by: naomi.fischer
+        at: "-14d 15:10"
+        text: |
+          Auditors have our questions. No answer yet.
+      - by: ben.okonkwo
+        at: "-14d 15:30"
+        text: |
+          Credit notes all reconciled against Corvid Pay.
+
+  - key: bg-team-finance-update-7
+    channel: team-finance
+    posts:
+      - by: theo.vandermeer
+        at: "-7d 15:00"
+        text: |
+          Weekly update:
+          - Budget template is with leads, due {date:+10d}.
+          - Deal desk: nothing waiting on me.
+          - Legal: one SLA review open.
+      - by: zoe.lambert
+        at: "-7d 16:00"
+        text: |
+          It's with Elif.
+      - by: elif.demir
+        at: "-7d 16:10"
+        text: |
+          I'll have it back tomorrow.
+
+  # --- #launch-prepaid-credits -------------------------------------------------------------------
+  - key: bg-credits-mockups
+    channel: launch-prepaid-credits
+    posts:
+      - by: jonas.weiss
+        at: "-13d 09:00"
+        text: |
+          First mockups for the credit balance in the dashboard: balance at the top of the usage
+          page, a table of purchases below with their expiry. Thoughts before I go further?
+      - by: amina.yusuf
+        at: "-13d 09:20"
+        text: |
+          Love it. One arrow from me: the expiry column needs a sort, oldest first, since that's
+          the order they're used.
+      - by: meera.pillai
+        at: "-13d 09:30"
+        text: |
+          Nice. Please no charts in v1, the spec doesn't have them.
+      - by: jonas.weiss
+        at: "-13d 09:40"
+        text: |
+          No charts. Adding the sort.
+
+  - key: bg-credits-test-plan
+    channel: launch-prepaid-credits
+    posts:
+      - by: leila.karimi
+        at: "-10d 09:00"
+        text: |
+          Test plan for credits, first draft:
+          | Area | Cases | Owner |
+          |---|---|---|
+          | Purchase and sync | 8 | Samuel |
+          | Draw-down per invoice | 12 | Ravi |
+          | Expiry | 6 | me |
+          | Dashboard | 5 | Amina |
+          Please add cases in the doc.
+      - by: ravi.menon
+        at: "-10d 09:20"
+        text: |
+          Add a case for a balance that runs out in the middle of an invoice, in JPY.
+      - by: leila.karimi
+        at: "-10d 09:30"
+        text: |
+          Added.
+      - by: samuel.oyelaran
+        at: "-10d 09:40"
+        text: |
+          My eight are in.
+
+  - key: bg-credits-docs-outline
+    channel: launch-prepaid-credits
+    posts:
+      - by: ruth.abernathy
+        at: "-5d 14:00"
+        text: |
+          Docs outline for credits:
+          1. Concepts: credits, the credit balance, expiry
+          2. Buying credits
+          3. Reading the balance in the API and the dashboard
+          4. FAQ
+          Reminder: it's "credit balance", not "wallet" :)
+      - by: isaac.feld
+        at: "-5d 14:10"
+        text: |
+          For the FAQ, the top question from customer calls was: "what happens when credits run
+          out?" Verbatim.
+      - by: meera.pillai
+        at: "-5d 14:20"
+        text: |
+          Usage is invoiced as normal. It's in the spec.
+      - by: ruth.abernathy
+        at: "-5d 14:30"
+        text: |
+          Adding it as the first FAQ.
+
+  # --- finance-close (restricted) ----------------------------------------------------------------
+  - key: bg-close-status-87
+    channel: finance-close
+    posts:
+      - by: naomi.fischer
+        at: "-87d 14:00"
+        text: |
+          **Close, business day 1.** Invoice cut-off: @ben.okonkwo, 137 invoices.
+      - by: ben.okonkwo
+        at: "-87d 20:00"
+        text: |
+          Cut-off done: 137 of 137 finalized and synced to Corvid Pay.
+      - by: naomi.fischer
+        at: "-81d 20:00"
+        text: |
+          **Close, business day 5: complete.** Numbers with Theo.
+      - by: theo.vandermeer
+        at: "-81d 20:30"
+        text: |
+          Thanks. Reviewing tomorrow.
+
+  - key: bg-close-status-56
+    channel: finance-close
+    posts:
+      - by: naomi.fischer
+        at: "-56d 14:00"
+        text: |
+          **Close, business day 1.** Invoice cut-off: @ben.okonkwo, 139 invoices.
+      - by: ben.okonkwo
+        at: "-56d 19:30"
+        text: |
+          Cut-off done: 139 of 139 finalized and synced.
+      - by: naomi.fischer
+        at: "-52d 20:00"
+        text: |
+          **Close, business day 5: complete.** Revenue schedule updated. Numbers with Theo.
+      - by: theo.vandermeer
+        at: "-52d 20:20"
+        text: |
+          Thanks Naomi and Ben.
+      - by: rosa.lindqvist
+        at: "-49d 09:00"
+        text: |
+          Thank you both, always on time.
+
+  # --- legal-matters (restricted) ----------------------------------------------------------------
+  - key: bg-legal-matters-trademark
+    channel: legal-matters
+    posts:
+      - by: zoe.lambert
+        at: "-122d 16:00"
+        text: |
+          The EU trademark registration for the logo is up for renewal in four months. I've put
+          it on the legal calendar with a reminder two months before.
+      - by: elif.demir
+        at: "-122d 16:20"
+        text: |
+          Thank you. Please renew the word mark at the same time.
+      - by: zoe.lambert
+        at: "-122d 16:30"
+        text: |
+          Both on the calendar.
+
+  - key: bg-legal-matters-insurance
+    channel: legal-matters
+    posts:
+      - by: elif.demir
+        at: "-33d 09:00"
+        text: |
+          The insurance renewals are next month. I'll send the broker the updated headcount and
+          revenue figures this week. No changes to cover planned.
+      - by: theo.vandermeer
+        at: "-33d 14:00"
+        text: |
+          I'll send you the figures today.
+      - by: rosa.lindqvist
+        at: "-33d 14:10"
+        text: |
+          Thanks both.

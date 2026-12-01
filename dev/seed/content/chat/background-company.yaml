@@ -1,0 +1,2514 @@
+# Background life in the company-wide channels: welcomes and thanks in #kudos, announcements and
+# all-hands notes, town-square and random, the help channels for IT and People, the IT, People and
+# Leadership team channels, and bland routine in the restricted leadership, hr-cases and payroll
+# channels. No storyline; times are UTC. Welcomes go out on each person's first working day.
+version: 1
+threads:
+  # --- #kudos: welcomes, oldest first ---------------------------------------------------------
+  - key: bg-welcome-yuki
+    channel: kudos
+    posts:
+      - by: kwame.adeyemi
+        at: "-1799d 10:00"
+        text: |
+          Please welcome @yuki.harrington, our first engineer who isn't a founder! Yuki will work
+          on the event pipeline, which today is mostly a long script I'm not proud of.
+        reactions:
+          - {by: rosa.lindqvist, emoji: tada}
+      - by: rosa.lindqvist
+        at: "-1799d 10:05"
+        text: |
+          Welcome Yuki! Three of us now. Lunch is on me today.
+      - by: yuki.harrington
+        at: "-1799d 10:20"
+        text: |
+          Thanks both. I've read the script. "Not proud of" is generous.
+
+  - key: bg-welcome-ravi-petra
+    channel: kudos
+    posts:
+      - by: kwame.adeyemi
+        at: "-1700d 09:30"
+        text: |
+          Two new people today:
+          1. @ravi.menon joins to build rating and invoicing properly. He has already found two
+             rounding bugs in the prototype.
+          2. @petra.novak joins to lead the new Data Platform team: the usage export and the
+             analytics warehouse.
+          Please say hello.
+        reactions:
+          - {by: rosa.lindqvist, emoji: wave}
+          - {by: yuki.harrington, emoji: wave}
+      - by: ravi.menon
+        at: "-1700d 09:45"
+        text: |
+          Hello everyone. Three rounding bugs, actually. Happy to be here.
+      - by: petra.novak
+        at: "-1700d 10:00"
+        text: |
+          Hi all! Looking forward to it. First job: write down what we have.
+      - by: yuki.harrington
+        at: "-1700d 10:10"
+        text: |
+          Welcome. Ravi, the third one is mine, please be gentle.
+
+  - key: bg-welcome-gideon
+    channel: kudos
+    posts:
+      - by: petra.novak
+        at: "-1690d 14:00"
+        text: |
+          Welcome @gideon.marlowe, Data Platform's first engineer, joining from New York. Gideon
+          will start on the nightly exports.
+      - by: gideon.marlowe
+        at: "-1690d 14:30"
+        text: |
+          Thanks Petra, hi everyone!
+      - by: kwame.adeyemi
+        at: "-1690d 14:40"
+        text: |
+          Welcome Gideon. Our first person on the other side of the Atlantic, so you'll get to
+          tell us when our meetings are at silly hours.
+
+  - key: bg-welcome-nora
+    channel: kudos
+    posts:
+      - by: rosa.lindqvist
+        at: "-1600d 14:00"
+        text: |
+          Very happy to welcome @nora.castellanos as our first Head of Product. Until today
+          product management was me with a notebook. Welcome Nora!
+        reactions:
+          - {by: kwame.adeyemi, emoji: tada}
+          - {by: petra.novak, emoji: tada}
+      - by: nora.castellanos
+        at: "-1600d 14:20"
+        text: |
+          Thanks Rosa! I'll be asking everyone the same question for a few weeks: who is this for?
+      - by: yuki.harrington
+        at: "-1600d 14:30"
+        text: |
+          Welcome. The event pipeline is for people who send events. Saved you one.
+
+  - key: bg-welcome-marco
+    channel: kudos
+    posts:
+      - by: kwame.adeyemi
+        at: "-1498d 09:00"
+        text: |
+          Please welcome @marco.ferreira, who joins as engineering manager for the API and the
+          event pipeline. Marco will also set up a proper on-call rotation, so I can stop sleeping
+          with my phone.
+      - by: marco.ferreira
+        at: "-1498d 09:20"
+        text: |
+          Hello all. I'll start with a list of who knows what, and we'll agree owners and dates
+          from there.
+      - by: yuki.harrington
+        at: "-1498d 09:35"
+        text: |
+          Welcome Marco. Short list: me.
+
+  - key: bg-welcome-olivia
+    channel: kudos
+    posts:
+      - by: kwame.adeyemi
+        at: "-1400d 14:00"
+        text: |
+          Welcome @olivia.marsh, who joins from Chicago to lead Billing engineering: rating,
+          invoicing and the new ledger. Ravi finally gets a manager who understands decimals.
+      - by: ravi.menon
+        at: "-1400d 14:20"
+        text: |
+          Welcome Olivia. I've prepared a document on rounding modes for your first week.
+      - by: olivia.marsh
+        at: "-1400d 14:45"
+        text: |
+          Thanks Kwame, Ravi. I'll read it, and then we'll decide which three things we do this
+          quarter and which we don't.
+
+  - key: bg-welcome-theo
+    channel: kudos
+    posts:
+      - by: rosa.lindqvist
+        at: "-1350d 14:00"
+        text: |
+          Welcome @theo.vandermeer, our first Head of Finance! No more spreadsheets named
+          "final_final_v3". Welcome Theo.
+      - by: theo.vandermeer
+        at: "-1350d 14:30"
+        text: |
+          Thank you Rosa. First request: please send me every contract we've signed, and where
+          the POs are.
+      - by: nora.castellanos
+        at: "-1350d 14:40"
+        text: |
+          Welcome Theo! The POs are a trade-off between "we have them" and "we don't".
+
+  - key: bg-welcome-grace-victor
+    channel: kudos
+    posts:
+      - by: marco.ferreira
+        at: "-1300d 14:00"
+        text: |
+          Two welcomes today:
+          - @grace.oduya joins Ingest as our first site reliability engineer, and will lead the
+            on-call rotation.
+          - @victor.lindgren joins in New York as our first VP Sales.
+        reactions:
+          - {by: kwame.adeyemi, emoji: tada}
+      - by: grace.oduya
+        at: "-1300d 14:10"
+        text: |
+          Hi all. First thing I'd like: a list of every alert that has ever woken someone up.
+      - by: victor.lindgren
+        at: "-1300d 14:30"
+        text: |
+          Great to be here! Already have three calls lined up this week. Who do I ask about the
+          pricing page?
+      - by: rosa.lindqvist
+        at: "-1300d 14:35"
+        text: |
+          Welcome both! Victor, me for now, Nora soon.
+
+  - key: bg-welcome-henrik-tobias
+    channel: kudos
+    posts:
+      - by: kwame.adeyemi
+        at: "-1250d 09:00"
+        text: |
+          Welcome to two new colleagues in Berlin:
+          1. @henrik.aalto, our IT and Security lead. Laptops, accounts and access go through him
+             from now on.
+          2. @tobias.brandt joins Petra's Data Platform team.
+      - by: henrik.aalto
+        at: "-1250d 09:20"
+        text: |
+          Hello. I'll be sending everyone a short list of things to set up on their laptops this
+          week. It's short, I promise.
+      - by: petra.novak
+        at: "-1250d 09:30"
+        text: |
+          Welcome Tobias! Your first PR is waiting for you.
+      - by: tobias.brandt
+        at: "-1250d 10:00"
+        text: |
+          Thank you. Happy to be here.
+
+  - key: bg-welcome-carmen
+    channel: kudos
+    posts:
+      - by: rosa.lindqvist
+        at: "-1200d 15:00"
+        text: |
+          Please welcome @carmen.ruiz, who joins from Chicago to build our Support team. Until
+          now support has been whoever saw the email first. Welcome Carmen!
+      - by: carmen.ruiz
+        at: "-1200d 15:20"
+        text: |
+          Thanks Rosa! First thing: a shared inbox and a severity scale. Engineering, expect
+          questions.
+      - by: victor.lindgren
+        at: "-1200d 15:30"
+        text: |
+          Welcome Carmen! Customers are going to love this.
+
+  - key: bg-welcome-fatima
+    channel: kudos
+    posts:
+      - by: rosa.lindqvist
+        at: "-1148d 10:00"
+        text: |
+          Welcome @fatima.benali, our Head of People! Hiring, onboarding, benefits and policies
+          are hers now, so please stop asking me about holiday allowance.
+        reactions:
+          - {by: kwame.adeyemi, emoji: tada}
+          - {by: grace.oduya, emoji: wave}
+      - by: fatima.benali
+        at: "-1148d 10:15"
+        text: |
+          Thank you, Rosa, and hello everyone. I'll spend the next weeks meeting each of you.
+          If anything about how we work worries you, my door is open.
+      - by: grace.oduya
+        at: "-1148d 10:30"
+        text: |
+          Welcome Fatima! Holiday allowance question incoming.
+
+  - key: bg-welcome-sanjay-tessa
+    channel: kudos
+    posts:
+      - by: fatima.benali
+        at: "-1099d 13:00"
+        text: |
+          Two welcomes today:
+          - @sanjay.kulkarni joins Ingest from Bengaluru, working on the events API.
+          - @tessa.morgan joins Sales in New York to run revenue operations and the deal desk.
+          Please make them feel at home!
+      - by: sanjay.kulkarni
+        at: "-1099d 13:20"
+        text: |
+          Thank you. Looking forward to working with you all. Is there a dashboard for API
+          latency I can look at?
+      - by: tessa.morgan
+        at: "-1099d 13:40"
+        text: |
+          Hello! First job: a single place where every non-standard deal term gets approved.
+      - by: marco.ferreira
+        at: "-1099d 13:45"
+        text: |
+          Welcome both. Sanjay, yes, I'll send you the link and the on-call schedule.
+      - by: victor.lindgren
+        at: "-1099d 14:00"
+        text: |
+          Welcome Tessa, so glad you're here!
+
+  - key: bg-welcome-elif
+    channel: kudos
+    posts:
+      - by: fatima.benali
+        at: "-1050d 09:00"
+        text: |
+          Welcome @elif.demir, our General Counsel! Contracts, privacy and anything legal go to
+          Elif from today.
+      - by: elif.demir
+        at: "-1050d 09:10"
+        text: |
+          Thank you. Two requests to start: 1. please send contract questions to me before you
+          promise anything, and 2. please tell me where the signed contracts are kept.
+      - by: kwame.adeyemi
+        at: "-1050d 09:30"
+        text: |
+          Welcome Elif. Regarding 2: Theo has started a folder. That's the good news.
+
+  - key: bg-welcome-clara-kenji
+    channel: kudos
+    posts:
+      - by: fatima.benali
+        at: "-1000d 15:00"
+        text: |
+          Welcoming two people today:
+          - @clara.jensen joins Billing in Berlin, working on invoicing.
+          - @kenji.watanabe joins Support in Los Angeles as our escalation engineer.
+      - by: olivia.marsh
+        at: "-1000d 15:10"
+        text: |
+          Welcome Clara! Very happy to have you on invoicing.
+      - by: clara.jensen
+        at: "-1000d 15:20"
+        text: |
+          Hello all, thank you for the warm welcome! I already have a long reading list :)
+      - by: carmen.ruiz
+        at: "-1000d 15:30"
+        text: |
+          Welcome Kenji! The engineering escalations are all yours, with my blessing.
+      - by: kenji.watanabe
+        at: "-1000d 16:00"
+        text: |
+          Thanks Carmen, hi everyone. I'll be the one asking for request IDs.
+
+  - key: bg-welcome-naomi
+    channel: kudos
+    posts:
+      - by: fatima.benali
+        at: "-950d 14:00"
+        text: |
+          Welcome @naomi.fischer, our new Controller, joining Theo in New York!
+      - by: theo.vandermeer
+        at: "-950d 14:10"
+        text: |
+          Welcome Naomi. The month-end close is yours from next month.
+      - by: naomi.fischer
+        at: "-950d 14:30"
+        text: |
+          Thanks both. I'll put the close on a calendar this week so everyone knows the dates.
+
+  - key: bg-welcome-four
+    channel: kudos
+    posts:
+      - by: fatima.benali
+        at: "-900d 14:00"
+        text: |
+          A big day: four people join us today!
+          - @priya.raman, Chief of Staff, in New York
+          - @isaac.feld, Product Manager for metering, in Berlin
+          - @marcus.bell, Account Executive, in Chicago
+          - @maria.santos, IT Administrator, in Lisbon
+          Welcome all!
+        reactions:
+          - {by: rosa.lindqvist, emoji: tada}
+          - {by: henrik.aalto, emoji: wave}
+          - {by: nora.castellanos, emoji: wave}
+      - by: rosa.lindqvist
+        at: "-900d 14:05"
+        text: |
+          Welcome Priya, Isaac, Marcus and Maria! Priya, I've been waiting for you for a year.
+      - by: priya.raman
+        at: "-900d 14:20"
+        text: |
+          Thank you! I'll be in touch with each team lead this week to understand who owns what.
+      - by: isaac.feld
+        at: "-900d 14:25"
+        text: |
+          Hello! I'd like to listen in on customer calls in my first weeks, please invite me.
+      - by: marcus.bell
+        at: "-900d 14:40"
+        text: |
+          Hey all! Excited. What's our average deal size? Asking for a friend.
+      - by: maria.santos
+        at: "-900d 14:45"
+        text: |
+          Hi everyone! If your laptop is giving you trouble, I'm the new person to tell.
+      - by: henrik.aalto
+        at: "-900d 14:50"
+        text: |
+          Welcome all. Maria, glad you're here, your first ticket is already waiting.
+
+  - key: bg-welcome-diego-liam-paul
+    channel: kudos
+    posts:
+      - by: fatima.benali
+        at: "-798d 15:00"
+        text: |
+          Three more of us today:
+          - @diego.alvarez joins Billing in Chicago, on the ledger.
+          - @liam.oconnell joins Support in New York.
+          - @paul.nakamura joins Sales in Los Angeles as our sales engineer.
+          Welcome!
+      - by: olivia.marsh
+        at: "-798d 15:05"
+        text: |
+          Welcome Diego! The ledger is happy to see you.
+      - by: diego.alvarez
+        at: "-798d 15:15"
+        text: |
+          Thanks! Promise to only break things in staging. Mostly.
+      - by: liam.oconnell
+        at: "-798d 15:20"
+        text: |
+          Hello everyone, thanks for the welcome. Looking forward to meeting our customers.
+      - by: carmen.ruiz
+        at: "-798d 15:25"
+        text: |
+          Welcome Liam! You start on the queue with me tomorrow.
+      - by: paul.nakamura
+        at: "-798d 16:00"
+        text: |
+          Hey all! Ask me for a demo any time, I've got a sandbox with a fake robot fleet.
+      - by: victor.lindgren
+        at: "-798d 16:05"
+        text: |
+          Welcome Paul! We have five demos next week, so good timing.
+
+  - key: bg-welcome-elena-meera-chloe
+    channel: kudos
+    posts:
+      - by: fatima.benali
+        at: "-700d 11:00"
+        text: |
+          Welcome to three new colleagues:
+          - @elena.vasquez joins Ingest in Berlin.
+          - @meera.pillai joins Product as our product manager for billing, in Bengaluru.
+          - @chloe.durand joins Sales as our first account executive for EMEA, in Berlin.
+      - by: marco.ferreira
+        at: "-700d 11:05"
+        text: |
+          Welcome Elena! Your onboarding buddy is Yuki.
+      - by: elena.vasquez
+        at: "-700d 11:10"
+        text: |
+          Hiii everyone!! :wave: So happy to be here, can't wait to get started :rocket:
+      - by: meera.pillai
+        at: "-700d 11:20"
+        text: |
+          Thank you, hello all. Looking forward to working on billing with you.
+      - by: chloe.durand
+        at: "-700d 11:30"
+        text: |
+          Bonjour à tous! Very happy to be here, I already have a few prospects to share :)
+
+  - key: bg-welcome-leila
+    channel: kudos
+    posts:
+      - by: fatima.benali
+        at: "-650d 09:30"
+        text: |
+          Please welcome @leila.karimi, who joins Billing in Berlin as our first QA engineer!
+      - by: leila.karimi
+        at: "-650d 09:45"
+        text: |
+          Hello! I'll start by listing what we test today and what we don't, in a table.
+      - by: clara.jensen
+        at: "-650d 10:00"
+        text: |
+          Welcome Leila! So glad to have you, and a fellow Berliner too :)
+
+  - key: bg-welcome-after-round
+    channel: kudos
+    posts:
+      - by: fatima.benali
+        at: "-600d 10:00"
+        text: |
+          On a big day, four new people join us:
+          - @hana.kobayashi, Software Engineer on the SDKs, in Tokyo
+          - @jonas.weiss, Product Designer, in Berlin
+          - @sofia.marin, Support Engineer, in Lisbon
+          - @greta.holm, People Partner, in Berlin
+          Welcome all!
+        reactions:
+          - {by: rosa.lindqvist, emoji: tada}
+          - {by: carmen.ruiz, emoji: wave}
+      - by: hana.kobayashi
+        at: "-600d 10:10"
+        text: |
+          Hello everyone, thank you for the welcome. I'm happy to join and to work on the SDKs.
+      - by: jonas.weiss
+        at: "-600d 10:20"
+        text: |
+          Hi! Here's me in one picture: a wireframe of a cup of coffee. Glad to be here.
+      - by: sofia.marin
+        at: "-600d 10:30"
+        text: |
+          Olá! Super happy to be here. Already reading the macros.
+      - by: greta.holm
+        at: "-600d 10:40"
+        text: |
+          Hello everyone, thank you! Please come and talk to me about anything, any time.
+      - by: marco.ferreira
+        at: "-600d 10:45"
+        text: |
+          Welcome Hana! The SDK changelog is yours to keep tidy now.
+
+  - key: bg-welcome-julia
+    channel: kudos
+    posts:
+      - by: greta.holm
+        at: "-550d 09:00"
+        text: |
+          Welcome @julia.becker, our first Customer Success Manager, in Berlin!
+      - by: julia.becker
+        at: "-550d 09:15"
+        text: |
+          Thank you! I'll be getting to know all our customers, so please introduce me to yours.
+      - by: chloe.durand
+        at: "-550d 09:20"
+        text: |
+          Welcome Julia!! Finally another Berliner on the sales side :)
+
+  - key: bg-welcome-amina-rohan
+    channel: kudos
+    posts:
+      - by: greta.holm
+        at: "-500d 13:00"
+        text: |
+          Two new people today:
+          - @amina.yusuf joins Billing in Lisbon, on the customer dashboard.
+          - @rohan.patel joins IT and Security in New York as our security engineer.
+      - by: amina.yusuf
+        at: "-500d 13:10"
+        text: |
+          Hello! I already have opinions about the invoice page. I'll share screenshots.
+      - by: rohan.patel
+        at: "-500d 13:30"
+        text: |
+          Hi. Please don't paste secrets in chat. That's my whole introduction.
+      - by: henrik.aalto
+        at: "-500d 13:40"
+        text: |
+          Welcome Rohan, very glad to have you.
+      - by: olivia.marsh
+        at: "-500d 14:00"
+        text: |
+          Welcome Amina! Opinions about the invoice page are exactly what we hired you for.
+
+  - key: bg-welcome-ruth
+    channel: kudos
+    posts:
+      - by: greta.holm
+        at: "-448d 14:00"
+        text: |
+          Please welcome @ruth.abernathy, who joins Product in Chicago to own the docs and
+          product marketing!
+      - by: nora.castellanos
+        at: "-448d 14:10"
+        text: |
+          Welcome Ruth! The API reference has been waiting for someone who cares about it.
+      - by: ruth.abernathy
+        at: "-448d 14:30"
+        text: |
+          Thank you! Fair warning: I'll start a glossary this week, and "usage" will mean one
+          thing.
+
+  - key: bg-welcome-arjun-omar-ben
+    channel: kudos
+    posts:
+      - by: greta.holm
+        at: "-399d 14:00"
+        text: |
+          Welcome to three new colleagues:
+          - @arjun.desai joins Support in Bengaluru, so we now cover Asia's mornings.
+          - @omar.saleh joins Sales Operations in Lisbon.
+          - @ben.okonkwo joins Finance in Chicago as an accountant.
+      - by: arjun.desai
+        at: "-399d 14:10"
+        text: |
+          Thank you, happy to be here. Looking forward to working with everyone.
+      - by: omar.saleh
+        at: "-399d 14:15"
+        text: |
+          Hi all! Happy to join. I like a good approval table.
+      - by: ben.okonkwo
+        at: "-399d 14:30"
+        text: |
+          Hello everyone. Pleased to join. Please keep your receipts.
+      - by: naomi.fischer
+        at: "-399d 14:35"
+        text: |
+          Welcome Ben! Close training starts Thursday.
+      - by: tessa.morgan
+        at: "-399d 14:40"
+        text: |
+          Welcome Omar! I have a table for you already.
+
+  - key: bg-welcome-samuel-aisha-zoe
+    channel: kudos
+    posts:
+      - by: greta.holm
+        at: "-350d 15:00"
+        text: |
+          Three welcomes today:
+          - @samuel.oyelaran joins Billing in Lisbon, on the payment and accounting integrations.
+          - @aisha.rahman joins Sales in Los Angeles as an account executive.
+          - @zoe.lambert joins Legal in Los Angeles as legal operations specialist.
+      - by: samuel.oyelaran
+        at: "-350d 15:10"
+        text: |
+          Hi all. Glad to be here.
+      - by: olivia.marsh
+        at: "-350d 15:20"
+        text: |
+          Welcome Samuel! The Corvid Pay sync is waiting.
+      - by: elif.demir
+        at: "-350d 15:30"
+        text: |
+          Welcome Zoe. Contract requests will reach the right ticket from now on.
+      - by: victor.lindgren
+        at: "-350d 15:40"
+        text: |
+          Welcome Aisha! Great to have another AE on the west coast.
+      - by: aisha.rahman
+        at: "-350d 16:00"
+        text: |
+          Thank you! I've already read the Contract Playbook twice.
+      - by: zoe.lambert
+        at: "-350d 16:05"
+        text: |
+          Hello everyone! Happy to help with anything contract-shaped.
+
+  - key: bg-welcome-lucas-miguel
+    channel: kudos
+    posts:
+      - by: fatima.benali
+        at: "-300d 14:00"
+        text: |
+          Please welcome:
+          - @lucas.pereira, IT Support Specialist, in Lisbon
+          - @miguel.torres, our recruiter, in Chicago, who will post these welcomes from now on!
+      - by: lucas.pereira
+        at: "-300d 14:10"
+        text: |
+          Olá! If something is broken, tell me, I'll fix it and then write it down.
+      - by: miguel.torres
+        at: "-300d 14:30"
+        text: |
+          Hi everyone!! :tada: So excited to be here. Lots of hiring coming up, so lots of
+          welcomes!
+      - by: maria.santos
+        at: "-300d 14:40"
+        text: |
+          Welcome Lucas! So happy to have a second pair of hands.
+      - by: henrik.aalto
+        at: "-300d 14:45"
+        text: |
+          Welcome both.
+
+  - key: bg-welcome-felix
+    channel: kudos
+    posts:
+      - by: miguel.torres
+        at: "-250d 15:00"
+        text: |
+          :wave: Please welcome @felix.amoah, who joins Ingest in New York as a site reliability
+          engineer!
+      - by: felix.amoah
+        at: "-250d 15:20"
+        text: |
+          Hi all! Lots of questions coming. I'll write down the answers, promise.
+      - by: grace.oduya
+        at: "-250d 15:30"
+        text: |
+          Welcome Felix. You shadow on-call next week.
+      - by: marco.ferreira
+        at: "-250d 15:35"
+        text: |
+          Welcome Felix! Your onboarding plan is in your inbox, with owners and dates.
+
+  - key: bg-welcome-noah
+    channel: kudos
+    posts:
+      - by: miguel.torres
+        at: "-200d 15:00"
+        text: |
+          :wave: Please welcome @noah.whitfield, who joins Billing in New York!
+      - by: noah.whitfield
+        at: "-200d 15:10"
+        text: |
+          Hey everyone! Super excited, already have my dev environment up.
+      - by: olivia.marsh
+        at: "-200d 15:20"
+        text: |
+          Welcome Noah!
+      - by: diego.alvarez
+        at: "-200d 15:30"
+        text: |
+          Welcome! Don't trust the integration tests on Fridays.
+
+  - key: bg-welcome-beatriz
+    channel: kudos
+    posts:
+      - by: miguel.torres
+        at: "-150d 14:00"
+        text: |
+          :wave: Please welcome @beatriz.costa, who joins Support in Lisbon!
+      - by: carmen.ruiz
+        at: "-150d 14:10"
+        text: |
+          Welcome Beatriz! Sofia is your buddy for the first weeks.
+      - by: beatriz.costa
+        at: "-150d 14:20"
+        text: |
+          Thank you! Happy to be here. I'll be asking a lot of questions before I answer
+          customers.
+      - by: sofia.marin
+        at: "-150d 14:30"
+        text: |
+          Bem-vinda! Coffee at 4?
+
+  # --- #kudos: thanks ---------------------------------------------------------------------------
+  - key: bg-kudos-first-audit
+    channel: kudos
+    posts:
+      - by: theo.vandermeer
+        at: "-473d 15:00"
+        text: |
+          Kudos to @naomi.fischer: our first audit closed with no adjustments. That doesn't
+          happen by accident. Thank you, Naomi.
+        reactions:
+          - {by: rosa.lindqvist, emoji: clap}
+          - {by: elif.demir, emoji: clap}
+      - by: naomi.fischer
+        at: "-473d 15:20"
+        text: |
+          Thanks Theo. And thanks to everyone who found a receipt at 6pm on a Friday.
+
+  - key: bg-kudos-eu1
+    channel: kudos
+    posts:
+      - by: kwame.adeyemi
+        at: "-199d 13:00"
+        text: |
+          Kudos for eu-1, now that we've had a quiet first day:
+          1. @grace.oduya and @sanjay.kulkarni for the infrastructure and the cut-over plan.
+          2. @ravi.menon and @clara.jensen for making invoicing region-aware.
+          3. @yuki.harrington for the pipeline changes nobody noticed, which is the point.
+          No surprises in production. Thank you.
+        reactions:
+          - {by: marco.ferreira, emoji: rocket}
+          - {by: olivia.marsh, emoji: clap}
+      - by: grace.oduya
+        at: "-199d 13:20"
+        text: |
+          Thanks Kwame. Boring launches are the best launches.
+      - by: sanjay.kulkarni
+        at: "-199d 13:30"
+        text: |
+          Thank you. Latency graphs for both regions are on the ops dashboard if anyone is
+          curious.
+
+  - key: bg-kudos-test-plan
+    channel: kudos
+    posts:
+      - by: olivia.marsh
+        at: "-122d 14:30"
+        text: |
+          Kudos to @leila.karimi for the invoicing regression plan. It caught two issues before
+          they shipped, and now we run it every release.
+        reactions:
+          - {by: clara.jensen, emoji: "+1"}
+      - by: leila.karimi
+        at: "-122d 14:45"
+        text: |
+          Thank you! The table is in the invoicing repo now, please add rows when you add
+          features.
+
+  - key: bg-kudos-kenji-call
+    channel: kudos
+    posts:
+      - by: sofia.marin
+        at: "-66d 15:00"
+        text: |
+          Kudos to @kenji.watanabe for joining my customer call at his 8am and explaining
+          webhooks retries better than any macro I have :pray:
+      - by: kenji.watanabe
+        at: "-66d 16:00"
+        text: |
+          Happy to. I've written it up as a knowledge base draft so the next one is easier.
+      - by: carmen.ruiz
+        at: "-66d 16:10"
+        text: |
+          This is the kind of thing I love to see. Thank you both.
+
+  - key: bg-kudos-code-samples
+    channel: kudos
+    posts:
+      - by: ruth.abernathy
+        at: "-38d 16:00"
+        text: |
+          Thanks to @paul.nakamura for the new code samples in the API reference. Every sample
+          now runs as written, which I checked, every one of them.
+      - by: paul.nakamura
+        at: "-38d 16:30"
+        text: |
+          Ha, thanks Ruth. Stole most of them from my demo sandbox.
+
+  - key: bg-kudos-alerts
+    channel: kudos
+    posts:
+      - by: marco.ferreira
+        at: "-17d 13:00"
+        text: |
+          Kudos to @felix.amoah for cleaning up our noisy alerts: 14 removed, 6 merged, and each
+          remaining one now links its runbook. On-call pages are down by about a third.
+        reactions:
+          - {by: grace.oduya, emoji: clap}
+          - {by: elena.vasquez, emoji: heart_eyes}
+      - by: felix.amoah
+        at: "-17d 13:30"
+        text: |
+          Thanks Marco! Grace did the hard part, deciding which ones nobody needed.
+      - by: grace.oduya
+        at: "-17d 13:40"
+        text: |
+          I just said "no" a lot. You did the work.
+
+  - key: bg-kudos-meeting-room
+    channel: kudos
+    posts:
+      - by: henrik.aalto
+        at: "-10d 10:00"
+        text: |
+          Thanks @lucas.pereira for setting up the screens in the Lisbon meeting rooms on short
+          notice. They work on the first try now.
+      - by: lucas.pereira
+        at: "-10d 10:15"
+        text: |
+          :) Docs are in IT Help next week, I promise.
+
+  - key: bg-kudos-shift-cover
+    channel: kudos
+    posts:
+      - by: liam.oconnell
+        at: "-5d 14:00"
+        text: |
+          Kudos to @arjun.desai for picking up my morning queue on short notice yesterday, and
+          leaving notes on every ticket he touched.
+      - by: arjun.desai
+        at: "-5d 14:20"
+        text: |
+          No problem, Liam. Request IDs are on each ticket.
+
+  # --- #announcements -----------------------------------------------------------------------------
+  - key: bg-ann-us1-live
+    channel: announcements
+    posts:
+      - by: kwame.adeyemi
+        at: "-2100d 10:00"
+        text: |
+          us-1 is live. Our design partner's events now go to production, not to my laptop.
+          Known limits: one region, one rate limit for everyone, and me on call.
+      - by: rosa.lindqvist
+        at: "-2100d 10:10"
+        text: |
+          Wonderful. What would make this boring? A second person on call. Decision: we hire one
+          before the end of the year.
+
+  - key: bg-ann-kelpie
+    channel: announcements
+    posts:
+      - by: victor.lindgren
+        at: "-1099d 15:00"
+        text: |
+          Big news: **Kelpie Logistics** signed, our first enterprise customer! Fleet telematics
+          across Europe and Japan, billed per vehicle-kilometre in EUR and JPY. Thank you to
+          everyone who joined the calls.
+        reactions:
+          - {by: rosa.lindqvist, emoji: tada}
+          - {by: kwame.adeyemi, emoji: tada}
+          - {by: ravi.menon, emoji: yen}
+      - by: rosa.lindqvist
+        at: "-1099d 15:10"
+        text: |
+          A real milestone. Thank you Victor and everyone.
+      - by: olivia.marsh
+        at: "-1099d 15:30"
+        text: |
+          Congratulations! JPY has no minor unit, so Ravi is already very excited.
+
+  - key: bg-ann-allhands-early
+    channel: announcements
+    posts:
+      - by: priya.raman
+        at: "-866d 15:00"
+        text: |
+          **All-hands notes** (my first, be kind):
+          - Customers: 74 paying, Kelpie is now our largest by volume.
+          - Engineering: on-call rotation now has five people; Grace owns it.
+          - Product: Nora is hiring a product manager for billing.
+          - Questions from the floor: holiday calendars for each country are coming from People.
+          Recording in the shared drive. Owners for each follow-up are in the notes doc.
+      - by: fatima.benali
+        at: "-866d 15:20"
+        text: |
+          On the holiday calendars: next week, one per country.
+
+  - key: bg-ann-halden
+    channel: announcements
+    posts:
+      - by: victor.lindgren
+        at: "-819d 14:00"
+        text: |
+          **Halden Robotics** signed an enterprise contract! Warehouse robots, billed to their own
+          customers per robot-hour. Their platform team liked the SDKs a lot.
+        reactions:
+          - {by: rosa.lindqvist, emoji: tada}
+          - {by: yuki.harrington, emoji: robot_face}
+      - by: nora.castellanos
+        at: "-819d 14:10"
+        text: |
+          Congratulations! Robot-hours are a lovely meter.
+      - by: ravi.menon
+        at: "-819d 14:20"
+        text: |
+          Congratulations. Note for everyone: robot-hours are billed to 3 decimal places.
+
+  - key: bg-ann-funding
+    channel: announcements
+    posts:
+      - by: rosa.lindqvist
+        at: "-600d 09:00"
+        text: |
+          Today I can share it: we've closed our **second funding round**. It gives us room to
+          grow from about 30 people to about 50 over the next eighteen months, mostly in Product,
+          Support and Sales, and to build a second region. Thank you for getting us here.
+
+          All-hands this afternoon for questions. Decision: nothing changes in how we work.
+        reactions:
+          - {by: kwame.adeyemi, emoji: tada}
+          - {by: fatima.benali, emoji: tada}
+          - {by: grace.oduya, emoji: rocket}
+      - by: kwame.adeyemi
+        at: "-600d 09:10"
+        text: |
+          Adding two points from engineering:
+          1. We hire carefully, not fast. Interview loops stay as they are.
+          2. A second region is on the plan, but not this quarter.
+      - by: fatima.benali
+        at: "-600d 09:30"
+        text: |
+          The open roles will be on the careers page this week. Referrals very welcome.
+      - by: theo.vandermeer
+        at: "-600d 13:30"
+        text: |
+          Congratulations all. A reminder that new spending still needs a PO.
+      - by: victor.lindgren
+        at: "-600d 13:40"
+        text: |
+          Huge! Can't wait to tell customers.
+
+  - key: bg-ann-saltmarsh
+    channel: announcements
+    posts:
+      - by: victor.lindgren
+        at: "-500d 15:00"
+        text: |
+          Welcome to our newest customer, **Saltmarsh Games**: multiplayer game servers, billed
+          per player-hour. Their CTO set up the integration in a weekend.
+        reactions:
+          - {by: hana.kobayashi, emoji: video_game}
+      - by: carmen.ruiz
+        at: "-500d 15:20"
+        text: |
+          Welcome to them! Support has their onboarding call on Tuesday.
+
+  - key: bg-ann-allhands-mid
+    channel: announcements
+    posts:
+      - by: priya.raman
+        at: "-509d 15:00"
+        text: |
+          **All-hands notes:**
+          - Headcount: 38, with six open roles. Thank you to everyone doing interviews.
+          - Customers: 102 paying. Halden and Kelpie both grew their volumes this quarter.
+          - Engineering: the second region is planned for next year; Kwame shares details when
+            the design is done.
+          - Finance: please read the expense policy in the handbook before your next trip.
+          Follow-ups and owners are in the notes doc.
+      - by: naomi.fischer
+        at: "-509d 15:20"
+        text: |
+          Thanks Priya. Questions on the expense policy go to #ask-finance.
+
+  - key: bg-ann-reorg
+    channel: announcements
+    posts:
+      - by: rosa.lindqvist
+        at: "-341d 13:00"
+        text: |
+          A change to how engineering is organised, effective tomorrow. The **Data Platform** team
+          is closing, and its work moves to the teams closest to it:
+          - @tobias.brandt joins Ingest, with Marco.
+          - The usage export moves to Billing, with Olivia.
+          - Petra has moved on, as most of you know, and we wish her well. Gideon stays until
+            {date:-330d} to hand over.
+          This is about fewer hand-offs between teams, not about anyone's performance. Kwame has
+          the details per service, and I'm happy to talk to anyone directly.
+      - by: kwame.adeyemi
+        at: "-341d 13:15"
+        text: |
+          Details:
+          1. Every service Data Platform ran gets a named owner during the handover. I'll track
+             it with Olivia and Marco.
+          2. Nothing changes for customers. The exports keep running every night.
+          3. If you find something that still says Data Platform, tell me.
+      - by: priya.raman
+        at: "-341d 14:00"
+        text: |
+          Open Q&A with Rosa and Kwame on Friday. Questions in advance to me, anonymous is fine.
+      - by: olivia.marsh
+        at: "-341d 15:00"
+        text: |
+          Billing is happy to take the export. Gideon, thank you for walking us through it.
+      - by: tobias.brandt
+        at: "-341d 15:10"
+        text: |
+          Looking forward to joining Ingest.
+
+  - key: bg-ann-reorg-qa
+    channel: announcements
+    posts:
+      - by: priya.raman
+        at: "-339d 17:00"
+        text: |
+          **Notes from today's Q&A on the engineering changes:**
+          - Nobody else's role changes beyond what Rosa posted.
+          - The usage export's on-call stays with Ingest's rotation, as before.
+          - Customer contracts and SLAs don't change.
+          - Kwame will post the handover list per service when it's done.
+          Thanks for the questions, including the hard ones.
+
+  - key: bg-ann-allhands-spring
+    channel: announcements
+    posts:
+      - by: priya.raman
+        at: "-250d 15:00"
+        text: |
+          **All-hands notes:**
+          - Headcount: 48. Welcome Felix, who joined today!
+          - Customers: 126 paying.
+          - Engineering: the EU region is in testing, launch planned within two months.
+          - Support: first-response time is under two hours across all time zones.
+          - People: the engagement survey closes Friday.
+          Owners and follow-ups in the notes doc.
+        reactions:
+          - {by: rosa.lindqvist, emoji: "+1"}
+
+  - key: bg-ann-allhands-summer
+    channel: announcements
+    posts:
+      - by: priya.raman
+        at: "-103d 15:00"
+        text: |
+          **All-hands notes:**
+          - Customers: 137 paying; the EU region has its first customers.
+          - Product: next quarter's main project is prepaid credits. Meera is writing the spec.
+          - Engineering: Ingest is reducing alert noise; Billing is working through the invoicing
+            backlog.
+          - Sales: Tessa is revising the Contract Playbook and will post when it's done.
+          - Reminder: security training is coming next month.
+          Owners and dates in the notes doc.
+      - by: nora.castellanos
+        at: "-103d 15:20"
+        text: |
+          On prepaid credits: if you hear customers asking about it, send them to Isaac or Meera.
+          We want the verbatim quotes.
+
+  - key: bg-ann-security-training
+    channel: announcements
+    posts:
+      - by: henrik.aalto
+        at: "-45d 09:00"
+        text: |
+          This year's security training is open. It takes about 40 minutes. Please complete it by
+          {date:-17d}. The link is in your email. Questions go to #help-it.
+      - by: rohan.patel
+        at: "-45d 14:00"
+        text: |
+          Also: we run a phishing exercise this quarter. If an email looks off, report it, even
+          if it's from us.
+      - by: henrik.aalto
+        at: "-17d 09:00"
+        text: |
+          Thank you, 47 of 50 done. The remaining three have a reminder from me.
+
+  - key: bg-ann-benefits-enrolment
+    channel: announcements
+    posts:
+      - by: fatima.benali
+        at: "-38d 10:00"
+        text: |
+          Benefits open enrolment runs from {date:-35d} to {date:-21d}. If you want to change
+          your health plan or add a dependant, now is the time; otherwise nothing changes.
+          Details are in your email. Questions in #ask-people.
+        reactions:
+          - {by: greta.holm, emoji: "+1"}
+      - by: fatima.benali
+        at: "-24d 10:00"
+        text: |
+          Reminder: open enrolment closes on Monday.
+
+  - key: bg-ann-allhands-autumn
+    channel: announcements
+    posts:
+      - by: priya.raman
+        at: "-12d 17:00"
+        text: |
+          **All-hands notes:**
+          - Customers: 141 paying.
+          - Prepaid credits: on track; the launch date is being settled in
+            #launch-prepaid-credits.
+          - The duplicate-events incident on {date:-21d}: affected customers have their credit
+            notes and the postmortem is in the Engineering book. Please read it.
+          - Security training: thank you, nearly everyone is done.
+          - People: open enrolment closed; thanks for the questions.
+          Owners and dates in the notes doc.
+        reactions:
+          - {by: rosa.lindqvist, emoji: pray}
+      - by: rosa.lindqvist
+        at: "-12d 17:15"
+        text: |
+          Thanks Priya. One more: the incident was handled well and written up honestly. That's
+          the bar.
+
+  # --- #town-square ------------------------------------------------------------------------------
+  - key: bg-town-billion-events
+    channel: town-square
+    posts:
+      - by: kwame.adeyemi
+        at: "-1288d 10:00"
+        text: |
+          Small milestone: last month we accepted over one billion events in a month for the
+          first time. The pipeline didn't notice. Thanks Yuki and Grace.
+        reactions:
+          - {by: rosa.lindqvist, emoji: tada}
+          - {by: grace.oduya, emoji: muscle}
+      - by: yuki.harrington
+        at: "-1288d 10:20"
+        text: |
+          The pipeline noticed. It just didn't complain.
+
+  - key: bg-town-offsite-poll
+    channel: town-square
+    posts:
+      - by: priya.raman
+        at: "-410d 14:00"
+        text: |
+          Offsite planning. Two options for the next one, both near Lisbon:
+          - A: a hotel by the coast, three days.
+          - B: the city, two days, plus a day for team time.
+          React with :a: or :b: by Friday please.
+        reactions:
+          - {by: grace.oduya, emoji: a}
+          - {by: elena.vasquez, emoji: a}
+          - {by: marcus.bell, emoji: b}
+          - {by: jonas.weiss, emoji: a}
+      - by: diego.alvarez
+        at: "-410d 15:00"
+        text: |
+          Option A if there's surf. Option B if there's karaoke.
+      - by: priya.raman
+        at: "-406d 14:00"
+        text: |
+          Result: A, by a lot. Dates follow from People.
+
+  - key: bg-town-timezones
+    channel: town-square
+    posts:
+      - by: felix.amoah
+        at: "-230d 14:00"
+        text: |
+          Newbie question: is there a page with everyone's time zone? I keep pinging people at
+          midnight.
+      - by: sanjay.kulkarni
+        at: "-230d 14:10"
+        text: |
+          Profile shows local time next to the name. Bengaluru is 9.5 or 10.5 hours ahead of
+          you, depending on the season.
+      - by: felix.amoah
+        at: "-230d 14:15"
+        text: |
+          Oh nice, never noticed. Writing that down.
+
+  - key: bg-town-ny-lunch
+    channel: town-square
+    posts:
+      - by: victor.lindgren
+        at: "-133d 15:00"
+        text: |
+          New York office: lunch on Thursday, my treat. Who's in?
+      - by: priya.raman
+        at: "-133d 15:10"
+        text: |
+          In!
+      - by: naomi.fischer
+        at: "-133d 15:20"
+        text: |
+          In, if it's before the close starts.
+      - by: noah.whitfield
+        at: "-133d 15:30"
+        text: |
+          Count me in!
+
+  - key: bg-town-lisbon-wifi
+    channel: town-square
+    posts:
+      - by: lucas.pereira
+        at: "-47d 09:00"
+        text: |
+          Lisbon office: the wifi gets new access points tonight from 19:00. If you're in late,
+          expect a few minutes without network. Tomorrow it should be faster everywhere.
+      - by: lucas.pereira
+        at: "-46d 09:00"
+        text: |
+          Done. Please tell me if any room is worse than before.
+      - by: amina.yusuf
+        at: "-46d 09:30"
+        text: |
+          The big room by the kitchen is much better, thank you!
+
+  - key: bg-town-fire-drill
+    channel: town-square
+    posts:
+      - by: maria.santos
+        at: "-26d 09:00"
+        text: |
+          Lisbon office: the building has a fire drill on Thursday at 11:00. It takes about 15
+          minutes. Please leave your laptops and go down the stairs.
+      - by: grace.oduya
+        at: "-26d 09:10"
+        text: |
+          On-call people: take your phone.
+
+  - key: bg-town-berlin-dinner
+    channel: town-square
+    posts:
+      - by: elena.vasquez
+        at: "-19d 10:00"
+        text: |
+          Berlin people!! Dinner next Thursday? :ramen: I'll book something in Kreuzberg if we
+          are more than five :)
+      - by: clara.jensen
+        at: "-19d 10:10"
+        text: |
+          Yes please!
+      - by: leila.karimi
+        at: "-19d 10:15"
+        text: |
+          In. Not too spicy please.
+      - by: chloe.durand
+        at: "-19d 10:30"
+        text: |
+          Count me in, if I'm not in Paris for a client.
+      - by: henrik.aalto
+        at: "-19d 11:00"
+        text: |
+          I'll join.
+      - by: elena.vasquez
+        at: "-19d 11:05"
+        text: |
+          That's five!! Booking :tada:
+
+  - key: bg-town-lisbon-lunch
+    channel: town-square
+    posts:
+      - by: grace.oduya
+        at: "-5d 10:00"
+        text: |
+          Lisbon office lunch on Friday, the usual place. Reply here so I can book.
+      - by: maria.santos
+        at: "-5d 10:05"
+        text: |
+          Yes!
+      - by: samuel.oyelaran
+        at: "-5d 10:10"
+        text: |
+          In.
+      - by: beatriz.costa
+        at: "-5d 10:20"
+        text: |
+          Me too, if it's okay as the new one :)
+      - by: grace.oduya
+        at: "-5d 10:25"
+        text: |
+          Of course. Booked for six.
+
+  # --- #random -----------------------------------------------------------------------------------
+  - key: bg-random-cat-keyboard
+    channel: random
+    posts:
+      - by: yuki.harrington
+        at: "-1208d 10:00"
+        text: |
+          My cat walked across the keyboard and wrote "gggggggggggg;" in a commit message.
+          It passed review. I'm keeping it.
+        reactions:
+          - {by: kwame.adeyemi, emoji: joy}
+          - {by: ravi.menon, emoji: cat}
+      - by: kwame.adeyemi
+        at: "-1208d 10:10"
+        text: |
+          Who reviewed it?
+      - by: yuki.harrington
+        at: "-1208d 10:12"
+        text: |
+          Also the cat.
+
+  - key: bg-random-diego-dog
+    channel: random
+    posts:
+      - by: diego.alvarez
+        at: "-760d 16:00"
+        text: |
+          Meet the newest member of the ledger team: a 9-week-old beagle. Her name is Debit.
+          Yes, I'm getting a second one called Credit. :dog:
+        reactions:
+          - {by: olivia.marsh, emoji: heart_eyes}
+          - {by: liam.oconnell, emoji: dog}
+          - {by: carmen.ruiz, emoji: heart}
+      - by: olivia.marsh
+        at: "-760d 16:10"
+        text: |
+          The double-entry household. Ravi will approve.
+      - by: paul.nakamura
+        at: "-760d 16:30"
+        text: |
+          Must balance at the end of every walk.
+
+  - key: bg-random-pasteis
+    channel: random
+    posts:
+      - by: grace.oduya
+        at: "-620d 12:00"
+        text: |
+          Settling this once and for all: best pastel de nata within ten minutes of the Lisbon
+          office. Wrong answers will be noted.
+      - by: maria.santos
+        at: "-620d 12:05"
+        text: |
+          The one by the tram stop. Not even close.
+      - by: marco.ferreira
+        at: "-620d 12:20"
+        text: |
+          The bakery on the corner, but only before 10:00. After that, the tram stop.
+      - by: fatima.benali
+        at: "-620d 12:30"
+        text: |
+          I'm not taking sides in this. (The tram stop.)
+      - by: kwame.adeyemi
+        at: "-620d 13:00"
+        text: |
+          Decision by the founders: whichever has no queue.
+
+  - key: bg-random-sourdough
+    channel: random
+    posts:
+      - by: elena.vasquez
+        at: "-455d 10:00"
+        text: |
+          My sourdough starter has a name now: **Backpressure** :bread: It grows when I'm not
+          looking and I have to throw some away every day. Felt appropriate.
+        reactions:
+          - {by: yuki.harrington, emoji: bread}
+          - {by: leila.karimi, emoji: joy}
+      - by: yuki.harrington
+        at: "-455d 10:15"
+        text: |
+          Make sure it doesn't de-duplicate.
+      - by: jonas.weiss
+        at: "-455d 10:30"
+        text: |
+          Photo of the bread or it didn't happen.
+      - by: elena.vasquez
+        at: "-455d 12:00"
+        text: |
+          Photo tomorrow!! It's rising :D
+
+  - key: bg-random-hike
+    channel: random
+    posts:
+      - by: kenji.watanabe
+        at: "-311d 18:00"
+        text: |
+          Weekend plans? I'm hiking up to the observatory on Saturday if anyone in LA wants to
+          join. Early start, 7am.
+      - by: aisha.rahman
+        at: "-311d 18:15"
+        text: |
+          I'm in! Bringing snacks.
+      - by: zoe.lambert
+        at: "-311d 18:20"
+        text: |
+          7am is a legal grey area for me, but okay.
+      - by: paul.nakamura
+        at: "-311d 18:40"
+        text: |
+          I'll meet you at the top. With coffee.
+
+  - key: bg-random-amina-cat
+    channel: random
+    posts:
+      - by: amina.yusuf
+        at: "-215d 11:00"
+        text: |
+          Annotated my cat for you. Arrow 1: the part that sits on my keyboard. Arrow 2: the part
+          that judges my CSS. Arrow 3: the tail, mostly decorative.
+        reactions:
+          - {by: jonas.weiss, emoji: joy}
+          - {by: sofia.marin, emoji: cat}
+      - by: jonas.weiss
+        at: "-215d 11:10"
+        text: |
+          The spacing between arrow 2 and arrow 3 is inconsistent.
+      - by: samuel.oyelaran
+        at: "-215d 11:30"
+        text: |
+          Good cat.
+
+  - key: bg-random-berlin-lunch
+    channel: random
+    posts:
+      - by: leila.karimi
+        at: "-160d 11:00"
+        text: |
+          Lunch poll for the Berlin co-working day on Thursday:
+          | Option | Distance | Vegetarian |
+          |---|---|---|
+          | Döner place | 3 min | yes |
+          | Vietnamese | 8 min | yes |
+          | Canteen | 1 min | sort of |
+      - by: clara.jensen
+        at: "-160d 11:15"
+        text: |
+          Vietnamese! :)
+      - by: isaac.feld
+        at: "-160d 11:20"
+        text: |
+          Vietnamese, the data is clear: 2 of 2 responses.
+      - by: julia.becker
+        at: "-160d 11:40"
+        text: |
+          Vietnamese, and I'll come over from my client meeting after.
+
+  - key: bg-random-bagels
+    channel: random
+    posts:
+      - by: felix.amoah
+        at: "-88d 16:00"
+        text: |
+          Ranking the bagels near the New York office, one per day, for science. Day 1: plain
+          with scallion cream cheese, 7/10. Notes to follow.
+      - by: noah.whitfield
+        at: "-88d 16:10"
+        text: |
+          The everything bagel at the place across the street is at least a 9. You're welcome.
+      - by: priya.raman
+        at: "-88d 16:20"
+        text: |
+          Please put the results in a table. With owners.
+      - by: felix.amoah
+        at: "-88d 16:25"
+        text: |
+          Already in my notes doc :)
+
+  - key: bg-random-weekend-plans-summer
+    channel: random
+    posts:
+      - by: sofia.marin
+        at: "-73d 16:00"
+        text: |
+          Weekend plans? I'm going to the beach and not opening my laptop.
+      - by: beatriz.costa
+        at: "-73d 16:10"
+        text: |
+          First surf lesson! Wish me luck.
+      - by: lucas.pereira
+        at: "-73d 16:20"
+        text: |
+          Lunch at my grandmother's in Porto, which takes all of Sunday.
+      - by: felix.amoah
+        at: "-73d 16:30"
+        text: |
+          Apartment hunting. Send help.
+      - by: samuel.oyelaran
+        at: "-73d 17:00"
+        text: |
+          Football, then sleep.
+
+  - key: bg-random-noah-puppy
+    channel: random
+    posts:
+      - by: noah.whitfield
+        at: "-54d 15:00"
+        text: |
+          We got a puppy!!! :dog: Eight weeks, mostly ears.
+        reactions:
+          - {by: diego.alvarez, emoji: heart_eyes}
+          - {by: amina.yusuf, emoji: dog}
+      - by: diego.alvarez
+        at: "-54d 15:10"
+        text: |
+          Name? Please say it's a billing term. Debit needs a friend.
+      - by: noah.whitfield
+        at: "-54d 15:15"
+        text: |
+          Proration. Prora for short.
+      - by: clara.jensen
+        at: "-54d 15:30"
+        text: |
+          I love this team.
+
+  - key: bg-random-desk-setup
+    channel: random
+    posts:
+      - by: jonas.weiss
+        at: "-40d 09:00"
+        text: |
+          New desk setup. Before and after, with the cables finally hidden.
+        reactions:
+          - {by: amina.yusuf, emoji: star_struck}
+      - by: amina.yusuf
+        at: "-40d 09:15"
+        text: |
+          Which monitor arm is that? Mine sags by about 3 degrees per day.
+      - by: jonas.weiss
+        at: "-40d 09:20"
+        text: |
+          The one IT sent me. It holds.
+      - by: elena.vasquez
+        at: "-40d 09:30"
+        text: |
+          So clean!! Mine has a plant and four mugs on it :sweat_smile:
+
+  - key: bg-random-running-club
+    channel: random
+    posts:
+      - by: isaac.feld
+        at: "-31d 08:00"
+        text: |
+          Berlin running club: 10k along the canal on Saturday at 9:00. Pace around 5:30/km,
+          nobody gets left behind.
+      - by: elena.vasquez
+        at: "-31d 08:10"
+        text: |
+          I'm in!! I'll be at the back :runner:
+      - by: tobias.brandt
+        at: "-31d 08:30"
+        text: |
+          I'll come.
+      - by: greta.holm
+        at: "-31d 09:00"
+        text: |
+          I'll cycle next to you and take photos.
+
+  - key: bg-random-chai
+    channel: random
+    posts:
+      - by: sanjay.kulkarni
+        at: "-18d 09:00"
+        text: |
+          Survey: what do you drink while reading incident timelines? React: :tea: chai,
+          :coffee: coffee, :droplet: water.
+        reactions:
+          - {by: ravi.menon, emoji: tea}
+          - {by: arjun.desai, emoji: tea}
+          - {by: meera.pillai, emoji: tea}
+          - {by: grace.oduya, emoji: coffee}
+          - {by: yuki.harrington, emoji: coffee}
+      - by: grace.oduya
+        at: "-18d 09:30"
+        text: |
+          Coffee, then more coffee.
+      - by: ravi.menon
+        at: "-18d 09:40"
+        text: |
+          Chai, with exactly two spoons of sugar.
+
+  - key: bg-random-pets-on-calls
+    channel: random
+    posts:
+      - by: julia.becker
+        at: "-11d 09:00"
+        text: |
+          My cat joined a customer call this morning, walked across the keyboard and muted me.
+          The customer said it was the best part of the QBR.
+      - by: chloe.durand
+        at: "-11d 09:10"
+        text: |
+          Hire her for the renewals :joy:
+      - by: ravi.menon
+        at: "-11d 09:20"
+        text: |
+          My parrot has learned to say "sync failed". I don't know where he heard it.
+      - by: jonas.weiss
+        at: "-11d 09:30"
+        text: |
+          That's the funniest thing I've read all week.
+
+  - key: bg-random-weekend-plans-autumn
+    channel: random
+    posts:
+      - by: grace.oduya
+        at: "-3d 16:00"
+        text: |
+          Weekend plans? I'm not on call, so I'm going to sleep in and then eat.
+      - by: elena.vasquez
+        at: "-3d 16:10"
+        text: |
+          Flea market on Sunday!! Looking for a lamp :bulb:
+      - by: paul.nakamura
+        at: "-3d 16:30"
+        text: |
+          Fixing my bike. And probably my demo sandbox.
+      - by: diego.alvarez
+        at: "-3d 17:00"
+        text: |
+          Taking Debit and Credit to the lake. Balanced walk.
+
+  # --- #help-it ----------------------------------------------------------------------------------
+  - key: bg-it-locked-out
+    channel: help-it
+    posts:
+      - by: marcus.bell
+        at: "-880d 15:00"
+        text: |
+          Locked out after two weeks of vacation. Password expired, and the reset email goes to,
+          you guessed it, the account I'm locked out of.
+      - by: maria.santos
+        at: "-880d 15:10"
+        text: |
+          Hi Marcus! I'll call you in five minutes and reset it after I've checked it's you. I
+          opened a ticket for it so we have the record.
+      - by: marcus.bell
+        at: "-880d 15:40"
+        text: |
+          Back in. Thanks Maria!
+
+  - key: bg-it-joiner-laptops
+    channel: help-it
+    posts:
+      - by: fatima.benali
+        at: "-706d 10:00"
+        text: |
+          Maria, three people start next Monday (Ingest, Product and Sales). Are their laptops on
+          track?
+      - by: maria.santos
+        at: "-706d 10:20"
+        text: |
+          Yes, all three are set up and shipping tomorrow. One ticket each, I'll post the
+          tracking numbers there.
+      - by: fatima.benali
+        at: "-706d 10:25"
+        text: |
+          Wonderful, thank you.
+
+  - key: bg-it-new-phone-mfa-early
+    channel: help-it
+    posts:
+      - by: chloe.durand
+        at: "-542d 08:30"
+        text: |
+          New phone, and the sign-in app on the old one is gone :( I can't approve the login
+          prompt. Help?
+      - by: maria.santos
+        at: "-542d 08:50"
+        text: |
+          Hi Chloe! File a ticket in IT Requests and I'll reset your second factor after a quick
+          video call to check it's you. Never send me codes in chat.
+      - by: chloe.durand
+        at: "-542d 09:30"
+        text: |
+          Ticket filed, merci!
+      - by: maria.santos
+        at: "-542d 10:00"
+        text: |
+          Done, you're set up on the new phone.
+
+  - key: bg-it-vpn-auth-failed
+    channel: help-it
+    posts:
+      - by: liam.oconnell
+        at: "-381d 14:00"
+        text: |
+          VPN says "Authentication failed" this morning. Worked yesterday. I changed my password
+          on Tuesday, could that be it?
+      - by: maria.santos
+        at: "-381d 14:10"
+        text: |
+          That's it: sign out of the VPN client and sign back in with the new password. It's on
+          {ref:it-help-vpn} under troubleshooting.
+      - by: liam.oconnell
+        at: "-381d 14:20"
+        text: |
+          That worked. Thanks!
+
+  - key: bg-it-second-monitor
+    channel: help-it
+    posts:
+      - by: aisha.rahman
+        at: "-270d 16:00"
+        text: |
+          Can I get a second monitor for home? Not sure if that's a ticket or a question here.
+      - by: lucas.pereira
+        at: "-270d 16:10"
+        text: |
+          Yes! File a request in IT Requests and pick the model from the list. Ships in about a
+          week to the US.
+      - by: aisha.rahman
+        at: "-270d 16:15"
+        text: |
+          Filed. Thank you!
+
+  - key: bg-it-marketing-folder
+    channel: help-it
+    posts:
+      - by: ruth.abernathy
+        at: "-192d 14:00"
+        text: |
+          I can't open the product marketing folder on the shared drive since this morning. It
+          says I need permission, which I'm fairly sure I had.
+      - by: lucas.pereira
+        at: "-192d 14:20"
+        text: |
+          The folder moved into the Product team drive yesterday and lost its old sharing. Added
+          you back. Can you check?
+      - by: ruth.abernathy
+        at: "-192d 14:25"
+        text: |
+          Works. Also, "lost its old sharing" is now my favourite phrase.
+
+  - key: bg-it-vpn-update-required
+    channel: help-it
+    posts:
+      - by: zoe.lambert
+        at: "-112d 16:00"
+        text: |
+          The VPN now says "client update required" and won't connect. Do I just click update?
+      - by: lucas.pereira
+        at: "-112d 16:10"
+        text: |
+          Better: uninstall it and install client 4.2 from the software portal. 4.1 is no longer
+          supported. Steps are on {ref:it-help-vpn}.
+      - by: zoe.lambert
+        at: "-112d 16:40"
+        text: |
+          Done and connected. Thanks Lucas!
+
+  - key: bg-it-slow-laptop
+    channel: help-it
+    posts:
+      - by: marcus.bell
+        at: "-80d 14:30"
+        text: |
+          Laptop takes 4 minutes to start and the fan sounds like a jet. It's from my first week.
+          Is a replacement a thing?
+      - by: lucas.pereira
+        at: "-80d 14:45"
+        text: |
+          It is, yours is one of the oldest we have. File a request in IT Requests and I'll get a
+          new one shipped. Back up anything that isn't in the shared drive before you swap.
+      - by: marcus.bell
+        at: "-80d 14:50"
+        text: |
+          Filed. Best news of the week.
+
+  - key: bg-it-share-password
+    channel: help-it
+    posts:
+      - by: omar.saleh
+        at: "-61d 10:00"
+        text: |
+          What's the right way to share a login with the rest of sales ops? We have one account
+          for the events portal and right now it's in a spreadsheet.
+      - by: lucas.pereira
+        at: "-61d 10:10"
+        text: |
+          Not in a spreadsheet, please :) The password manager has shared vaults. I can make one
+          for sales ops.
+      - by: rohan.patel
+        at: "-61d 14:00"
+        text: |
+          And please delete the spreadsheet afterwards and change that password, since it's been
+          readable by more people than needed. Never in chat either.
+      - by: omar.saleh
+        at: "-61d 14:10"
+        text: |
+          Done both. Thanks.
+
+  - key: bg-it-keyboard-layout
+    channel: help-it
+    posts:
+      - by: beatriz.costa
+        at: "-52d 09:00"
+        text: |
+          Sorry, maybe a silly question: my laptop came with a US keyboard but I'm used to the
+          Portuguese layout. Is it okay to change it, or will it break something?
+      - by: lucas.pereira
+        at: "-52d 09:10"
+        text: |
+          Not silly at all! Change it in the system settings, nothing breaks. If you'd like the
+          physical keyboard swapped too, file a request and I'll order one.
+      - by: beatriz.costa
+        at: "-52d 09:20"
+        text: |
+          Thank you, the settings are enough for now.
+
+  - key: bg-it-mfa-new-phone
+    channel: help-it
+    posts:
+      - by: noah.whitfield
+        at: "-33d 14:00"
+        text: |
+          Got a new phone, the sign-in app didn't transfer. Can someone reset it? Could you just
+          text me a code, I'm in a hurry for a review.
+      - by: rohan.patel
+        at: "-33d 14:10"
+        text: |
+          No codes by text. File a ticket in IT Requests and IT resets it after a short video
+          call to check it's you. Takes ten minutes.
+      - by: lucas.pereira
+        at: "-33d 14:20"
+        text: |
+          I'm free now, Noah. Sending you a call link.
+      - by: noah.whitfield
+        at: "-33d 14:40"
+        text: |
+          All set, thanks both.
+
+  - key: bg-it-room-booking
+    channel: help-it
+    posts:
+      - by: isaac.feld
+        at: "-20d 09:00"
+        text: |
+          I'm in Lisbon next week and can't book the big meeting room from my calendar. It says
+          I don't have permission.
+      - by: lucas.pereira
+        at: "-20d 09:15"
+        text: |
+          The room only took bookings from the Lisbon group. Fixed it, everyone can book now.
+      - by: isaac.feld
+        at: "-20d 09:20"
+        text: |
+          Booked. Thank you!
+
+  - key: bg-it-laptop-return
+    channel: help-it
+    posts:
+      - by: kenji.watanabe
+        at: "-13d 17:00"
+        text: |
+          My replacement laptop arrived. How do I send back the old one?
+      - by: maria.santos
+        at: "-13d 17:20"
+        text: |
+          Hi Kenji! Reply on your laptop ticket and I'll send a prepaid shipping label. Please
+          sign out of everything first; we wipe it when it arrives.
+      - by: kenji.watanabe
+        at: "-13d 17:30"
+        text: |
+          Will do, thanks.
+
+  - key: bg-it-phishing-test
+    channel: help-it
+    posts:
+      - by: elena.vasquez
+        at: "-6d 09:00"
+        text: |
+          Got an email "Your Corvid Pay invoice is overdue, click to pay" from a weird address.
+          We're not Corvid Pay's customer, right? Didn't click :sweat_smile:
+      - by: rohan.patel
+        at: "-6d 14:00"
+        text: |
+          Good catch, and thanks for reporting it. That was this quarter's phishing exercise. If
+          you clicked on it: no harm done, you'll get a short refresher by email.
+      - by: elena.vasquez
+        at: "-6d 14:05"
+        text: |
+          I passed!! :tada:
+
+  - key: bg-it-wiki-password
+    channel: help-it
+    posts:
+      - by: meera.pillai
+        at: "-4d 09:00"
+        text: |
+          After changing my password yesterday I can't sign in to the wiki. Chat and email work.
+      - by: lucas.pereira
+        at: "-4d 09:20"
+        text: |
+          The wiki keeps a session for a while. Sign out there completely and sign in again with
+          the new password; if it still fails, I'll reset the session from our side.
+      - by: meera.pillai
+        at: "-4d 09:35"
+        text: |
+          Signing out and in worked. Thank you, Lucas.
+
+  # --- #ask-people -------------------------------------------------------------------------------
+  - key: bg-people-holiday-calendars
+    channel: ask-people
+    posts:
+      - by: kenji.watanabe
+        at: "-860d 16:00"
+        text: |
+          Is there a list of public holidays for the US team? I want to plan support coverage.
+      - by: fatima.benali
+        at: "-860d 16:20"
+        text: |
+          Hi Kenji, yes: I'm adding one calendar per country to the handbook this week, and
+          they'll be shared calendars you can subscribe to. I'll post here when they're up.
+      - by: fatima.benali
+        at: "-857d 10:00"
+        text: |
+          The holiday calendars are up in the handbook, one per country we employ people in.
+
+  - key: bg-people-referral
+    channel: ask-people
+    posts:
+      - by: paul.nakamura
+        at: "-592d 16:00"
+        text: |
+          A friend of mine might be a fit for the support role. Do we have a referral programme?
+      - by: greta.holm
+        at: "-592d 16:20"
+        text: |
+          We do! Send their CV to me or submit it in the careers portal with your name as the
+          referrer. The referral bonus is paid once they've passed probation. I'll send you the
+          details directly.
+      - by: paul.nakamura
+        at: "-592d 16:30"
+        text: |
+          Great, sending it over.
+
+  - key: bg-people-payslips
+    channel: ask-people
+    posts:
+      - by: julia.becker
+        at: "-430d 09:00"
+        text: |
+          Where do I find my payslips? I need one for my flat application.
+      - by: greta.holm
+        at: "-430d 09:15"
+        text: |
+          They're in the payroll provider's portal; the sign-in link was in your welcome email.
+          If you can't find it, message me and I'll resend it.
+      - by: julia.becker
+        at: "-430d 09:30"
+        text: |
+          Found it, thank you!
+
+  - key: bg-people-pay-date-holiday
+    channel: ask-people
+    posts:
+      - by: fatima.benali
+        at: "-165d 10:00"
+        text: |
+          Payroll reminder: this month's pay arrives on Friday {date:-164d} instead of the usual
+          day, because of the bank holiday on the Monday after. Payslips go out the same day.
+        reactions:
+          - {by: lucas.pereira, emoji: "+1"}
+          - {by: samuel.oyelaran, emoji: moneybag}
+      - by: sofia.marin
+        at: "-165d 10:20"
+        text: |
+          Early pay, I'm not complaining :)
+
+  - key: bg-people-interview-panels
+    channel: ask-people
+    posts:
+      - by: noah.whitfield
+        at: "-60d 15:00"
+        text: |
+          How do I get on interview panels? I'd love to help with the engineering hires.
+      - by: miguel.torres
+        at: "-60d 15:20"
+        text: |
+          Love this! :tada: First step is interview training, next session is Thursday at
+          16:00 UTC. I'll send you the invite, and after that you shadow two interviews.
+      - by: noah.whitfield
+        at: "-60d 15:25"
+        text: |
+          Signed up!
+
+  - key: bg-people-conference-budget
+    channel: ask-people
+    posts:
+      - by: elena.vasquez
+        at: "-95d 09:00"
+        text: |
+          Is there a learning budget? I'd love to go to a streaming conference next year :)
+      - by: greta.holm
+        at: "-95d 09:20"
+        text: |
+          Hi Elena! Learning budgets are held by each team, so start with Marco. The costs then
+          follow the normal expense rules in the handbook; #ask-finance can help with those.
+      - by: elena.vasquez
+        at: "-95d 09:25"
+        text: |
+          Asking Marco now, thanks Greta!
+
+  - key: bg-people-pay-date-reminder
+    channel: ask-people
+    posts:
+      - by: fatima.benali
+        at: "-34d 10:00"
+        text: |
+          Payroll reminder: pay goes out on Friday {date:-31d}. If your bank details changed this
+          month, update them in the payroll portal today, not in chat.
+      - by: arjun.desai
+        at: "-34d 10:20"
+        text: |
+          Does that include the reimbursements I submitted last week?
+      - by: fatima.benali
+        at: "-34d 10:40"
+        text: |
+          If Finance has approved them, yes, they're paid with the run. If you're not sure,
+          #ask-finance can check.
+
+  - key: bg-people-add-dependant
+    channel: ask-people
+    posts:
+      - by: diego.alvarez
+        at: "-32d 15:00"
+        text: |
+          Open enrolment question: can I add my partner to the health plan now, even though we
+          aren't married?
+      - by: greta.holm
+        at: "-32d 15:20"
+        text: |
+          Hi Diego! It depends on the plan's rules for your state. I'll message you directly so
+          we can go through it.
+      - by: diego.alvarez
+        at: "-32d 15:25"
+        text: |
+          Thanks!
+
+  - key: bg-people-enrolment-close
+    channel: ask-people
+    posts:
+      - by: felix.amoah
+        at: "-27d 15:00"
+        text: |
+          Does open enrolment close at midnight Monday in my time zone or in Lisbon's?
+      - by: fatima.benali
+        at: "-27d 15:10"
+        text: |
+          Yours, Felix. The portal closes at the end of the day locally.
+      - by: felix.amoah
+        at: "-27d 15:15"
+        text: |
+          Great, noted.
+
+  - key: bg-people-work-abroad
+    channel: ask-people
+    posts:
+      - by: amina.yusuf
+        at: "-18d 10:00"
+        text: |
+          Can I work from abroad for three weeks next year? Family visit. I'd keep my usual
+          hours.
+      - by: greta.holm
+        at: "-18d 10:15"
+        text: |
+          Often yes, with your manager's OK, but please check with People before you book:
+          depending on the country there are tax and insurance rules. I'll message you to go
+          through the details.
+      - by: amina.yusuf
+        at: "-18d 10:20"
+        text: |
+          Perfect, thank you Greta!
+
+  # --- #team-it ----------------------------------------------------------------------------------
+  - key: bg-team-it-update-early
+    channel: team-it
+    posts:
+      - by: henrik.aalto
+        at: "-615d 09:00"
+        text: |
+          Weekly update:
+          - Password manager: 31 of 34 people set up. I'll chase the last three.
+          - Laptops: four new ones ordered for the joiners after the round.
+          - Next: a written access-request process, so we stop granting access from chat.
+      - by: maria.santos
+        at: "-615d 09:30"
+        text: |
+          The four laptops arrive next week, I'll set them up the same day.
+
+  - key: bg-team-it-update-186
+    channel: team-it
+    posts:
+      - by: henrik.aalto
+        at: "-186d 09:00"
+        text: |
+          Weekly update:
+          - VPN: client 4.2 is in testing with five people. Rollout once Maria has the
+            troubleshooting page ready.
+          - Audit: SOC 2 evidence collection starts next month; Rohan owns it.
+          - Tickets: 19 open, mostly laptop and access requests.
+      - by: rohan.patel
+        at: "-186d 14:00"
+        text: |
+          Evidence list is drafted. I'll book 30 minutes with each team lead.
+      - by: lucas.pereira
+        at: "-186d 14:10"
+        text: |
+          I'm one of the five on 4.2, no problems so far.
+
+  - key: bg-team-it-update-84
+    channel: team-it
+    posts:
+      - by: henrik.aalto
+        at: "-84d 09:00"
+        text: |
+          Weekly update:
+          - Lisbon wifi: new access points ordered, install planned in about five weeks.
+          - Security training: content ready, launch planned for mid next month.
+          - Quarterly access review: owners get the list on Wednesday.
+      - by: maria.santos
+        at: "-84d 09:20"
+        text: |
+          I'll send the access review lists, one per system.
+      - by: lucas.pereira
+        at: "-84d 09:30"
+        text: |
+          I'll be in the office for the wifi install, evening slot.
+
+  - key: bg-team-it-update-42
+    channel: team-it
+    posts:
+      - by: henrik.aalto
+        at: "-42d 09:00"
+        text: |
+          Weekly update:
+          - Security training is live, 12 of 50 done after three days.
+          - Lisbon wifi: done, thanks Lucas.
+          - Phishing exercise: Rohan schedules it for the second half of the quarter.
+          - Access review: two owners still to reply.
+      - by: rohan.patel
+        at: "-42d 14:00"
+        text: |
+          Phishing exercise is drafted. I won't share the date here.
+      - by: henrik.aalto
+        at: "-42d 14:10"
+        text: |
+          Good.
+
+  - key: bg-team-it-update-14
+    channel: team-it
+    posts:
+      - by: henrik.aalto
+        at: "-14d 09:00"
+        text: |
+          Weekly update:
+          - Security training: 47 of 50 done; the last three have reminders.
+          - Laptop refresh: 6 of 9 replacements shipped.
+          - Meeting rooms in Lisbon: new screens arriving this week.
+      - by: lucas.pereira
+        at: "-14d 09:15"
+        text: |
+          I'll install the screens when they arrive.
+      - by: maria.santos
+        at: "-14d 09:40"
+        text: |
+          The last three laptops ship Wednesday.
+
+  - key: bg-team-it-update-7
+    channel: team-it
+    posts:
+      - by: henrik.aalto
+        at: "-7d 09:00"
+        text: |
+          Weekly update:
+          - Phishing exercise goes out this week. Don't warn anyone.
+          - Laptop refresh: 9 of 9 shipped, three old ones still to come back.
+          - SOC 2: the auditors' questions are in, Rohan is answering.
+      - by: rohan.patel
+        at: "-7d 14:00"
+        text: |
+          Most answers are drafted. Two need input from Billing on change management; I'll ask
+          Olivia.
+
+  # --- #team-people-ops --------------------------------------------------------------------------
+  - key: bg-team-people-hiring-plan
+    channel: team-people-ops
+    posts:
+      - by: fatima.benali
+        at: "-580d 10:00"
+        text: |
+          Hiring plan after the round, for the next eighteen months: about 20 roles, mostly
+          Support, Sales and Product, plus Billing and IT. I'll share the order with team leads
+          on Thursday.
+      - by: greta.holm
+        at: "-580d 10:20"
+        text: |
+          I'll draft the onboarding checklist so we're ready for a joiner every couple of weeks.
+      - by: fatima.benali
+        at: "-580d 10:30"
+        text: |
+          Thank you, Greta. We'll also need a recruiter before long.
+
+  - key: bg-team-people-update-290
+    channel: team-people-ops
+    posts:
+      - by: fatima.benali
+        at: "-290d 10:00"
+        text: |
+          Weekly update:
+          - Welcome to Miguel's second week. He owns the pipelines from now on.
+          - Engagement survey: questions final, sending in two weeks.
+          - Onboarding checklist: updated with IT's laptop steps.
+      - by: miguel.torres
+        at: "-290d 14:00"
+        text: |
+          Thanks! Pipelines doc is up to date, five open roles, all with hiring managers.
+
+  - key: bg-team-people-update-77
+    channel: team-people-ops
+    posts:
+      - by: fatima.benali
+        at: "-77d 10:00"
+        text: |
+          Weekly update:
+          - Hiring: two roles open (Billing engineer, AE for EMEA).
+          - Review cycle: self-reviews open in three weeks.
+          - Benefits: open enrolment planned for next month; I'll draft the announcement.
+      - by: miguel.torres
+        at: "-77d 14:30"
+        text: |
+          Billing engineer: three candidates in final rounds this week. AE: still sourcing.
+      - by: greta.holm
+        at: "-77d 14:40"
+        text: |
+          I'll prepare the review cycle guide for managers.
+
+  - key: bg-team-people-update-35
+    channel: team-people-ops
+    posts:
+      - by: fatima.benali
+        at: "-35d 10:00"
+        text: |
+          Weekly update:
+          - Open enrolment starts today and runs two weeks.
+          - Review cycle: managers' reviews due Friday.
+          - Hiring: the Billing engineer offer is out.
+      - by: greta.holm
+        at: "-35d 10:20"
+        text: |
+          Eight managers have finished their reviews; I'll remind the rest Wednesday.
+      - by: miguel.torres
+        at: "-35d 15:00"
+        text: |
+          Fingers crossed on the offer :crossed_fingers:
+
+  - key: bg-team-people-update-21
+    channel: team-people-ops
+    posts:
+      - by: fatima.benali
+        at: "-21d 10:00"
+        text: |
+          Weekly update:
+          - Open enrolment closes today.
+          - Review cycle: calibration with team leads on Thursday.
+          - Hiring: the Billing candidate asked for another week to decide.
+      - by: miguel.torres
+        at: "-21d 15:00"
+        text: |
+          I'll check in with them on Friday.
+
+  - key: bg-team-people-update-7
+    channel: team-people-ops
+    posts:
+      - by: fatima.benali
+        at: "-7d 10:00"
+        text: |
+          Weekly update:
+          - Review conversations happen this week and next.
+          - Hiring: the Billing candidate declined; Miguel restarts the search.
+          - Next year's holiday calendars: Greta is updating them.
+      - by: greta.holm
+        at: "-7d 10:10"
+        text: |
+          Calendars will be in the handbook by Friday.
+      - by: miguel.torres
+        at: "-7d 15:00"
+        text: |
+          Two new candidates already in the pipeline for Billing.
+
+  # --- #team-leadership --------------------------------------------------------------------------
+  - key: bg-team-leadership-okrs
+    channel: team-leadership
+    posts:
+      - by: priya.raman
+        at: "-460d 14:00"
+        text: |
+          Draft company goals for the quarter are in the planning folder:
+          - Grow to 110 paying customers.
+          - First response under two hours in Support.
+          - Design the second region.
+          Comments by Friday please; owners are named next to each goal.
+      - by: kwame.adeyemi
+        at: "-460d 14:20"
+        text: |
+          On the second region: "design" is right for this quarter. Building it is next year.
+      - by: rosa.lindqvist
+        at: "-460d 14:30"
+        text: |
+          Agree. Decision: three goals, as written.
+
+  - key: bg-team-leadership-board-pack
+    channel: team-leadership
+    posts:
+      - by: priya.raman
+        at: "-130d 14:00"
+        text: |
+          Board meeting on {date:-116d}. Team leads, please send me your one-page update by
+          {date:-123d}. Template in the planning folder, same as last time.
+      - by: rosa.lindqvist
+        at: "-130d 14:10"
+        text: |
+          One page means one page :)
+
+  - key: bg-team-leadership-planning
+    channel: team-leadership
+    posts:
+      - by: priya.raman
+        at: "-40d 14:00"
+        text: |
+          Planning for next year:
+          - Team plans due {date:-26d}.
+          - Leads' review on {date:-19d}.
+          - Final plan shared at the all-hands after that.
+          I'll chase each owner a week before.
+      - by: kwame.adeyemi
+        at: "-40d 14:20"
+        text: |
+          For engineering plans, please include one thing each team will stop doing.
+      - by: priya.raman
+        at: "-26d 14:00"
+        text: |
+          Plans in from 7 of 9 teams. I've pinged the other two.
+
+  - key: bg-team-leadership-planning-done
+    channel: team-leadership
+    posts:
+      - by: priya.raman
+        at: "-6d 14:00"
+        text: |
+          Next year's plan is reviewed. Summary for the all-hands is drafted; I'll circulate it
+          to leads this week before it goes out.
+      - by: rosa.lindqvist
+        at: "-6d 14:15"
+        text: |
+          Thanks Priya. What would make this boring? Fewer goals. Decision: we keep it to four.
+
+  # --- leadership (restricted) -------------------------------------------------------------------
+  - key: bg-leadership-agenda-300
+    channel: leadership
+    posts:
+      - by: priya.raman
+        at: "-300d 14:00"
+        text: |
+          Agenda for Thursday's leads meeting:
+          1. Hiring order for the next two quarters (Fatima)
+          2. EU region timeline (Kwame)
+          3. Offsite dates (me)
+          Add items by Wednesday.
+      - by: fatima.benali
+        at: "-300d 14:10"
+        text: |
+          I'll bring the updated hiring order.
+      - by: kwame.adeyemi
+        at: "-300d 14:20"
+        text: |
+          I'll bring a one-page timeline for the region.
+
+  - key: bg-leadership-agenda-56
+    channel: leadership
+    posts:
+      - by: priya.raman
+        at: "-56d 14:00"
+        text: |
+          Agenda for Tuesday's leads meeting:
+          1. Next year's planning timeline (me)
+          2. Review cycle dates (Fatima)
+          3. Security training completion (Henrik)
+          Notes go in the planning folder as usual.
+      - by: henrik.aalto
+        at: "-56d 14:10"
+        text: |
+          I'll keep mine to five minutes.
+      - by: victor.lindgren
+        at: "-56d 14:30"
+        text: |
+          Can we add 10 minutes on the Sales headcount request?
+      - by: priya.raman
+        at: "-56d 14:35"
+        text: |
+          Added as item 4.
+
+  - key: bg-leadership-notes-26
+    channel: leadership
+    posts:
+      - by: priya.raman
+        at: "-26d 15:00"
+        text: |
+          Notes from today's leads meeting:
+          - Plans: 7 of 9 in; Carmen and Victor by Friday.
+          - Offsite: two days in Lisbon, dates in the calendar invite.
+          - Budgets: Theo sends the template next week.
+          Owners as listed.
+      - by: carmen.ruiz
+        at: "-26d 15:20"
+        text: |
+          Support's plan will be in on Friday.
+      - by: victor.lindgren
+        at: "-26d 15:30"
+        text: |
+          Same for Sales.
+
+  - key: bg-leadership-budget-template
+    channel: leadership
+    posts:
+      - by: theo.vandermeer
+        at: "-13d 14:00"
+        text: |
+          Next year's budget template is in the planning folder, one tab per team. Please fill
+          in headcount and anything over USD 10k, with a PO plan. Due {date:+10d}.
+      - by: olivia.marsh
+        at: "-13d 14:30"
+        text: |
+          Do vendor renewals that are already signed go in too?
+      - by: theo.vandermeer
+        at: "-13d 14:45"
+        text: |
+          Yes, so we see the whole year. Mark them as committed.
+
+  # --- hr-cases (restricted) ---------------------------------------------------------------------
+  - key: bg-hr-cases-cadence
+    channel: hr-cases
+    posts:
+      - by: fatima.benali
+        at: "-200d 10:00"
+        text: |
+          Housekeeping: from next month our case review is every second Wednesday at 10:00
+          Lisbon. Case notes stay in the People project, not in this channel.
+      - by: greta.holm
+        at: "-200d 10:10"
+        text: |
+          Updated the calendar invite.
+      - by: miguel.torres
+        at: "-200d 15:00"
+        text: |
+          Thanks. I'll only join when a case touches hiring.
+
+  - key: bg-hr-cases-review-moved
+    channel: hr-cases
+    posts:
+      - by: greta.holm
+        at: "-45d 09:00"
+        text: |
+          Fatima is travelling next Wednesday, so this fortnight's case review moves to Thursday
+          at the same time.
+      - by: fatima.benali
+        at: "-45d 09:30"
+        text: |
+          Thank you, Greta.
+
+  # --- payroll (restricted) ----------------------------------------------------------------------
+  - key: bg-payroll-calendar
+    channel: payroll
+    posts:
+      - by: fatima.benali
+        at: "-395d 10:00"
+        text: |
+          Next year's payroll calendar is in the payroll folder: cut-off and pay dates for every
+          country, adjusted for bank holidays. Naomi, Theo: please check them against the close.
+      - by: naomi.fischer
+        at: "-395d 14:00"
+        text: |
+          Checked: no pay date falls inside a close week. Looks good.
+      - by: theo.vandermeer
+        at: "-395d 14:30"
+        text: |
+          Approved.
+
+  - key: bg-payroll-holiday-date
+    channel: payroll
+    posts:
+      - by: fatima.benali
+        at: "-166d 10:00"
+        text: |
+          Because of the bank holiday, this month's run pays on Friday {date:-164d}. The bank
+          file has to be with the provider a day earlier than usual. I'll announce it in
+          #ask-people tomorrow.
+      - by: naomi.fischer
+        at: "-166d 14:00"
+        text: |
+          Noted, I'll approve today instead of Thursday.
+
+  - key: bg-payroll-review-cover
+    channel: payroll
+    posts:
+      - by: greta.holm
+        at: "-66d 09:00"
+        text: |
+          Fatima is out this week, so I'm preparing this month's run. Register and bank file go
+          to Naomi and Theo on Wednesday as usual.
+      - by: naomi.fischer
+        at: "-66d 14:00"
+        text: |
+          Thanks Greta.
+
+  - key: bg-payroll-run-38
+    channel: payroll
+    posts:
+      - by: fatima.benali
+        at: "-38d 10:00"
+        text: |
+          This month's run is ready for review in the payroll folder: no joiners or leavers,
+          no corrections. Naomi, Theo: please approve by Wednesday.
+      - by: naomi.fischer
+        at: "-38d 14:30"
+        text: |
+          Totals tie to the headcount report. Approved from my side.
+      - by: theo.vandermeer
+        at: "-38d 15:00"
+        text: |
+          Approved.

@@ -1,0 +1,436 @@
+# Background life in direct conversations between colleagues: handovers, demo prep, planning,
+# small favours. No storyline; times are UTC.
+version: 1
+threads:
+  - key: bg-dm-sofia-beatriz-macros
+    dm: [sofia.marin, beatriz.costa]
+    posts:
+      - by: beatriz.costa
+        at: "-140d 10:00"
+        text: |
+          Hi Sofia, sorry to bother you. A customer asks how to resend an invoice email to a
+          different address. Is there a macro, or should I write it myself?
+      - by: sofia.marin
+        at: "-140d 10:02"
+        text: |
+          There's a macro, "Resend invoice email". Just send it :)
+      - by: beatriz.costa
+        at: "-140d 10:10"
+        text: |
+          I found it. It says the customer can change the billing contact in the dashboard. But
+          they want it sent to a second address too, not instead. Is that possible?
+      - by: sofia.marin
+        at: "-140d 10:20"
+        text: |
+          Ah, good catch, I read too fast. Second address = add a billing contact, not change it.
+          Same page in the dashboard, "Add contact". The macro doesn't say that.
+      - by: beatriz.costa
+        at: "-140d 10:25"
+        text: |
+          Thank you! I'll adapt the macro text for this one.
+      - by: sofia.marin
+        at: "-140d 10:30"
+        text: |
+          Perfect. And never sorry for asking, that's how I learned too.
+
+  - key: bg-dm-grace-felix-oncall
+    dm: [grace.oduya, felix.amoah]
+    posts:
+      - by: felix.amoah
+        at: "-102d 13:00"
+        text: |
+          First solo on-call week starts Monday. Any tips beyond the guide? I've read it twice
+          and written notes.
+      - by: grace.oduya
+        at: "-102d 13:10"
+        text: |
+          Three:
+          - Acknowledge fast, fix slowly. Nobody minds a page you're looking at.
+          - If you're not sure, page me. That's what the secondary is for.
+          - Write down everything you do in the incident thread as you go.
+      - by: felix.amoah
+        at: "-102d 13:15"
+        text: |
+          What if it's 3am for you?
+      - by: grace.oduya
+        at: "-102d 13:20"
+        text: |
+          Then it's 3am for me. Still page.
+      - by: felix.amoah
+        at: "-102d 13:25"
+        text: |
+          Got it. Thanks Grace.
+      - by: grace.oduya
+        at: "-102d 13:30"
+        text: |
+          You'll be fine. Most weeks nothing happens.
+
+  - key: bg-dm-elena-yuki-dashboard
+    dm: [elena.vasquez, yuki.harrington]
+    posts:
+      - by: elena.vasquez
+        at: "-88d 09:00"
+        text: |
+          Hiii Yuki! Could we pair on the pipeline lag dashboard this week? I want to add a
+          panel per partition but I'm not sure which metric is the right one :)
+      - by: yuki.harrington
+        at: "-88d 09:20"
+        text: |
+          Consumer lag in events, not seconds. Seconds lie when traffic is low.
+      - by: elena.vasquez
+        at: "-88d 09:25"
+        text: |
+          Ohh that makes sense. Thursday 10:00?
+      - by: yuki.harrington
+        at: "-88d 09:30"
+        text: |
+          Thursday works. Bring coffee, virtually.
+      - by: elena.vasquez
+        at: "-88d 09:31"
+        text: |
+          Deal :coffee:
+
+  - key: bg-dm-diego-leila-flaky
+    dm: [diego.alvarez, leila.karimi]
+    posts:
+      - by: diego.alvarez
+        at: "-82d 15:00"
+        text: |
+          The ledger's month-boundary test failed again on my PR. Third time this week. I
+          changed a README.
+      - by: leila.karimi
+        at: "-82d 15:10"
+        text: |
+          Which one exactly? I keep a table of flaky tests.
+      - by: diego.alvarez
+        at: "-82d 15:15"
+        text: |
+          The one that posts entries at 23:59:59. Of course it's that one.
+      - by: leila.karimi
+        at: "-82d 15:30"
+        text: |
+          It reads the system clock instead of the test clock. I'll file it in billing with the
+          fix suggestion. Rerun for now.
+      - by: diego.alvarez
+        at: "-82d 15:35"
+        text: |
+          You're a hero. I'll fix it if you file it.
+      - by: leila.karimi
+        at: "-82d 15:50"
+        text: |
+          Filed and assigned to you :)
+      - by: diego.alvarez
+        at: "-82d 15:52"
+        text: |
+          I walked into that.
+
+  - key: bg-dm-lucas-maria-laptops
+    dm: [lucas.pereira, maria.santos]
+    posts:
+      - by: lucas.pereira
+        at: "-68d 09:00"
+        text: |
+          Maria, want me to take the laptop refresh off your plate? You've got the access review
+          and the joiners.
+      - by: maria.santos
+        at: "-68d 09:15"
+        text: |
+          Yes please! I have 9 replacements on a list, I'll send it with the ticket numbers.
+      - by: lucas.pereira
+        at: "-68d 09:20"
+        text: |
+          Great. Any I should do first?
+      - by: maria.santos
+        at: "-68d 09:30"
+        text: |
+          Marcus and Kenji, theirs are the oldest. The rest in any order.
+      - by: lucas.pereira
+        at: "-68d 09:35"
+        text: |
+          On it. I'll write the steps in IT Help as I go.
+      - by: maria.santos
+        at: "-68d 09:40"
+        text: |
+          Thank you, really.
+
+  - key: bg-dm-ruth-jonas-amina-screenshots
+    dm: [ruth.abernathy, jonas.weiss, amina.yusuf]
+    posts:
+      - by: ruth.abernathy
+        at: "-60d 14:00"
+        text: |
+          For the API reference: I need screenshots of the new usage page. Is it final, or will
+          it change before release?
+      - by: jonas.weiss
+        at: "-60d 14:10"
+        text: |
+          Final from design. Only the empty state may change.
+      - by: amina.yusuf
+        at: "-60d 14:15"
+        text: |
+          It's on staging now. I can take them with sample data, so no customer names show.
+      - by: ruth.abernathy
+        at: "-60d 14:20"
+        text: |
+          Yes please, sample data only. And please call it the "usage page" in the alt text,
+          not the "usage screen".
+      - by: amina.yusuf
+        at: "-60d 15:30"
+        text: |
+          Done, four screenshots in the docs folder. I added arrows on a copy in case you want
+          them.
+      - by: ruth.abernathy
+        at: "-60d 15:40"
+        text: |
+          Perfect, thank you both. Arrows not needed this time :)
+
+  - key: bg-dm-olivia-marco-offsite
+    dm: [olivia.marsh, marco.ferreira]
+    posts:
+      - by: marco.ferreira
+        at: "-62d 15:00"
+        text: |
+          For the engineering half-day at the offsite: I suggest one hour on on-call, one on
+          how we hand work between Ingest and Billing. Owners: me and you. Okay?
+      - by: olivia.marsh
+        at: "-62d 15:10"
+        text: |
+          Okay. Let's keep it to those two. Every year someone tries to add a roadmap session.
+      - by: marco.ferreira
+        at: "-62d 15:15"
+        text: |
+          Agreed. I'll write the agenda by Friday and send it to Kwame.
+      - by: olivia.marsh
+        at: "-62d 15:20"
+        text: |
+          Thanks. One thing for the hand-off hour: let's bring real examples, not opinions.
+      - by: marco.ferreira
+        at: "-62d 15:25"
+        text: |
+          Good idea. I'll ask each team for two.
+
+  - key: bg-dm-greta-miguel-interviews
+    dm: [greta.holm, miguel.torres]
+    posts:
+      - by: miguel.torres
+        at: "-55d 14:00"
+        text: |
+          Hi Greta! Can you help me fill the panel for the Billing engineer finals? I need one
+          more interviewer for the values interview next week.
+      - by: greta.holm
+        at: "-55d 14:10"
+        text: |
+          Of course. Tuesday or Wednesday morning in Chicago works for me.
+      - by: miguel.torres
+        at: "-55d 14:20"
+        text: |
+          Wednesday 15:00 UTC? That's 9am for the candidate.
+      - by: greta.holm
+        at: "-55d 14:25"
+        text: |
+          Booked. Send me the scorecard when you have it.
+      - by: miguel.torres
+        at: "-55d 14:30"
+        text: |
+          Sending now :) Thank you!!
+
+  - key: bg-dm-samuel-ravi-partner-api
+    dm: [samuel.oyelaran, ravi.menon]
+    posts:
+      - by: samuel.oyelaran
+        at: "-48d 08:30"
+        text: |
+          Corvid Pay is retiring the old invoice endpoint in six months. Their migration notes
+          are on their partner docs site. The new one takes amounts as integers in minor units.
+      - by: ravi.menon
+        at: "-48d 08:50"
+        text: |
+          Good. Integers in minor units are correct. Note that JPY has zero decimal places, so
+          the minor unit is the yen itself. Do not multiply by 100 there.
+      - by: samuel.oyelaran
+        at: "-48d 09:00"
+        text: |
+          Noted. I'll put it in the migration ticket.
+      - by: ravi.menon
+        at: "-48d 09:10"
+        text: |
+          Also BHD and KWD have three, if we ever get a customer there.
+      - by: samuel.oyelaran
+        at: "-48d 09:15"
+        text: |
+          I'll use the currency table, not a constant.
+      - by: ravi.menon
+        at: "-48d 09:20"
+        text: |
+          Exactly right.
+
+  - key: bg-dm-chloe-julia-visit
+    dm: [chloe.durand, julia.becker]
+    posts:
+      - by: chloe.durand
+        at: "-47d 09:00"
+        text: |
+          Julia, shall we visit Kelpie together next month? I'd love to meet their new finance
+          team before the renewal talks.
+      - by: julia.becker
+        at: "-47d 09:20"
+        text: |
+          Yes! I'll ask Aiko for a date. Let's keep it a relationship visit, not a pitch.
+      - by: chloe.durand
+        at: "-47d 09:25"
+        text: |
+          Of course, of course. Maybe a little pitch :)
+      - by: julia.becker
+        at: "-47d 09:30"
+        text: |
+          No pitch :) I'll send the travel request to Naomi once I have the date.
+      - by: chloe.durand
+        at: "-47d 09:40"
+        text: |
+          Deal. I'll book the train.
+
+  - key: bg-dm-theo-naomi-audit
+    dm: [theo.vandermeer, naomi.fischer]
+    posts:
+      - by: theo.vandermeer
+        at: "-40d 14:00"
+        text: |
+          Can we fix the annual audit dates this week? The auditors asked for a planning call.
+      - by: naomi.fischer
+        at: "-40d 14:20"
+        text: |
+          Yes. Fieldwork can't overlap a close week. I'll send them three options outside those.
+      - by: theo.vandermeer
+        at: "-40d 14:30"
+        text: |
+          Good. Include Ben in the planning call, he'll do most of the samples.
+      - by: naomi.fischer
+        at: "-40d 14:35"
+        text: |
+          Will do.
+      - by: naomi.fischer
+        at: "-34d 15:00"
+        text: |
+          Dates agreed: fieldwork starts two weeks after the close in two months. In the calendar.
+      - by: theo.vandermeer
+        at: "-34d 15:10"
+        text: |
+          Thanks Naomi.
+
+  - key: bg-dm-rosa-priya-allhands
+    dm: [rosa.lindqvist, priya.raman]
+    posts:
+      - by: priya.raman
+        at: "-31d 13:00"
+        text: |
+          Draft agenda for the next all-hands:
+          - Customers and numbers (you)
+          - Prepaid credits (Nora)
+          - Security training (Henrik)
+          - Open enrolment (Fatima)
+          - Q&A
+          Anything to add?
+      - by: rosa.lindqvist
+        at: "-31d 13:10"
+        text: |
+          Looks good. Can we keep Q&A to 15 minutes and do the rest in writing?
+      - by: priya.raman
+        at: "-31d 13:15"
+        text: |
+          Yes. I'll collect questions in advance.
+      - by: rosa.lindqvist
+        at: "-31d 13:20"
+        text: |
+          And can we move our 1:1 to Thursday? I'm with the board on Wednesday.
+      - by: priya.raman
+        at: "-31d 13:25"
+        text: |
+          Moved.
+
+  - key: bg-dm-isaac-meera-quotes
+    dm: [isaac.feld, meera.pillai]
+    posts:
+      - by: meera.pillai
+        at: "-27d 09:00"
+        text: |
+          Isaac, for the credits FAQ: do you have customer quotes on what they expect when the
+          balance runs out?
+      - by: isaac.feld
+        at: "-27d 09:20"
+        text: |
+          Four, all in the research doc. Summary: they expect usage to be invoiced as normal and
+          an email before it happens.
+      - by: meera.pillai
+        at: "-27d 09:30"
+        text: |
+          The email is not in scope for launch. I'll note it as a follow-up.
+      - by: isaac.feld
+        at: "-27d 09:40"
+        text: |
+          Fair. Two customers said it verbatim: "just don't surprise us".
+      - by: meera.pillai
+        at: "-27d 09:45"
+        text: |
+          Noted. Thank you.
+
+  - key: bg-dm-paul-marcus-demo
+    dm: [paul.nakamura, marcus.bell]
+    posts:
+      - by: marcus.bell
+        at: "-20d 16:00"
+        text: |
+          Demo on Thursday with the Atlanta logistics folks. They'll ask about tiered pricing and
+          how fast usage shows up. Can you cover both?
+      - by: paul.nakamura
+        at: "-20d 16:20"
+        text: |
+          Yep. I'll show a tiered plan in the sandbox and send events live during the call.
+          Something like this:
+
+          ```
+          curl -X POST https://api.meterwise.example/v1/events \
+            -H "Idempotency-Key: demo-0001" \
+            -d '{"meter": "km_driven", "value": 12.5}'
+          ```
+      - by: marcus.bell
+        at: "-20d 16:25"
+        text: |
+          Perfect. Keep the numbers big, their CFO likes big numbers.
+      - by: paul.nakamura
+        at: "-20d 16:30"
+        text: |
+          Ha. A million vehicle-kilometres it is.
+      - by: marcus.bell
+        at: "-20d 16:35"
+        text: |
+          What's the close date if the demo lands? Kidding. Mostly.
+
+  - key: bg-dm-kenji-liam-handover
+    dm: [kenji.watanabe, liam.oconnell]
+    posts:
+      - by: liam.oconnell
+        at: "-18d 16:00"
+        text: |
+          Kenji, handing you a ticket before I'm out tomorrow: a customer's webhook signatures
+          fail since they rotated their signing secret. Not urgent, but they're waiting.
+      - by: kenji.watanabe
+        at: "-18d 16:15"
+        text: |
+          Got it. Do you have their request IDs?
+      - by: liam.oconnell
+        at: "-18d 16:20"
+        text: |
+          Three, on the ticket. They rotated on their side but kept the old secret in one of
+          two servers.
+      - by: kenji.watanabe
+        at: "-18d 16:30"
+        text: |
+          That would do it. I'll confirm from the logs and reply today.
+      - by: kenji.watanabe
+        at: "-18d 19:00"
+        text: |
+          Confirmed and replied. They've fixed the second server. Closing it.
+      - by: liam.oconnell
+        at: "-18d 19:10"
+        text: |
+          Thanks Kenji!
