@@ -8,3 +8,5 @@ Numbered SQL files, applied in order by [the runner](../migrations.py) and recor
 - **Check it** with `scripts/test-layer db`, and the tables with `scripts/test-layer runs` ([packages/platform/AGENTS.md](../../../../AGENTS.md#verify)).
 
 MS1 added `events`, `runs`, `jobs` and `audit_log`; MS2 added `secrets` ([Data and storage](../../../../../../docs/ARCHITECTURE.md#data-and-storage)).
+
+MS4 added `scenario_objects` (0007), the scenario seed's ledger; R9 dropped it (0008) with the seed.
