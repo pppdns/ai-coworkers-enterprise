@@ -21,7 +21,16 @@ REDMINE=http://localhost:13080
 need() { command -v "$1" >/dev/null || { echo "missing: $1" >&2; exit 1; }; }
 need curl; need jq; need docker; need openssl
 
-# The platform's two come first: they fail when its services aren't up, and nothing is
+# Every tool answers before anything is replaced, since other worktrees share these tokens.
+for tool in "$GITEA/api/healthz" "$REDMINE/" "$MM/api/v4/system/ping" "http://localhost:16875/login"; do
+  curl -s -o /dev/null --max-time 5 "$tool" || { echo "the seed's tools aren't up ($tool): run scripts/seed up" >&2; exit 1; }
+done
+BOOKSTACK_TOKEN_ID=seedadmintokenid0000000000000001   # the seed admin's fixed dev token (admins.py)
+BOOKSTACK_TOKEN_SECRET=seedadmintokensecret000000000001
+curl -sf -o /dev/null -H "Authorization: Token $BOOKSTACK_TOKEN_ID:$BOOKSTACK_TOKEN_SECRET" \
+  http://localhost:16875/api/books || { echo "the seed's BookStack refused its dev token: scripts/seed up" >&2; exit 1; }
+
+# The platform's two come next: they fail when its services aren't up, and nothing is
 # revoked yet then.
 # --- Platform database: read-only role for the Postgres MCP server. The public schema only;
 # Phoenix's schema (traces, which can hold restricted content) stays closed to it.
@@ -46,7 +55,7 @@ PHX_EMAIL=dev-mcp@coworkers.example  # Phoenix refuses a @localhost address for 
 PHX_ADMIN=$(docker exec coworkers-dev-phoenix-1 /usr/bin/python3.13 -c \
   'print(open("/run/phoenix-secrets/admin_secret").read().strip())')
 PA=(-sf -H "Authorization: Bearer $PHX_ADMIN" -H 'Content-Type: application/json')
-# The viewer's email before R8d was dev-mcp@foo.example: remove that one too.
+# The viewer's email before R8d was dev-mcp@foo.example: remove that one too (until R9).
 for id in $(curl "${PA[@]}" "$PHX/v1/users?limit=1000" | jq -r ".data[] | select(.email==\"$PHX_EMAIL\" or .email==\"dev-mcp@foo.example\") | .id"); do
   curl "${PA[@]}" -X DELETE "$PHX/v1/users/$id" >/dev/null   # its old keys go with it
 done
@@ -84,11 +93,7 @@ done
 MATTERMOST_TOKEN=$(curl "${MA[@]}" -X POST "$MM/api/v4/users/$MM_USER/tokens" -d "{\"description\":\"$NAME\"}" | jq -r .token)
 curl "${MA[@]}" -X POST "$MM/api/v4/users/logout" >/dev/null || true
 
-# --- BookStack: the seed's admin has a fixed dev token (packages/devseed, admins.py).
-BOOKSTACK_TOKEN_ID=seedadmintokenid0000000000000001
-BOOKSTACK_TOKEN_SECRET=seedadmintokensecret000000000001
-curl -sf -o /dev/null -H "Authorization: Token $BOOKSTACK_TOKEN_ID:$BOOKSTACK_TOKEN_SECRET" \
-  http://localhost:16875/api/books || { echo "the seed's BookStack refused its dev token: scripts/seed up" >&2; exit 1; }
+# --- BookStack: the seed admin's fixed token, checked above.
 
 for v in GITEA_TOKEN REDMINE_API_KEY MATTERMOST_TOKEN PHOENIX_MCP_API_KEY; do
   [[ -n "${!v}" && "${!v}" != null ]] || { echo "failed to get $v" >&2; exit 1; }

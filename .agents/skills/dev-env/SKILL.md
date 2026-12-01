@@ -38,14 +38,14 @@ Mattermost's container ships no shell, so `docker exec … sh` and `ls` fail the
 
 ## Seed at a glance
 
-- **People:** 50 current people in 9 teams, plus two who left ([people.yaml](../../../dev/seed/people.yaml), [teams.yaml](../../../dev/seed/teams.yaml)). Every person signs in with their login and `Seed-User-2026!` (BookStack: `<login>@meterwise.example`). `julia.becker` has no git account (`no_access: [git]`).
+- **People:** 50 current people in 9 teams, plus two who left, whose accounts are locked ([people.yaml](../../../dev/seed/people.yaml), [teams.yaml](../../../dev/seed/teams.yaml)). Every current person signs in with their login and `Seed-User-2026!` (BookStack: `<login>@meterwise.example`). `julia.becker` has no git account (`no_access: [git]`).
 - **Places** ([places.yaml](../../../dev/seed/places.yaml)): Mattermost team and Gitea org `meterwise`; a `team-<key>` channel per team, question channels (`help-it`, `ask-people`, `ask-finance`, `ask-legal`, `deal-desk`, `support-escalations`), restricted channels (`leadership`, `security`, `hr-cases`, `payroll`, `legal-matters`, `finance-close`); ten repos (`infra` and `it-tools` restricted); Redmine projects `it`, `ingest`, `billing`, `support`, `product`, `finance`, `legal`, and restricted `people` and `security`; wiki books, three of them restricted.
 - **Storylines:** 15, each with the facts evals check and its restricted parts and canaries ([BIBLE.md](../../../dev/seed/BIBLE.md#storylines), [storylines/](../../../dev/seed/storylines/)).
 - **Bots,** one per agent, made by the platform's bootstrap: `help-bot` (company-wide; DM it), `triage-bot` (in `#team-eng-billing`), `deal-bot` (in `#team-sales`), `platform-e2e` (the end-to-end tests'), and `coworkers`, the system-admin reader the Mattermost MCP server reads with. The stack's own platform answers only for its config's bots, so tests use `platform-e2e`.
 - **The shared account** (S12), made by the bootstrap: `coworkers` in Redmine and Gitea (admins) and `coworkers@meterwise.example` in BookStack (Admin role). The bootstrap also lets BookStack's Editor role, every person's, comment.
 - **Teams for policy** are in `agents/company/teams.yaml` ([H4](../../../docs/ASSUMPTIONS.md#high-confidence)), generated from the seed by `scripts/seed teams`.
 - **Handy test users:** `tobias.brandt` (Ingest; a member of the tests' `platform-tests` places), `julia.becker` (Sales: no git account; she reads the Sales Playbook but no other restricted place), `greta.holm` (People: `hr-cases`, Redmine `people`, People Ops Confidential), `olivia.marsh` (Billing's lead), `priya.raman` (leadership).
-- **Throwaway places** for tests: Redmine project and Gitea repo `platform-tests`, BookStack book "Platform tests", channels `mcp-*` and `e2e-*`. `scripts/seed verify` ignores them; any other write shows up there as drift.
+- **Throwaway places** for tests: Redmine project and Gitea repo `platform-tests`, BookStack book "Platform tests", channels `mcp-*` and `e2e-*`. `scripts/seed verify` ignores them; a write to a seeded place shows up there as drift (it doesn't look at new repos or channels).
 - **Restricted content** carries synthetic canaries ([H6](../../../docs/ASSUMPTIONS.md#high-confidence)) that evals check. Don't copy it into docs, fixtures or commits.
 
 ## Rules

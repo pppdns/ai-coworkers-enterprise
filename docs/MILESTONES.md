@@ -49,7 +49,7 @@ flowchart LR
 | R5 | Seed design: the company and the format | Done |
 | R6 | CI, and the seed engine: from empty tools to the company's structure | Done |
 | R7 | Seed content: engines per connector, then storylines | Done |
-| R8 | Move agents, tests and evals to the new seed | In progress |
+| R8 | Move agents, tests and evals to the new seed | Done |
 | R9 | Remove the old seed | Not started |
 | R10 | Chat as a connector type | Not started |
 | R11 | Identity mapping and the directory | Not started |
@@ -246,7 +246,7 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 
 ### R8. Move agents, tests and evals to the new seed
 
-- **Status:** in progress.
+- **Status:** done on 2026-12-01, in three merges (R8a with R8c, R8b, R8d).
   - **Decided with the user on 2026-12-01:**
     - **Order R8a → R8c → R8b → R8d,** so each merge keeps `scripts/verify` green: the tests move before the agents, and the evals move with the agents.
     - **The live stack moves in R8b:** the shared stack's platform services join the seed's network and work against its tools; the old tools keep running untouched until R9.
@@ -269,7 +269,7 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 ### R9. Remove the old seed
 
 - **Goal:** the interview data is gone from the working tree, and the new stack is the only one.
-- **Scope:** delete `seed/`, the restore in `postgres-init/` and `wiki-init/`, the `restore-files` service and the old tools' services, `scenario-seed/` with `bootstrap/scenarios.py`, the `scenario_objects` ledger (a migration that drops it), the `/try/<scenario>` links in `api/` and `Settings.scenario_dir`; fold the second Compose project into the main one (the platform already works against it since R8b); remove D19 and the other seed-specific docs.
+- **Scope:** delete `seed/`, the restore in `postgres-init/` and `wiki-init/`, the `restore-files` service and the old tools' services, `scenario-seed/` with `bootstrap/scenarios.py`, the `scenario_objects` ledger (a migration that drops it), the `/try/<scenario>` links in `api/`, `Settings.scenario_dir`, and `tokens.sh`'s cleanup of the old Phoenix viewer (`dev-mcp@foo.example`); fold the second Compose project into the main one (the platform already works against it since R8b); remove D19 and the other seed-specific docs.
 - **Fast check:** grep for the old seed's names (`lena.rossi`, `ada.tanaka`, `foo.example`, `Foo Corp`, `Foo-User-2026`, `team-eng-api-gateway`), leaving out `dev/seed/denylist.txt`, which lists them on purpose.
 - **Done when:** grep finds none outside the history notes (the docs keep one line on where the project came from); from deleted volumes, the one-command start, `scripts/verify` and `scripts/eval` pass.
 

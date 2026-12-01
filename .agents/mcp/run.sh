@@ -42,7 +42,8 @@ case "${1:-}" in
     export BOOKSTACK_BASE_URL=http://localhost:16875   # read-only unless BOOKSTACK_ENABLE_WRITE=true
     exec npx -y "$BOOKSTACK_MCP" ;;
   mattermost)
-    # No read-only mode: the client asks before write tools (see .claude/settings.json).
+    # No read-only mode, and Claude Code allows its write tools without asking (.claude/settings.json):
+    # the rule is to ask the user before posting. It writes as the seed's admin into the seed's chat.
     export MATTERMOST_URL=http://localhost:18065 MATTERMOST_LOG_LEVEL=WARNING
     exec uvx --from "$MATTERMOST_MCP" mcp-server-mattermost ;;
   playwright)

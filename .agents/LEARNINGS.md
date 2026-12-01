@@ -29,7 +29,7 @@ Group entries by area. Keep each one to a few lines.
 
 - **When:** running `docker compose -p coworkers-dev up` in a worktree (or the main checkout) other than the one that created the running containers. `postgres`, `wiki-db` and `restore-files` bind-mount relative paths (`./postgres-init`, `./wiki-init`, `./seed`), which resolve per checkout, so Compose sees a changed config and recreates them: a one-second restart with the data kept, but every session's connections drop. `docker compose config --hash` in your own checkout won't show it.
 - **Do:** compare with the running containers' label, `docker inspect coworkers-dev-postgres-1 --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}'`. Naming only the platform services (`up -d --wait --build platform-init phoenix platform-bootstrap platform-api platform-worker`) keeps `wiki-db` up but still recreates `postgres`, a dependency of `platform-init`. If it isn't your checkout, check no run is in progress (`select status, count(*) from runs group by 1` in `coworkers_platform`) and say in your report that `postgres` restarted. Ask before an unnamed `up` from a worktree.
-- **Seen:** 2026-11-29, 2x
+- **Seen:** 2026-12-01, 3x (R8b recreated it on purpose, with no run in progress)
 
 ### The take-home's own stack holds the same ports
 
