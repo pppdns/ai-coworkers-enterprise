@@ -45,7 +45,11 @@ async def env(session_db_url: str) -> AsyncIterator[EvalEnv]:
         "gitea": ("http://localhost:3000", "foo-admin"),
         "bookstack": ("http://localhost:6875", "admin@foo.example"),
     }
-    account = {"account_login": "foo-agents", "account_email": "foo-agents@foo.example"}
+    account = {
+        "account_login": "foo-agents",
+        "account_name": "Foo Agents",
+        "account_email": "foo-agents@foo.example",
+    }
     enabled = {
         name: BY_NAME[name].settings(
             enabled=True,

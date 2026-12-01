@@ -59,7 +59,7 @@ Agents need an LLM key ([D20](docs/ASSUMPTIONS.md#decided)). Put a Vercel AI Gat
 
 The first start restores the development data from `seed/` (under a minute), builds the platform's image and starts it beside the four tools: its database, generated secrets, Arize Phoenix for traces, the app, and a chat bot for each agent. Nothing needs configuring by hand ([D18](docs/ASSUMPTIONS.md#decided)).
 
-Each tool is a connector, configured in [docker-compose.yml](docker-compose.yml) as `COWORKERS_<NAME>__ENABLED`, `__URL`, `__PUBLIC_URL` and `__ADMIN_PASSWORD` (Mattermost also `__TEAM` and `__ACTIONS_URL`). An agent whose needed tool type has no connector on is off; to see which agents are on:
+Each tool is a connector, configured in [docker-compose.yml](docker-compose.yml) as `COWORKERS_<NAME>__ENABLED`, `__URL`, `__PUBLIC_URL`, the tool's admin the setup signs in as (`__ADMIN_LOGIN`, `__ADMIN_PASSWORD`) and the shared account it makes (`__ACCOUNT_LOGIN`, `__ACCOUNT_NAME`, `__ACCOUNT_EMAIL`); Mattermost also `__TEAM` and `__ACTIONS_URL`. An agent whose needed tool type has no connector on is off; to see which agents are on:
 
 ```sh
 docker compose -p coworkers-dev run --rm --no-deps platform-worker agents

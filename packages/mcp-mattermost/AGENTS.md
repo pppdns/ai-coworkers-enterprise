@@ -20,5 +20,5 @@ Instructions for coding agents working on the platform's Mattermost read server.
 | Module | `scripts/check mcp-mattermost` | `all checks passed` |
 | Layer | `scripts/test-layer mcp-mattermost` | `layer check passed: mcp-mattermost` (seconds) |
 
-- **The contract tests** sign in as the seed's admin and make a private and a public channel, with `lena.rossi` posting a unique word in each. Lena finds hers and reads the private thread; `ada.tanaka` doesn't find it and is refused the thread and its member list, but reads the public channel's; an unknown login has no account. Both channels are archived after.
+- **The contract tests** run on the development seed's Mattermost (`localhost:18065`, team `meterwise`; R8c). They sign in as its admin and make a private and a public channel, with `tobias.brandt` posting a unique word in each. Tobias finds theirs and reads the private thread; `julia.becker` doesn't find it and is refused the thread and its member list, but reads the public channel's; an unknown login has no account. Both channels are archived after.
 - **Pitfall:** the marker is `mm_reads`, not `mattermost`, which is the end-to-end layer's.

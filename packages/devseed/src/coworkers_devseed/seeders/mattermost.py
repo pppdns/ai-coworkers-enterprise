@@ -33,10 +33,10 @@ def _login(username: str, password: str) -> httpx.Client:
     return http
 
 
-def _pages(http: httpx.Client, path: str) -> Iterator[dict[str, Any]]:
+def _pages(http: httpx.Client, path: str, **params: Any) -> Iterator[dict[str, Any]]:
     page = 0
-    while True:
-        items = check(http.get(path, params={"page": page, "per_page": 200}), path).json()
+    while True:  # httpx replaces a path's own query with params, so extra ones go here
+        items = check(http.get(path, params=params | {"page": page, "per_page": 200}), path).json()
         yield from items
         if len(items) < 200:
             return
@@ -47,7 +47,8 @@ def seed(s: Structure, changes: Changes) -> None:
     http = _login(ADMIN_LOGIN, ADMIN_PASSWORD)
     try:
         me = check(http.get("/users/me"), "me").json()["id"]
-        bots = {b["user_id"] for b in _pages(http, "/bots")}  # the platform's: never removed
+        # The platform's, disabled ones too (a re-enabled bot isn't added back, H3): never removed.
+        bots = {b["user_id"] for b in _pages(http, "/bots", include_deleted="true")}
         users = _people(http, s, changes)
         team = _team(http, s, changes, users, me, bots)
         if team is not None:

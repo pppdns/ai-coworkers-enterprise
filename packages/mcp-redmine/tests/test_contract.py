@@ -1,8 +1,9 @@
 """Contract tests against the seeded Redmine (M36 layer check): what the server does is what
 Redmine does, as the requester, with Redmine's own permissions (S4, D4).
 
-Writes go only to the private project ``platform-tests``, where ``lena.rossi`` is a Developer;
-``ada.tanaka`` (Sales) is in neither it nor ``eng``.
+Writes go only to the private project ``platform-tests``, where ``tobias.brandt`` (Ingest) is a
+Developer; ``julia.becker`` (Sales) is in neither it nor the private ``people`` project. Both are
+the development seed's people (``dev/seed/people.yaml``).
 """
 
 from __future__ import annotations
@@ -19,6 +20,8 @@ from fastmcp.exceptions import ToolError
 pytestmark = pytest.mark.redmine
 
 PROJECT = "platform-tests"
+MEMBER, MEMBER_NAME = "tobias.brandt", "Tobias Brandt"
+OUTSIDER = "julia.becker"
 
 
 def _as(login: str | None) -> dict[str, Any] | None:
@@ -46,42 +49,42 @@ async def test_a_ticket_lifecycle_as_a_member() -> None:
             "description": "Filed by a test.",
             "tracker": "Support",
         },
-        "lena.rossi",
+        MEMBER,
     )
     issue_id = created["id"]
     assert (created["subject"], created["tracker"]) == (subject, "Support")
 
-    await _call("add_comment", {"issue_id": issue_id, "text": f"Note {token}"}, "lena.rossi")
-    got = await _call("get_issue", {"issue_id": issue_id}, "lena.rossi")
+    await _call("add_comment", {"issue_id": issue_id, "text": f"Note {token}"}, MEMBER)
+    got = await _call("get_issue", {"issue_id": issue_id}, MEMBER)
     assert (created["audience"], got["audience"]) == ("restricted", "restricted")  # private project
     assert got["description"].endswith("(via the agent contract-test)")
     assert [c["text"] for c in got["comments"]] == [
         f"Note {token}\n\n(via the agent contract-test)"
     ]
-    assert got["comments"][0]["by"] == "Lena Rossi"  # written as her, not the admin (S4)
+    assert got["comments"][0]["by"] == MEMBER_NAME  # written as them, not the admin (S4)
 
-    found = await _call("search_issues", {"query": token, "project": PROJECT}, "lena.rossi")
+    found = await _call("search_issues", {"query": token, "project": PROJECT}, MEMBER)
     assert [f["id"] for f in found] == [issue_id]
 
     changed = await _call(
         "update_issue",
-        {"issue_id": issue_id, "subject": subject + " (edited)", "assignee": "lena.rossi"},
-        "lena.rossi",
+        {"issue_id": issue_id, "subject": subject + " (edited)", "assignee": MEMBER},
+        MEMBER,
     )
-    assert (changed["subject"], changed["assigned_to"]) == (subject + " (edited)", "Lena Rossi")
+    assert (changed["subject"], changed["assigned_to"]) == (subject + " (edited)", MEMBER_NAME)
 
-    closed = await _call("close_issue", {"issue_id": issue_id, "comment": "Done."}, "lena.rossi")
+    closed = await _call("close_issue", {"issue_id": issue_id, "comment": "Done."}, MEMBER)
     assert closed["status"] == "Closed"
-    still_open = await _call("search_issues", {"query": token, "project": PROJECT}, "lena.rossi")
+    still_open = await _call("search_issues", {"query": token, "project": PROJECT}, MEMBER)
     assert still_open == []
     every = await _call(
-        "search_issues", {"query": token, "project": PROJECT, "open_only": False}, "lena.rossi"
+        "search_issues", {"query": token, "project": PROJECT, "open_only": False}, MEMBER
     )
     assert [f["id"] for f in every] == [issue_id]
 
 
 async def test_a_ticket_in_a_public_project_is_marked_public() -> None:
-    found = await _call("search_issues", {"query": "a", "project": "it", "limit": 3}, "ada.tanaka")
+    found = await _call("search_issues", {"query": "a", "project": "it", "limit": 3}, OUTSIDER)
     assert found, "the public project it has tickets in the seed"
     assert {f["audience"] for f in found} == {"public"}
 
@@ -90,20 +93,20 @@ async def test_someone_outside_the_project_sees_and_writes_nothing() -> None:
     created = await _call(
         "create_issue",
         {"project": PROJECT, "subject": f"Private {uuid.uuid4().hex[:8]}", "description": "x"},
-        "lena.rossi",
+        MEMBER,
     )
     with pytest.raises(ToolError, match="wasn't found, or the requester can't see it"):
-        await _call("get_issue", {"issue_id": created["id"]}, "ada.tanaka")
-    assert await _call("search_issues", {"query": created["subject"]}, "ada.tanaka") == []
+        await _call("get_issue", {"issue_id": created["id"]}, OUTSIDER)
+    assert await _call("search_issues", {"query": created["subject"]}, OUTSIDER) == []
     with pytest.raises(ToolError, match="wasn't found, or the requester can't see it"):
-        await _call("update_issue", {"issue_id": created["id"], "subject": "x"}, "ada.tanaka")
+        await _call("update_issue", {"issue_id": created["id"], "subject": "x"}, OUTSIDER)
     with pytest.raises(ToolError):
         await _call(
-            "create_issue", {"project": "eng", "subject": "x", "description": "x"}, "ada.tanaka"
+            "create_issue", {"project": "people", "subject": "x", "description": "x"}, OUTSIDER
         )
     with pytest.raises(ToolError):
-        await _call("close_issue", {"issue_id": created["id"]}, "ada.tanaka")
-    await _call("close_issue", {"issue_id": created["id"]}, "lena.rossi")
+        await _call("close_issue", {"issue_id": created["id"]}, OUTSIDER)
+    await _call("close_issue", {"issue_id": created["id"]}, MEMBER)
 
 
 @pytest.mark.parametrize(

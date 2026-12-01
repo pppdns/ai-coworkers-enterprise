@@ -1,6 +1,6 @@
-"""Tests marked ``gitea`` run against the seeded Gitea, from ``scripts/test-layer mcp-gitea``,
+"""Tests marked ``gitea`` run against the development seed's Gitea, from ``scripts/test-layer mcp-gitea``,
 which sets ``COWORKERS_TEST_GITEA_URL`` and ``COWORKERS_TEST_GITEA_TOKEN`` (an admin's token) and creates the
-private ``foo/platform-tests`` repo. Without them they're skipped."""
+private ``meterwise/platform-tests`` repo. Without them they're skipped."""
 
 from __future__ import annotations
 

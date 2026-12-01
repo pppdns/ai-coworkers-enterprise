@@ -122,14 +122,23 @@ def _utc(value: str | None) -> str | None:
 
 def verify(c: Content, s: Structure) -> tuple[list[str], list[Probe]]:
     """Every ticket as the files say: its number, fields, times, journal and relations, and
-    no ticket nobody wrote."""
+    no ticket nobody wrote in the seed's projects."""
     diffs: list[str] = []
     data = _data(c)
     with _client() as http:
         logins = _logins(http, s)
-        total = check(
-            http.get("/issues.json", params={"status_id": "*", "limit": 1}), "issues"
-        ).json()["total_count"]
+        # Only the seed's projects: the contract tests keep their own (scripts/test-layer).
+        total = sum(
+            check(
+                http.get(
+                    "/issues.json",
+                    params={"project_id": p.key, "subproject_id": "!*", "status_id": "*",
+                            "limit": 1},
+                ),
+                f"issues in {p.key}",
+            ).json()["total_count"]
+            for p in s.projects
+        )  # fmt: skip
         if total != len(data["tickets"]):
             diffs.append(f"~ tickets: the tracker has {total}, the files {len(data['tickets'])}")
         for want in data["tickets"]:

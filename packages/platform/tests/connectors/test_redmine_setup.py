@@ -3,6 +3,7 @@ keeps a key that works, and replaces one Redmine no longer accepts (M12, M41).""
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 from dataclasses import dataclass, field
@@ -19,6 +20,8 @@ from coworkers_platform.secrets import SecretsStore
 from coworkers_platform.settings import Settings
 
 pytestmark = pytest.mark.db
+
+ADMIN_AUTH = "Basic " + base64.b64encode(b"sysadmin:admin-pass").decode()
 
 
 @dataclass
@@ -37,6 +40,8 @@ class StubRedmine:
             for uid, value in self.keys.items():
                 if key == value:
                     return httpx.Response(200, json={"user": self.users[uid]})
+            return httpx.Response(401)
+        if request.headers.get("Authorization") != ADMIN_AUTH:  # everything else is the admin's
             return httpx.Response(401)
         if path == "/users.json" and request.method == "GET":
             return httpx.Response(200, json={"users": list(self.users.values())})

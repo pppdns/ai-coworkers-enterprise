@@ -8,32 +8,34 @@
 #                             resume) from the host, one throwaway database per test. Starts
 #                             the dev-only db-port forwarder (127.0.0.1:55432) if it's down.
 #   scripts/test-layer mcp-redmine
-#                             the Redmine MCP server's contract tests against the seeded Redmine,
-#                             and the repeat check proven there (also needs db-port). Writes only
-#                             to the private project platform-tests, created here if missing,
-#                             as lena.rossi (a member) and ada.tanaka (not one).
+#                             the Redmine MCP server's contract tests against the development
+#                             seed's Redmine, and the repeat check proven there (also needs
+#                             db-port). Writes only to the private project platform-tests,
+#                             created here if missing, as tobias.brandt (a member) and
+#                             julia.becker (not one).
 #   scripts/test-layer mcp-gitea
-#                             the Gitea MCP server's contract tests against the seeded Gitea.
-#                             Writes only to the private repo foo/platform-tests, created here
-#                             if missing, with lena.rossi and taylor.patel as collaborators;
-#                             each run opens and merges one throwaway pull request.
+#                             the Gitea MCP server's contract tests against the seed's Gitea.
+#                             Writes only to the private repo meterwise/platform-tests, created
+#                             here if missing, with tobias.brandt and felix.amoah as writers and
+#                             victor.lindgren as a reader; each run opens and merges one
+#                             throwaway pull request.
 #   scripts/test-layer mcp-bookstack
-#                             the BookStack MCP server's contract tests against the seeded
-#                             BookStack. Makes an admin API token (in BookStack's database, as
-#                             BookStack has no API for it), the role "Platform testers" with
-#                             lena.rossi in it, and the book "Platform tests" only that role may
-#                             read; writes pages and comments only there.
+#                             the BookStack MCP server's contract tests against the seed's
+#                             BookStack, with its admin's fixed token: the role "Platform
+#                             testers" with tobias.brandt in it, and the book "Platform tests"
+#                             only that role may read; writes pages and comments only there.
+#                             Comments need the platform's bootstrap to have run against it.
 #   scripts/test-layer mcp-mattermost
-#                             the Mattermost read server's contract tests against the seeded
-#                             Mattermost, as the admin's session: a private and a public
-#                             channel of their own (archived after), posts by lena.rossi.
+#                             the Mattermost read server's contract tests against the seed's
+#                             Mattermost, as its admin's session: a private and a public
+#                             channel of their own (archived after), posts by tobias.brandt.
 #   scripts/test-layer mattermost
 #                             end to end (a full gate, M36): the tests' own api and worker, on a
-#                             throwaway database with a scripted model, against the real
+#                             throwaway database with a scripted model, against the seed's
 #                             Mattermost and Redmine. Makes or reuses the bot platform-e2e and a
 #                             throwaway channel (archived after), and allows Mattermost to call
 #                             host.docker.internal (Docker Desktop). Writes tickets only to
-#                             platform-tests, as lena.rossi.
+#                             platform-tests, as tobias.brandt.
 #   scripts/test-layer model
 #                             the model gateway against the real upstreams (paid, cents): a
 #                             multi-turn run with tools through Vercel (AI_GATEWAY_API_KEY in the
@@ -42,7 +44,8 @@
 #                             without a key is skipped. Needs no stack.
 #   Extra arguments after the layer go to pytest (runs, mcp-redmine, model), e.g. -k crash.
 #
-# Needs the stack up with the platform image built (docker compose -p coworkers-dev up -d --wait).
+# Needs the stack up with the platform image built (docker compose -p coworkers-dev up -d --wait),
+# whose Postgres holds the throwaway databases, and the seed's tools (scripts/seed up).
 # Cleans up after itself, also on failure (mcp-redmine leaves its closed test tickets in
 # platform-tests). Prints one line per step; exits 1 on a failure.
 set -euo pipefail
@@ -50,6 +53,15 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 DC=(docker compose -p coworkers-dev)
+# The layers with a tool run on the development seed's tools (dev/compose.yaml, scripts/seed up,
+# R8c), signed in with its dev constants (packages/devseed: stack.py, admins.py).
+SEED_ADMIN=sysadmin SEED_PASSWORD='Seed-Admin-2026!' SEED_ORG=meterwise SEED_DOMAIN=meterwise.example
+SEED_REDMINE=http://localhost:13080 SEED_GITEA=http://localhost:13000
+SEED_BOOKSTACK=http://localhost:16875 SEED_MATTERMOST=http://localhost:18065
+SEED_BOOKSTACK_TOKEN=seedadmintokenid0000000000000001:seedadmintokensecret000000000001
+# The seed's people the tests act as (the contract tests name them too): two Ingest engineers
+# who write, a Sales lead who only reads the test repo.
+MEMBER=tobias.brandt AUTHOR=felix.amoah READER=victor.lindgren
 
 fail() { echo "FAIL  $*"; exit 1; }
 ok() { echo "ok    $*"; }
@@ -112,35 +124,41 @@ layer_runs() {
   ok "db tests passed"
 }
 
-# The private Redmine project the tests write to, with lena.rossi as a Developer; exports the
-# admin's key as REDMINE_KEY.
+# The private Redmine project the tests write to, with the seed's MEMBER as a Developer;
+# exports the admin's key as REDMINE_KEY. Roles and trackers by name: the seed has its own IDs.
 redmine_test_project() {
-  local url=$1 admin=(-sf -u "admin:Foo-Admin-2026!")  # README's dev login
-  local lena members project=platform-tests
+  local url=$1 admin=(-sf -u "$SEED_ADMIN:$SEED_PASSWORD")
+  local member_id roles trackers developer project=platform-tests
   REDMINE_KEY=$(curl "${admin[@]}" "$url/users/current.json" | jq -r .user.api_key) ||
-    fail "Redmine isn't answering at $url"
+    fail "Redmine isn't answering at $url (scripts/seed up)"
   if ! curl "${admin[@]}" -o /dev/null "$url/projects/$project.json"; then
+    trackers=$(curl "${admin[@]}" "$url/trackers.json" |
+      jq -c '[.trackers[] | select(.name == "Bug" or .name == "Feature" or .name == "Support") | .id]') ||
+      fail "couldn't read Redmine's trackers"
     curl "${admin[@]}" -o /dev/null -H 'Content-Type: application/json' -X POST "$url/projects.json" \
       -d "{\"project\": {\"name\": \"Platform tests\", \"identifier\": \"$project\", \"is_public\": false,
            \"description\": \"Throwaway tickets from the platform's contract tests (scripts/test-layer).\",
-           \"tracker_ids\": [1, 2, 3], \"enabled_module_names\": [\"issue_tracking\"]}}" ||
+           \"tracker_ids\": $trackers, \"enabled_module_names\": [\"issue_tracking\"]}}" ||
       fail "couldn't create the $project project"
     ok "created the private project $project"
   fi
   # Every run, not only on creation: a membership lost by hand or a half-done first run.
-  members=$(curl "${admin[@]}" "$url/projects/$project/memberships.json?limit=100" |
-    jq -r '[.memberships[].user.name] | join(",")') || fail "couldn't read $project's members"
-  if [[ ",$members," != *",Lena Rossi,"* ]]; then
-    lena=$(curl "${admin[@]}" "$url/users.json?name=lena.rossi" | jq '.users[0].id')
+  member_id=$(curl "${admin[@]}" "$url/users.json?name=$MEMBER" | jq --arg l "$MEMBER" '[.users[] | select(.login == $l)][0].id // empty')
+  [ -n "$member_id" ] || fail "$MEMBER has no Redmine account"
+  roles=$(curl "${admin[@]}" "$url/projects/$project/memberships.json?limit=100" |
+    jq -r '[.memberships[].user.id // empty] | join(",")') || fail "couldn't read $project's members"
+  if [[ ",$roles," != *",$member_id,"* ]]; then
+    developer=$(curl "${admin[@]}" "$url/roles.json" | jq '[.roles[] | select(.name == "Developer")][0].id // empty')
+    [ -n "$developer" ] || fail "Redmine has no Developer role"
     curl "${admin[@]}" -o /dev/null -H 'Content-Type: application/json' -X POST \
-      "$url/projects/$project/memberships.json" -d "{\"membership\": {\"user_id\": $lena, \"role_ids\": [4]}}" ||
-      fail "couldn't add lena.rossi to $project"
+      "$url/projects/$project/memberships.json" -d "{\"membership\": {\"user_id\": $member_id, \"role_ids\": [$developer]}}" ||
+      fail "couldn't add $MEMBER to $project"
   fi
-  ok "the private project $project has lena.rossi as a Developer"
+  ok "the private project $project has $MEMBER as a Developer"
 }
 
 layer_mcp_redmine() {
-  local url=http://localhost:3080
+  local url=$SEED_REDMINE
   redmine_test_project "$url"
   db_port
   COWORKERS_TEST_REDMINE_URL=$url COWORKERS_TEST_REDMINE_API_KEY=$REDMINE_KEY \
@@ -149,54 +167,46 @@ layer_mcp_redmine() {
   ok "contract tests and the repeat proof passed"
 }
 
-# The private Gitea repo the tests write to, with lena.rossi and taylor.patel as writers;
-# exports an admin token (made again each run) as GITEA_TOKEN.
+# The private Gitea repo the tests write to, with two writers and a reader; exports an admin
+# token (made again each run) as GITEA_TOKEN.
 gitea_test_repo() {
-  local url=$1 admin=(-sf -u "foo-admin:Foo-Admin-2026!")  # README's dev login
-  local api="$url/api/v1" repo=platform-tests user
-  curl "${admin[@]}" -o /dev/null "$api/version" || fail "Gitea isn't answering at $url"
-  curl "${admin[@]}" -o /dev/null -X DELETE "$api/users/foo-admin/tokens/layer-check" 2>/dev/null || true
-  GITEA_TOKEN=$(curl "${admin[@]}" -H 'Content-Type: application/json' -X POST "$api/users/foo-admin/tokens" \
+  local url=$1 admin=(-sf -u "$SEED_ADMIN:$SEED_PASSWORD")
+  local api="$url/api/v1" repo=platform-tests user permission
+  curl "${admin[@]}" -o /dev/null "$api/version" || fail "Gitea isn't answering at $url (scripts/seed up)"
+  curl "${admin[@]}" -o /dev/null -X DELETE "$api/users/$SEED_ADMIN/tokens/layer-check" 2>/dev/null || true
+  GITEA_TOKEN=$(curl "${admin[@]}" -H 'Content-Type: application/json' -X POST "$api/users/$SEED_ADMIN/tokens" \
     -d '{"name": "layer-check", "scopes": ["write:repository", "write:issue", "write:organization", "write:user", "write:admin"]}' |
     jq -r .sha1) || fail "couldn't make a Gitea admin token"
-  if ! curl "${admin[@]}" -o /dev/null "$api/repos/foo/$repo"; then
-    curl "${admin[@]}" -o /dev/null -H 'Content-Type: application/json' -X POST "$api/orgs/foo/repos" \
+  if ! curl "${admin[@]}" -o /dev/null "$api/repos/$SEED_ORG/$repo"; then
+    curl "${admin[@]}" -o /dev/null -H 'Content-Type: application/json' -X POST "$api/orgs/$SEED_ORG/repos" \
       -d "{\"name\": \"$repo\", \"private\": true, \"auto_init\": true, \"default_branch\": \"main\",
            \"description\": \"Throwaway issues and PRs from the platform's contract tests (scripts/test-layer).\"}" ||
-      fail "couldn't create foo/$repo"
-    ok "created the private repo foo/$repo"
+      fail "couldn't create $SEED_ORG/$repo"
+    ok "created the private repo $SEED_ORG/$repo"
   fi
-  for user in lena.rossi taylor.patel; do
+  for user in "$MEMBER:write" "$AUTHOR:write" "$READER:read"; do
+    permission=${user#*:} user=${user%%:*}
     curl "${admin[@]}" -o /dev/null -H 'Content-Type: application/json' -X PUT \
-      "$api/repos/foo/$repo/collaborators/$user" -d '{"permission": "write"}' ||
-      fail "couldn't add $user to foo/$repo"
+      "$api/repos/$SEED_ORG/$repo/collaborators/$user" -d "{\"permission\": \"$permission\"}" ||
+      fail "couldn't add $user to $SEED_ORG/$repo"
   done
-  ok "the private repo foo/$repo has lena.rossi and taylor.patel as writers"
+  ok "the private repo $SEED_ORG/$repo has $MEMBER and $AUTHOR as writers, $READER as a reader"
 }
 
 layer_mcp_gitea() {
-  local url=http://localhost:3000
+  local url=$SEED_GITEA
   gitea_test_repo "$url"
   COWORKERS_TEST_GITEA_URL=$url COWORKERS_TEST_GITEA_TOKEN=$GITEA_TOKEN \
     uv run --no-sync pytest -m gitea packages/mcp-gitea/tests "$@" || fail "gitea tests failed"
   ok "contract tests passed"
 }
 
-# An admin token for BookStack, a role only lena.rossi (of the test users) has, and a book only
-# that role may read; exports BOOKSTACK_TOKEN (<id>:<secret>) and BOOKSTACK_BOOK (its ID).
+# A role only MEMBER (of the test users) has, and a book only that role may read, through the
+# seed admin's fixed token; exports BOOKSTACK_TOKEN (<id>:<secret>) and BOOKSTACK_BOOK (its ID).
 bookstack_test_book() {
-  local url=$1 id secret hash role book lena roles
-  local name=layer-check
-  curl -sf -o /dev/null "$url/login" || fail "BookStack isn't answering at $url"
-  id=$(openssl rand -hex 16); secret=$(openssl rand -hex 16)
-  hash=$("${DC[@]}" exec -T -e S="$secret" wiki php -r 'echo password_hash(getenv("S"), PASSWORD_BCRYPT);') ||
-    fail "couldn't hash the token secret"
-  "${DC[@]}" exec -T wiki-db mariadb -ubookstack -pbookstackpass bookstack >/dev/null 2>&1 <<SQL || fail "couldn't store the BookStack token"
-DELETE FROM api_tokens WHERE name = '$name';
-INSERT INTO api_tokens (name, token_id, secret, user_id, expires_at, created_at, updated_at)
-VALUES ('$name', '$id', '$hash', 1, '2099-12-31', NOW(), NOW());
-SQL
-  BOOKSTACK_TOKEN="$id:$secret"
+  local url=$1 role book member roles
+  curl -sf -o /dev/null "$url/login" || fail "BookStack isn't answering at $url (scripts/seed up)"
+  BOOKSTACK_TOKEN=$SEED_BOOKSTACK_TOKEN
   local api=(-sf -H "Authorization: Token $BOOKSTACK_TOKEN" -H 'Content-Type: application/json')
   role=$(curl "${api[@]}" "$url/api/roles" | jq '[.data[] | select(.display_name == "Platform testers")][0].id // empty')
   if [ -z "$role" ]; then
@@ -204,10 +214,11 @@ SQL
       -d '{"display_name": "Platform testers", "description": "For the platform'"'"'s contract tests (scripts/test-layer).", "permissions": []}' |
       jq .id) || fail "couldn't create the Platform testers role"
   fi
-  lena=$(curl "${api[@]}" -g "$url/api/users?filter[email]=lena.rossi@foo.example" | jq '.data[0].id')
-  roles=$(curl "${api[@]}" "$url/api/users/$lena" | jq -c "[.roles[].id, $role] | unique")
-  curl "${api[@]}" -o /dev/null -X PUT "$url/api/users/$lena" -d "{\"roles\": $roles}" ||
-    fail "couldn't give lena.rossi the Platform testers role"
+  member=$(curl "${api[@]}" -g "$url/api/users?filter[email]=$MEMBER@$SEED_DOMAIN" | jq '.data[0].id // empty')
+  [ -n "$member" ] || fail "$MEMBER has no BookStack account"
+  roles=$(curl "${api[@]}" "$url/api/users/$member" | jq -c "[.roles[].id, $role] | unique")
+  curl "${api[@]}" -o /dev/null -X PUT "$url/api/users/$member" -d "{\"roles\": $roles}" ||
+    fail "couldn't give $MEMBER the Platform testers role"
   book=$(curl "${api[@]}" -g "$url/api/books?filter[name]=Platform%20tests" | jq '.data[0].id // empty')
   if [ -z "$book" ]; then
     book=$(curl "${api[@]}" -X POST "$url/api/books" \
@@ -219,11 +230,11 @@ SQL
     \"fallback_permissions\": {\"inheriting\": false, \"view\": false, \"create\": false, \"update\": false, \"delete\": false}}" ||
     fail "couldn't limit the Platform tests book"
   BOOKSTACK_BOOK=$book
-  ok "the book Platform tests is readable only by the Platform testers role, with lena.rossi in it"
+  ok "the book Platform tests is readable only by the Platform testers role, with $MEMBER in it"
 }
 
 layer_mcp_bookstack() {
-  local url=http://localhost:6875
+  local url=$SEED_BOOKSTACK
   bookstack_test_book "$url"
   COWORKERS_TEST_BOOKSTACK_URL=$url COWORKERS_TEST_BOOKSTACK_TOKEN=$BOOKSTACK_TOKEN COWORKERS_TEST_BOOKSTACK_BOOK=$BOOKSTACK_BOOK \
     uv run --no-sync pytest -m bookstack packages/mcp-bookstack/tests "$@" || fail "bookstack tests failed"
@@ -231,10 +242,10 @@ layer_mcp_bookstack() {
 }
 
 layer_mcp_mattermost() {
-  local mm=http://localhost:8065 token
+  local mm=$SEED_MATTERMOST token
   token=$(curl -sf -D - -o /dev/null -H 'Content-Type: application/json' -X POST "$mm/api/v4/users/login" \
-    -d '{"login_id": "admin", "password": "Foo-Admin-2026!"}' | awk -F': ' 'tolower($1) == "token" {print $2}' | tr -d '\r') ||
-    fail "Mattermost isn't answering at $mm"
+    -d "{\"login_id\": \"$SEED_ADMIN\", \"password\": \"$SEED_PASSWORD\"}" | awk -F': ' 'tolower($1) == "token" {print $2}' | tr -d '\r') ||
+    fail "Mattermost isn't answering at $mm (scripts/seed up)"
   [ -n "$token" ] || fail "couldn't sign the Mattermost admin in"
   COWORKERS_TEST_MM_URL=$mm COWORKERS_TEST_MM_ADMIN_TOKEN=$token \
     uv run --no-sync pytest -m mm_reads packages/mcp-mattermost/tests "$@" || fail "mattermost read tests failed"
@@ -242,7 +253,7 @@ layer_mcp_mattermost() {
 }
 
 layer_mattermost() {
-  local url=http://localhost:3080 mm=http://localhost:8065
+  local url=$SEED_REDMINE mm=$SEED_MATTERMOST
   curl -sf -o /dev/null "$mm/api/v4/system/ping" || fail "Mattermost isn't answering at $mm"
   redmine_test_project "$url"
   db_port
@@ -273,6 +284,6 @@ case "${1:-}" in
   mcp-mattermost) shift; layer_mcp_mattermost "$@"; set -- mcp-mattermost ;;
   model) shift; layer_model "$@"; set -- model ;;
   mattermost) shift; layer_mattermost "$@"; set -- mattermost ;;
-  *) sed -n '2,47p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,50p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
 echo "layer check passed: $1"

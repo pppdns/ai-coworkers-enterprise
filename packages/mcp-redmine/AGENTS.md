@@ -34,14 +34,14 @@ Instructions for coding agents working on the platform's Redmine MCP server. The
 | Layer | `scripts/test-layer mcp-redmine` | `layer check passed: mcp-redmine` |
 | Coding-agent mode | `.agents/mcp/run.sh redmine`, driven by an MCP client over stdio | lists `search_issues` and `get_issue`; a search returns tickets |
 
-- **The layer check** first creates the private project `platform-tests` if it's missing, with `lena.rossi` as a Developer.
+- **The layer check** runs on the development seed's Redmine (`localhost:13080`, `scripts/seed up` first; R8c). It first creates the private project `platform-tests` if it's missing, with the seed's `tobias.brandt` (Ingest) as a Developer, looking roles and trackers up by name.
 - **It then runs the contract tests** ([tests/test_contract.py](tests/test_contract.py)):
-  - Lena files, comments on, reads, finds, changes and closes a ticket.
-  - `ada.tanaka` (Sales, in neither `platform-tests` nor `eng`) can't see, file, close or find it.
+  - Tobias files, comments on, reads, finds, changes and closes a ticket.
+  - `julia.becker` (Sales, in neither `platform-tests` nor the private `people` project) can't see, file, close or find it.
   - A call naming nobody, or an unknown login, is refused.
   - A ticket in `platform-tests` is marked `restricted`; tickets in the public project `it` are marked `public`.
 - **It also runs the repeat proof** from the core ([test_redmine_repeat.py](../platform/tests/tool_gateway/test_redmine_repeat.py)): a run whose step repeats, and whose model asks twice, files one ticket.
-- **What it leaves behind:** closed tickets in `platform-tests`, and nowhere else. It needs the stack up and the dev-only `db-port`, which it starts.
+- **What it leaves behind:** closed tickets in `platform-tests`, and nowhere else. It needs the seed's tools, the shared stack's Postgres and its dev-only `db-port`, which it starts. `scripts/seed verify` leaves `platform-tests` out.
 
 **Pitfalls**
 - **Quote Redmine filter URLs and pass `-g` to curl:** `f[]=…` is a curl glob otherwise.

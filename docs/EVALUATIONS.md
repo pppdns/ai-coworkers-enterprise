@@ -71,11 +71,11 @@ Where a part has checks in several tiers, the table says which. Test files are u
 
 - **Module checks:**
   - [tool_gateway/test_tool_gateway.py](../packages/platform/tests/tool_gateway/test_tool_gateway.py): the requester's identity travels in each call; a finished write isn't made again in a run, the one test marked `db`, so it runs in `runs` ([M4](ASSUMPTIONS.md#composition), [M15](ASSUMPTIONS.md#execution)).
-- **Layer check** (`mcp-redmine`): [tool_gateway/test_redmine_repeat.py](../packages/platform/tests/tool_gateway/test_redmine_repeat.py) proves the repeat check against the seeded Redmine: a repeated step, or a model asking twice, files one ticket.
+- **Layer check** (`mcp-redmine`): [tool_gateway/test_redmine_repeat.py](../packages/platform/tests/tool_gateway/test_redmine_repeat.py) proves the repeat check against the development seed's Redmine: a repeated step, or a model asking twice, files one ticket.
 
 ### Platform MCP servers
 
-Each server has unit tests with its system's HTTP stubbed, and contract tests against the seeded system as test users who can and can't reach a throwaway place ([D4](ASSUMPTIONS.md#decided), [S4](ASSUMPTIONS.md#simplifications)). The details and what each leaves behind are in its Verify section.
+Each server has unit tests with its system's HTTP stubbed, and contract tests against the development seed's tool (R8c) as its people who can and can't reach a throwaway place ([D4](ASSUMPTIONS.md#decided), [S4](ASSUMPTIONS.md#simplifications)). The details and what each leaves behind are in its Verify section.
 
 | Server | Module checks (stubbed) | Layer check: contract tests |
 |---|---|---|

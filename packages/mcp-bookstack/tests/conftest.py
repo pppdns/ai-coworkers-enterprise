@@ -1,4 +1,4 @@
-"""Tests marked ``bookstack`` run against the seeded BookStack, from ``scripts/test-layer mcp-bookstack``,
+"""Tests marked ``bookstack`` run against the development seed's BookStack, from ``scripts/test-layer mcp-bookstack``,
 which sets ``COWORKERS_TEST_BOOKSTACK_URL`` and ``COWORKERS_TEST_BOOKSTACK_TOKEN`` (an admin's token) and creates the
 ``Platform tests`` book, readable only by the ``Platform testers`` role. Without them they're skipped."""
 

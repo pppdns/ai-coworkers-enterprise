@@ -42,6 +42,9 @@ from fakes.redmine import FakeRedmine
 
 TEAM, AGENT, REQUESTER = "eng-api-gateway", "triage", "carol.wu"
 OUTSIDER = "dan.ng"  # in another team: the team's policy lets him read only
+# A person of the development seed, a Developer in its throwaway Redmine project platform-tests
+# (scripts/test-layer): the live tests act as them.
+SEED_MEMBER = "tobias.brandt"
 TOOLS = [
     "redmine.search_issues",
     "redmine.create_issue",
@@ -174,7 +177,7 @@ TEAM_FILE = {
         TEAM: {
             "name": "Eng Api Gateway",
             "department": "Engineering",
-            "members": [REQUESTER, "lena.rossi"],  # she's in the seed's team: live tests
+            "members": [REQUESTER, SEED_MEMBER],
         },
         "sales-na": {"name": "Sales NA", "department": "Sales", "members": [OUTSIDER]},
     },

@@ -58,7 +58,7 @@ class ConnectorSettings(BaseSettings):
 
     def unset(self, *fields: str) -> str:
         """A message naming the variables to set, for a step that needs ``fields``."""
-        return " and ".join(self.env(f) for f in fields) + " must be set to set up the account"
+        return " and ".join(self.env(f) for f in fields) + " must be set for the setup"
 
     def server_options(self) -> dict[str, Any]:
         """Extra keyword arguments for the connector's ``build_server``."""

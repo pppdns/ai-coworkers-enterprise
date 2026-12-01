@@ -1,9 +1,10 @@
 """Contract tests against the seeded Gitea (M36 layer check): what the server does is what Gitea
 does, as the requester, with Gitea's own permissions (S4, D4, D28).
 
-Writes go only to the private repo ``foo/platform-tests``, where ``lena.rossi`` and
-``taylor.patel`` are writers. ``ada.tanaka`` (Sales) has no Gitea account; ``mei.wojcik`` reads
-every repo through ``engineering-all`` but can't write to this one.
+Writes go only to the private repo ``meterwise/platform-tests``, where ``tobias.brandt`` and
+``felix.amoah`` (Ingest) are writers and ``victor.lindgren`` (Sales) only reads.
+``julia.becker`` (Sales) has no Gitea account. All are the development seed's people
+(``dev/seed/people.yaml``); ``scripts/test-layer`` sets up the repo.
 """
 
 from __future__ import annotations
@@ -21,7 +22,10 @@ from fastmcp.exceptions import ToolError
 
 pytestmark = pytest.mark.gitea
 
-REPO = "foo/platform-tests"
+ORG = "meterwise"
+REPO = f"{ORG}/platform-tests"
+WRITER, AUTHOR, READER = "tobias.brandt", "felix.amoah", "victor.lindgren"
+NO_ACCOUNT = "julia.becker"
 
 
 def _as(login: str) -> dict[str, Any]:
@@ -65,27 +69,27 @@ def _open_pr_as(author: str) -> int:
 
 
 async def test_a_pull_request_reviewed_approved_and_merged_as_the_requester() -> None:
-    number = _open_pr_as("taylor.patel")
+    number = _open_pr_as(AUTHOR)
     asked = await _call(
         "request_review",
-        {"repo": REPO, "number": number, "reviewers": ["lena.rossi"]},
-        "taylor.patel",
+        {"repo": REPO, "number": number, "reviewers": [WRITER]},
+        AUTHOR,
     )
-    assert asked["requested_reviewers"] == ["lena.rossi"]
+    assert asked["requested_reviewers"] == [WRITER]
     assert asked["audience"] == "restricted"  # a private repo
 
     # Gitea, not the server, refuses an author's approval of their own pull request.
     with pytest.raises(ToolError, match="refused"):
-        await _call("approve_pr", {"repo": REPO, "number": number}, "taylor.patel")
+        await _call("approve_pr", {"repo": REPO, "number": number}, AUTHOR)
 
-    approved = await _call("approve_pr", {"repo": REPO, "number": number}, "lena.rossi")
-    assert approved["approved_by"] == "lena.rossi"
-    await _call("comment", {"repo": REPO, "number": number, "text": "Looks fine."}, "lena.rossi")
-    merged = await _call("merge_pr", {"repo": REPO, "number": number}, "lena.rossi")
+    approved = await _call("approve_pr", {"repo": REPO, "number": number}, WRITER)
+    assert approved["approved_by"] == WRITER
+    await _call("comment", {"repo": REPO, "number": number, "text": "Looks fine."}, WRITER)
+    merged = await _call("merge_pr", {"repo": REPO, "number": number}, WRITER)
     assert merged["state"] == "merged"
 
-    got = await _call("get_pull_request", {"repo": REPO, "number": number}, "lena.rossi")
-    assert any(r["by"] == "lena.rossi" and r["state"] == "APPROVED" for r in got["reviews"])
+    got = await _call("get_pull_request", {"repo": REPO, "number": number}, WRITER)
+    assert any(r["by"] == WRITER and r["state"] == "APPROVED" for r in got["reviews"])
     assert got["age_days"] == 0
 
 
@@ -94,34 +98,32 @@ async def test_an_issue_opened_and_closed_as_the_requester() -> None:
     created = await _call(
         "create_issue",
         {"repo": REPO, "title": f"Contract {token}", "body": "From a test."},
-        "lena.rossi",
+        WRITER,
     )
     closed = await _call(
-        "close_issue", {"repo": REPO, "number": created["number"], "comment": "Done."}, "lena.rossi"
+        "close_issue", {"repo": REPO, "number": created["number"], "comment": "Done."}, WRITER
     )
     assert closed["state"] == "closed"
 
 
 async def test_reads_as_an_engineer() -> None:
     owners = await _call(
-        "get_file", {"repo": "foo/api-gateway", "path": "CODEOWNERS"}, "lena.rossi"
+        "get_file", {"repo": f"{ORG}/event-pipeline", "path": "CODEOWNERS"}, WRITER
     )
-    assert "@foo/team-eng-api-gateway" in owners["text"]
+    assert f"@{ORG}/eng-ingest" in owners["text"]
     # Gitea shows a team's members only to the team (and the org's owners).
-    team = await _call(
-        "team_members", {"org": "foo", "team": "team-eng-api-gateway"}, "harper.petrov"
-    )
-    assert "harper.petrov" in [m["login"] for m in team["members"]]
+    team = await _call("team_members", {"org": ORG, "team": "eng-ingest"}, WRITER)
+    assert WRITER in [m["login"] for m in team["members"]]
     with pytest.raises(ToolError, match="can't see it"):
-        await _call("team_members", {"org": "foo", "team": "team-eng-api-gateway"}, "lena.rossi")
-    found = await _call("search_repos", {"query": "api-gateway"}, "lena.rossi")
-    assert "foo/api-gateway" in [r["repo"] for r in found]
+        await _call("team_members", {"org": ORG, "team": "eng-ingest"}, READER)
+    found = await _call("search_repos", {"query": "event-pipeline"}, WRITER)
+    assert f"{ORG}/event-pipeline" in [r["repo"] for r in found]
 
 
 async def test_a_reader_cant_merge_and_a_stranger_cant_read() -> None:
-    number = _open_pr_as("taylor.patel")
+    number = _open_pr_as(AUTHOR)
     with pytest.raises(ToolError, match=r"refused|can't see it"):
-        await _call("merge_pr", {"repo": REPO, "number": number}, "mei.wojcik")
+        await _call("merge_pr", {"repo": REPO, "number": number}, READER)
     with pytest.raises(ToolError, match="no Gitea account"):
-        await _call("get_pull_request", {"repo": REPO, "number": number}, "ada.tanaka")
-    await _call("close_issue", {"repo": REPO, "number": number}, "taylor.patel")
+        await _call("get_pull_request", {"repo": REPO, "number": number}, NO_ACCOUNT)
+    await _call("close_issue", {"repo": REPO, "number": number}, AUTHOR)

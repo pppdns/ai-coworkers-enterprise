@@ -3,9 +3,10 @@
 The api role (intake and the approval callback) and a worker run in this process, on a
 throwaway database, with a scripted model (M37), so the tests are deterministic and free. The
 agent has a bot of its own, ``platform-e2e``, made by the real bootstrap part, so the stack's
-own platform never hears these posts. Each session makes a throwaway public channel in team
-``foo`` with lena.rossi (in eng-api-gateway, a member of the private Redmine project
-``platform-tests``) and ada.tanaka (neither), and archives it afterwards. Mattermost calls
+own platform never hears these posts. Each session makes a throwaway public channel in the
+development seed's team ``meterwise`` with tobias.brandt (in eng-ingest, a member of the private
+Redmine project ``platform-tests``) and julia.becker (neither), and archives it afterwards. The
+team file and policies are the test's own, so the agents in ``agents/`` can change freely. Mattermost calls
 the approval callback on ``host.docker.internal``, which the bootstrap part adds to its allowed
 internal hosts.
 """
@@ -14,7 +15,6 @@ from __future__ import annotations
 
 import asyncio
 import os
-import shutil
 import socket
 import uuid
 from collections.abc import AsyncIterator, Callable
@@ -53,9 +53,35 @@ from coworkers_platform.secrets import SecretsStore
 from coworkers_platform.settings import Settings
 from coworkers_platform.tool_gateway import ToolGateway
 
-REPO_CONFIG = Path(__file__).parents[4] / "agents"
-TEAM, AGENT, BOT = "eng-api-gateway", "e2e", "platform-e2e"
-ADMIN_PASSWORD = "Foo-Admin-2026!"  # the seed's (README)
+TEAM, AGENT, BOT = "eng-ingest", "e2e", "platform-e2e"
+MM_TEAM = "meterwise"  # the seed's Mattermost team
+MEMBER, OUTSIDER = "tobias.brandt", "julia.becker"  # the seed's people (dev/seed/people.yaml)
+ADMIN_LOGIN, ADMIN_PASSWORD = "sysadmin", "Seed-Admin-2026!"  # the seed's (packages/devseed)
+# The layers the agent runs under: the company's risk defaults (M10) and a team that lets its
+# own people use every tool and anyone else only read (M9).
+CONFIG = {
+    "company/teams.yaml": {
+        "version": 1,
+        "teams": {
+            TEAM: {"name": "Ingest", "department": "Engineering", "members": [MEMBER]},
+            "sales": {"name": "Sales", "department": "Sales", "members": [OUTSIDER]},
+        },
+    },
+    "company/policy.yaml": {
+        "version": 1,
+        "rules": [
+            {"tools": ["*"], "risk": ["read", "write"], "effect": "allow"},
+            {"tools": ["*"], "risk": ["hard_write", "external"], "effect": "ask"},
+        ],
+    },
+    f"teams/{TEAM}/policy.yaml": {
+        "version": 1,
+        "rules": [
+            {"tools": ["redmine.*"], "requester": "member", "effect": "allow"},
+            {"tools": ["redmine.search_issues", "redmine.get_issue"], "effect": "allow"},
+        ],
+    },
+}
 
 Script = Callable[[list[ModelMessage]], ModelResponse]
 
@@ -107,8 +133,8 @@ class Platform:
     pool: AsyncConnectionPool
     channel_id: str
     bot_id: str
-    lena: Person
-    ada: Person
+    member: Person
+    outsider: Person
     redmine: httpx.AsyncClient  # the admin's key; act as someone with X-Redmine-Switch-User
 
 
@@ -119,9 +145,9 @@ def _free_port() -> int:
 
 
 def _config(root: Path) -> None:
-    for rel in ("company/policy.yaml", "company/teams.yaml", f"teams/{TEAM}/policy.yaml"):
+    for rel, content in CONFIG.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(REPO_CONFIG / rel, root / rel)
+        (root / rel).write_text(yaml.safe_dump(content))
     spec = {
         "version": 2,
         "description": "The platform's end-to-end test agent.",
@@ -154,11 +180,10 @@ async def platform(
         enabled=True,
         url=mm_url,
         public_url=mm_url,
-        team="foo",
+        team=MM_TEAM,
         actions_url=f"http://host.docker.internal:{port}/mattermost/actions",
-        admin_login="admin",
+        admin_login=ADMIN_LOGIN,
         admin_password=SecretStr(ADMIN_PASSWORD),
-        account_login="foo-agents",  # the interview seed's reader bot (compose)
     )
     enabled = {
         "mattermost": mattermost,
@@ -188,10 +213,10 @@ async def platform(
         assert chat.bots == [BOT]
         bot_id = await chat.bot_id(BOT)
 
-        # A throwaway channel with the bot, lena and ada.
-        admin = await sign_in(mm_url, "admin", ADMIN_PASSWORD)
-        lena, ada = await sign_in(mm_url, "lena.rossi"), await sign_in(mm_url, "ada.tanaka")
-        team = await admin._call("GET", "/teams/name/foo")
+        # A throwaway channel with the bot, the member and the outsider.
+        admin = await sign_in(mm_url, ADMIN_LOGIN, ADMIN_PASSWORD)
+        member, outsider = await sign_in(mm_url, MEMBER), await sign_in(mm_url, OUTSIDER)
+        team = await admin._call("GET", f"/teams/name/{MM_TEAM}")
         # A new bot joins its team's channel (H3); the test bot leaves the seeded one again.
         seeded = await admin.client.get(f"/teams/{team['id']}/channels/name/team-{TEAM}")
         if seeded.status_code == 200:
@@ -208,7 +233,7 @@ async def platform(
                 "type": "O",
             },
         )
-        for person in (bot_id, lena.id, ada.id):
+        for person in (bot_id, member.id, outsider.id):
             await admin._call(
                 "POST",
                 f"/teams/{team['id']}/members",
@@ -265,7 +290,7 @@ async def platform(
         await pool.close()
         raise
     try:
-        yield Platform(director, pool, channel["id"], bot_id, lena, ada, redmine)
+        yield Platform(director, pool, channel["id"], bot_id, member, outsider, redmine)
     finally:
         server.should_exit = True
         stop.set()
@@ -274,5 +299,5 @@ async def platform(
         await chat.aclose()
         await pool.close()
         await redmine.aclose()
-        for person in (admin, lena, ada):
+        for person in (admin, member, outsider):
             await person.client.aclose()

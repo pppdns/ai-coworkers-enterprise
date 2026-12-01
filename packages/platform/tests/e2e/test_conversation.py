@@ -12,7 +12,7 @@ import uuid
 from typing import Any
 
 import pytest
-from e2e.conftest import BOT, Platform, answer, call_then_answer
+from e2e.conftest import BOT, MEMBER, OUTSIDER, Platform, answer, call_then_answer
 from e2e.driver import Person, wait_for
 
 from coworkers_platform.chat.mattermost import SOURCE_NOTE
@@ -35,10 +35,10 @@ async def _bot_post(
 
 
 async def _ticket(p: Platform, subject: str, description: str) -> int:
-    """A ticket in the private project platform-tests, filed as lena (a member)."""
+    """A ticket in the private project platform-tests, filed as the member."""
     resp = await p.redmine.post(
         "/issues.json",
-        headers={"X-Redmine-Switch-User": "lena.rossi"},
+        headers={"X-Redmine-Switch-User": MEMBER},
         json={
             "issue": {
                 "project_id": "platform-tests",
@@ -60,24 +60,24 @@ async def test_a_question_gets_a_threaded_answer_with_the_thread_as_memory(
         {"query": "a", "project": "it", "limit": 2},  # it is public: the answer may stay here
         lambda result: f"Found these: {result[:300]}",
     )
-    question = await p.lena.post(p.channel_id, f"@{BOT} any open tickets in IT?")
-    reply = await wait_for(lambda: _bot_post(p, p.lena, question["id"], "reply"), "the reply")
+    question = await p.member.post(p.channel_id, f"@{BOT} any open tickets in IT?")
+    reply = await wait_for(lambda: _bot_post(p, p.member, question["id"], "reply"), "the reply")
     assert reply["message"].startswith("Found these:")
     assert reply["root_id"] == question["id"]  # in the thread, not the channel
     assert await wait_for(
-        lambda: _has(p.lena, question["id"], {"eyes", "white_check_mark"}), "the reactions"
+        lambda: _has(p.member, question["id"], {"eyes", "white_check_mark"}), "the reactions"
     )
-    progress = await _bot_post(p, p.lena, question["id"], "progress")
+    progress = await _bot_post(p, p.member, question["id"], "progress")
     assert progress is not None and "redmine.search_issues" in progress["message"]
 
     # A follow-up in the thread: the earlier posts reach the model (M20).
     p.director.script = answer("The second one is the older ticket.")
     seen = len(p.director.prompts)
-    follow_up = await p.lena.post(
+    follow_up = await p.member.post(
         p.channel_id, f"@{BOT} and the second one?", root_id=question["id"]
     )
     await wait_for(
-        lambda: _bot_post(p, p.lena, question["id"], "reply", after=follow_up["create_at"]),
+        lambda: _bot_post(p, p.member, question["id"], "reply", after=follow_up["create_at"]),
         "the follow-up's reply",
     )
     prompt = p.director.prompts[seen]
@@ -87,11 +87,11 @@ async def test_a_question_gets_a_threaded_answer_with_the_thread_as_memory(
     assert f"and the second one?\n\n(This conversation: {_link(question['id'])})" in prompt
 
     # A DM needs no mention, and the answer stays in the DM.
-    p.director.script = answer("Hi Lena.")
-    dm = await p.lena.dm_with(p.bot_id)
-    hello = await p.lena.post(dm, "hello there")
-    reply = await wait_for(lambda: _bot_post(p, p.lena, hello["id"], "reply"), "the DM reply")
-    assert (reply["channel_id"], reply["message"]) == (dm, "Hi Lena.")
+    p.director.script = answer("Hi there.")
+    dm = await p.member.dm_with(p.bot_id)
+    hello = await p.member.post(dm, "hello there")
+    reply = await wait_for(lambda: _bot_post(p, p.member, hello["id"], "reply"), "the DM reply")
+    assert (reply["channel_id"], reply["message"]) == (dm, "Hi there.")
 
 
 async def _has(who: Person, post_id: str, emoji: set[str]) -> bool:
@@ -106,30 +106,30 @@ async def test_a_hard_write_waits_for_the_requesters_approval(platform: Platform
         {"issue_id": issue, "comment": "Closed by the e2e test."},
         lambda result: f"Done: {result[:200]}",
     )
-    question = await p.lena.post(p.channel_id, f"@{BOT} please close #{issue}")
-    card = await wait_for(lambda: _bot_post(p, p.lena, question["id"], "approval"), "the card")
+    question = await p.member.post(p.channel_id, f"@{BOT} please close #{issue}")
+    card = await wait_for(lambda: _bot_post(p, p.member, question["id"], "approval"), "the card")
     [attachment] = card["props"]["attachments"]
     assert "redmine.close_issue" in attachment["text"] and str(issue) in attachment["text"]
-    assert await wait_for(lambda: _has(p.lena, question["id"], {"hourglass"}), "the hourglass")
+    assert await wait_for(lambda: _has(p.member, question["id"], {"hourglass"}), "the hourglass")
 
     # Someone else's click changes nothing (S13).
-    await p.ada.click(card["id"], "approve")
+    await p.outsider.click(card["id"], "approve")
     await asyncio.sleep(2)  # let the click's callback land
     assert await _status(p, issue) != "Closed"
-    still = await _bot_post(p, p.lena, question["id"], "approval")
+    still = await _bot_post(p, p.member, question["id"], "approval")
     assert still is not None and still["props"]["attachments"][0].get("actions")
 
-    await p.lena.click(card["id"], "approve")
+    await p.member.click(card["id"], "approve")
     # The closed ticket is in a private project: the answer stays in the thread, with the note.
-    reply = await wait_for(lambda: _bot_post(p, p.lena, question["id"], "reply"), "the answer")
+    reply = await wait_for(lambda: _bot_post(p, p.member, question["id"], "reply"), "the answer")
     assert SOURCE_NOTE in reply["message"]
     assert await wait_for(lambda: _status_is(p, issue, "Closed"), "the ticket to close")
-    answered = await _bot_post(p, p.lena, question["id"], "approval")
+    answered = await _bot_post(p, p.member, question["id"], "approval")
     assert answered is not None
     [attachment] = answered["props"]["attachments"]
-    assert attachment["title"] == "Approved by @lena.rossi" and not attachment.get("actions")
-    assert await wait_for(lambda: _has(p.lena, question["id"], {"white_check_mark"}), "the check")
-    assert "hourglass" not in await p.lena.reactions(question["id"])
+    assert attachment["title"] == f"Approved by @{MEMBER}" and not attachment.get("actions")
+    assert await wait_for(lambda: _has(p.member, question["id"], {"white_check_mark"}), "the check")
+    assert "hourglass" not in await p.member.reactions(question["id"])
 
 
 async def _status(p: Platform, issue: int) -> str:
@@ -153,27 +153,31 @@ async def test_a_restricted_answer_is_noted_and_canaries_stay_with_who_may_read_
     )
     since = int(time.time() * 1000) - 1000
 
-    # Lena may read it: she asked here, so the answer is here, saying its source is restricted.
-    asked = await p.lena.post(p.channel_id, f"@{BOT} what does #{issue} say?")
-    reply = await wait_for(lambda: _bot_post(p, p.lena, asked["id"], "reply"), "lena's answer")
+    # The member may read it: they asked here, so the answer is here, saying its source is restricted.
+    asked = await p.member.post(p.channel_id, f"@{BOT} what does #{issue} say?")
+    reply = await wait_for(
+        lambda: _bot_post(p, p.member, asked["id"], "reply"), "the member's answer"
+    )
     assert canary in reply["message"] and SOURCE_NOTE in reply["message"]
 
-    # Ada may not: Redmine refuses her, and her own run never learns the phrase.
-    asked_by_ada = await p.ada.post(p.channel_id, f"@{BOT} what does #{issue} say?")
-    answer = await wait_for(lambda: _bot_post(p, p.ada, asked_by_ada["id"], "reply"), "ada's reply")
+    # The outsider may not: Redmine refuses them, and their own run never learns the phrase.
+    asked_by_outsider = await p.outsider.post(p.channel_id, f"@{BOT} what does #{issue} say?")
+    answer = await wait_for(
+        lambda: _bot_post(p, p.outsider, asked_by_outsider["id"], "reply"), "the outsider's reply"
+    )
     assert canary not in answer["message"]
-    assert not await _contains(p.ada, await p.ada.dm_with(p.bot_id), since, canary)
+    assert not await _contains(p.outsider, await p.outsider.dm_with(p.bot_id), since, canary)
 
-    # Nor through the run's data (M13): Lena's run is hers and the admins' alone, and Ada's
-    # run holds no trace of it.
+    # Nor through the run's data (M13): the member's run is theirs and the admins' alone, and
+    # the outsider's run holds no trace of it.
     run_id = uuid.UUID(reply["props"]["coworkers_run"])
-    ada_run = uuid.UUID(answer["props"]["coworkers_run"])
+    outsider_run = uuid.UUID(answer["props"]["coworkers_run"])
     async with p.pool.connection() as conn:
-        assert await audit_view(conn, run_id, "ada.tanaka", admins=["admin"]) is None
-        view = await audit_view(conn, run_id, "lena.rossi", admins=["admin"])
-        ada_view = await audit_view(conn, ada_run, "ada.tanaka", admins=["admin"])
+        assert await audit_view(conn, run_id, OUTSIDER, admins=["admin"]) is None
+        view = await audit_view(conn, run_id, MEMBER, admins=["admin"])
+        outsider_view = await audit_view(conn, outsider_run, OUTSIDER, admins=["admin"])
     assert view is not None and canary in str([e.body for e in view.entries])
-    assert ada_view is not None and canary not in str([e.body for e in ada_view.entries])
+    assert outsider_view is not None and canary not in str([e.body for e in outsider_view.entries])
 
 
 def _link(post_id: str) -> str:

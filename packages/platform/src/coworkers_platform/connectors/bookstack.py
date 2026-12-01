@@ -7,7 +7,9 @@ calls come through (S12). It has the Admin role, because the server must see eve
 check the requester's own permissions on it (M11). BookStack has no API to create tokens, so
 this signs in to BookStack's web UI as the tool's admin (``admin_login``, an email) and uses
 its form, which shows the new secret once. The same session reaches the API
-for reads (BookStack accepts its session cookie there), so no admin token is ever made. On every start a token
+for reads (BookStack accepts its session cookie there), so no admin token is ever made. A token
+on file is kept while it works as an admin's; BookStack has no way to ask whose it is, so a
+changed ``account_email`` takes effect only once that token stops working. On every start a token
 on file that still works is kept; a replaced one isn't revoked.
 """
 

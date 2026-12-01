@@ -1,4 +1,4 @@
-"""Tests marked ``mm_reads`` run against the seeded Mattermost, from ``scripts/test-layer mcp-mattermost``,
+"""Tests marked ``mm_reads`` run against the development seed's Mattermost, from ``scripts/test-layer mcp-mattermost``,
 which sets ``COWORKERS_TEST_MM_URL`` and ``COWORKERS_TEST_MM_ADMIN_TOKEN`` (an admin's session token); the
 tests make their own channels. Without them they're skipped."""
 
