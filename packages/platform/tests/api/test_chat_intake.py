@@ -94,3 +94,15 @@ async def test_an_answer_counts_only_as_whoever_clicked(
         [event] = submitted
         # Submitted as the clicker: runs.submit counts it only if that's the requester (S13).
         assert (event.kind, event.source, event.requester) == ("approval", "fake", "lena")
+
+
+async def test_the_intake_listens_only_for_the_bots_of_agents_that_are_on() -> None:
+    intake, chat, submitted = _intake("started")
+    chat.bot_names.append("off-bot")  # a bot whose agent is off keeps its token (D32)
+    intake.start()
+    for bot in ("helper", "off-bot"):
+        await chat.send(Incoming(bot, f"m-{bot}", PERSON, "hi", datetime.now(UTC), REPLY_TO))
+    await chat._queue("helper").join()
+    await intake.stop()
+    assert [e.dedup_key for e in submitted] == ["fake:post:m-helper:t/helper"]
+    assert chat._queue("off-bot").qsize() == 1  # nobody listened

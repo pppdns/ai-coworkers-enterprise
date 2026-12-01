@@ -34,7 +34,7 @@ flowchart LR
 ```mermaid
 flowchart TB
     subgraph APP["Platform app"]
-        CH["Chat adapter (Mattermost)"]
+        CH["Chat connector (Mattermost)"]
         EV["Events and jobs"]
         EX["Execution: workers, agent loop"]
         MGMT["Management: specs, policies"]
@@ -60,7 +60,7 @@ flowchart TB
 
 | Component | Does | Status | Refs |
 |---|---|---|---|
-| Chat adapter | Mattermost intake, reactions, progress, approval cards, replies, the restricted-source note; built in MS3 | Outline | [H1](ASSUMPTIONS.md#high-confidence), [M23](ASSUMPTIONS.md#guardrails), [M35](ASSUMPTIONS.md#triggers), [S22](ASSUMPTIONS.md#simplifications) |
+| Chat interface and connector | The chat interface (`chat`): intake, reactions, progress, approval cards, replies, the restricted-source note, built in MS3; implemented by the chat connector, Mattermost today (`connectors/mattermost/`, R10) | Decided | [H1](ASSUMPTIONS.md#high-confidence), [M23](ASSUMPTIONS.md#guardrails), [M35](ASSUMPTIONS.md#triggers), [S22](ASSUMPTIONS.md#simplifications) |
 | Connectors | One object per tool in one list: its type, settings, MCP server and setup; agents resolve against the enabled ones ([R4](MILESTONES.md#r4-connector-registry-and-agent-resolution)) | Decided | [D30](ASSUMPTIONS.md#decided), [D31](ASSUMPTIONS.md#decided), [D32](ASSUMPTIONS.md#decided) |
 | Trigger adapter | Schedules, including scheduled scans ([R15](MILESTONES.md#r15-scheduled-work)) | Not designed | [M19](ASSUMPTIONS.md#triggers) |
 | Events and jobs | One event format, duplicate check, one queue | Outline | [S2](ASSUMPTIONS.md#simplifications), [M18](ASSUMPTIONS.md#execution) |
@@ -79,7 +79,7 @@ flowchart TB
 sequenceDiagram
     actor U as Requester
     participant MM as Mattermost
-    participant CA as Chat adapter
+    participant CA as Chat connector
     participant EX as Execution
     participant MG as Model gateway
     participant TG as Tool gateway
@@ -177,7 +177,7 @@ rules:
 | `id` | Given at intake |
 | `source` | the chat connector's name, such as `mattermost` ([R10](MILESTONES.md#r10-chat-as-a-connector-type)); `schedule` with schedules ([F41](FUTURE_WORK.md#f41-scheduled-work)). Any lowercase name (`^[a-z][a-z0-9_]*$`), so a new connector needs no migration |
 | `kind` | `message` starts a run. `approval` continues a waiting one. Schedules would add `schedule` ([F41](FUTURE_WORK.md#f41-scheduled-work)) |
-| `dedup_key` | Unique per source event: `mattermost:post:<post id>:<team>/<agent>` for a message, so a post that mentions two agents starts a run for each; `approval:<run>:<tool call>:<login>` for an answer, so someone else's refused click doesn't use up the requester's (both changed in MS3). A second event with the same key is dropped |
+| `dedup_key` | Unique per source event: `<source>:post:<message id>:<team>/<agent>` for a message (`mattermost:post:…` today, R10), so a post that mentions two agents starts a run for each; `approval:<run>:<tool call>:<login>` for an answer, so someone else's refused click doesn't use up the requester's (both changed in MS3). A second event with the same key is dropped |
 | `occurred_at` | When it happened at the source |
 | `agent`, `team` | The agent addressed (its spec's file name) and its owning team |
 | `requester` | The person's login, the same in every tool until [R11](MILESTONES.md#r11-identity-mapping-and-the-directory); empty for a scheduled run ([F41](FUTURE_WORK.md#f41-scheduled-work)) |
@@ -215,7 +215,7 @@ rules:
 version: 2
 description: Files and follows up tickets for the Billing team.
 model: default            # an entry in the platform's model list, not a provider
-bot: triage-bot           # optional: its Mattermost bot's username, else the file name (MS3)
+bot: triage-bot           # optional: its bot's name in chat, else the file name (MS3); it must follow the chat connector's rule (R10)
 instructions: |
   You are the Billing team's triage coworker.
 needs: [tickets, git]     # connector types it can't work without; else it's off
@@ -292,7 +292,7 @@ dev/compose.yaml     the seed's tools, included in the dev stack (docker-compose
 packages/platform/
   src/coworkers_platform/
     cli/            entry point: api, worker and bootstrap roles; run inspection (runs show, M39); agents
-    api/            HTTP: health; Mattermost callbacks (MS3)
+    api/            HTTP: health; the chat intake and POST /<connector>/actions (MS3, R10)
     bootstrap/      one-shot first-start setup: migrations, Phoenix, each connector's setup (M41)
     connectors/     the connector registry: one module per tool, its settings, server and setup (R4);
                     mattermost/ is the chat connector: adapter, WebSocket intake, bots (R10)

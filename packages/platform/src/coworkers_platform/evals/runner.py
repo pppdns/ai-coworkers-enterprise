@@ -244,7 +244,6 @@ class EvalEnv:
     async def run_case(self, suite: Suite, case: CaseSpec) -> Outcome:
         root = f"eval-{uuid.uuid4().hex}"
         self.chat.threads[root] = self.thread(case)
-        channel_type = {"public": "O", "private": "P", "dm": "D"}[case.channel]
         event = Event.model_validate(
             {
                 "source": self.chat.name,
@@ -257,7 +256,7 @@ class EvalEnv:
                 "reply_to": {
                     "root_id": root,
                     "post_id": f"{root}-request",
-                    "channel_type": channel_type,
+                    "channel": case.channel,  # the fake chat's own record; nothing reads it
                 },
                 "payload": {"text": self.data.render(case.request)},
             }

@@ -146,7 +146,7 @@ class MattermostChat:
     async def requester(self, bot: str, user_id: str) -> str | None:
         try:
             user = await self.user(bot, user_id)
-        except httpx.HTTPError as e:
+        except (httpx.HTTPError, LookupError) as e:  # LookupError: no token for the bot
             raise ChatUnavailable(f"couldn't look the user up: {e}") from e
         return None if user.get("is_bot") else user["username"]
 
