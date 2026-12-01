@@ -1,14 +1,19 @@
-# The development stack: the company tools (seeded with the interview's Foo Corp until R9) and the platform. Everything binds to localhost only.
-# On first start the databases and file stores are restored from ./seed.
-#   Mattermost  http://localhost:8065   chat
-#   Gitea       http://localhost:3000   code
-#   BookStack   http://localhost:6875   wiki
-#   Redmine     http://localhost:3080   tickets
-# The agent platform runs beside them, and works against the development seed's tools
-# (dev/compose.yaml, ports 1xxxx; R8b): start those first with `scripts/seed up`, whose network
-# the platform's services join. The interview seed's tools above stay until R9 removes them.
+# The development stack, Compose project coworkers-dev: the development seed's tools (dev/compose.yaml,
+# included below; R6, R9) and the agent platform. Everything binds to localhost only.
+#   Mattermost  http://localhost:18065  chat
+#   Gitea       http://localhost:13000  git
+#   BookStack   http://localhost:16875  docs
+#   Redmine     http://localhost:13080  tickets
 #   Platform    http://localhost:8090   API: health, and Mattermost's approval buttons
 #   Phoenix     http://localhost:6006   traces
+# Start it with scripts/up: `scripts/seed up` fills the tools (from local snapshots, or seeded),
+# then the platform starts against them. A bare `up` starts empty tools, and the platform's
+# bootstrap then fails to sign in to them.
+name: coworkers-dev
+
+include:
+  - dev/compose.yaml
+
 # Shared by the platform's containers: one image (S1), a role each.
 x-platform-env: &platform-env
   COWORKERS_DATABASE_URL: postgresql://coworkers_platform:platformpass@postgres:5432/coworkers_platform
@@ -17,24 +22,23 @@ x-platform-env: &platform-env
   COWORKERS_LOG_LEVEL: INFO
   COWORKERS_PLATFORM_ADMINS: sysadmin  # comma-separated logins that may read any run (M13); each view is audited
   # The connectors (D30, R4): each is on only with ENABLED; URL is where the platform reaches it,
-  # PUBLIC_URL where people do, for links. They're the development seed's tools (R8b), reached
-  # by container name on its network, which can't clash with the old stack's service names. The
+  # PUBLIC_URL where people do, for links. They're the development seed's tools (R8b, R9). The
   # shared account the platform's calls come through (S12) keeps its default login, coworkers.
   COWORKERS_REDMINE__ENABLED: "true"
-  COWORKERS_REDMINE__URL: http://coworkers-seed-redmine-1:3000
+  COWORKERS_REDMINE__URL: http://redmine:3000
   COWORKERS_REDMINE__PUBLIC_URL: http://localhost:13080
   COWORKERS_REDMINE__ACCOUNT_EMAIL: coworkers@meterwise.example
   COWORKERS_GITEA__ENABLED: "true"
-  COWORKERS_GITEA__URL: http://coworkers-seed-gitea-1:3000
+  COWORKERS_GITEA__URL: http://gitea:3000
   COWORKERS_GITEA__PUBLIC_URL: http://localhost:13000
   COWORKERS_GITEA__ACCOUNT_EMAIL: coworkers@meterwise.example
   COWORKERS_BOOKSTACK__ENABLED: "true"
-  COWORKERS_BOOKSTACK__URL: http://coworkers-seed-wiki-1:80
+  COWORKERS_BOOKSTACK__URL: http://wiki:80
   COWORKERS_BOOKSTACK__PUBLIC_URL: http://localhost:16875
   COWORKERS_BOOKSTACK__EMAIL_DOMAIN: meterwise.example  # the seed's: logins map to <login>@<domain>
   COWORKERS_BOOKSTACK__ACCOUNT_EMAIL: coworkers@meterwise.example  # BookStack knows accounts by email
   COWORKERS_MATTERMOST__ENABLED: "true"
-  COWORKERS_MATTERMOST__URL: http://coworkers-seed-mattermost-1:8065
+  COWORKERS_MATTERMOST__URL: http://mattermost:8065
   COWORKERS_MATTERMOST__PUBLIC_URL: http://localhost:18065
   COWORKERS_MATTERMOST__TEAM: meterwise  # the seed's team, which bots join (H3)
   COWORKERS_MATTERMOST__ACTIONS_URL: http://platform-api:8000/mattermost/actions  # approval buttons
@@ -48,180 +52,20 @@ x-platform: &platform
     - platform-secrets:/run/platform-secrets:ro
 
 services:
+  # The platform's database and Phoenix's (M30); the seed's tools have their own (dev/compose.yaml).
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: mmuser
-      POSTGRES_PASSWORD: mmpass
-      POSTGRES_DB: mattermost
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./postgres-init:/docker-entrypoint-initdb.d:ro
-      - ${SEED_DIR:-./seed}:/seed:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U mmuser -d mattermost"]
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
       timeout: 5s
       retries: 20
-
-  mattermost:
-    image: mattermost/mattermost-enterprise-edition:11.5.0
-    restart: unless-stopped
-    depends_on:
-      postgres:
-        condition: service_healthy
-    ports:
-      - "127.0.0.1:8065:8065"
-    environment:
-      TZ: UTC
-      MM_SQLSETTINGS_DRIVERNAME: postgres
-      MM_SQLSETTINGS_DATASOURCE: postgres://mmuser:mmpass@postgres:5432/mattermost?sslmode=disable&connect_timeout=10
-      MM_SERVICESETTINGS_SITEURL: http://localhost:8065
-      MM_TEAMSETTINGS_MAXUSERSPERTEAM: "10000"
-      # no telemetry or calls home to Mattermost
-      MM_LOGSETTINGS_ENABLEDIAGNOSTICS: "false"
-      MM_LOGSETTINGS_ENABLESENTRY: "false"
-      MM_SERVICESETTINGS_ENABLESECURITYFIXALERT: "false"
-      MM_ANNOUNCEMENTSETTINGS_ADMINNOTICESENABLED: "false"
-      MM_ANNOUNCEMENTSETTINGS_USERNOTICESENABLED: "false"
-      MM_PLUGINSETTINGS_ENABLEREMOTEMARKETPLACE: "false"
-      MM_EMAILSETTINGS_SENDPUSHNOTIFICATIONS: "false"
-    volumes:
-      - mmdata:/mattermost/data
-      - mmconfig:/mattermost/config
-      - mmlogs:/mattermost/logs
-      - mmplugins:/mattermost/plugins
-      - mmclientplugins:/mattermost/client/plugins
-    # no healthcheck: this image has no shell or curl; poll /api/v4/system/ping instead
-
-  gitea:
-    image: gitea/gitea:1.24
-    restart: unless-stopped
-    depends_on:
-      postgres:
-        condition: service_healthy
-      restore-files:
-        condition: service_completed_successfully
-    ports:
-      - "127.0.0.1:3000:3000"
-    environment:
-      USER_UID: "1000"
-      USER_GID: "1000"
-      GITEA__database__DB_TYPE: postgres
-      GITEA__database__HOST: postgres:5432
-      GITEA__database__NAME: gitea
-      GITEA__database__USER: gitea
-      GITEA__database__PASSWD: giteapass
-      GITEA__server__ROOT_URL: http://localhost:3000/
-      GITEA__server__DISABLE_SSH: "true"
-      GITEA__security__INSTALL_LOCK: "true"
-      GITEA__service__DISABLE_REGISTRATION: "true"
-      GITEA__service__REQUIRE_SIGNIN_VIEW: "true"
-      GITEA__webhook__ALLOWED_HOST_LIST: "*"
-      GITEA__server__OFFLINE_MODE: "true"
-      GITEA__cron_0x2E_update_checker__ENABLED: "false"
-    volumes:
-      - giteadata:/data
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:3000/api/healthz || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 30
-
-  wiki-db:
-    image: mariadb:11.4
-    restart: unless-stopped
-    environment:
-      MARIADB_ROOT_PASSWORD: wikiroot
-      MARIADB_DATABASE: bookstack
-      MARIADB_USER: bookstack
-      MARIADB_PASSWORD: bookstackpass
-    volumes:
-      - wikidb:/var/lib/mysql
-      - ./wiki-init:/docker-entrypoint-initdb.d:ro
-      - ${SEED_DIR:-./seed}:/seed:ro
-    healthcheck:
-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
-      interval: 5s
-      timeout: 5s
-      retries: 30
-
-  wiki:
-    image: lscr.io/linuxserver/bookstack:v26.09-ls286
-    restart: unless-stopped
-    depends_on:
-      wiki-db:
-        condition: service_healthy
-      restore-files:
-        condition: service_completed_successfully
-    ports:
-      - "127.0.0.1:6875:80"
-    environment:
-      PUID: "1000"
-      PGID: "1000"
-      TZ: UTC
-      APP_URL: http://localhost:6875
-      APP_KEY: base64:Zm9vY29ycC13aWtpLWRlbW8ta2V5LTMyLWJ5dGVzISE=
-      DB_HOST: wiki-db
-      DB_PORT: "3306"
-      DB_DATABASE: bookstack
-      DB_USERNAME: bookstack
-      DB_PASSWORD: bookstackpass
-      API_REQUESTS_PER_MIN: "100000"
-      AVATAR_URL: "false"
-    volumes:
-      - wikidata:/config
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://localhost/login || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 30
-
-  redmine:
-    image: redmine:6.0
-    restart: unless-stopped
-    depends_on:
-      postgres:
-        condition: service_healthy
-    ports:
-      - "127.0.0.1:3080:3000"
-    environment:
-      REDMINE_DB_POSTGRES: postgres
-      REDMINE_DB_DATABASE: redmine
-      REDMINE_DB_USERNAME: redmine
-      REDMINE_DB_PASSWORD: redminepass
-      REDMINE_SECRET_KEY_BASE: foocorp-redmine-demo-secret-key-base
-      SECRET_KEY_BASE: foocorp-redmine-demo-secret-key-base
-      RAILS_ENV: production
-    volumes:
-      - redminefiles:/usr/src/redmine/files
-    healthcheck:
-      test: ["CMD-SHELL", "ruby -rnet/http -e 'exit Net::HTTP.get_response(URI(\"http://localhost:3000/\")).code.to_i < 500 ? 0 : 1'"]
-      interval: 10s
-      timeout: 10s
-      retries: 30
-      start_period: 60s
-
-  # One-shot: unpack repositories and wiki uploads into their volumes on first start.
-  restore-files:
-    image: postgres:16-alpine
-    entrypoint:
-      - sh
-      - -c
-      - |
-        set -e
-        for pair in gitea:/gitea wiki:/wiki; do
-          name=$${pair%%:*}; dir=$${pair#*:}; file=/seed/$$name-files.tgz
-          if [ -f "$$file" ] && [ ! -e "$$dir/.restored" ]; then
-            tar -xzpf "$$file" -C "$$dir" --numeric-owner && touch "$$dir/.restored"
-            echo "restored $$name"
-          fi
-        done
-    volumes:
-      - ${SEED_DIR:-./seed}:/seed:ro
-      - giteadata:/gitea
-      - wikidata:/wiki
 
   # ---- The agent platform (MS0). Its database lives in the postgres service above (M30). ----
 
@@ -234,9 +78,9 @@ services:
     entrypoint: ["sh", "/platform-init/init.sh"]
     environment:
       PGHOST: postgres
-      PGUSER: mmuser
-      PGPASSWORD: mmpass
-      PGDATABASE: mattermost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
       PLATFORM_DB_PASSWORD: platformpass
       PHOENIX_DB_PASSWORD: phoenixpass
     volumes:
@@ -268,7 +112,7 @@ services:
       PHOENIX_SQL_DATABASE_URL: postgresql://phoenix:phoenixpass@postgres:5432/coworkers_platform
       PHOENIX_SQL_DATABASE_SCHEMA: phoenix
       PHOENIX_ENABLE_AUTH: "true"
-      PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD: &phoenix-admin-password Foo-Admin-2026!
+      PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD: &phoenix-admin-password Dev-Admin-2026!
       # offline and quiet: no usage telemetry, no assistant, no public-internet requests,
       # and no code execution in its MCP server (D14)
       PHOENIX_TELEMETRY_ENABLED: "false"
@@ -286,18 +130,25 @@ services:
 
   # One-shot, every start: migrations, the app's Phoenix API key, the shared Redmine agent
   # account with its key in the secrets store, and each agent's Mattermost bot with its token
-  # (M41, M12). The only platform container that sees the Phoenix admin secret and the seed's
-  # Redmine and Mattermost admin passwords.
+  # (M41, M12). The only platform container that sees the Phoenix admin secret and the tools'
+  # admin passwords.
   platform-bootstrap:
     <<: *platform
     restart: "no"
     command: ["bootstrap"]
-    depends_on:  # the seed's tools are another project's: the bootstrap waits for each to answer
+    depends_on:
       platform-init:
         condition: service_completed_successfully
       phoenix:
         condition: service_healthy
-    networks: [default, seed]
+      mattermost:
+        condition: service_healthy
+      gitea:
+        condition: service_healthy
+      wiki:
+        condition: service_healthy
+      redmine:
+        condition: service_healthy
     environment:
       <<: *platform-env
       COWORKERS_PHOENIX_SECRETS_DIR: /run/phoenix-secrets
@@ -318,7 +169,6 @@ services:
   platform-api:
     <<: *platform
     command: ["api"]
-    networks: [default, seed]
     depends_on: &after-bootstrap
       platform-bootstrap:
         condition: service_completed_successfully
@@ -337,7 +187,6 @@ services:
   platform-worker:
     <<: *platform
     command: ["worker"]
-    networks: [default, seed]
     depends_on: *after-bootstrap
     environment:
       <<: *platform-env
@@ -366,23 +215,7 @@ services:
       - "127.0.0.1:55432:5432"
 
 
-networks:
-  default:
-  # The development seed's tools (dev/compose.yaml), which the platform works against (R8b).
-  seed:
-    name: coworkers-seed_default
-    external: true
-
 volumes:
   pgdata:
-  mmdata:
-  mmconfig:
-  mmlogs:
-  mmplugins:
-  mmclientplugins:
-  giteadata:
-  wikidb:
-  wikidata:
-  redminefiles:
   platform-secrets:
   phoenix-secrets:

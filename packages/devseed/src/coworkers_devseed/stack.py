@@ -1,4 +1,6 @@
-"""The seed's tools (R6b): the ``coworkers-seed`` Compose project in ``dev/compose.yaml``.
+"""The seed's tools (R6b): their services in ``dev/compose.yaml``, which the development stack,
+the ``coworkers-dev`` Compose project in ``docker-compose.yml``, includes (R9). Every command
+here names the tools' services, so it never starts or removes the platform's.
 
 Each tool is one connector's (by the registry's names, R4): its services, the volumes a
 snapshot saves, and where the host reaches it. Paths are relative to the repo root, where
@@ -13,8 +15,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-PROJECT = "coworkers-seed"
-COMPOSE_FILE = Path("dev/compose.yaml")
+PROJECT = "coworkers-dev"
+COMPOSE_FILE = Path("docker-compose.yml")
 
 # The first admin in every tool (Gitea reserves `admin`), and every seeded person's password.
 ADMIN_LOGIN = "sysadmin"
@@ -84,8 +86,8 @@ def compose(*args: str, input: str | None = None) -> str:
     return done.stdout
 
 
-def up(services: Sequence[str] = ()) -> None:
-    """Start the services (all by default) and wait until they're healthy."""
+def up(services: Sequence[str]) -> None:
+    """Start the services and wait until they're healthy."""
     compose("up", "-d", "--wait", *services)
 
 

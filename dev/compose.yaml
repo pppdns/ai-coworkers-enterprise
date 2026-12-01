@@ -1,16 +1,14 @@
 # The development seed's tools (R6, D34): empty on first start, filled by `scripts/seed up`.
-# A second Compose project, `coworkers-seed`, beside the shared `coworkers-dev` stack and its
-# interview seed, until R9 folds it into docker-compose.yml. Run it through scripts/seed, which
-# passes `-p coworkers-seed -f dev/compose.yaml`. Everything binds to localhost only.
+# Included in the development stack, coworkers-dev (docker-compose.yml, R9); R12 leaves them out
+# of the deployment file. Everything binds to localhost only.
 #   Mattermost  http://localhost:18065   chat
 #   Gitea       http://localhost:13000   git
 #   BookStack   http://localhost:16875   docs
 #   Redmine     http://localhost:13080   tickets
 # Each tool has its own database container and named volumes, so one connector's volumes can be
 # saved and restored alone (scripts/seed snapshot / restore). No bind mounts: a relative one
-# would make `up` from another checkout recreate the service (.agents/LEARNINGS.md).
+# would make `up` from another checkout recreate the service.
 # The passwords here are development constants, the same in packages/devseed (stack.py).
-name: coworkers-seed
 
 x-db-health: &db-health
   interval: 5s

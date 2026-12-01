@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Mint API tokens for the coding-agent MCP servers and write them to .agents/mcp/.env (gitignored).
-# The four tools are the development seed's (dev/compose.yaml, `scripts/seed up`; R8d), which the
+# The four tools are the development seed's (dev/compose.yaml, `scripts/up`; R8d), which the
 # platform works against; their tokens belong to the seed's admin, `sysadmin` (README.md). Run it
-# after `scripts/seed up` restores a tool, and after a reset of the shared stack. Re-running
+# after a tool is restored or seeded again, and after a reset of the shared stack. Re-running
 # replaces the tokens, so other worktrees rerun it too.
 # The platform's two (MS0) are low-privilege: a read-only role in the platform's database and a
 # Phoenix viewer's API key. They need the platform services up too.
@@ -23,19 +23,19 @@ need curl; need jq; need docker; need openssl
 
 # Every tool answers before anything is replaced, since other worktrees share these tokens.
 for tool in "$GITEA/api/healthz" "$REDMINE/" "$MM/api/v4/system/ping" "http://localhost:16875/login"; do
-  curl -s -o /dev/null --max-time 5 "$tool" || { echo "the seed's tools aren't up ($tool): run scripts/seed up" >&2; exit 1; }
+  curl -s -o /dev/null --max-time 5 "$tool" || { echo "the seed's tools aren't up ($tool): run scripts/up" >&2; exit 1; }
 done
 BOOKSTACK_TOKEN_ID=seedadmintokenid0000000000000001   # the seed admin's fixed dev token (admins.py)
 BOOKSTACK_TOKEN_SECRET=seedadmintokensecret000000000001
 curl -sf -o /dev/null -H "Authorization: Token $BOOKSTACK_TOKEN_ID:$BOOKSTACK_TOKEN_SECRET" \
-  http://localhost:16875/api/books || { echo "the seed's BookStack refused its dev token: scripts/seed up" >&2; exit 1; }
+  http://localhost:16875/api/books || { echo "the seed's BookStack refused its dev token: run scripts/up" >&2; exit 1; }
 
 # The platform's two come next: they fail when its services aren't up, and nothing is
 # revoked yet then.
 # --- Platform database: read-only role for the Postgres MCP server. The public schema only;
 # Phoenix's schema (traces, which can hold restricted content) stays closed to it.
 POSTGRES_RO_PASSWORD=$(openssl rand -hex 16)
-docker exec -i coworkers-dev-postgres-1 psql -U mmuser -d coworkers_platform -v ON_ERROR_STOP=1 -q \
+docker exec -i coworkers-dev-postgres-1 psql -U postgres -d coworkers_platform -v ON_ERROR_STOP=1 -q \
   -v pw="$POSTGRES_RO_PASSWORD" <<'SQL'
 SELECT 'CREATE ROLE coworkers_platform_ro LOGIN'
  WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'coworkers_platform_ro') \gexec
@@ -55,8 +55,7 @@ PHX_EMAIL=dev-mcp@coworkers.example  # Phoenix refuses a @localhost address for 
 PHX_ADMIN=$(docker exec coworkers-dev-phoenix-1 /usr/bin/python3.13 -c \
   'print(open("/run/phoenix-secrets/admin_secret").read().strip())')
 PA=(-sf -H "Authorization: Bearer $PHX_ADMIN" -H 'Content-Type: application/json')
-# The viewer's email before R8d was dev-mcp@foo.example: remove that one too (until R9).
-for id in $(curl "${PA[@]}" "$PHX/v1/users?limit=1000" | jq -r ".data[] | select(.email==\"$PHX_EMAIL\" or .email==\"dev-mcp@foo.example\") | .id"); do
+for id in $(curl "${PA[@]}" "$PHX/v1/users?limit=1000" | jq -r ".data[] | select(.email==\"$PHX_EMAIL\") | .id"); do
   curl "${PA[@]}" -X DELETE "$PHX/v1/users/$id" >/dev/null   # its old keys go with it
 done
 PHX_PW=$(openssl rand -hex 16)

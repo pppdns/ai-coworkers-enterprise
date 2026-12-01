@@ -5,19 +5,17 @@ description: How a coding agent works with the local development environment (th
 
 # Development environment
 
-The platform works against the development seed's four tools, which hold the fictional company Meterwise ([dev/seed/](../../../dev/seed/README.md), [BIBLE.md](../../../dev/seed/BIBLE.md)), in their own Compose project, `coworkers-seed`. The shared stack, `coworkers-dev`, runs the platform beside them. URLs and logins are in [README.md](../../../README.md); the coding-agent MCP servers are described in [.agents/AGENTS.md](../../../.agents/AGENTS.md).
+One shared Compose stack, `coworkers-dev`, holds the development seed's four tools, with the fictional company Meterwise ([dev/seed/](../../../dev/seed/README.md), [BIBLE.md](../../../dev/seed/BIBLE.md)), and the platform working against them. URLs and logins are in [README.md](../../../README.md); the coding-agent MCP servers are described in [.agents/AGENTS.md](../../../.agents/AGENTS.md).
 
 ## Start, tokens, reset
 
 ```sh
-scripts/seed up                                # the seed's tools first: the platform joins their network
-docker compose -p coworkers-dev up -d --wait   # the platform (first run also restores the old seed/)
-.agents/mcp/tokens.sh                          # writes .agents/mcp/.env; rerun after a seed restore or a stack reset
+scripts/up               # the seed's tools, filled from snapshots or seeded, then the platform
+.agents/mcp/tokens.sh    # writes .agents/mcp/.env; rerun after a seed restore or a stack reset
 ```
 
-- **The seed's tools:** `scripts/seed up` starts them or restores them from local snapshots, `scripts/seed verify` checks them against the files, `scripts/seed restore <tool>` puts a tool back, `scripts/seed down` removes them. Details: [packages/devseed](../../../packages/devseed/AGENTS.md#verify). A restore drops the platform's shared account and bots there: restart `platform-bootstrap` (`docker compose -p coworkers-dev up -d platform-bootstrap platform-api platform-worker`) to make them again, then rerun `tokens.sh`.
-- **The shared stack:** `platform-api` (http://localhost:8090/healthz), `platform-worker` and Arize Phoenix (http://localhost:6006), set up on every start by `platform-init` and `platform-bootstrap`. Its checks: [packages/platform/AGENTS.md](../../../packages/platform/AGENTS.md#verify). When to reset it (`docker compose -p coworkers-dev down -v`): [AGENTS.md](../../../AGENTS.md#coding-agent-workflow). From a worktree, name the services you start ([LEARNINGS](../../LEARNINGS.md#up-from-another-checkout-recreates-postgres-and-wiki-db)). Postgres has no host port; the dev-only `db-port` service (profile `dev`) forwards `127.0.0.1:55432` to it for DB-backed tests: `docker compose -p coworkers-dev up -d --no-deps db-port`. `--no-deps` keeps `postgres` from being recreated.
-- **The interview's old tools** (ports 8065, 3000, 6875, 3080) still run in the shared stack until R9; nothing uses them any more.
+- **The seed's tools:** `scripts/seed up` starts them or restores them from local snapshots (`scripts/up` runs it first), `scripts/seed verify` checks them against the files, `scripts/seed restore <tool>` puts a tool back, `scripts/seed down` removes them. Details: [packages/devseed](../../../packages/devseed/AGENTS.md#verify). A restore drops the platform's shared account and bots there: make them again with `docker compose -p coworkers-dev up -d --force-recreate platform-bootstrap platform-api platform-worker`, then rerun `tokens.sh`.
+- **The platform:** `platform-api` (http://localhost:8090/healthz), `platform-worker` and Arize Phoenix (http://localhost:6006), set up on every start by `platform-init` and `platform-bootstrap`. Its checks: [packages/platform/AGENTS.md](../../../packages/platform/AGENTS.md#verify). When to reset the stack (`docker compose -p coworkers-dev down -v`, then `scripts/up`): [AGENTS.md](../../../AGENTS.md#coding-agent-workflow). Postgres has no host port; the dev-only `db-port` service (profile `dev`) forwards `127.0.0.1:55432` to it for DB-backed tests: `docker compose -p coworkers-dev up -d --no-deps db-port`. `--no-deps` keeps `postgres` from being recreated.
 
 `.agents/mcp/tokens.sh` needs the platform's services up too: it mints a read-only database role and a Phoenix viewer key for the `postgres` and `phoenix` MCP servers. The `seed-<tool>` servers (`.agents/mcp/run.sh seed-<tool>`) need no tokens: they sign in with the seed's admin at launch.
 
@@ -51,5 +49,5 @@ Mattermost's container ships no shell, so `docker exec … sh` and `ls` fail the
 ## Rules
 
 - The MCP servers for Gitea, Redmine and BookStack are read-only. Mattermost has no read-only mode: ask before posting.
-- Prefer writes as a test user in a throwaway place; `scripts/seed verify` shows anything else you left, and `scripts/seed restore <tool>` undoes it. Never write to the old seed's files in `seed/`.
+- Prefer writes as a test user in a throwaway place; `scripts/seed verify` shows anything else you left, and `scripts/seed restore <tool>` undoes it.
 - Admin dev tokens are for inspection. To check what a person can see, act as that person, not as admin ([D4](../../../docs/ASSUMPTIONS.md#decided)).

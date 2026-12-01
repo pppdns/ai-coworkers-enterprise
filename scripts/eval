@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Platform-agent evals (M27): each agent's suite in agents/**/evals/, with a real model,
-# against the development seed's tools (scripts/seed up; D34). Paid: a full run costs under a dollar
+# against the development seed's tools (scripts/up; D34). Paid: a full run costs under a dollar
 # on the agents' models, a few dollars with --model default.
 #
 # Usage:
@@ -49,7 +49,7 @@ fi
 if [ -z "$("${DC[@]}" ps -q --status running db-port 2>/dev/null)" ]; then
   "${DC[@]}" up -d --no-deps --wait db-port >/dev/null 2>&1 || { echo "FAIL  couldn't start db-port"; exit 1; }
 fi
-export COWORKERS_TEST_ADMIN_DATABASE_URL=postgresql://mmuser:mmpass@127.0.0.1:55432/mattermost
+export COWORKERS_TEST_ADMIN_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/postgres
 export COWORKERS_TEST_DATABASE_URL=postgresql://coworkers_platform:platformpass@127.0.0.1:55432/coworkers_platform
 export COWORKERS_TEST_EVALS=1 COWORKERS_EVAL_AGENT=$agent COWORKERS_EVAL_CASE=$case COWORKERS_EVAL_MODEL=$model COWORKERS_EVAL_OUT=$out
 

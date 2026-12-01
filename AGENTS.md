@@ -4,7 +4,7 @@ Instructions for **coding agents** (Claude Code, Codex, Cursor and similar) that
 
 The repo is an open source platform for "agentic coworkers": chat agents a company runs for itself and its teams. People reach **platform agents** in chat; platform agents work across the company's git, ticket and docs tools through connectors, act within the requester's permissions, and ask for approval before risky actions. The agents and connectors are a fixed set maintained in this repo and extended in code ([D29](docs/ASSUMPTIONS.md#decided)). The first connectors are self-hosted: Mattermost, Gitea, Redmine and BookStack ([D30](docs/ASSUMPTIONS.md#decided)).
 
-It started on 2026-11-28 as a take-home exercise for a fictional company, Foo Corp, and was repurposed on 2026-11-30; its names were replaced in R2, and its interview seed is replaced in R5–R9 ([MILESTONES.md](docs/MILESTONES.md)).
+It started on 2026-11-28 as a take-home exercise for a fictional company, Foo Corp, and was repurposed on 2026-11-30; its names were replaced in R2, and its interview seed was replaced in R5–R9 ([MILESTONES.md](docs/MILESTONES.md)).
 
 ## Terms
 
@@ -39,7 +39,7 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
 ## Coding-agent workflow
 
 - **Plan thoroughly.** Explore the code and docs before planning complex work, ask clarifying questions iteratively, and review the plan several times for issues and missed scope. Avoid over-engineering. Where a small trade-off or a changed decision would make a part much simpler, say so and ask.
-- **Commit and push without asking.** Commit after every small verified step, not at the end of a milestone, and push to the current branch right after (first push: `git push -u origin HEAD`). Never force-push. Imperative subject line; the body says why and records the decisions made. Never commit secrets or `.env` files. Ask before reading a `.env` file or editing `seed/`.
+- **Commit and push without asking.** Commit after every small verified step, not at the end of a milestone, and push to the current branch right after (first push: `git push -u origin HEAD`). Never force-push. Imperative subject line; the body says why and records the decisions made. Never commit secrets or `.env` files. Ask before reading a `.env` file.
 - **Merge to `main` when a feature is ready and the user says yes; this project uses no pull requests.**
   1. Bring the branch up to date: `git fetch origin && git merge origin/main`, resolve conflicts, and re-run the checks.
   2. Get an independent review in a subagent. Give it the diff against `origin/main` and the task, not your conclusions. Fix what it finds and re-check. Claude Code: the `verifier` agent, plus the `/code-review` skill when code changed.
@@ -63,10 +63,11 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
   - **Built before the repurpose:** the execution core, policy, approvals, audit, tracing, four MCP servers, three agents with evals ([MS0–MS4](docs/MILESTONES.md#built-before-the-repurpose)).
   - **Phase A is done** (2026-11-30): the docs describe the new direction ([R1](docs/MILESTONES.md#r1-direction-roadmap-and-doc-cleanup)), the code carries the working name `coworkers` ([R2](docs/MILESTONES.md#r2-rename-to-a-neutral-working-name)), and teams' remote MCP servers are gone ([R3](docs/MILESTONES.md#r3-remove-team-self-service)).
   - **Phase B is done** (2026-11-30): connectors are one list in code, each turned on by its own settings, and agents resolve against the enabled ones ([R4](docs/MILESTONES.md#r4-connector-registry-and-agent-resolution)).
-  - **Phase C has started** (2026-11-30): the development seed's company, Meterwise, its storylines and its format are designed and checked offline ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)); CI runs the module checks on every push, and one command takes the seed's own empty tools to the company's people, teams and places, with resets from local snapshots in seconds ([R6](docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure)).
+  - **Phase C is done** (2026-12-01): the development seed's company, Meterwise, its storylines and its format are designed and checked offline ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)); CI runs the module checks on every push, and one command takes the seed's own empty tools to the company's people, teams and places, with resets from local snapshots in seconds ([R6](docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure)).
   - **[R7](docs/MILESTONES.md#r7-seed-content-engines-per-connector-then-storylines) is done** (2026-12-01): the seed's tools hold the company's whole history, its 15 storylines and background life, backdated and verified.
   - **[R8](docs/MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed) is done** (2026-12-01): the agents (`help-bot`, `triage-bot`, `deal-bot`), their evals, the tests, the live stack and the coding-agent tooling run on the development seed.
-  - **Next: [R9](docs/MILESTONES.md#r9-remove-the-old-seed),** removing the old seed.
+  - **[R9](docs/MILESTONES.md#r9-remove-the-old-seed) is done** (2026-12-01): the interview's seed and tools are gone; one stack, `coworkers-dev`, holds the seed's tools and the platform, started from scratch with `scripts/up`.
+  - **Next: [R10](docs/MILESTONES.md#r10-chat-as-a-connector-type),** chat as a connector type (Phase D).
   - **Work one milestone per session.** Each milestone in [MILESTONES.md](docs/MILESTONES.md) lists its goal, scope, what to decide first with the user, its fast check and when it's done.
 - **Open questions:** each milestone's *Decide first* list ([MILESTONES.md](docs/MILESTONES.md)).
 - **Not designed yet:** see the section labels and the open design questions in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#open-design-questions).
@@ -98,20 +99,17 @@ Read a doc when the task needs it, not up front.
 
 ## Environment
 
-The platform works against the development seed's tools: Mattermost, Gitea, BookStack and Redmine holding the fictional company Meterwise ([D34](docs/ASSUMPTIONS.md#decided), [dev/seed/](dev/seed/README.md)), in their own Compose project, `coworkers-seed` (below). The shared stack, `coworkers-dev`, runs the platform: its database in the shared Postgres, Arize Phoenix, and the app's `api` and `worker` roles, set up on every start by two one-shot services ([packages/platform/AGENTS.md](packages/platform/AGENTS.md)), on the seed's network since R8b. It still runs the interview's old tools until [R9](docs/MILESTONES.md#r9-remove-the-old-seed) removes them; nothing uses them. Details and logins are in [README.md](README.md).
+One shared Compose stack, `coworkers-dev`, runs everything: the development seed's tools (Mattermost, Gitea, BookStack and Redmine holding the fictional company Meterwise, [D34](docs/ASSUMPTIONS.md#decided), [dev/seed/](dev/seed/README.md), in [dev/compose.yaml](dev/compose.yaml)), and the platform working against them: its database in the shared Postgres, Arize Phoenix, and the app's `api` and `worker` roles, set up on every start by two one-shot services ([packages/platform/AGENTS.md](packages/platform/AGENTS.md)). Details and logins are in [README.md](README.md).
 
 ```sh
-scripts/seed up                                # the seed's tools first: the platform joins their network
-docker compose -p coworkers-dev up -d --wait   # start (first run restores seed/ and builds the app image)
+scripts/up                                     # start, from anything down to deleted volumes: the seed's tools, then the platform
 .agents/mcp/tokens.sh                          # tokens for the coding-agent MCP servers; rerun after every reset
 docker compose -p coworkers-dev down -v        # reset; only when needed, every worktree shares this stack
 ```
 
 Old `FOO`-prefixed variables in a `.env` or shell are ignored since R2; give them the `COWORKERS_` prefix (the CLI and `scripts/eval` warn). `scripts/rename-project --from coworkers --to <name>` renames the project when it gets its final name ([D36](docs/ASSUMPTIONS.md#decided)); recreate the stack afterwards.
 
-**The development seed's tools** run beside it in a second Compose project, `coworkers-seed` ([dev/compose.yaml](dev/compose.yaml)), on other ports, empty until `scripts/seed up` sets them up or restores them from local snapshots ([R6](docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure)). Like the shared stack, it's one per machine; `scripts/seed down` removes it for every worktree. Details: [packages/devseed](packages/devseed/AGENTS.md).
-
-An unnamed `up` from a worktree other than the one that created the containers restarts `postgres` and `wiki-db`; naming the services you need spares `wiki-db`, not `postgres` ([LEARNINGS](.agents/LEARNINGS.md#up-from-another-checkout-recreates-postgres-and-wiki-db)).
+**The seed's tools** start empty; `scripts/up` fills them with `scripts/seed up`, from local snapshots in seconds or seeded in minutes ([R6](docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure)), before the platform's bootstrap makes its account and bots there. `scripts/seed restore <tool>` and `scripts/seed down` act on the tools alone, for every worktree. Details: [packages/devseed](packages/devseed/AGENTS.md).
 
 ## Coding-agent skills and MCP servers
 
@@ -127,7 +125,7 @@ For building the platform only; platform agents never use them. Versions, setup,
 | MCP `bookstack` | Search and read BookStack pages, books and shelves. Read-only |
 | MCP `mattermost` | Read channels, threads and users. It can also post, as admin: ask the user first |
 | MCP `playwright` | Check behaviour in a real browser, such as Mattermost buttons and dialogs |
-| MCP `seed-mattermost`, `seed-gitea`, `seed-redmine`, `seed-bookstack` | Read the development seed's tools (`coworkers-seed`) through the platform's own servers, as R7 and R8 check the seed's content. Read-only |
+| MCP `seed-mattermost`, `seed-gitea`, `seed-redmine`, `seed-bookstack` | Read the development seed's tools through the platform's own servers, as R7 and R8 check the seed's content. Read-only |
 | MCP `postgres` | Read the platform's database (`coworkers_platform`, schema `public`) as a read-only role. Not Phoenix's traces |
 | MCP `phoenix` | Read traces and spans in the stack's Phoenix, as a viewer: find a run's spans, check what was redacted |
 | Skill `verify` | Pick the checks for a change and read their results |
@@ -219,7 +217,7 @@ Three tiers ([M36](docs/ASSUMPTIONS.md#verification), [M39](docs/ASSUMPTIONS.md#
 - **When a layer is done:** `scripts/test-layer <layer>` against the running stack. Today:
   - `db`.
   - `runs`, which runs every test marked `db` from the host on throwaway databases (seconds each; the crash tests take about half a minute).
-  - `mcp-redmine`, the Redmine server's contract tests against the development seed's Redmine (`scripts/seed up` first, R8c).
+  - `mcp-redmine`, the Redmine server's contract tests against the development seed's Redmine (R8c).
   - `mcp-gitea`, `mcp-bookstack` and `mcp-mattermost`, the other servers', against the seed's other tools.
   - `mattermost`, end to end: the tests' own api and worker, with a scripted model, against the development seed's Mattermost and Redmine; the permission canaries included.
   - `model`, the real model through each route (paid, cents; needs no stack).
@@ -233,7 +231,7 @@ Three tiers ([M36](docs/ASSUMPTIONS.md#verification), [M39](docs/ASSUMPTIONS.md#
 - **Keep docs current in the same change** as the code or decision they describe. That includes [README.md](README.md) (status, what the platform does, install and usage, the try-it prompts), the docs map in this file, [docs/EVALUATIONS.md](docs/EVALUATIONS.md) when a check is added, moved or removed, and the section labels, open design questions and milestone status in [ARCHITECTURE.md](docs/ARCHITECTURE.md) and [MILESTONES.md](docs/MILESTONES.md).
 - **Run `scripts/check-docs` after changing Markdown.** It checks every relative link, `#anchor` and Mermaid diagram in the tracked `.md` files, offline, in about a second. It needs uv and Node; pass file paths to check only those.
 - **Keep the project reproducible from scratch.** Deleting every Docker volume, or cloning the repo fresh, and running the one-command start must bring back everything the platform, its evals and its demos rely on ([D18](docs/ASSUMPTIONS.md#decided)). Coding-agent tooling may also need its setup scripts in `.agents/`.
-  - **Data goes into the seed,** never made by hand in a running system: whatever evals and demos rely on. That's our own development seed in [dev/seed/](dev/seed/README.md), written into its tools by `scripts/seed up` ([D34](docs/ASSUMPTIONS.md#decided)). End-to-end tests create their own data at run time ([M37](docs/ASSUMPTIONS.md#verification)). The interview's `seed/` dumps aren't the place; ask before editing them.
+  - **Data goes into the seed,** never made by hand in a running system: whatever evals and demos rely on. That's our own development seed in [dev/seed/](dev/seed/README.md), written into its tools by `scripts/seed up` (part of `scripts/up`) ([D34](docs/ASSUMPTIONS.md#decided)). End-to-end tests create their own data at run time ([M37](docs/ASSUMPTIONS.md#verification)).
   - **The development seed is for development only.** No product code, default or prompt names its company or people ([D34](docs/ASSUMPTIONS.md#decided)).
   - **Configuration is automated too:** accounts, tokens, webhooks, plugin and tool settings. Whatever you'd set up again after a reset goes into the start automation: the bootstrap ([M41](docs/ASSUMPTIONS.md#delivery)), or a one-shot Compose service before the bootstrap exists. For coding-agent tooling, it goes into a script in `.agents/`. Start steps only create what's missing, and scripts must be safe to rerun.
   - **Data people create while using the systems may be lost on a reset.** Nothing may depend on it.

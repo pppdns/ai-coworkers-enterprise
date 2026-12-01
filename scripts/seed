@@ -6,8 +6,8 @@
 #                                   audiences, canaries, domains and the denylist (seconds), and
 #                                   that the platform's team file matches them
 #   scripts/seed teams              write the platform's team file, agents/company/teams.yaml (R8b)
-#   scripts/seed up [CONNECTOR...]  start the seed's tools (Compose project coworkers-seed,
-#                                   dev/compose.yaml) with the company's structure: restore each
+#   scripts/seed up [CONNECTOR...]  start the seed's tools (dev/compose.yaml, in the coworkers-dev
+#                                   stack) with the company's structure: restore each
 #                                   empty one from its snapshot, else seed it, changing only what
 #                                   differs from the files, and save a snapshot (all by default);
 #                                   then write each one's content (R7) unless it holds it already,
@@ -17,11 +17,12 @@
 #                                   people in and out
 #   scripts/seed snapshot [CONNECTOR...]   save the tools' volumes to ~/.cache/coworkers/seed
 #   scripts/seed restore [CONNECTOR...]    replace the tools' volumes with their snapshots
-#   scripts/seed down               remove the seed's tools and volumes; snapshots stay. Stop the
-#                                   platform's services first: they're on the seed's network
+#   scripts/seed down               remove the seed's tools and volumes; snapshots stay. The
+#                                   platform's services keep running, without their tools
 #
-# CONNECTOR is redmine, gitea, bookstack or mattermost. Never touches the shared coworkers-dev
-# stack. Needs uv; all but check need Docker. Exits 1 on a problem, saying what.
+# CONNECTOR is redmine, gitea, bookstack or mattermost. Never starts or removes the platform's
+# services; a tool restored or seeded again loses the platform's account and bots there, which
+# the next scripts/up makes again. Needs uv; all but check need Docker. Exits 1 on a problem.
 set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 2

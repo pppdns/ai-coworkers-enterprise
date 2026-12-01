@@ -49,12 +49,12 @@ case "${1:-}" in
   playwright)
     exec npx -y "$PLAYWRIGHT_MCP" --isolated ;;
   seed-*)
-    # The platform's own servers, read-only, against the development seed's tools (R7; the
-    # coworkers-seed project, `scripts/seed up`). The seed's admin logins are dev constants
+    # The platform's own servers, read-only, against the development seed's tools (R7;
+    # `scripts/up`). The seed's admin logins are dev constants
     # (packages/devseed/src/coworkers_devseed/stack.py), so each launch signs in for itself
     # and nothing goes stale after a reset.
     ADMIN=sysadmin ADMIN_PW='Seed-Admin-2026!'
-    up() { curl -s -o /dev/null --max-time 5 "$1" || { echo "the seed's $2 isn't up: run scripts/seed up $2" >&2; exit 1; }; }
+    up() { curl -s -o /dev/null --max-time 5 "$1" || { echo "the seed's $2 isn't up: run scripts/up" >&2; exit 1; }; }
     run_ours() { exec uv run --directory "$ROOT" --frozen --isolated --package "coworkers-mcp-$1" "coworkers-mcp-$1"; }
     case "$1" in
       seed-redmine)

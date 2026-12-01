@@ -85,19 +85,19 @@ A pass prints each suite's pass rate and cost, then `evals passed`. A failing ca
 
 It runs the app image, so after changing `db/` or a migration, rebuild first: `docker compose -p coworkers-dev build platform-api`.
 
-**Live checks** (the running `coworkers-dev` stack, whose platform works against the development seed's tools since R8b). Start the seed's tools with `scripts/seed up`, then start or update the stack with `docker compose -p coworkers-dev up -d --wait`; add `--build` after a code change. Then:
+**Live checks** (the running `coworkers-dev` stack, whose platform works against the development seed's tools in the same stack since R9). Start or update it with `scripts/up`, which fills the seed's tools first and builds the app image. Then:
 
 | Check | Command | Pass |
 |---|---|---|
 | A live answer | As `priya.raman` (`Seed-User-2026!`) in a DM with `help-bot` in the seed's chat (http://localhost:18065), post `My VPN stopped connecting after the last client update. What do I do?` (by hand, or through the API as the e2e driver does) | A threaded reply from the real model: reinstall client 4.2 and re-enrol, with a link to the seed wiki's VPN page |
 | App healthy | `curl -s localhost:8090/healthz`; `docker compose -p coworkers-dev ps` | `{"status":"ok","db":"ok"}`; `platform-api` and `platform-worker` healthy, `platform-init` and `platform-bootstrap` exited 0 |
 | Agents and connectors | `docker compose -p coworkers-dev run --rm --no-deps -e COWORKERS_BOOKSTACK__ENABLED=false platform-worker agents` (and without `-e`) | Without `-e`: four connectors enabled, every agent `on`. With BookStack off: `help-bot` and `deal-bot` `off`, each saying it needs a docs connector; `triage-bot` `on` with gitea, mattermost and redmine. `-e COWORKERS_GITEA__URL=` exits 2 naming `COWORKERS_GITEA__URL`. It touches nothing running. In zsh, a variable holding `-e …` needs `${=var}` to split |
-| Start is idempotent | run `up -d --wait` again; read `docker compose -p coworkers-dev logs platform-bootstrap platform-init` | No container recreated except the one-shots; bootstrap says the Phoenix key on file works and "Redmine credential on file works"; init creates no secret |
+| Start is idempotent | run `scripts/up` again; read `docker compose -p coworkers-dev logs platform-bootstrap platform-init` | No container recreated except the one-shots; bootstrap says the Phoenix key on file works and "Redmine credential on file works"; init creates no secret |
 | A run as a reader may see it | `docker compose -p coworkers-dev exec -T platform-api coworkers-platform runs show <run> --as <login>` | The requester and an admin get the entries (an admin view adds `run_viewed`); anyone else gets "no run … that <login> may see" and exit 1 |
 | Redaction reaches Phoenix | `docker compose -p coworkers-dev run --rm --no-deps platform-api trace-check "key sk-ant-api03-<40 fake chars>"`, then read the span back by its `trace_id_sent` (below) | The attribute shows `[REDACTED:api_key:…]`; the fake value appears nowhere in the span |
 | A thread is one Phoenix session | Ask a bot twice in one thread as a test user (for example `priya.raman` in a DM with `help-bot`), then `listProjectSessions` for `coworkers-platform` (MCP `phoenix`) | One session whose `session_id` is the thread's root post ID, with both runs' traces; spans' `session.id` is that plain ID, `mcp.session.id` still `[REDACTED:cookie:…]` |
 | Schemas apart | as `coworkers_platform`: `select count(*) from phoenix.spans`; as `phoenix`: `select count(*) from public.schema_migrations` | Both `permission denied for schema` |
-| Phoenix sign-in | open http://localhost:6006, `admin@localhost` / `Foo-Admin-2026!` | The Projects page, with no forced password change |
+| Phoenix sign-in | open http://localhost:6006, `admin@localhost` / `Dev-Admin-2026!` | The Projects page, with no forced password change |
 
 Read a span back with the app's own key, inside the network:
 
@@ -109,10 +109,10 @@ req = urllib.request.Request('http://phoenix:6006/v1/projects/coworkers-platform
 print(json.dumps(json.load(urllib.request.urlopen(req))['data'][0]['attributes']))"
 ```
 
-Query the platform's database: `docker compose -p coworkers-dev exec -T postgres psql -U mmuser -d coworkers_platform`. Never print the files in the secrets volumes.
+Query the platform's database: `docker compose -p coworkers-dev exec -T postgres psql -U postgres -d coworkers_platform`. Never print the files in the secrets volumes.
 
 **Live check of the bootstrap without touching the shared app** (the stack and the seed's tools up):
-1. Create a throwaway database as `mmuser` (`docker compose -p coworkers-dev exec -T postgres psql -U mmuser -d mattermost -c "CREATE DATABASE <db> OWNER coworkers_platform"`), and a throwaway volume holding a `secrets_key` (64 hex characters, owned by 10001).
+1. Create a throwaway database as `postgres` (`docker compose -p coworkers-dev exec -T postgres psql -U postgres -d postgres -c "CREATE DATABASE <db> OWNER coworkers_platform"`), and a throwaway volume holding a `secrets_key` (64 hex characters, owned by 10001).
 2. Run the bootstrap twice with Compose's own settings and networks, on those: `docker compose -p coworkers-dev run --rm --no-deps -e COWORKERS_DATABASE_URL=postgresql://coworkers_platform:platformpass@postgres:5432/<db> -v <volume>:/run/platform-secrets platform-bootstrap`. A pass: the first run finds the shared account in all four tools (`found the … agent account`, `stored the … credential`) and stores the reader's and each agent's bot token; the second says every credential on file works. Checked this way in R8b.
 3. Drop the database and the volume afterwards. Each first run leaves a Phoenix API key and new tokens for the shared account and the bots; older tokens are never revoked, so the stack's own keep working.
 
@@ -123,7 +123,6 @@ For a run end to end with your own api and worker, the `mattermost` layer check 
 - **`cost_limit` needs price data.** Pydantic AI enforces the cost limit only for models it has prices for; with `FunctionModel` it warns `CostNotFoundWarning` and skips it. The model list's models are priced (checked by `test-layer model`); Vercel's answers only through the gateway's own pricing.
 - **Test files need unique basenames across folders:** pytest imports them by name, so a second `test_mattermost.py` fails collection in `scripts/check` (not in the pre-commit hook, which runs no tests).
 - **A developer's shell may set `COWORKERS_LLM_ROUTE` and `COWORKERS_ANTHROPIC_API_KEY`** (the per-machine switch, D20). Settings read them, so a test about settings `delenv`s them first; Compose passes the shell's values to the worker over the root `.env`.
-- `up` from a worktree recreates `postgres` and `wiki-db` when another checkout created them: their bind mounts are relative paths. It's a one-second restart with the data kept, but it interrupts every session; see [LEARNINGS](../../.agents/LEARNINGS.md#up-from-another-checkout-recreates-postgres-and-wiki-db). Naming the platform's services (`up -d --wait platform-init phoenix platform-bootstrap platform-api platform-worker`) spares `wiki-db` but still restarts `postgres`, their dependency.
 - **Demos on the seed's tools can change what an eval expects.** A ticket someone files from a storyline's thread makes the agent link it, rightly, instead of filing, so that UC6 case fails until the ticket is gone; `scripts/seed verify` shows such drift, and `scripts/seed restore <tool>` undoes it. Look at the reply before suspecting the agent.
 - **A failed undo used to pass silently:** Gitea refuses to withdraw a review request unless whoever asked does it (422), and the undo didn't check status codes until R8b. `scripts/seed verify` after a run catches what's left behind.
 - Phoenix refuses non-TLD emails such as `x@localhost` for new users (HTTP 500), except its built-in admin.

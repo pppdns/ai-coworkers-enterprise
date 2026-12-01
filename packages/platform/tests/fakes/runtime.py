@@ -40,7 +40,7 @@ from coworkers_platform.runs.execute import give_up_or_retry
 from coworkers_platform.tool_gateway import ToolGateway
 from fakes.redmine import FakeRedmine
 
-TEAM, AGENT, REQUESTER = "eng-api-gateway", "triage", "carol.wu"
+TEAM, AGENT, REQUESTER = "eng-platform", "triage", "carol.wu"
 OUTSIDER = "dan.ng"  # in another team: the team's policy lets him read only
 # A person of the development seed, a Developer in its throwaway Redmine project platform-tests
 # (scripts/test-layer): the live tests act as them.

@@ -1,6 +1,0 @@
-# Local override, merged automatically by `docker compose`.
-# Mattermost enterprise 11.5.0 is published for linux/amd64 only; on Apple Silicon
-# (arm64) it has to run under emulation. All other images have native arm64 builds.
-services:
-  mattermost:
-    platform: linux/amd64

@@ -6,7 +6,7 @@ import uuid
 
 from psycopg import AsyncConnection
 
-TEAM, AGENT = "eng-api-gateway", "triage"
+TEAM, AGENT = "eng-platform", "triage"
 
 
 async def insert_run(conn: AsyncConnection, requester: str | None = "carol.wu") -> uuid.UUID:

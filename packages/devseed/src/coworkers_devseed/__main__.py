@@ -1,7 +1,8 @@
 """``python -m coworkers_devseed <command>``; ``scripts/seed`` wraps it.
 
-``check`` reads only the seed's files. The others work on the ``coworkers-seed`` Compose
-project (``dev/compose.yaml``), never on the shared ``coworkers-dev`` stack.
+``check`` and ``teams`` read only the seed's files. The others work on the seed's tools in the
+shared ``coworkers-dev`` stack (``dev/compose.yaml``, included by ``docker-compose.yml``), and
+never start or remove the platform's services.
 """
 
 from __future__ import annotations
@@ -285,11 +286,11 @@ def main(argv: list[str] | None = None) -> int:
                 say(f"wrote {teamfile.TEAM_FILE}")
                 return 0
             case "down":
-                stack.compose("down", "--volumes", "--remove-orphans")
                 for tool in TOOLS.values():
+                    stack.remove(tool)
                     snapshot.forget(tool)
                 say(
-                    f"removed {stack.PROJECT} and its volumes; snapshots stay in {snapshot.cache_root()}"
+                    f"removed the seed's tools and volumes; snapshots stay in {snapshot.cache_root()}"
                 )
                 return 0
     except stack.StackError as e:

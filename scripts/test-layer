@@ -44,8 +44,8 @@
 #                             without a key is skipped. Needs no stack.
 #   Extra arguments after the layer go to pytest (runs, mcp-redmine, model), e.g. -k crash.
 #
-# Needs the stack up with the platform image built (docker compose -p coworkers-dev up -d --wait),
-# whose Postgres holds the throwaway databases, and the seed's tools (scripts/seed up).
+# Needs the stack up (scripts/up), whose Postgres holds the throwaway databases and whose seed
+# tools the layers with a tool run against.
 # Cleans up after itself, also on failure (mcp-redmine leaves its closed test tickets in
 # platform-tests). Prints one line per step; exits 1 on a failure.
 set -euo pipefail
@@ -53,8 +53,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 DC=(docker compose -p coworkers-dev)
-# The layers with a tool run on the development seed's tools (dev/compose.yaml, scripts/seed up,
-# R8c), signed in with its dev constants (packages/devseed: stack.py, admins.py).
+# The layers with a tool run on the development seed's tools (dev/compose.yaml, R8c), signed in with its dev constants (packages/devseed: stack.py, admins.py).
 SEED_ADMIN=sysadmin SEED_PASSWORD='Seed-Admin-2026!' SEED_ORG=meterwise SEED_DOMAIN=meterwise.example
 SEED_REDMINE=http://localhost:13080 SEED_GITEA=http://localhost:13000
 SEED_BOOKSTACK=http://localhost:16875 SEED_MATTERMOST=http://localhost:18065
@@ -70,9 +69,9 @@ layer_db() {
   # Globals, not locals: the EXIT trap runs after this function returns.
   db="coworkers_platform_layer_$$"
   tmp=$(mktemp -d)
-  psql_admin() { "${DC[@]}" exec -T postgres psql -U mmuser -d "${1}" -Atqc "$2"; }
+  psql_admin() { "${DC[@]}" exec -T postgres psql -U postgres -d "${1}" -Atqc "$2"; }
   cleanup() {
-    psql_admin mattermost "DROP DATABASE IF EXISTS $db" >/dev/null 2>&1 || true
+    psql_admin postgres "DROP DATABASE IF EXISTS $db" >/dev/null 2>&1 || true
     rm -rf "$tmp"
   }
   trap cleanup EXIT
@@ -80,7 +79,7 @@ layer_db() {
   # Two statements in one file, as real migrations have, applied in one transaction.
   printf 'CREATE TABLE layer_check (id integer PRIMARY KEY, name text);\nCREATE INDEX layer_check_name ON layer_check (name);\n' > "$tmp/0001_create.sql"
   printf 'INSERT INTO layer_check VALUES (1);\n' > "$tmp/0002_insert.sql"
-  psql_admin mattermost "CREATE DATABASE $db OWNER coworkers_platform" >/dev/null
+  psql_admin postgres "CREATE DATABASE $db OWNER coworkers_platform" >/dev/null
 
   # The app image's migrate role, as the platform's own database user (password: docker-compose.yml).
   migrate() {
@@ -114,7 +113,7 @@ db_port() {
   fi
   ok "db-port forwards 127.0.0.1:55432 to postgres"
   # Dev passwords from docker-compose.yml: the server's admin and the platform's role.
-  export COWORKERS_TEST_ADMIN_DATABASE_URL=postgresql://mmuser:mmpass@127.0.0.1:55432/mattermost
+  export COWORKERS_TEST_ADMIN_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/postgres
   export COWORKERS_TEST_DATABASE_URL=postgresql://coworkers_platform:platformpass@127.0.0.1:55432/coworkers_platform
 }
 
@@ -130,7 +129,7 @@ redmine_test_project() {
   local url=$1 admin=(-sf -u "$SEED_ADMIN:$SEED_PASSWORD")
   local member_id members trackers developer project=platform-tests
   REDMINE_KEY=$(curl "${admin[@]}" "$url/users/current.json" | jq -r .user.api_key) ||
-    fail "Redmine isn't answering at $url (scripts/seed up)"
+    fail "Redmine isn't answering at $url (scripts/up)"
   if ! curl "${admin[@]}" -o /dev/null "$url/projects/$project.json"; then
     trackers=$(curl "${admin[@]}" "$url/trackers.json" |
       jq -c '[.trackers[] | select(.name == "Bug" or .name == "Feature" or .name == "Support") | .id]') ||
@@ -174,7 +173,7 @@ layer_mcp_redmine() {
 gitea_test_repo() {
   local url=$1 admin=(-sf -u "$SEED_ADMIN:$SEED_PASSWORD")
   local api="$url/api/v1" repo=platform-tests user permission
-  curl "${admin[@]}" -o /dev/null "$api/version" || fail "Gitea isn't answering at $url (scripts/seed up)"
+  curl "${admin[@]}" -o /dev/null "$api/version" || fail "Gitea isn't answering at $url (scripts/up)"
   curl "${admin[@]}" -o /dev/null -X DELETE "$api/users/$SEED_ADMIN/tokens/layer-check" 2>/dev/null || true
   GITEA_TOKEN=$(curl "${admin[@]}" -H 'Content-Type: application/json' -X POST "$api/users/$SEED_ADMIN/tokens" \
     -d '{"name": "layer-check", "scopes": ["write:repository", "write:issue", "write:organization", "write:user", "write:admin"]}' |
@@ -207,7 +206,7 @@ layer_mcp_gitea() {
 # seed admin's fixed token; exports BOOKSTACK_TOKEN (<id>:<secret>) and BOOKSTACK_BOOK (its ID).
 bookstack_test_book() {
   local url=$1 role book member roles
-  curl -sf -o /dev/null "$url/login" || fail "BookStack isn't answering at $url (scripts/seed up)"
+  curl -sf -o /dev/null "$url/login" || fail "BookStack isn't answering at $url (scripts/up)"
   BOOKSTACK_TOKEN=$SEED_BOOKSTACK_TOKEN
   local api=(-sf -H "Authorization: Token $BOOKSTACK_TOKEN" -H 'Content-Type: application/json')
   role=$(curl "${api[@]}" "$url/api/roles" | jq '[.data[] | select(.display_name == "Platform testers")][0].id // empty') ||
@@ -263,7 +262,7 @@ layer_mcp_mattermost() {
   local mm=$SEED_MATTERMOST token
   token=$(curl -sf -D - -o /dev/null -H 'Content-Type: application/json' -X POST "$mm/api/v4/users/login" \
     -d "{\"login_id\": \"$SEED_ADMIN\", \"password\": \"$SEED_PASSWORD\"}" | awk -F': ' 'tolower($1) == "token" {print $2}' | tr -d '\r') ||
-    fail "Mattermost isn't answering at $mm (scripts/seed up)"
+    fail "Mattermost isn't answering at $mm (scripts/up)"
   [ -n "$token" ] || fail "couldn't sign the Mattermost admin in"
   COWORKERS_TEST_MM_URL=$mm COWORKERS_TEST_MM_ADMIN_TOKEN=$token \
     uv run --no-sync pytest -m mm_reads packages/mcp-mattermost/tests "$@" || fail "mattermost read tests failed"

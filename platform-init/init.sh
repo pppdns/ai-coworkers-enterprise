@@ -30,8 +30,8 @@ chown -R "$APP_UID:$APP_UID" /platform-secrets
 chmod 0700 /platform-secrets
 chmod 0400 /platform-secrets/redaction_key /platform-secrets/secrets_key
 
-# On an empty volume, postgres restores the seed with a temporary server on its Unix socket only,
-# and its socket-based healthcheck passes meanwhile. Wait until it accepts TCP: the restore is done.
+# On an empty volume, postgres first runs a temporary server on its Unix socket only, and its
+# socket-based healthcheck passes meanwhile. Wait until it accepts TCP: initialization is done.
 tries=0
 until pg_isready -q -h "$PGHOST" -t 2; do
   tries=$((tries + 1))

@@ -6,14 +6,14 @@ The agents and connectors are a fixed set maintained in this repo. A company ena
 
 ## Status
 
-**Early, and changing fast.** The platform, its agents, tests and evals now run on our own development seed, a fictional company whose people, teams, places and whole history live in its own set of tools ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)–[R8](docs/MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed)). Next: removing the interview's old seed ([R9](docs/MILESTONES.md#r9-remove-the-old-seed)). The platform's core works end to end on four self-hosted open source tools: Mattermost (chat), Gitea (git), Redmine (tickets) and BookStack (docs). The project started as a take-home exercise for a fictional company, Foo Corp, and is being turned into a general platform; the roadmap is [docs/MILESTONES.md](docs/MILESTONES.md).
+**Early, and changing fast.** The platform, its agents, tests and evals now run on our own development seed, a fictional company whose people, teams, places and whole history live in its own set of tools ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)–[R9](docs/MILESTONES.md#r9-remove-the-old-seed)). Next: chat as a connector type ([R10](docs/MILESTONES.md#r10-chat-as-a-connector-type)). The platform's core works end to end on four self-hosted open source tools: Mattermost (chat), Gitea (git), Redmine (tickets) and BookStack (docs). The project started as a take-home exercise for a fictional company, Foo Corp, and is being turned into a general platform; the roadmap is [docs/MILESTONES.md](docs/MILESTONES.md).
 
 | Part | State |
 |---|---|
 | Core | Built: runs that resume after a crash or a wait, a job queue, an append-only audit log, run limits, layered default-deny policy, approvals as chat buttons, redacted logs and traces in Arize Phoenix |
 | Connectors | Mattermost, Gitea, Redmine and BookStack, each turned on by its settings; agents use whichever are on ([R4](docs/MILESTONES.md#r4-connector-registry-and-agent-resolution)). Next: chat as a connector type, identity mapping, then new connectors from a kit |
 | Agents | `@help-bot` (company-wide), `@triage-bot` (Billing) and `@deal-bot` (Sales), with eval suites from the development seed's storylines that they pass (R8). Next: `support-bot` and thread summaries ([R14](docs/MILESTONES.md#r14-more-agent-skills)) |
-| Development data | Our own fictional company, Meterwise ([dev/seed/](dev/seed/README.md)): the platform, its tests and evals run on it since [R8](docs/MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed); the interview's old seed is removed in [R9](docs/MILESTONES.md#r9-remove-the-old-seed) |
+| Development data | Our own fictional company, Meterwise ([dev/seed/](dev/seed/README.md)): the platform, its tests and evals run on it since [R8](docs/MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed), and it's the only data since [R9](docs/MILESTONES.md#r9-remove-the-old-seed) |
 | Deployment against your own tools | Not yet ([R12](docs/MILESTONES.md#r12-dev-stack-and-deployment-split)) |
 
 ## How it works
@@ -47,18 +47,17 @@ What's built today, each with the decision behind it:
 
 **Tested on macOS (Apple Silicon, Docker Desktop) only;** other systems aren't verified. On Linux, for example, the end-to-end tests need `host.docker.internal`, which only Docker Desktop provides ([details](packages/platform/AGENTS.md#verify)).
 
-Needs Docker with Compose and about 2 GB of free memory. On Apple Silicon, Mattermost runs under amd64 emulation ([docker-compose.override.yml](docker-compose.override.yml)), so Docker's x86/amd64 emulation must be available.
+Needs Docker with Compose and about 2 GB of free memory. On Apple Silicon, Mattermost runs under amd64 emulation ([dev/compose.yaml](dev/compose.yaml)), so Docker's x86/amd64 emulation must be available.
 
-From the repo's folder, first the development seed's tools, then the stack, whose platform works against them:
+From the repo's folder:
 
 ```sh
-scripts/seed up
-docker compose -p coworkers-dev up -d --wait
+scripts/up
 ```
 
 Agents need an LLM key ([D20](docs/ASSUMPTIONS.md#decided)). Put a Vercel AI Gateway key in a `.env` file next to `docker-compose.yml` (`AI_GATEWAY_API_KEY=…`), or, with only an Anthropic key, set `COWORKERS_LLM_ROUTE=anthropic` and `COWORKERS_ANTHROPIC_API_KEY=…` there or in your shell. Without one, everything starts, and agents reply that no model is configured.
 
-`scripts/seed up` starts the seed's own four tools and fills them with the fictional company Meterwise: its people, teams, channels, repos, tickets, wiki and history ([dev/seed/](dev/seed/README.md); minutes the first time, seconds from its local snapshots). The stack's first start builds the platform's image and starts it: its database, generated secrets, Arize Phoenix for traces, the app, and a chat bot for each agent in the seed's chat. It also still restores the interview's old tools from `seed/`, until [R9](docs/MILESTONES.md#r9-remove-the-old-seed) removes them. Nothing needs configuring by hand ([D18](docs/ASSUMPTIONS.md#decided)).
+It starts the development seed's four tools and fills them with the fictional company Meterwise: its people, teams, channels, repos, tickets, wiki and history ([dev/seed/](dev/seed/README.md); minutes the first time, seconds from its local snapshots). Then it builds the platform's image and starts it: its database, generated secrets, Arize Phoenix for traces, the app, and a chat bot for each agent in the seed's chat. Nothing needs configuring by hand ([D18](docs/ASSUMPTIONS.md#decided)).
 
 Each tool is a connector, configured in [docker-compose.yml](docker-compose.yml) as `COWORKERS_<NAME>__ENABLED`, `__URL`, `__PUBLIC_URL`, the tool's admin the setup signs in as (`__ADMIN_LOGIN`, `__ADMIN_PASSWORD`) and the shared account it makes (`__ACCOUNT_LOGIN`, `__ACCOUNT_NAME`, `__ACCOUNT_EMAIL`); Mattermost also `__TEAM` and `__ACTIONS_URL`. An agent whose needed tool type has no connector on is off; to see which agents are on:
 
@@ -70,6 +69,7 @@ To reset everything to the development data:
 
 ```sh
 docker compose -p coworkers-dev down -v
+scripts/up
 ```
 
 ### Tools and logins
@@ -82,10 +82,10 @@ The development seed's tools, which the platform works against ([dev/compose.yam
 | Gitea (git) | http://localhost:13000 | `sysadmin` / `Seed-Admin-2026!` |
 | BookStack (docs) | http://localhost:16875 | `sysadmin@meterwise.example` / `Seed-Admin-2026!` |
 | Redmine (tickets) | http://localhost:13080 | `sysadmin` / `Seed-Admin-2026!` |
-| Arize Phoenix (the platform's traces) | http://localhost:6006 | `admin@localhost` / `Foo-Admin-2026!` |
+| Arize Phoenix (the platform's traces) | http://localhost:6006 | `admin@localhost` / `Dev-Admin-2026!` |
 | Platform API | http://localhost:8090/healthz | none; health, and the callback Mattermost's approval buttons use |
 
-Every person in the seed ([people.yaml](dev/seed/people.yaml)) has an account, e.g. `priya.raman` / `Seed-User-2026!` (BookStack uses the email, `priya.raman@meterwise.example`). The interview's old tools still run on ports 8065, 3000, 6875 and 3080 until [R9](docs/MILESTONES.md#r9-remove-the-old-seed); the platform no longer uses them.
+Every person in the seed ([people.yaml](dev/seed/people.yaml)) has an account, e.g. `priya.raman` / `Seed-User-2026!` (BookStack uses the email, `priya.raman@meterwise.example`).
 
 ### Try it
 
@@ -118,10 +118,10 @@ scripts/check                  # all module checks: lint, format, types, import 
 scripts/check telemetry        # one module
 scripts/test-layer db          # a layer against the running stack
 scripts/test-layer runs        # the database-backed tests, crash and resume included (starts db-port)
-scripts/test-layer mattermost  # end to end against the seed's Mattermost and Redmine (scripts/seed up first), scripted model
+scripts/test-layer mattermost  # end to end against the seed's Mattermost and Redmine (scripts/up first), scripted model
 scripts/test-layer model       # the real model through each route (paid, cents)
 scripts/seed check             # the development seed's files, offline (dev/seed/)
-scripts/seed up                # the seed's own tools with its people, places and content, beside the stack (ports 1xxxx)
+scripts/seed up                # only the seed's tools, with its people, places and content (ports 1xxxx)
 scripts/seed verify            # those tools match the seed, and restricted places show only to their audience
 scripts/verify                 # all of the above, before merging (--live adds the paid model check)
 scripts/eval                   # the agents' evals with a real model (paid, under a dollar)
@@ -140,4 +140,4 @@ scripts/rename-project --from coworkers --to NAME   # the final rename (D36); th
 
 ## License
 
-[Apache-2.0](LICENSE), with two exceptions until the first release sorts them out ([R18](docs/MILESTONES.md#r18-first-public-release)): `seed/` holds the interview's data dumps for the development stack (removed in [R9](docs/MILESTONES.md#r9-remove-the-old-seed)), and the third-party coding-agent skills in `.agents/skills/` keep their own licenses (`phoenix-tracing` is under the Elastic License 2.0).
+[Apache-2.0](LICENSE), with one exception until the first release sorts it out ([R18](docs/MILESTONES.md#r18-first-public-release)): the third-party coding-agent skills in `.agents/skills/` keep their own licenses (`phoenix-tracing` is under the Elastic License 2.0).

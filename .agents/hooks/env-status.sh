@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # SessionStart: one line when the shared development environment needs action; silent when it's fine.
-# Checks that every service of the `coworkers-dev` stack is running (one-shot jobs may have exited 0),
-# that the development seed's tools are up (their network exists), and that this checkout has the
-# coding-agent MCP tokens.
+# Checks that every service of the `coworkers-dev` stack, the seed's tools included, is running
+# (one-shot jobs may have exited 0), and that this checkout has the coding-agent MCP tokens.
 source "$(dirname "$0")/common.sh"
 root="$(checkout_root)"
 cd "$root" || exit 0
-start='docker compose -p coworkers-dev up -d --wait'
+start='scripts/up'
 msgs=""
 
 if ! command -v docker >/dev/null 2>&1; then
@@ -21,9 +20,6 @@ else
              END{for (s in want) if (!ok[s]) printf "%s ", s}'
   )"
   [ -z "$down" ] || msgs="Not running in the shared coworkers-dev stack: ${down% }. Start it with \`$start\` (other worktrees share it; see AGENTS.md before resetting it)."
-  # The platform works against the development seed's tools and joins their network (R8b).
-  docker network inspect coworkers-seed_default >/dev/null 2>&1 \
-    || msgs="${msgs:+$msgs }The development seed's tools aren't up, and the platform works against them: run \`scripts/seed up\` first."
 fi
 
 [ -f "$root/.agents/mcp/.env" ] \

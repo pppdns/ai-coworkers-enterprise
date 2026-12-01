@@ -59,7 +59,7 @@ class Counted:
 
         tools = ToolGateway({"redmine": self.fake.server}).toolsets(
             ["redmine.search_issues", "redmine.create_issue"],
-            principal=Principal("carol.wu", "triage", "eng-api-gateway"),
+            principal=Principal("carol.wu", "triage", "eng-platform"),
             run_id=uuid.uuid7(),
         )
         return Agent(FunctionModel(counting), toolsets=tools, capabilities=[save])

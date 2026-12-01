@@ -20,7 +20,7 @@ Put a file here only if **only coding agents use it**. Anything people or CI als
 | Coding-agent only: `.agents/` | Project-wide: `scripts/`, or the repo root for environment files |
 |---|---|
 | Skills, MCP launchers and their dev tokens, hook scripts | Verification commands for each tier ([M39](../docs/ASSUMPTIONS.md#verification)), used by people, CI and coding agents |
-| Notes and lessons for coding agents | Environment start, reset and seed tooling (`docker-compose.yml`, `seed/`, `*-init/`) |
+| Notes and lessons for coding agents | Environment start, reset and seed tooling (`docker-compose.yml`, `dev/compose.yaml`, `platform-init/`) |
 | Helpers that only make sense inside an agent session | Build, migration and doc-check scripts |
 
 - **Nothing project-wide depends on `.agents/`.** CI, the platform and project scripts never call into it, so the folder can change without breaking them.
@@ -30,13 +30,12 @@ Put a file here only if **only coding agents use it**. Anything people or CI als
 ## Setup
 
 ```sh
-scripts/seed up
-docker compose -p coworkers-dev up -d --wait
+scripts/up
 .agents/mcp/tokens.sh      # mints admin tokens into .agents/mcp/.env (gitignored); rerun after a seed restore or a reset
 ```
 
 - **`.agents/mcp/tokens.sh`**: creates a `dev-mcp` token per tool for the development seed's admin, `sysadmin` (BookStack's is the seed's fixed dev token), plus two low-privilege ones for the platform: a read-only database role (`coworkers_platform_ro`, schema `public` only) and a Phoenix viewer user's API key. Writes `.agents/mcp/.env`. Reruns replace the tokens, so other worktrees' copies go stale: rerun it there too. Needs the seed's tools and the platform services up. Since R8d every tool server (`gitea`, `redmine`, `redmine-community`, `bookstack`, `mattermost`) reads the seed's tools, which the platform works against.
-- **`.agents/mcp/run.sh <name>`**: starts one server over stdio, with its pinned version and flags. The `seed-<tool>` servers need no tokens: they sign in to the development seed's tools with its dev admin (`scripts/seed up` first). Every coding tool's MCP config calls this script, so a config copy per tool stays one line per server. `run.sh headers phoenix` prints the auth header for Phoenix's HTTP server instead, for tools that read headers from a command.
+- **`.agents/mcp/run.sh <name>`**: starts one server over stdio, with its pinned version and flags. The `seed-<tool>` servers need no tokens: they sign in to the development seed's tools with its dev admin (`scripts/up` first). Every coding tool's MCP config calls this script, so a config copy per tool stays one line per server. `run.sh headers phoenix` prints the auth header for Phoenix's HTTP server instead, for tools that read headers from a command.
 - **Configs:** [.mcp.json](../.mcp.json) for Claude Code, the only coding tool configured today. Its `mcpServers` format is the common one; other tools get a copy in their own format when needed ([AGENTS.md](../AGENTS.md#working-on-this-repo)). The `phoenix` entry uses Claude Code's `headersHelper`; a tool without it needs the header from `run.sh headers phoenix` some other way.
 - **Needs:** Docker, `uv`, Node, `jq`, `openssl`.
 - **Claude Code** asks you to approve the project MCP servers on first use. Its Mattermost write tools are allowed in [.claude/settings.json](../.claude/settings.json) and don't prompt, so every coding tool relies on the shared rule in [AGENTS.md](../AGENTS.md#coding-agent-skills-and-mcp-servers) and `dev-env`: ask before posting.
@@ -53,7 +52,7 @@ What each coding tool reads. Shared files hold the logic; tool files only point 
   - Personal settings go in `.claude/settings.local.json`, which is gitignored.
 - **Codex:** reads `AGENTS.md` and `.agents/skills/`. It stops reading once the `AGENTS.md` files on its path pass 32 KiB combined; raise `project_doc_max_bytes` in `~/.codex/config.toml` when that happens. User-invoked skills carry `agents/openai.yaml` with `allow_implicit_invocation: false`, the Codex equivalent of `disable-model-invocation: true`.
 - **Cursor:** not configured.
-- **Rules behind Claude-only prompts:** the prompts before reading `.env` files, editing `seed/` or force-pushing are also rules in [AGENTS.md](../AGENTS.md#coding-agent-workflow), so tools without those prompts follow them too. The prompt before stopping or resetting the stack has no ask-first rule behind it: a reset is allowed when the work needs it, and the prompt is only a last check. The prompts match command text only. A force push written as `git -C <dir> push -f`, or `cat .env` in a shell, doesn't trigger them, so the rule is what holds there.
+- **Rules behind Claude-only prompts:** the prompts before reading `.env` files or force-pushing are also rules in [AGENTS.md](../AGENTS.md#coding-agent-workflow), so tools without those prompts follow them too. The prompt before stopping or resetting the stack has no ask-first rule behind it: a reset is allowed when the work needs it, and the prompt is only a last check. The prompts match command text only. A force push written as `git -C <dir> push -f`, or `cat .env` in a shell, doesn't trigger them, so the rule is what holds there.
 
 ### Hooks
 

@@ -277,13 +277,12 @@ packages/
 agents/         the built-in agents, policies, team file and eval suites, shipped in the image (M41)
 platform-init/       one-shot setup of the platform's database, roles and generated secrets (M30)
 Dockerfile           the app image, one per role (S1)
-scripts/             project-wide scripts: check, test-layer, verify, eval, seed, check-docs, setup-git-hooks
+scripts/             project-wide scripts: up, check, test-layer, verify, eval, seed, check-docs, setup-git-hooks
 .githooks/           the pre-commit hook (scripts/check --staged)
 .github/workflows/   CI: scripts/check on every push and pull request (R6a)
 .agents/             coding-agent tooling only
 dev/seed/            the development seed: Meterwise, its storylines and content (D34)
-dev/compose.yaml     the seed's own tools, Compose project coworkers-seed, until R9 (R6)
-seed/, *-init/       the interview's seed and its restore, until R9
+dev/compose.yaml     the seed's tools, included in the dev stack (docker-compose.yml, R9)
 ```
 
 - **Decided:** modules inside the core package, listed from the top layer down. Imports only go down; rules and reasons are in [M43](ASSUMPTIONS.md#delivery).

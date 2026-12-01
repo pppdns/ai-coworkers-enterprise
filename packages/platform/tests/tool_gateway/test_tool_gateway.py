@@ -14,7 +14,7 @@ from coworkers_platform.audit import for_run
 from coworkers_platform.identity import Principal
 from coworkers_platform.tool_gateway import RepeatCheck, ToolGateway, write_key
 
-CAROL = Principal("carol.wu", "triage", "eng-api-gateway")
+CAROL = Principal("carol.wu", "triage", "eng-platform")
 TOOLS = ["redmine.search_issues", "redmine.create_issue"]
 
 

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Start the development stack, coworkers-dev, from anything down to deleted volumes (D18, R9):
+# the seed's tools first, filled from local snapshots or seeded (`scripts/seed up`), then the
+# platform, whose bootstrap makes its account and bots in them. Safe to rerun: each step only
+# makes what's missing.
+#
+# Usage: scripts/up [CONNECTOR...]   CONNECTOR limits the seed step (scripts/seed up), as there
+# Exits 1 on a failed step, saying which.
+set -uo pipefail
+
+cd "$(dirname "$0")/.." || exit 2
+case ${1:-} in
+  -h | --help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+esac
+scripts/seed up "$@" || { echo "scripts/up: the seed's tools didn't come up (scripts/seed up)" >&2; exit 1; }
+# The app image, built once for its three services. A dev image needs no provenance attestation,
+# and the default one gives every build a new image ID, so a rerun would recreate the platform's
+# containers even when nothing changed. (`up --build` ignores this setting, hence the separate build.)
+BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose build -q platform-api \
+  || { echo "scripts/up: the app image didn't build" >&2; exit 1; }
+docker compose up -d --wait \
+  || { echo "scripts/up: the platform didn't come up: docker compose logs platform-bootstrap" >&2; exit 1; }
+echo "scripts/up: the stack is up; rerun .agents/mcp/tokens.sh if the volumes were new"

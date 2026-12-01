@@ -24,7 +24,7 @@ The Redmine server's rules apply: never import `coworkers_platform`; every tool 
 | Module | `scripts/check mcp-gitea` | `all checks passed`, including `mcp-gitea alone`; Gitea's HTTP stubbed with `httpx.MockTransport` |
 | Layer | `scripts/test-layer mcp-gitea` | `layer check passed: mcp-gitea` (about 30 s) |
 
-- **The layer check** runs on the development seed's Gitea (`localhost:13000`, `scripts/seed up` first; R8c). It makes an admin token `layer-check` for the seed's admin `sysadmin` (replaced each run), creates the private repo `meterwise/platform-tests` if it's missing, and makes `tobias.brandt` and `felix.amoah` (Ingest) writers and `victor.lindgren` (Sales) a reader there.
+- **The layer check** runs on the development seed's Gitea (`localhost:13000`, `scripts/up` first; R8c). It makes an admin token `layer-check` for the seed's admin `sysadmin` (replaced each run), creates the private repo `meterwise/platform-tests` if it's missing, and makes `tobias.brandt` and `felix.amoah` (Ingest) writers and `victor.lindgren` (Sales) a reader there.
 - **The contract tests** ([tests/test_gitea_contract.py](tests/test_gitea_contract.py)): Felix opens a PR and requests Tobias's review; Gitea refuses Felix's own approval; Tobias approves, comments and merges; an issue is opened and closed; Tobias reads `event-pipeline`'s CODEOWNERS (`@meterwise/eng-ingest`), finds repos and lists their team, which Victor, outside it, can't; Victor (a reader) can't merge; `julia.becker` has no Gitea account (`no_access: [git]` in the seed).
 - **What it leaves behind:** merged and closed PRs, branches and issues in `meterwise/platform-tests` only.
 

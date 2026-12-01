@@ -13,7 +13,7 @@ pytestmark = pytest.mark.db
 async def _audit(conn: psycopg.AsyncConnection, run_id: uuid.UUID, write_key: str | None) -> None:
     await conn.execute(
         "INSERT INTO audit_log (run_id, team, agent, kind, schema_version, write_key)"
-        " VALUES (%s, 'eng-api-gateway', 'triage', 'tool_call', 1, %s)",
+        " VALUES (%s, 'eng-platform', 'triage', 'tool_call', 1, %s)",
         (run_id, write_key),
     )
 

@@ -16,7 +16,7 @@ def _event(**overrides: Any) -> dict[str, Any]:
         "dedup_key": "mattermost:post:abc",
         "occurred_at": datetime(2026, 11, 29, tzinfo=UTC),
         "agent": "triage",
-        "team": "eng-api-gateway",
+        "team": "eng-platform",
         "requester": "carol.wu",
         "payload": {"text": "File a ticket"},
     }
