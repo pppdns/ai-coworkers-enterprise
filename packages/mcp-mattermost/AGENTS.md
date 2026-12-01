@@ -4,7 +4,7 @@ Instructions for coding agents working on the platform's Mattermost read server.
 
 ## What it is
 
-- **Package:** import name `coworkers_mcp_mattermost`. `build_server(base_url, token, …)`, where `token` is the reader bot `foo-agents`'s, a system admin, from the secrets store (`mattermost.reader`, made by the `mattermost` connector's setup, `coworkers_platform.connectors.mattermost`).
+- **Package:** import name `coworkers_mcp_mattermost`. `build_server(base_url, token, …)`, where `token` is the shared reader bot's (`COWORKERS_MATTERMOST__ACCOUNT_LOGIN`), a system admin, from the secrets store (`mattermost.reader`, made by the `mattermost` connector's setup, `coworkers_platform.connectors.mattermost`).
 - **Tools,** all `read`: `search_posts`, `get_thread` (a post ID or a permalink), `get_user` (name, job title, status, custom status), `channel_members`.
 - **Reads as the requester** ([M11](../../docs/ASSUMPTIONS.md#identity-and-policy)):
   - `search_posts` runs as them, with a short-lived access token the server makes for that one call and revokes after it, failure or not (a failed revoke is logged). Mattermost limits a search to the searcher's own channels.

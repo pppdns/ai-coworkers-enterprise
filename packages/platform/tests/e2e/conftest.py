@@ -156,7 +156,9 @@ async def platform(
         public_url=mm_url,
         team="foo",
         actions_url=f"http://host.docker.internal:{port}/mattermost/actions",
+        admin_login="admin",
         admin_password=SecretStr(ADMIN_PASSWORD),
+        account_login="foo-agents",  # the interview seed's reader bot (compose)
     )
     enabled = {
         "mattermost": mattermost,

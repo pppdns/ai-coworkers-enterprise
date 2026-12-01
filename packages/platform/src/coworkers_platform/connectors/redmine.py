@@ -1,11 +1,11 @@
 """The Redmine connector (D30, type ``tickets``): its settings, its MCP server, and its part of
 the bootstrap (MS2; M12, M41), the shared Redmine agent account and its API key.
 
-``foo-agents`` is the account Redmine calls come through (S12). It's a Redmine admin, because
-only an admin's key may act as another user (``X-Redmine-Switch-User``, S4); the MCP server
-never acts as the account itself for a run (M4). Its API key goes to the secrets store. On every
-start a key on file that still works is kept; otherwise the account is found or created as the
-seed's admin, and its key stored again.
+The shared account (``account_login``) is the one Redmine calls come through (S12). It's a
+Redmine admin, because only an admin's key may act as another user (``X-Redmine-Switch-User``,
+S4); the MCP server never acts as the account itself for a run (M4). Its API key goes to the
+secrets store. On every start a key on file that still works is kept; otherwise the account is
+found or created as the tool's admin (``admin_login``), and its key stored again.
 """
 
 from __future__ import annotations
@@ -31,7 +31,6 @@ from coworkers_platform.secrets import SecretsError, SecretsStore
 
 log = logging.getLogger(__name__)
 
-AGENT_LOGIN = "foo-agents"
 SECRET_NAME = "redmine.api_key"  # noqa: S105 - the name; the value is in the secrets store
 
 
@@ -56,43 +55,50 @@ async def _wait_ready(client: httpx.AsyncClient, within: float = 180.0) -> None:
         await asyncio.sleep(2)
 
 
-async def _key_works(client: httpx.AsyncClient, key: str) -> bool:
+async def _key_works(client: httpx.AsyncClient, key: str, login: str) -> bool:
     resp = await client.get("/users/current.json", headers={"X-Redmine-API-Key": key})
     if resp.status_code == 401:
         return False
     if resp.status_code != 200:  # not a verdict on the key: don't replace it on a hiccup
         raise RedmineSetupError(f"Redmine couldn't check the key: HTTP {resp.status_code}")
     user = resp.json()["user"]
-    return user.get("login") == AGENT_LOGIN and bool(user.get("admin"))
+    return user.get("login") == login and bool(user.get("admin"))
 
 
-async def _agent_account(client: httpx.AsyncClient, auth: httpx.BasicAuth) -> dict[str, Any]:
-    """Find ``foo-agents`` (active or not) or create it, and make sure it's an active admin."""
-    found = await client.get("/users.json", params={"name": AGENT_LOGIN, "status": "*"}, auth=auth)
+async def _agent_account(
+    client: httpx.AsyncClient, cfg: RedmineSettings, auth: httpx.BasicAuth
+) -> dict[str, Any]:
+    """Find the shared account (active or not) or create it, and make it an active admin."""
+    login = cfg.account_login
+    found = await client.get("/users.json", params={"name": login, "status": "*"}, auth=auth)
     if found.status_code == 401:
         raise RedmineSetupError("Redmine refused the admin password")
     found.raise_for_status()
-    users = [u for u in found.json()["users"] if u["login"] == AGENT_LOGIN]
+    users = [u for u in found.json()["users"] if u["login"] == login]
     if users:
         user = users[0]
         update = {"user": {"admin": True, "status": 1}}
         (await client.put(f"/users/{user['id']}.json", json=update, auth=auth)).raise_for_status()
-        log.info("found the Redmine agent account", extra={"login": AGENT_LOGIN})
+        log.info("found the Redmine agent account", extra={"login": login})
         return user
+    if not cfg.account_email:
+        raise RedmineSetupError(cfg.unset("account_email"))
+    # Redmine wants a first and a last name; the last word of the display name is the last.
+    first, _, last = cfg.account_name.rpartition(" ")
     body = {
         "user": {
-            "login": AGENT_LOGIN,
-            "firstname": "Foo",
-            "lastname": "Agents",
-            "mail": "foo-agents@foo.example",
+            "login": login,
+            "firstname": first or last,
+            "lastname": last if first else "-",
+            "mail": cfg.account_email,
             "password": random.token_urlsafe(24),  # never used: the account signs in by key
             "admin": True,
         }
     }
     created = await client.post("/users.json", json=body, auth=auth)
     if created.status_code != 201:
-        raise RedmineSetupError(f"Redmine refused to create {AGENT_LOGIN}: {created.text[:300]}")
-    log.info("created the Redmine agent account", extra={"login": AGENT_LOGIN})
+        raise RedmineSetupError(f"Redmine refused to create {login}: {created.text[:300]}")
+    log.info("created the Redmine agent account", extra={"login": login})
     return created.json()["user"]
 
 
@@ -114,21 +120,22 @@ async def ensure_redmine_account(
             log.warning("the Redmine key on file doesn't decrypt; replacing it")
             key = None
         await _wait_ready(client)
-        if key is not None and await _key_works(client, key):
+        login = cfg.account_login
+        if key is not None and await _key_works(client, key, login):
             log.info("Redmine credential on file works")
             return
-        if cfg.admin_password is None:
-            raise RedmineSetupError("the Redmine admin password is needed to set up the account")
-        auth = httpx.BasicAuth("admin", cfg.admin_password.get_secret_value())
-        user = await _agent_account(client, auth)
+        if (admin := cfg.admin()) is None:
+            raise RedmineSetupError(cfg.unset("admin_login", "admin_password"))
+        auth = httpx.BasicAuth(*admin)
+        user = await _agent_account(client, cfg, auth)
         # An admin reads another user's API key here; Redmine makes one if there's none yet.
         shown = await client.get(f"/users/{user['id']}.json", auth=auth)
         shown.raise_for_status()
         key = shown.json()["user"].get("api_key")
-        if not key or not await _key_works(client, key):
-            raise RedmineSetupError(f"couldn't get a working API key for {AGENT_LOGIN}")
+        if not key or not await _key_works(client, key, login):
+            raise RedmineSetupError(f"couldn't get a working API key for {login}")
         await store.put(conn, SECRET_NAME, key, kind="api_key")
-        log.info("stored the Redmine credential", extra={"login": AGENT_LOGIN})
+        log.info("stored the Redmine credential", extra={"login": login})
 
 
 CONNECTOR = Connector(

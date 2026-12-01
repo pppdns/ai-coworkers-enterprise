@@ -39,19 +39,31 @@ async def env(session_db_url: str) -> AsyncIterator[EvalEnv]:
         config_dir=ROOT / "agents",
         scenario_dir=ROOT / "scenario-seed",
     )
-    urls = {
-        "redmine": "http://localhost:3080",
-        "gitea": "http://localhost:3000",
-        "bookstack": "http://localhost:6875",
+    # Each tool's URL and admin login; the shared account is the interview seed's (compose).
+    tools = {
+        "redmine": ("http://localhost:3080", "admin"),
+        "gitea": ("http://localhost:3000", "foo-admin"),
+        "bookstack": ("http://localhost:6875", "admin@foo.example"),
     }
+    account = {"account_login": "foo-agents", "account_email": "foo-agents@foo.example"}
     enabled = {
         name: BY_NAME[name].settings(
-            enabled=True, url=url, admin_password=ADMIN_PASSWORD, email_domain="foo.example"
+            enabled=True,
+            url=url,
+            admin_login=admin,
+            admin_password=ADMIN_PASSWORD,
+            email_domain="foo.example",
+            **account,
         )
-        for name, url in urls.items()
+        for name, (url, admin) in tools.items()
     } | {
         "mattermost": MattermostSettings(
-            enabled=True, url="http://localhost:8065", team="foo", admin_password=ADMIN_PASSWORD
+            enabled=True,
+            url="http://localhost:8065",
+            team="foo",
+            admin_login="admin",
+            admin_password=ADMIN_PASSWORD,
+            account_login="foo-agents",
         )
     }
     async with EvalEnv.open(

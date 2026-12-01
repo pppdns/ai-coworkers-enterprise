@@ -3,7 +3,7 @@ adapter runs reach people through (``load_mattermost``), and its part of the boo
 M41): each agent's Mattermost bot and its token. Until R10 it is the only chat adapter.
 
 Every agent that's on has its own bot (H3), named by its spec's ``bot`` (M2). On every start, as
-the seed's admin:
+the tool's admin (``admin_login``):
 - Mattermost's settings the platform needs are switched on: bot accounts, the access tokens
   bots sign in with, and the app's approval-button URL among the internal hosts Mattermost
   may call.
@@ -12,7 +12,7 @@ the seed's admin:
   team's channel. An existing bot isn't added again: removing it from a channel is how a team
   opts out (H3).
 - The key that signs approval buttons is made once.
-- MS4: the shared reader bot ``foo-agents``, a system admin, whose token the Mattermost MCP
+- MS4: the shared reader bot, named by ``account_login``, a system admin, whose token the Mattermost MCP
   server reads with (``mattermost.reader``). It joins no team or channel: it checks the
   requester's membership and searches with a short-lived token of the requester's.
 
@@ -48,8 +48,6 @@ from coworkers_platform.secrets import SecretsError, SecretsStore
 
 log = logging.getLogger(__name__)
 
-ADMIN_LOGIN = "admin"
-READER = "foo-agents"
 MATTERMOST_READER_SECRET = "mattermost.reader"  # noqa: S105 - the name; the value is in the store
 
 
@@ -90,11 +88,11 @@ def _check(resp: httpx.Response, what: str) -> Any:
 
 
 async def _admin_token(client: httpx.AsyncClient, cfg: MattermostSettings) -> str:
-    if cfg.admin_password is None:
-        raise MattermostSetupError("the Mattermost admin password is needed to set up the bots")
+    if (admin := cfg.admin()) is None:
+        raise MattermostSetupError(cfg.unset("admin_login", "admin_password"))
+    login_id, password = admin
     login = await client.post(
-        "/api/v4/users/login",
-        json={"login_id": ADMIN_LOGIN, "password": cfg.admin_password.get_secret_value()},
+        "/api/v4/users/login", json={"login_id": login_id, "password": password}
     )
     if login.status_code == 401:
         raise MattermostSetupError("Mattermost refused the admin password")
@@ -131,22 +129,25 @@ async def _token_works(client: httpx.AsyncClient, token: str, username: str) -> 
     return me.get("username") == username and bool(me.get("is_bot"))
 
 
-async def _reader_works(client: httpx.AsyncClient, token: str) -> bool:
+async def _reader_works(client: httpx.AsyncClient, token: str, reader: str) -> bool:
     resp = await client.get("/api/v4/users/me", headers={"Authorization": f"Bearer {token}"})
     if resp.status_code == 401:
         return False
     me = _check(resp, "check the reader token")
     roles = (me.get("roles") or "").split()
-    return me.get("username") == READER and bool(me.get("is_bot")) and "system_admin" in roles
+    return me.get("username") == reader and bool(me.get("is_bot")) and "system_admin" in roles
 
 
-async def _new_reader_token(client: httpx.AsyncClient, admin: httpx.AsyncClient) -> str:
+async def _new_reader_token(
+    client: httpx.AsyncClient, admin: httpx.AsyncClient, cfg: MattermostSettings
+) -> str:
     """The reader bot, found (and enabled) or created, made a system admin, and a new token."""
-    found = await admin.get(f"/api/v4/users/username/{READER}")
+    reader = cfg.account_login
+    found = await admin.get(f"/api/v4/users/username/{reader}")
     if found.status_code == 200:
         user = found.json()
         if not user.get("is_bot"):
-            raise MattermostSetupError(f"{READER!r} is a person's username, not a bot")
+            raise MattermostSetupError(f"{reader!r} is a person's username, not a bot")
         if user.get("delete_at"):
             _check(await admin.post(f"/api/v4/bots/{user['id']}/enable"), "enable the reader")
         bot_id = user["id"]
@@ -157,15 +158,15 @@ async def _new_reader_token(client: httpx.AsyncClient, admin: httpx.AsyncClient)
             await admin.post(
                 "/api/v4/bots",
                 json={
-                    "username": READER,
-                    "display_name": "Foo Agents (reads)",
+                    "username": reader,
+                    "display_name": f"{cfg.account_name} (reads)"[:64],
                     "description": "Reads Mattermost for platform agents, as the requester.",
                 },
             ),
             "create the reader bot",
         )
         bot_id = made["user_id"]
-        log.info("created the Mattermost reader bot", extra={"bot": READER})
+        log.info("created the Mattermost reader bot", extra={"bot": reader})
     _check(
         await admin.put(
             f"/api/v4/users/{bot_id}/roles", json={"roles": "system_user system_admin"}
@@ -178,7 +179,7 @@ async def _new_reader_token(client: httpx.AsyncClient, admin: httpx.AsyncClient)
         ),
         "create the reader token",
     )
-    if not await _reader_works(client, made["token"]):
+    if not await _reader_works(client, made["token"], reader):
         raise MattermostSetupError("the new reader token doesn't work")
     return made["token"]
 
@@ -284,9 +285,9 @@ async def ensure_mattermost_bots(
             reader = await store.get(conn, MATTERMOST_READER_SECRET, kind="api_key")
         except SecretsError:
             reader = None
-        reader_ok = reader is not None and await _reader_works(client, reader)
+        reader_ok = reader is not None and await _reader_works(client, reader, cfg.account_login)
         if reader_ok:
-            log.info("reader token on file works", extra={"bot": READER})
+            log.info("reader token on file works", extra={"bot": cfg.account_login})
         missing = []
         for loaded in specs:
             token = await _token_on_file(conn, store, loaded.bot)
@@ -294,10 +295,8 @@ async def ensure_mattermost_bots(
                 log.info("bot token on file works", extra={"bot": loaded.bot})
             else:
                 missing.append(loaded)
-        if cfg.admin_password is None and not missing and reader_ok:
-            log.info(
-                "every bot token works; no admin password, so Mattermost's settings aren't checked"
-            )
+        if cfg.admin() is None and not missing and reader_ok:
+            log.info("every bot token works; no admin set, so Mattermost's settings aren't checked")
             return
         async with httpx.AsyncClient(
             base_url=cfg.base_url,
@@ -309,13 +308,15 @@ async def ensure_mattermost_bots(
             failed = []
             if not reader_ok:
                 try:
-                    token = await _new_reader_token(client, admin)
+                    token = await _new_reader_token(client, admin, cfg)
                 except MattermostSetupError, httpx.HTTPError:
-                    log.exception("couldn't set up the reader bot", extra={"bot": READER})
-                    failed.append(READER)
+                    log.exception(
+                        "couldn't set up the reader bot", extra={"bot": cfg.account_login}
+                    )
+                    failed.append(cfg.account_login)
                 else:
                     await store.put(conn, MATTERMOST_READER_SECRET, token, kind="api_key")
-                    log.info("stored the reader token", extra={"bot": READER})
+                    log.info("stored the reader token", extra={"bot": cfg.account_login})
             for loaded in missing:  # one bot's trouble mustn't keep the others from working
                 try:
                     token = await _new_token(client, admin, cfg, loaded)

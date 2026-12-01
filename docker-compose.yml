@@ -15,21 +15,32 @@ x-platform-env: &platform-env
   COWORKERS_LOG_LEVEL: INFO
   COWORKERS_PLATFORM_ADMINS: admin  # comma-separated logins that may read any run (M13); each view is audited
   # The connectors (D30, R4): each is on only with ENABLED; URL is where the platform reaches it,
-  # PUBLIC_URL where people do, for links.
+  # PUBLIC_URL where people do, for links. ACCOUNT_* name the shared account the platform's calls
+  # come through (S12); the interview seed's predates the defaults, so it's named here (R8a).
   COWORKERS_REDMINE__ENABLED: "true"
   COWORKERS_REDMINE__URL: http://redmine:3000
   COWORKERS_REDMINE__PUBLIC_URL: http://localhost:3080
+  COWORKERS_REDMINE__ACCOUNT_LOGIN: foo-agents
+  COWORKERS_REDMINE__ACCOUNT_NAME: Foo Agents
+  COWORKERS_REDMINE__ACCOUNT_EMAIL: foo-agents@foo.example
   COWORKERS_GITEA__ENABLED: "true"
   COWORKERS_GITEA__URL: http://gitea:3000
   COWORKERS_GITEA__PUBLIC_URL: http://localhost:3000
+  COWORKERS_GITEA__ACCOUNT_LOGIN: foo-agents
+  COWORKERS_GITEA__ACCOUNT_NAME: Foo Agents
+  COWORKERS_GITEA__ACCOUNT_EMAIL: foo-agents@foo.example
   COWORKERS_BOOKSTACK__ENABLED: "true"
   COWORKERS_BOOKSTACK__URL: http://wiki:80
   COWORKERS_BOOKSTACK__PUBLIC_URL: http://localhost:6875
   COWORKERS_BOOKSTACK__EMAIL_DOMAIN: foo.example  # the seed's: logins map to <login>@<domain>
+  COWORKERS_BOOKSTACK__ACCOUNT_NAME: Foo Agents
+  COWORKERS_BOOKSTACK__ACCOUNT_EMAIL: foo-agents@foo.example  # BookStack knows accounts by email
   COWORKERS_MATTERMOST__ENABLED: "true"
   COWORKERS_MATTERMOST__URL: http://mattermost:8065
   COWORKERS_MATTERMOST__PUBLIC_URL: http://localhost:8065
   COWORKERS_MATTERMOST__TEAM: foo  # the seed's team, which bots join (H3)
+  COWORKERS_MATTERMOST__ACCOUNT_LOGIN: foo-agents  # the reader bot
+  COWORKERS_MATTERMOST__ACCOUNT_NAME: Foo Agents
   COWORKERS_MATTERMOST__ACTIONS_URL: http://platform-api:8000/mattermost/actions  # approval buttons
 
 x-platform: &platform
@@ -300,10 +311,15 @@ services:
       <<: *platform-env
       COWORKERS_PHOENIX_SECRETS_DIR: /run/phoenix-secrets
       COWORKERS_PHOENIX_ADMIN_PASSWORD: *phoenix-admin-password
-      COWORKERS_REDMINE__ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin (README)
-      COWORKERS_MATTERMOST__ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin (README)
-      COWORKERS_GITEA__ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin, foo-admin (README)
-      COWORKERS_BOOKSTACK__ADMIN_PASSWORD: Foo-Admin-2026!  # the seed's admin, admin@foo.example (README)
+      # The seed's admins (README), whom only the bootstrap signs in as, to set up the account
+      COWORKERS_REDMINE__ADMIN_LOGIN: admin
+      COWORKERS_REDMINE__ADMIN_PASSWORD: Foo-Admin-2026!
+      COWORKERS_MATTERMOST__ADMIN_LOGIN: admin
+      COWORKERS_MATTERMOST__ADMIN_PASSWORD: Foo-Admin-2026!
+      COWORKERS_GITEA__ADMIN_LOGIN: foo-admin
+      COWORKERS_GITEA__ADMIN_PASSWORD: Foo-Admin-2026!
+      COWORKERS_BOOKSTACK__ADMIN_LOGIN: admin@foo.example  # BookStack signs in by email
+      COWORKERS_BOOKSTACK__ADMIN_PASSWORD: Foo-Admin-2026!
     volumes:
       - platform-secrets:/run/platform-secrets
       - phoenix-secrets:/run/phoenix-secrets:ro

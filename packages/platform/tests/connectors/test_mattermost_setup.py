@@ -46,7 +46,7 @@ class StubMattermost:
         if path == "/system/ping":
             return httpx.Response(200, json={"status": "OK"})
         if path == "/users/login":
-            ok = body == {"login_id": "admin", "password": "admin-pass"}
+            ok = body == {"login_id": "sysadmin", "password": "admin-pass"}
             return (
                 httpx.Response(200, headers={"Token": "admin"}, json={})
                 if ok
@@ -108,7 +108,9 @@ async def test_bots_are_made_once_their_tokens_kept_and_opt_outs_respected(
         url="http://mattermost:8065",
         team="foo",
         actions_url="http://platform-api:8000/mattermost/actions",
+        admin_login="sysadmin",
         admin_password=SecretStr("admin-pass"),
+        account_login="svc-agents",
     )
     mm = StubMattermost()
     transport = httpx.MockTransport(mm.handle)
@@ -129,7 +131,8 @@ async def test_bots_are_made_once_their_tokens_kept_and_opt_outs_respected(
     actions_key = await stored("mattermost.actions_key")
     assert actions_key
     reader = await stored("mattermost.reader")  # the MCP server's reads (MS4)
-    assert reader is not None and mm.users[mm.tokens[reader]]["roles"] == "system_user system_admin"
+    assert reader is not None and mm.tokens[reader] == "svc-agents"
+    assert mm.users["svc-agents"]["roles"] == "system_user system_admin"
 
     mm.requests.clear()
     await ensure_mattermost_bots(setup, cfg, transport=transport)  # next start: nothing to make

@@ -2,10 +2,11 @@
 the bootstrap (MS4; M12, M41), the shared BookStack agent account and its API token, and comment
 permissions for Editors, every employee's role.
 
-``foo-agents`` is the account BookStack calls come through (S12). It has the Admin role,
-because the server must see every object to check the requester's own permissions on it (M11).
-BookStack has no API to create tokens, so this signs in to BookStack's web UI as the seed's
-admin and uses its form, which shows the new secret once. The same session reaches the API
+The shared account, known to BookStack by its email (``account_email``), is the one BookStack
+calls come through (S12). It has the Admin role, because the server must see every object to
+check the requester's own permissions on it (M11). BookStack has no API to create tokens, so
+this signs in to BookStack's web UI as the tool's admin (``admin_login``, an email) and uses
+its form, which shows the new secret once. The same session reaches the API
 for reads (BookStack accepts its session cookie there), so no admin token is ever made. On every start a token
 on file that still works is kept; a replaced one isn't revoked.
 """
@@ -35,8 +36,6 @@ from coworkers_platform.secrets import SecretsError, SecretsStore
 
 log = logging.getLogger(__name__)
 
-AGENT_EMAIL = "foo-agents@foo.example"
-ADMIN_EMAIL = "admin@foo.example"  # the seed's admin (README)
 TOKEN_NAME = "coworkers-platform"  # noqa: S105 - the token's label, not a secret
 EDITOR_ROLE = "Editor"  # every employee's role in the seed
 # BookStack's own default Editor role has these; the seed's doesn't.
@@ -93,21 +92,22 @@ def _csrf(page: str) -> str:
     return found.group(1)
 
 
-async def _sign_in(client: httpx.AsyncClient, password: str) -> None:
-    """Sign in as the seed's admin.
+async def _sign_in(client: httpx.AsyncClient, email: str, password: str) -> None:
+    """Sign in as the tool's admin.
     Redirects aren't followed: they name BookStack's public URL, which the stack's network
     can't reach."""
     form = await client.get("/login")
     resp = await client.post(
         "/login",
-        data={"_token": _csrf(form.text), "email": ADMIN_EMAIL, "password": password},
+        data={"_token": _csrf(form.text), "email": email, "password": password},
     )
     if resp.status_code != 302 or urlsplit(resp.headers.get("location", "")).path == "/login":
         raise BookStackSetupError("BookStack refused the admin password")
 
 
-async def _agent_account(client: httpx.AsyncClient) -> int:
-    """Find ``foo-agents`` or create it, with the Admin role; returns its user ID. Reads use the
+async def _agent_account(client: httpx.AsyncClient, name: str, email: str) -> int:
+    """Find the shared account by ``email`` or create it, with the Admin role; returns its
+    user ID. Reads use the
     API through the session; writes use BookStack's forms, because its API takes only reads
     with a session cookie."""
     roles = (await client.get("/api/roles")).json().get("data") or []
@@ -116,16 +116,16 @@ async def _agent_account(client: httpx.AsyncClient) -> int:
         raise BookStackSetupError("BookStack has no Admin role")
 
     async def find() -> int | None:
-        found = await client.get("/api/users", params={"filter[email]": AGENT_EMAIL})
+        found = await client.get("/api/users", params={"filter[email]": email})
         found.raise_for_status()
         users: list[dict[str, Any]] = [
-            u for u in found.json().get("data") or [] if u.get("email") == AGENT_EMAIL
+            u for u in found.json().get("data") or [] if u.get("email") == email
         ]
         return users[0]["id"] if users else None
 
     fields = {
-        "name": "Foo Agents",
-        "email": AGENT_EMAIL,
+        "name": name,
+        "email": email,
         "roles[0]": "0",
         f"roles[{admin[0]}]": str(admin[0]),
     }
@@ -136,7 +136,7 @@ async def _agent_account(client: httpx.AsyncClient) -> int:
             f"/settings/users/{uid}",
             data=fields | {"_token": _csrf(form.text), "_method": "PUT"},
         )
-        log.info("found the BookStack agent account", extra={"email": AGENT_EMAIL})
+        log.info("found the BookStack agent account", extra={"email": email})
         return uid
     form = await client.get("/settings/users/create")
     password = random.token_urlsafe(24)  # never used: the account signs in by token
@@ -147,8 +147,8 @@ async def _agent_account(client: httpx.AsyncClient) -> int:
     )
     uid = await find()
     if uid is None:
-        raise BookStackSetupError(f"BookStack didn't create {AGENT_EMAIL}")
-    log.info("created the BookStack agent account", extra={"email": AGENT_EMAIL})
+        raise BookStackSetupError(f"BookStack didn't create {email}")
+    log.info("created the BookStack agent account", extra={"email": email})
     return uid
 
 
@@ -194,15 +194,18 @@ async def ensure_bookstack_account(
         if token is not None and await _token_works(client, token):
             log.info("BookStack credential on file works")
         else:
-            if cfg.admin_password is None:
-                raise BookStackSetupError("the BookStack admin password is needed for the account")
-            await _sign_in(client, cfg.admin_password.get_secret_value())
-            uid = await _agent_account(client)
+            admin = cfg.admin()
+            if admin is None or not cfg.account_email:
+                raise BookStackSetupError(
+                    cfg.unset("admin_login", "admin_password", "account_email")
+                )
+            await _sign_in(client, *admin)
+            uid = await _agent_account(client, cfg.account_name, cfg.account_email)
             token = await _new_token(client, uid)
             if not await _token_works(client, token):
                 raise BookStackSetupError("couldn't get a working token for the agent account")
             await store.put(conn, SECRET_NAME, token, kind="api_key")
-            log.info("stored the BookStack credential", extra={"email": AGENT_EMAIL})
+            log.info("stored the BookStack credential", extra={"email": cfg.account_email})
         try:
             await editors_may_comment(client, token)
         except BookStackSetupError, httpx.HTTPError:

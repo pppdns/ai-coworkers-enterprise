@@ -30,16 +30,35 @@ class ConnectorSettings(BaseSettings):
     enabled: bool = False
     url: str | None = None  # where the platform reaches it
     public_url: str | None = None  # where people do, for links
-    admin_password: SecretStr | None = None  # only the bootstrap uses it, to set up the account
+    # The tool's admin, whom only the bootstrap signs in as, to set up the shared account (M41).
+    admin_login: str | None = None  # BookStack signs in by email, so there it's the email
+    admin_password: SecretStr | None = None
+    # The shared account the platform's calls come through (S12), in every tool.
+    account_login: str = "coworkers"
+    account_name: str = "Coworkers"
+    account_email: str | None = None  # needed where the tool keys or creates accounts by email
 
     @model_validator(mode="after")
     def _required_when_enabled(self) -> Self:
         if self.enabled:
-            prefix = self.model_config.get("env_prefix", "")
-            missing = [f"{prefix}{f.upper()}" for f in self.REQUIRED if not getattr(self, f)]
+            missing = [self.env(f) for f in self.REQUIRED if not getattr(self, f)]
             if missing:
                 raise ValueError(f"enabled, but {', '.join(missing)} isn't set")
         return self
+
+    def env(self, field: str) -> str:
+        """The variable that sets ``field``, for messages."""
+        return f"{self.model_config.get('env_prefix', '')}{field.upper()}"
+
+    def admin(self) -> tuple[str, str] | None:
+        """The admin's login and password, or None unless both are set."""
+        if self.admin_login and self.admin_password:
+            return self.admin_login, self.admin_password.get_secret_value()
+        return None
+
+    def unset(self, *fields: str) -> str:
+        """A message naming the variables to set, for a step that needs ``fields``."""
+        return " and ".join(self.env(f) for f in fields) + " must be set to set up the account"
 
     def server_options(self) -> dict[str, Any]:
         """Extra keyword arguments for the connector's ``build_server``."""

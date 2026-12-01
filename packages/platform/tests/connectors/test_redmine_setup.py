@@ -57,7 +57,12 @@ async def test_the_agent_account_is_made_once_and_its_key_kept(db_url: str) -> N
     settings = Settings(database_url=SecretStr(db_url), secrets_key=SecretStr(secrets_key))
     setup = Setup(settings, catalog(["redmine"]))
     cfg = RedmineSettings(
-        enabled=True, url="http://redmine", admin_password=SecretStr("admin-pass")
+        enabled=True,
+        url="http://redmine",
+        admin_login="sysadmin",
+        admin_password=SecretStr("admin-pass"),
+        account_login="svc-agents",
+        account_email="svc-agents@example.test",
     )
     redmine = StubRedmine()
     transport = httpx.MockTransport(redmine.handle)
@@ -69,7 +74,7 @@ async def test_the_agent_account_is_made_once_and_its_key_kept(db_url: str) -> N
     await ensure_redmine_account(setup, cfg, transport=transport)  # first start: creates it
     assert "POST /users.json" in redmine.requests
     [(uid, user)] = redmine.users.items()
-    assert (user["login"], user["admin"]) == ("foo-agents", True)
+    assert (user["login"], user["admin"]) == ("svc-agents", True)
     assert await stored() == redmine.keys[uid]
 
     redmine.requests.clear()

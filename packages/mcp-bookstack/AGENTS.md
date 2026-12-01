@@ -4,14 +4,14 @@ Instructions for coding agents working on the platform's BookStack MCP server. T
 
 ## What it is
 
-- **Package:** import name `coworkers_mcp_bookstack`. `build_server(base_url, token, …)`, where `token` is `<id>:<secret>` of the shared `foo-agents` account (Admin role), from the secrets store (`bookstack.token`, made by the `bookstack` connector's setup, `coworkers_platform.connectors.bookstack`).
+- **Package:** import name `coworkers_mcp_bookstack`. `build_server(base_url, token, …)`, where `token` is `<id>:<secret>` of the shared account (Admin role), from the secrets store (`bookstack.token`, made by the `bookstack` connector's setup, `coworkers_platform.connectors.bookstack`).
 - **Tools and risk classes:** read `search`, `get_page`; write `comment_on_page`; hard_write `create_page`, `update_page` (the card shows the new text).
 - **BookStack can't act as another user,** so the server checks the requester's own permission before every read and write (M11):
   - the requester is the BookStack user with email `<login>@<email_domain>` (`build_server`'s `email_domain`, from the connector's `COWORKERS_BOOKSTACK__EMAIL_DOMAIN`; without it, only `own_account` reads work), and their roles;
   - for each role, the nearest level with an answer decides: the entity's permission for that role, else its "everyone else" permissions when they don't inherit, going page → chapter → book; else the role's own `page-<action>-all` (or `-own` for the owner);
   - the requester may act if any of their roles may. Search results they may not see are left out, unnamed.
 - **A comment needs the requester's own role permission** (`comment-create-all`); BookStack has none per page. The seed gives it only to Admin; the bootstrap adds it to Editor, every employee's role, so a requester whose roles still lack it is refused.
-- **Writes go through `foo-agents`** and name the requester and agent: the revision's changelog (`… (for @lena.rossi via the agent helpdesk)`), or a line at the end of a comment. A created page is then owned by the requester.
+- **Writes go through the shared account** and name the requester and agent: the revision's changelog (`… (for @lena.rossi via the agent helpdesk)`), or a line at the end of a comment. A created page is then owned by the requester.
 - **Audience:** `public` when the Editor role, which every employee has, may view the page; else `restricted`.
 - **Stdio entry point:** `coworkers-mcp-bookstack`, read-only, as the token's own account (`BOOKSTACK_URL`, `BOOKSTACK_TOKEN`).
 

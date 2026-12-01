@@ -4,7 +4,8 @@ One invite-only team, the company's key. People get their title as position and 
 zone; people who left are deactivated. Public channels are open (``O``), restricted ones private
 (``P``); members are reconciled both ways. The seed's admin creates the channels and is taken out of
 each again (it reads them as an admin), except Town Square, which every team member is in and
-nobody can leave. The team's default Off-Topic channel isn't
+nobody can leave. Bots are left where they are: they're the platform's (its agents' and its
+reader's, R8), which the platform adds itself. The team's default Off-Topic channel isn't
 one of the company's places, so it's archived.
 """
 
@@ -46,10 +47,11 @@ def seed(s: Structure, changes: Changes) -> None:
     http = _login(ADMIN_LOGIN, ADMIN_PASSWORD)
     try:
         me = check(http.get("/users/me"), "me").json()["id"]
+        bots = {b["user_id"] for b in _pages(http, "/bots")}  # the platform's: never removed
         users = _people(http, s, changes)
-        team = _team(http, s, changes, users, me)
+        team = _team(http, s, changes, users, me, bots)
         if team is not None:
-            _channels(http, s, changes, team, users, me)
+            _channels(http, s, changes, team, users, me, bots)
     finally:
         http.post("/users/logout")
         http.close()
@@ -87,8 +89,9 @@ def _people(http: httpx.Client, s: Structure, changes: Changes) -> dict[str, str
 
 
 def _team(
-    http: httpx.Client, s: Structure, changes: Changes, users: dict[str, str], me: str
-) -> str | None:
+    http: httpx.Client, s: Structure, changes: Changes, users: dict[str, str], me: str,
+    bots: set[str],
+) -> str | None:  # fmt: skip
     resp = http.get(f"/teams/name/{s.org}")
     if resp.status_code == 404:
         if not changes.create("team", s.org):
@@ -107,7 +110,7 @@ def _team(
         if changes.create("team member", names.get(uid, uid)):
             body = {"team_id": team["id"], "user_id": uid}
             check(http.post(f"/teams/{team['id']}/members", json=body), "add to team")
-    for uid in sorted(have - active - {me}):  # someone who left, or not a seed person
+    for uid in sorted(have - active - {me} - bots):  # someone who left, or not a seed person
         if changes.change("team member", f"remove {names.get(uid, uid)}"):
             check(http.delete(f"/teams/{team['id']}/members/{uid}"), "remove from team")
     changes.same["team member"] += len(active & have)
@@ -115,8 +118,9 @@ def _team(
 
 
 def _channels(
-    http: httpx.Client, s: Structure, changes: Changes, team: str, users: dict[str, str], me: str
-) -> None:
+    http: httpx.Client, s: Structure, changes: Changes, team: str, users: dict[str, str], me: str,
+    bots: set[str],
+) -> None:  # fmt: skip
     names = {uid: login for login, uid in users.items()}
     for c in s.channels:
         kind = "P" if c.private else "O"
@@ -140,7 +144,7 @@ def _channels(
                     check(http.put(f"/channels/{channel['id']}/patch", json=want), c.key)
             elif channel["type"] == kind:
                 changes.ok("channel")
-        _members(http, changes, c.key, channel["id"], {users[m] for m in c.members if m in users}, me, names)  # fmt: skip
+        _members(http, changes, c.key, channel["id"], {users[m] for m in c.members if m in users}, me, names, bots)  # fmt: skip
     resp = http.get(f"/teams/{team}/channels/name/off-topic")
     if resp.status_code == 200 and changes.change("channel", "off-topic: archive"):
         check(http.delete(f"/channels/{resp.json()['id']}"), "archive off-topic")
@@ -154,8 +158,9 @@ def _members(
     want: set[str],
     me: str,
     names: dict[str, str],
+    bots: set[str],
 ) -> None:
-    have: set[str] = {m["user_id"] for m in _pages(http, f"/channels/{channel}/members")}
+    have: set[str] = {m["user_id"] for m in _pages(http, f"/channels/{channel}/members")} - bots
     if key == DEFAULT_CHANNEL:
         have -= {me}  # the admin, a team member, can't leave it either
     for uid in sorted(want - have):

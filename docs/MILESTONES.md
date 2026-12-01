@@ -48,8 +48,8 @@ flowchart LR
 | R4 | Connector registry and agent resolution | Done |
 | R5 | Seed design: the company and the format | Done |
 | R6 | CI, and the seed engine: from empty tools to the company's structure | Done |
-| R7 | Seed content: engines per connector, then storylines | Done (on its branch) |
-| R8 | Move agents, tests and evals to the new seed | Not started |
+| R7 | Seed content: engines per connector, then storylines | Done |
+| R8 | Move agents, tests and evals to the new seed | In progress |
 | R9 | Remove the old seed | Not started |
 | R10 | Chat as a connector type | Not started |
 | R11 | Identity mapping and the directory | Not started |
@@ -190,7 +190,7 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 
 ### R7. Seed content: engines per connector, then storylines
 
-- **Status:** done on 2026-12-01, on its branch (see the last item).
+- **Status:** done on 2026-12-01.
   - **Decided with the user on 2026-12-01,** replacing the split by connector type, since storylines cross tools and their facts and links have to agree:
     - **Engines first, then content by storyline.** R7a builds the content stage and chat. R7b–R7d build git, tickets and docs. R7e–R7g write the storylines across all four types, and R7h the background life.
     - **Rebuilt, never reconciled.** When a tool's content inputs change, its structure snapshot is restored and all of its content written again. A content snapshot is keyed by what the writer puts in, the structure and the code, which includes the seed Monday through every timestamp.
@@ -229,7 +229,7 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
     - **Chat search:** it finds nothing for hyphenated words (`recon-01`, `fx-rates-sync`).
     - **The Mattermost server reads as one person,** so checks of restricted channels need a reader per audience.
     - **Content tied to the calendar drifts:** the seed day moves every Monday, so "business day 1 of the month" matches the real calendar only in some weeks. Facts name business days, never calendar dates.
-  - **Not merged to `main`:** the push to `main` was refused by the coding agent's permission check while the user was away. Everything is on branch `claude/r7-milestone-planning-8f5830`, ready to fast-forward.
+  - **Merged to `main` after the run;** the coding agent's own push had been refused by its permission check while the user was away.
 - **Goal:** the storylines and the background life exist in every tool and read like a real company's history.
 - **Scope:** steps that each merge on their own:
   - **R7a content stage and chat:** threads with replies, mentions, reactions and DMs, backdated.
@@ -246,6 +246,13 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 
 ### R8. Move agents, tests and evals to the new seed
 
+- **Status:** in progress.
+  - **Decided with the user on 2026-12-01:**
+    - **Order R8a → R8c → R8b → R8d,** so each merge keeps `scripts/verify` green: the tests move before the agents, and the evals move with the agents.
+    - **The live stack moves in R8b:** the shared stack's platform services join the seed's network and work against its tools; the old tools keep running untouched until R9.
+    - **Bots join their owning team's channel, and people DM them,** as today; reach per spec waits for R10.
+    - **Steps merge unattended** when their checks and an independent review pass, as in R7.
+  - **R8a:** each connector's settings name the tool's admin (`ADMIN_LOGIN`, BookStack's an email) and the shared account (`ACCOUNT_LOGIN`, default `coworkers`; `ACCOUNT_NAME`, default `Coworkers`; `ACCOUNT_EMAIL`, required to create it where the tool keys accounts by email). Compose sets the interview seed's names, so the shared stack is unchanged. The seed's Mattermost seeder leaves bots where they are, so the platform's bots survive a reseed and `verify`.
 - **Goal:** everything that ran on the interview seed runs on the new one, and no product code names either company ([D34](ASSUMPTIONS.md#decided)).
 - **Scope:** four steps that each merge on their own:
   - **R8a seed-bound names become settings:** the shared accounts (`foo-agents` and its "Foo Agents" display names), the tools' admin logins (`foo-admin`, `admin@foo.example`) and passwords, and the team and email domain already moved in R4's review. Neutral defaults or required settings, never Meterwise names: the new seed sets them in Compose, as a company would for its own tools ([R12](#r12-dev-stack-and-deployment-split)).

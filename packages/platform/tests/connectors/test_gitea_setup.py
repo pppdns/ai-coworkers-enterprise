@@ -21,6 +21,13 @@ from coworkers_platform.settings import Settings
 
 pytestmark = pytest.mark.db
 
+ADMIN, ACCOUNT = "sysadmin", "svc-agents"  # set, not defaults: the settings are what's used
+
+
+def _basic(header: str) -> tuple[str, str]:
+    user, _, password = base64.b64decode(header.removeprefix("Basic ")).decode().partition(":")
+    return user, password
+
 
 @dataclass
 class StubGitea:
@@ -39,22 +46,21 @@ class StubGitea:
         if path == "/api/v1/user":
             token = auth.removeprefix("token ")
             if token in self.tokens:
-                return httpx.Response(200, json={"login": "foo-agents", "is_admin": self.admin})
+                return httpx.Response(200, json={"login": ACCOUNT, "is_admin": self.admin})
             return httpx.Response(401)
-        if path == "/api/v1/users/foo-agents" and method == "GET":
+        if path == f"/api/v1/users/{ACCOUNT}" and method == "GET":
             return httpx.Response(200 if self.exists else 404, json={})
+        if path.startswith("/api/v1/admin/") and _basic(auth) != (ADMIN, "admin-pass"):
+            return httpx.Response(401)
         if path == "/api/v1/admin/users" and method == "POST":
             self.exists = True
             return httpx.Response(201, json={})
-        if path == "/api/v1/admin/users/foo-agents":
+        if path == f"/api/v1/admin/users/{ACCOUNT}":
             body = json.loads(request.content)
             self.admin, self.password = body["admin"], body["password"]
             return httpx.Response(200, json={})
-        if path.startswith("/api/v1/users/foo-agents/tokens"):
-            user, _, password = (
-                base64.b64decode(auth.removeprefix("Basic ")).decode().partition(":")
-            )
-            if (user, password) != ("foo-agents", self.password):
+        if path.startswith(f"/api/v1/users/{ACCOUNT}/tokens"):
+            if _basic(auth) != (ACCOUNT, self.password):
                 return httpx.Response(401)
             token = os.urandom(20).hex()
             self.tokens.add(token)
@@ -66,7 +72,14 @@ async def test_the_agent_account_is_made_once_and_its_token_kept(db_url: str) ->
     secrets_key = os.urandom(32).hex()
     settings = Settings(database_url=SecretStr(db_url), secrets_key=SecretStr(secrets_key))
     setup = Setup(settings, catalog(["gitea"]))
-    cfg = GiteaSettings(enabled=True, url="http://gitea", admin_password=SecretStr("admin-pass"))
+    cfg = GiteaSettings(
+        enabled=True,
+        url="http://gitea",
+        admin_login=ADMIN,
+        admin_password=SecretStr("admin-pass"),
+        account_login=ACCOUNT,
+        account_email="svc-agents@example.test",
+    )
     gitea = StubGitea()
     transport = httpx.MockTransport(gitea.handle)
 
