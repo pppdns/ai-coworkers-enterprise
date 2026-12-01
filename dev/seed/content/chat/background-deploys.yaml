@@ -1,0 +1,540 @@
+# Background life: deploy and maintenance notices in #deploys over the company's life. Versions
+# only go up. eu-1 exists from -200d, so earlier notices name us-1 alone. Times are UTC.
+version: 1
+threads:
+  - key: bg-deploy-event-pipeline-1-2
+    channel: deploys
+    posts:
+      - by: yuki.harrington
+        at: "-1477d 10:20"
+        text: |
+          Deploying event-pipeline 1.2 to us-1. Aggregates now flush every 30s instead of every
+          5 minutes, so meters on the dashboard stop lagging behind reality quite so badly.
+      - by: yuki.harrington
+        at: "-1477d 10:41"
+        text: |
+          Done. Consumer lag flat. Nothing exploded, which is my favourite outcome.
+      - by: marco.ferreira
+        at: "-1477d 11:02"
+        text: |
+          Thanks Yuki. Let's leave it a day before the next one.
+
+  - key: bg-deploy-ledger-1-3
+    channel: deploys
+    posts:
+      - by: olivia.marsh
+        at: "-1298d 14:05"
+        text: |
+          Deploying ledger 1.3 to us-1: Corvid Pay payments and refunds are now recorded as ledger
+          transactions. Reconciliation picks them up from tonight's run.
+      - by: ravi.menon
+        at: "-1295d 04:30"
+        text: |
+          The weekend's reconciliation runs matched every payment and both refunds to the cent. One
+          refund had a fee line in the partner report we didn't expect; it's booked to the fees
+          account correctly.
+
+  - key: bg-deploy-dashboard-1-4
+    channel: deploys
+    posts:
+      - by: olivia.marsh
+        at: "-1201d 15:00"
+        text: |
+          dashboard 1.4 is out: customers get an Invoices page with PDF downloads. Support, the
+          "where is my invoice" emails should get rarer.
+        reactions:
+          - {by: ravi.menon, emoji: tada}
+
+  - key: bg-deploy-invoicing-1-4
+    channel: deploys
+    posts:
+      - by: ravi.menon
+        at: "-1092d 08:30"
+        text: |
+          invoicing 1.4 to us-1: finalized invoices sync to Corvid Pay. Syncs run every 15 minutes;
+          drafts are never sent.
+      - by: ravi.menon
+        at: "-1092d 10:10"
+        text: |
+          First 40 invoices synced, zero errors. Amounts match to the minor unit.
+      - by: olivia.marsh
+        at: "-1092d 14:20"
+        text: |
+          Great. I'll watch the partner side for a day before we tell customers.
+
+  - key: bg-deploy-invoicing-1-5
+    channel: deploys
+    posts:
+      - by: ravi.menon
+        at: "-1050d 07:45"
+        text: |
+          invoicing 1.5 to us-1: exchange rates come from the fx_rates table instead of the file in
+          the repo. EUR and GBP invoices use the rate of the last day of the period.
+      - by: petra.novak
+        at: "-1050d 08:20"
+        text: |
+          The rates job fills the table nightly at 02:00 UTC. Ping us if a currency is missing.
+      - by: ravi.menon
+        at: "-1050d 08:31"
+        text: |
+          Will do. JPY rates are in the table too; JPY amounts stay at zero decimals.
+
+  - key: bg-deploy-event-pipeline-1-12
+    channel: deploys
+    posts:
+      - by: sanjay.kulkarni
+        at: "-963d 09:00"
+        text: |
+          event-pipeline 1.12 to us-1. Rebalances partitions when a consumer joins instead of
+          waiting for the next restart. Expect a short lag bump during the rollout.
+      - by: grace.oduya
+        at: "-963d 10:05"
+        text: |
+          Lag peaked at 40s and is back to baseline. Graph's on the ops dashboard.
+      - by: sanjay.kulkarni
+        at: "-963d 10:12"
+        text: |
+          Matches the staging run (38s). Good.
+
+  - key: bg-deploy-rating-engine-1-8
+    channel: deploys
+    posts:
+      - by: clara.jensen
+        at: "-948d 09:30"
+        text: |
+          Hello! rating-engine 1.8 is going to us-1 now. New: the service that rates closed periods
+          on its own, so invoicing doesn't have to ask for it any more. Old path stays for one week.
+      - by: ravi.menon
+        at: "-948d 10:00"
+        text: |
+          Thanks Clara. I compared last month's totals between the two paths, identical.
+
+  - key: bg-deploy-ingest-api-2-14
+    channel: deploys
+    posts:
+      - by: grace.oduya
+        at: "-822d 11:00"
+        text: |
+          ingest-api 2.14 to us-1: every error body now carries the request ID. Support, ask
+          customers for it, it saves us a log search.
+        reactions:
+          - {by: kenji.watanabe, emoji: raised_hands}
+
+  - key: bg-maintenance-db-failover-test
+    channel: deploys
+    posts:
+      - by: grace.oduya
+        at: "-760d 10:30"
+        text: |
+          **Maintenance, Saturday 06:00-06:30 UTC:** failover test of the us-1 primary database.
+          The events API keeps accepting events (they queue); the dashboard may show errors for a
+          minute or two.
+      - by: grace.oduya
+        at: "-756d 09:10"
+        text: |
+          Follow-up on Saturday: failover took 48 seconds, no events lost, the dashboard returned
+          errors for about a minute. Notes in the infra runbook.
+
+  - key: bg-deploy-dashboard-2-0
+    channel: deploys
+    posts:
+      - by: diego.alvarez
+        at: "-777d 16:00"
+        text: |
+          dashboard 2.0 to us-1 :rocket: It's now served by a small server that proxies the billing
+          API, so no more CORS weirdness. If anything looks off, it's the cache, not me.
+      - by: olivia.marsh
+        at: "-777d 16:20"
+        text: |
+          Did you check the cache headers on the invoice PDFs?
+      - by: diego.alvarez
+        at: "-777d 16:24"
+        text: |
+          Yep, private and no-store. PDFs never sit in a shared cache.
+
+  - key: bg-deploy-invoicing-2-0
+    channel: deploys
+    posts:
+      - by: diego.alvarez
+        at: "-637d 15:30"
+        text: |
+          invoicing 2.0 to us-1: credit notes are negative lines on the invoice now, not separate
+          documents. Existing credit notes stay as they are.
+      - by: ravi.menon
+        at: "-636d 05:00"
+        text: |
+          Checked the overnight run: totals with credit lines match the ledger. One thing for later:
+          a credit note bigger than the invoice gives a negative total; we should carry it forward
+          instead.
+      - by: diego.alvarez
+        at: "-636d 14:40"
+        text: |
+          Agreed, filing it.
+
+  - key: bg-deploy-sdks-node-2-0
+    channel: deploys
+    posts:
+      - by: hana.kobayashi
+        at: "-588d 02:00"
+        text: |
+          Released the Node SDK 2.0. Breaking change: `track()` returns a promise, so callers who
+          ignored errors will now see unhandled rejections. Migration notes are in the changelog,
+          under 2.0.0. Python and Go are unchanged.
+      - by: elena.vasquez
+        at: "-588d 08:15"
+        text: |
+          Congrats on the first major!! :tada: :tada:
+
+  - key: bg-deploy-ingest-api-3-0
+    channel: deploys
+    posts:
+      - by: sanjay.kulkarni
+        at: "-508d 05:30"
+        text: |
+          Deploying ingest-api 3.0 to us-1: the new rate limiter (token bucket per API key, shared
+          across instances). Limits are the same numbers as before.
+      - by: sanjay.kulkarni
+        at: "-508d 06:10"
+        text: |
+          Live. 429 rate is unchanged at 0.02% of requests. p99 latency down from 41ms to 33ms.
+      - by: yuki.harrington
+        at: "-508d 09:00"
+        text: |
+          Nice. Fewer moving parts and faster. Suspicious, but nice.
+
+  - key: bg-deploy-event-pipeline-2-0
+    channel: deploys
+    posts:
+      - by: yuki.harrington
+        at: "-455d 09:10"
+        text: |
+          event-pipeline 2.0 to us-1. New partition scheme: events are partitioned by customer
+          instead of by API key. Expect lag to spike for about ten minutes while consumers rebuild
+          their state.
+      - by: tobias.brandt
+        at: "-455d 09:25"
+        text: |
+          The nightly export reads the aggregates table, not the stream, so it's unaffected. We'll keep an eye on it anyway.
+      - by: yuki.harrington
+        at: "-455d 09:48"
+        text: |
+          Lag peaked at 3 minutes and is back to normal. 2.0 it is.
+        reactions:
+          - {by: marco.ferreira, emoji: tada}
+          - {by: grace.oduya, emoji: tada}
+
+  - key: bg-deploy-sdks-go-1-0
+    channel: deploys
+    posts:
+      - by: hana.kobayashi
+        at: "-399d 01:30"
+        text: |
+          Released the Go SDK 1.0. The API is now stable: no breaking changes without a 2.0. Thank
+          you to everyone who tried the betas. Changelog under 1.0.0.
+        reactions:
+          - {by: yuki.harrington, emoji: tada}
+          - {by: marco.ferreira, emoji: tada}
+
+  - key: bg-deploy-usage-export-per-customer-hour
+    channel: deploys
+    posts:
+      - by: petra.novak
+        at: "-396d 09:00"
+        text: |
+          usage-export 1.9 to us-1: each customer can choose the hour their nightly export runs.
+          Everyone stays on 03:00 UTC until they change it.
+      - by: tobias.brandt
+        at: "-396d 09:30"
+        text: |
+          Spread check done, nothing moved yet, as expected.
+
+  - key: bg-maintenance-certificates
+    channel: deploys
+    posts:
+      - by: grace.oduya
+        at: "-367d 10:15"
+        text: |
+          Rotating the TLS certificates on the public API endpoints today at 14:00 UTC. No downtime
+          expected. If a customer pinned the old certificate (please don't), they'll see errors.
+      - by: grace.oduya
+        at: "-367d 14:22"
+        text: |
+          Done. No errors in the API logs.
+
+  - key: bg-deploy-invoicing-2-6
+    channel: deploys
+    posts:
+      - by: samuel.oyelaran
+        at: "-298d 09:30"
+        text: |
+          invoicing 2.6 to us-1. Corvid Pay syncs retry on server errors with backoff, up to 6 tries.
+      - by: samuel.oyelaran
+        at: "-298d 11:05"
+        text: |
+          Live. The 3 invoices stuck from last week's partner outage synced on the first retry.
+
+  - key: bg-deploy-usage-export-1-11
+    channel: deploys
+    posts:
+      - by: samuel.oyelaran
+        at: "-291d 10:00"
+        text: |
+          usage-export 1.11 to us-1, the first deploy from Billing since the handover. Docs only:
+          the README and the runbook point at #team-eng-billing now.
+        reactions:
+          - {by: olivia.marsh, emoji: "+1"}
+
+  - key: bg-maintenance-eu1-build
+    channel: deploys
+    posts:
+      - by: grace.oduya
+        at: "-231d 09:00"
+        text: |
+          Heads-up: we're building eu-1 in Frankfurt over the next weeks. You'll see deploys to it
+          in this channel. It takes no customer traffic until launch, so ignore its alerts unless
+          you're on the eu-1 work.
+      - by: felix.amoah
+        at: "-231d 14:10"
+        text: |
+          Do the eu-1 alerts go to the same pager as us-1 or a separate one?
+      - by: grace.oduya
+        at: "-231d 14:35"
+        text: |
+          Separate one until launch, then the same rotation. I'll move it over myself.
+
+  - key: bg-deploy-sdks-region-option
+    channel: deploys
+    posts:
+      - by: hana.kobayashi
+        at: "-203d 01:00"
+        text: |
+          Released the SDKs with a `region` option: Python 2.1.0, Node 3.0.0 and Go 1.4.0. Default
+          stays `us-1`; customers on eu-1 set `region="eu-1"`. Node 3.0 drops Node 14, please see
+          the changelog before upgrading.
+      - by: kenji.watanabe
+        at: "-203d 16:20"
+        text: |
+          Thanks Hana. Adding the `region` option to the support macros for eu-1 onboarding.
+
+  - key: bg-deploy-event-pipeline-2-14
+    channel: deploys
+    posts:
+      - by: sanjay.kulkarni
+        at: "-196d 04:00"
+        text: |
+          event-pipeline 2.14: us-1 today, eu-1 tomorrow. First release that goes to both regions.
+          Change: consumer metrics carry a `region` label.
+      - by: sanjay.kulkarni
+        at: "-195d 04:10"
+        text: |
+          eu-1 done. Both regions on 2.14.
+
+  - key: bg-deploy-dashboard-2-11
+    channel: deploys
+    posts:
+      - by: noah.whitfield
+        at: "-189d 15:00"
+        text: |
+          Deploying dashboard 2.11 to us-1 and eu-1: the Usage page shows the plan minimum, so
+          customers can see why an invoice is higher than their usage. My first deploy here!
+      - by: amina.yusuf
+        at: "-189d 15:30"
+        text: |
+          Looks good in both regions. Nice one, Noah.
+        reactions:
+          - {by: noah.whitfield, emoji: pray}
+
+  - key: bg-deploy-ledger-1-16
+    channel: deploys
+    posts:
+      - by: diego.alvarez
+        at: "-150d 15:00"
+        text: |
+          ledger 1.16 to us-1 and eu-1: the reconciliation job retries the partner report download
+          three times before failing. The repo's docs/runbook.md covers what to do when it still
+          fails.
+
+  - key: bg-deploy-event-pipeline-2-20
+    channel: deploys
+    posts:
+      - by: elena.vasquez
+        at: "-129d 08:30"
+        text: |
+          event-pipeline 2.20 to us-1 :rocket: Smaller batches on consumer restart, so lag after a
+          deploy should recover faster. eu-1 on Monday!
+      - by: elena.vasquez
+        at: "-126d 08:15"
+        text: |
+          eu-1 is on 2.20 too. Lag after restart went from ~90s to ~25s :sparkles:
+
+  - key: bg-deploy-ingest-api-3-11
+    channel: deploys
+    posts:
+      - by: felix.amoah
+        at: "-112d 14:00"
+        text: |
+          Deploying ingest-api 3.11 to us-1: API keys can carry a label, shown in the dashboard's
+          key list and in our request logs. My first deploy on my own, Grace is watching.
+      - by: grace.oduya
+        at: "-112d 14:20"
+        text: |
+          Clean. Welcome to the button. eu-1 tomorrow, same steps.
+      - by: felix.amoah
+        at: "-111d 13:40"
+        text: |
+          eu-1 on 3.11. I wrote down the steps I had to ask about in the on-call guide's notes.
+
+  - key: bg-deploy-invoicing-2-10
+    channel: deploys
+    posts:
+      - by: clara.jensen
+        at: "-98d 09:00"
+        text: |
+          invoicing 2.10 going out to both regions: invoice PDFs show the plan name and the billing
+          period on the first page. Small one, many customers asked.
+
+  - key: bg-deploy-sdks-python-2-4
+    channel: deploys
+    posts:
+      - by: hana.kobayashi
+        at: "-95d 00:40"
+        text: |
+          Released the Python SDK 2.4.0: `flush()` on shutdown is now registered automatically.
+          Events queued at exit are sent instead of dropped. Changelog under 2.4.0.
+        reactions:
+          - {by: arjun.desai, emoji: pray}
+
+  - key: bg-deploy-rating-engine-1-21
+    channel: deploys
+    posts:
+      - by: ravi.menon
+        at: "-87d 05:00"
+        text: |
+          rating-engine 1.21 to us-1 and eu-1: plans whose tiers aren't in ascending order are
+          rejected when saved, instead of rating a negative line. I checked every existing plan:
+          only the one from last week's ticket was out of order, and it's fixed.
+
+  - key: bg-deploy-event-pipeline-2-27
+    channel: deploys
+    posts:
+      - by: tobias.brandt
+        at: "-66d 08:00"
+        text: |
+          Deploying event-pipeline 2.27 to us-1. It drops events from deleted meters at the
+          consumer instead of writing them and filtering later. eu-1 follows on Monday after a
+          quiet weekend.
+      - by: tobias.brandt
+        at: "-63d 08:10"
+        text: |
+          eu-1 is on 2.27 as well.
+
+  - key: bg-deploy-ingest-api-3-13
+    channel: deploys
+    posts:
+      - by: felix.amoah
+        at: "-46d 15:00"
+        text: |
+          ingest-api 3.13 to us-1 and eu-1: the batch endpoint accepts up to 1,000 events per request, up from 500.
+      - by: sanjay.kulkarni
+        at: "-45d 04:20"
+        text: |
+          Overnight p99 unchanged with bigger batches. Good.
+
+  - key: bg-deploy-event-pipeline-2-29
+    channel: deploys
+    posts:
+      - by: elena.vasquez
+        at: "-38d 09:00"
+        text: |
+          event-pipeline 2.29 to us-1, eu-1 on Monday. Only dependency bumps and a log line that
+          says which partition a consumer took :blush:
+      - by: elena.vasquez
+        at: "-35d 08:40"
+        text: |
+          eu-1 done, both on 2.29.
+
+  - key: bg-deploy-ledger-1-18
+    channel: deploys
+    posts:
+      - by: diego.alvarez
+        at: "-31d 15:30"
+        text: |
+          ledger 1.18 to both regions. Unbalanced transactions are refused at the API with a clear
+          error now (Leila's test caught that we only logged them). Nobody was sending any, so
+          nothing should change.
+      - by: leila.karimi
+        at: "-31d 16:00"
+        text: |
+          Checked in both regions with the cases from the test ticket: refused with the new error, balanced ones fine.
+
+  - key: bg-deploy-rating-engine-1-22
+    channel: deploys
+    posts:
+      - by: noah.whitfield
+        at: "-27d 14:00"
+        text: |
+          rating-engine 1.22 to us-1 and eu-1: rating errors include the plan ID and the tier index. Logs only.
+      - by: amina.yusuf
+        at: "-27d 14:20"
+        text: |
+          Nice, the dashboard's error page can show the plan ID now too.
+
+  - key: bg-deploy-dashboard-2-17
+    channel: deploys
+    posts:
+      - by: amina.yusuf
+        at: "-24d 10:00"
+        text: |
+          dashboard 2.17 to both regions: darker table headers so they pass contrast checks.
+          Screenshot with before/after on the PR, arrows included.
+
+  - key: bg-deploy-event-pipeline-2-33
+    channel: deploys
+    posts:
+      - by: sanjay.kulkarni
+        at: "-13d 05:00"
+        text: |
+          event-pipeline 2.33 to us-1. Consumer lag metrics per partition and region. No change to
+          dedup. eu-1 tomorrow.
+      - by: sanjay.kulkarni
+        at: "-12d 05:10"
+        text: |
+          eu-1 is on 2.33.
+      - by: yuki.harrington
+        at: "-12d 08:30"
+        text: |
+          Per-partition lag finally. Thank you, Sanjay.
+
+  - key: bg-deploy-ingest-api-3-15
+    channel: deploys
+    posts:
+      - by: felix.amoah
+        at: "-11d 14:30"
+        text: |
+          ingest-api 3.15 to us-1 and eu-1: 4xx responses get request IDs in the access log too, so Support can trace a 400 like any other error. No API change.
+        reactions:
+          - {by: kenji.watanabe, emoji: raised_hands}
+
+  - key: bg-maintenance-eu1-db-upgrade
+    channel: deploys
+    posts:
+      - by: grace.oduya
+        at: "-6d 10:00"
+        text: |
+          **Maintenance, Saturday 07:00-07:30 UTC:** minor version upgrade of the eu-1 database.
+          Events queue during the switchover; the dashboard in eu-1 may show errors for a minute.
+
+  - key: bg-deploy-dashboard-2-18
+    channel: deploys
+    posts:
+      - by: amina.yusuf
+        at: "-5d 10:00"
+        text: |
+          dashboard 2.18 to both regions: the Usage page shows which region the account is in,
+          next to the account name. Support asked for it.
+        reactions:
+          - {by: kenji.watanabe, emoji: "+1"}
+      - by: beatriz.costa
+        at: "-5d 10:30"
+        text: |
+          Thank you! That saves us a question on every region ticket.

@@ -1,0 +1,754 @@
+# Background life for Support: escalations that turn out to be customer misconfiguration, shift
+# handovers, welcomes and macro housekeeping in #team-support. Times are UTC.
+version: 1
+threads:
+  # Escalations that turn out to be the customer's configuration.
+  - key: bg-esc-test-key-usage
+    channel: support-escalations
+    posts:
+      - by: carmen.ruiz
+        at: "-1148d 14:30"
+        text: |
+          A customer says their dashboard shows zero usage for this month, but their logs show the
+          events API answering 202 for every request. They're upset, their own customers get
+          invoiced from our numbers. Ticket in support. Can someone from engineering look?
+      - by: yuki.harrington
+        at: "-1148d 15:05"
+        text: |
+          202 means we accepted them. Which API key prefix do they use? `mw_test_` or `mw_live_`?
+      - by: carmen.ruiz
+        at: "-1148d 15:20"
+        text: |
+          Their log excerpt shows `mw_test_…`.
+      - by: yuki.harrington
+        at: "-1148d 15:24"
+        text: |
+          There it is. Test keys write to the test meters, which the dashboard only shows when you switch it to test mode (top right). Their live meters are empty because they've never sent a live event.
+      - by: carmen.ruiz
+        at: "-1148d 15:40"
+        text: |
+          Thank you. I'll tell them to switch keys. Can we make this harder to get wrong?
+      - by: yuki.harrington
+        at: "-1148d 15:52"
+        text: |
+          Fair. The dashboard could show a banner when an account has test events but no live ones. That's a Product question; I'll mention it to Nora.
+      - by: carmen.ruiz
+        at: "-1147d 14:10"
+        text: |
+          Customer switched keys, live usage showing since this morning. Closing.
+
+  - key: bg-esc-kelpie-export-bucket
+    channel: support-escalations
+    posts:
+      - by: carmen.ruiz
+        at: "-1062d 14:15"
+        text: |
+          Kelpie Logistics: no usage export files in their bucket for three nights. They set up the
+          export last week. Ticket in support. Data Platform?
+      - by: tobias.brandt
+        at: "-1062d 14:40"
+        text: |
+          I looked at the export logs: every upload to their bucket gets "access denied".
+      - by: gideon.marlowe
+        at: "-1062d 14:55"
+        text: |
+          The bucket policy has to allow our export role to write. The setup page has the exact policy; my guess is they pasted it without our account ID.
+      - by: carmen.ruiz
+        at: "-1062d 15:10"
+        text: |
+          Asked Aiko to send their policy (without secrets).
+      - by: carmen.ruiz
+        at: "-1061d 15:30"
+        text: |
+          Aiko's policy is in the ticket. It names the export role, if I read it right.
+      - by: gideon.marlowe
+        at: "-1061d 15:40"
+        text: |
+          It names the role correctly but allows only `GetObject`. It needs `PutObject` too. The snippet on the setup page has both. Once it's fixed I can rerun the three missed nights.
+      - by: carmen.ruiz
+        at: "-1060d 14:40"
+        text: |
+          Fixed on their side. @gideon.marlowe go ahead.
+      - by: gideon.marlowe
+        at: "-1060d 15:10"
+        text: |
+          Rerun done, three files in their bucket. Closing it on our side.
+        reactions:
+          - {by: carmen.ruiz, emoji: pray}
+
+  - key: bg-esc-halden-clock
+    channel: support-escalations
+    posts:
+      - by: liam.oconnell
+        at: "-790d 14:00"
+        text: |
+          Halden Robotics: robot-hours for their Rotterdam site are missing for two days. Other sites
+          are fine. Ulrich (their platform lead) says the site's collector "sends like always". Ticket
+          in support. Escalating early because they invoice their own customers from this.
+      - by: kenji.watanabe
+        at: "-790d 16:10"
+        text: |
+          The API logs for their key show normal 202s from that site. But the timestamps in those requests are from 2019. Request IDs in the ticket.
+      - by: sanjay.kulkarni
+        at: "-789d 04:30"
+        text: |
+          Their collector's clock is wrong, probably after a reboot without network time. We accept any timestamp, but rating ignores events older than 35 days, so those never reached a meter. Silently, which isn't great.
+      - by: liam.oconnell
+        at: "-789d 13:20"
+        text: |
+          Thanks Sanjay. So it's on their side, but they'll want the two days back. Can they resend?
+      - by: sanjay.kulkarni
+        at: "-789d 13:45"
+        text: |
+          Yes, once the clock is right: correct timestamps and new idempotency keys. The old copies were never rated, so nothing is counted twice.
+      - by: liam.oconnell
+        at: "-788d 14:30"
+        text: |
+          Ulrich fixed the clock and resent. Usage for both days shows now. He asked why we didn't reject the old events; told him I'd pass it on.
+      - by: kenji.watanabe
+        at: "-788d 16:00"
+        text: |
+          Added a known-issues note: "usage missing for one site: check the site's clock. Old timestamps are accepted but not rated."
+
+  - key: bg-esc-rotated-key-401
+    channel: support-escalations
+    posts:
+      - by: liam.oconnell
+        at: "-650d 13:10"
+        text: |
+          A growth-plan customer gets 401 on every event since about 09:00 UTC. They say nothing changed. Ticket in support.
+      - by: grace.oduya
+        at: "-650d 13:25"
+        text: |
+          Nothing on our side, other customers are fine. Can you see if they rotated a key? The dashboard audit trail shows it.
+      - by: liam.oconnell
+        at: "-650d 13:40"
+        text: |
+          Yes: their admin rotated the live key at 08:55 UTC. The old one was revoked immediately, which is the default.
+      - by: grace.oduya
+        at: "-650d 13:44"
+        text: |
+          That's it. They need to deploy the new key. Events since 09:00 failed, so whatever their SDK didn't retry has to be resent.
+      - by: liam.oconnell
+        at: "-650d 15:30"
+        text: |
+          They deployed the new key; 401s stopped. They're resending from their own queue. Asked Product whether rotation could offer a grace period for the old key.
+      - by: kenji.watanabe
+        at: "-650d 16:15"
+        text: |
+          Linked it to the product request that already asks for that. Third customer this year.
+      - by: liam.oconnell
+        at: "-650d 16:30"
+        text: |
+          Thanks Kenji. I'll add the rotation default to the API key macro so customers know before they click.
+
+  - key: bg-esc-saltmarsh-session-keys
+    channel: support-escalations
+    posts:
+      - by: sofia.marin
+        at: "-472d 09:30"
+        text: |
+          Saltmarsh Games says player-hours are about 30% lower than their own count since their
+          release on Tuesday. Dara (CTO) suspects us. Ticket in support. Who can look?
+      - by: yuki.harrington
+        at: "-472d 10:05"
+        text: |
+          Lower, not higher: that smells like dedup. Can you get one example of an event they think we dropped, with its idempotency key?
+      - by: sofia.marin
+        at: "-472d 10:40"
+        text: |
+          They sent three. All three have the same idempotency key, `session-8812-…`, with different timestamps.
+      - by: yuki.harrington
+        at: "-472d 10:52"
+        text: |
+          There we go. Their new release uses the session ID as the idempotency key, so every event after the first in a session is a duplicate by definition. We did exactly what the key told us to.
+      - by: sofia.marin
+        at: "-472d 11:00"
+        text: |
+          Ah. So the fix is one key per event? What do I tell them about the lost hours?
+      - by: yuki.harrington
+        at: "-472d 11:15"
+        text: |
+          One key per event, generated once and reused only for retries of that same event. For the lost hours: they resend the events from Tuesday with proper keys, we'll accept them.
+      - by: kenji.watanabe
+        at: "-472d 16:30"
+        text: |
+          Following up with Dara myself, since he'll want an engineer's word on it. Adding an example of good keys to the macro too.
+      - by: kenji.watanabe
+        at: "-469d 17:05"
+        text: |
+          Saltmarsh shipped a fix and resent Tuesday to Thursday. Their totals match ours now. Closed.
+        reactions:
+          - {by: sofia.marin, emoji: tada}
+          - {by: yuki.harrington, emoji: "+1"}
+
+  - key: bg-esc-payment-terms
+    channel: support-escalations
+    posts:
+      - by: arjun.desai
+        at: "-360d 05:20"
+        text: |
+          Customer reports the due date on this month's invoice is wrong: 15 days instead of 30.
+          Invoice number and account ID in the ticket. Their contract says Net 30.
+      - by: clara.jensen
+        at: "-360d 08:10"
+        text: |
+          Good morning! The invoice uses the payment terms from the account's billing settings. Theirs say Net 15, changed by one of their users two weeks ago.
+      - by: arjun.desai
+        at: "-360d 08:25"
+        text: |
+          Thank you Clara. Should I ask them to change it back, or can we?
+      - by: clara.jensen
+        at: "-360d 08:40"
+        text: |
+          They should change it back, it's their setting. If they want this invoice reissued with Net 30, that's a Finance call, not ours.
+      - by: arjun.desai
+        at: "-360d 08:52"
+        text: |
+          Understood. Replying with the settings path and copying Finance for the reissue question. Change log screenshot attached to the ticket.
+      - by: arjun.desai
+        at: "-357d 06:00"
+        text: |
+          Update: customer changed it back; Finance reissued the invoice with Net 30. Closing.
+      - by: clara.jensen
+        at: "-357d 08:30"
+        text: |
+          Thanks Arjun. I'll ask Product whether a change to payment terms should notify the account's billing contact.
+
+  - key: bg-esc-halden-viewer-role
+    channel: support-escalations
+    posts:
+      - by: liam.oconnell
+        at: "-276d 14:00"
+        text: |
+          Halden Robotics: two new finance users can log in to the dashboard but see no Invoices page. Ingrid's team. Ticket in support.
+      - by: amina.yusuf
+        at: "-276d 14:25"
+        text: |
+          Which role did their admin give them? "Usage viewer" doesn't include invoices; "Billing viewer" does. Screenshot of the role picker with arrows attached to the ticket.
+      - by: liam.oconnell
+        at: "-276d 14:40"
+        text: |
+          Usage viewer for both. I'll ask their admin to switch them.
+      - by: amina.yusuf
+        at: "-276d 14:46"
+        text: |
+          Thanks. The role names are confusing, I agree with them. Raising it with Jonas.
+      - by: liam.oconnell
+        at: "-273d 15:10"
+        text: |
+          Switched; both see invoices now. Closing.
+
+  - key: bg-esc-orrin-region
+    channel: support-escalations
+    posts:
+      - by: arjun.desai
+        at: "-160d 05:10"
+        text: |
+          Orrin Health: every event from their new service gets 401 Unauthorized. Their older
+          service works with the same key. Request IDs and SDK logs attached to the ticket.
+      - by: hana.kobayashi
+        at: "-160d 06:00"
+        text: |
+          Hello. In the logs the new service calls the us-1 endpoint. Orrin's keys exist only in eu-1, so us-1 doesn't know them. Which SDK and version is the new service on?
+      - by: arjun.desai
+        at: "-160d 06:20"
+        text: |
+          Python 2.1.0. The old service is Node 3.0 with `region: "eu-1"` set.
+      - by: hana.kobayashi
+        at: "-160d 06:31"
+        text: |
+          Then the new service only needs `region="eu-1"`. Python's default is us-1, as in the changelog for 2.1.0. Nothing was sent to us-1 successfully, so no data left the EU.
+      - by: arjun.desai
+        at: "-160d 06:40"
+        text: |
+          Thank you. That last sentence will matter to them. Sending the fix and that confirmation.
+      - by: kenji.watanabe
+        at: "-160d 16:20"
+        text: |
+          Mateo at Orrin confirms the new service works with the region set. Closed. Hana, could an eu-1 key get a clearer error than 401 on us-1?
+      - by: hana.kobayashi
+        at: "-159d 00:50"
+        text: |
+          Good idea. I'll ask Sanjay whether ingest-api can say "this key belongs to another region" without revealing anything else.
+      - by: arjun.desai
+        at: "-159d 04:00"
+        text: |
+          Mateo also asked us to confirm in writing that nothing went to us-1. Sent him Hana's confirmation from this thread.
+
+  - key: bg-esc-export-hour-utc
+    channel: support-escalations
+    posts:
+      - by: sofia.marin
+        at: "-118d 09:15"
+        text: |
+          Customer says their nightly usage export arrives at 11:00 instead of 02:00. They set the hour to 2 in the dashboard. Bug?
+      - by: samuel.oyelaran
+        at: "-118d 09:40"
+        text: |
+          The export hour is UTC. They're UTC-9, so 02:00 local is 11:00 UTC. Setting 11 would give them 02:00 local. Field help text says UTC.
+      - by: sofia.marin
+        at: "-118d 09:44"
+        text: |
+          Ah, the macro says "the hour you choose" without UTC. Fixing the macro and replying.
+      - by: samuel.oyelaran
+        at: "-118d 09:50"
+        text: |
+          Thanks. I'll make the dashboard show the local equivalent next to the field.
+      - by: carmen.ruiz
+        at: "-118d 14:30"
+        text: |
+          Sofia, macro edits go through me. Send me the change and I'll publish it today.
+      - by: sofia.marin
+        at: "-118d 14:45"
+        text: |
+          Sorry, sent to you now.
+
+  - key: bg-esc-kelpie-timezone
+    channel: support-escalations
+    posts:
+      - by: arjun.desai
+        at: "-75d 04:40"
+        text: |
+          Kelpie Logistics: vehicle-kilometres from their Japan fleet show up on the wrong day in the
+          dashboard, a day late for part of each day. Aiko attached an export and their own report.
+          Ticket in support.
+      - by: sanjay.kulkarni
+        at: "-75d 05:30"
+        text: |
+          In the events from their Japan fleet the timestamps have no timezone offset: `…T08:15:00`. We read a timestamp without offset as UTC, so 08:15 in Tokyo becomes 08:15 UTC, nine hours late. Their European fleet sends `Z`, which is why it's only Japan.
+      - by: arjun.desai
+        at: "-75d 05:42"
+        text: |
+          Thank you. So they should send the offset (`+09:00`) or UTC. Is the past data fixable?
+      - by: sanjay.kulkarni
+        at: "-75d 06:00"
+        text: |
+          The totals per month are almost the same; only events near midnight land on the wrong day. If they need it exact, Billing can tell you whether a re-rate is possible. Usually it isn't worth it.
+      - by: arjun.desai
+        at: "-75d 06:15"
+        text: |
+          Sent them the fix. They'll decide about the past after looking at the numbers.
+      - by: arjun.desai
+        at: "-68d 04:30"
+        text: |
+          Kelpie deployed the offset fix; daily numbers match their report. They don't want a re-rate. Closed.
+        reactions:
+          - {by: sanjay.kulkarni, emoji: "+1"}
+      - by: carmen.ruiz
+        at: "-68d 14:30"
+        text: |
+          Thanks Arjun. Worth a line in the SDK setup macro: always send the offset or UTC.
+
+  - key: bg-esc-saltmarsh-free-tier
+    channel: support-escalations
+    posts:
+      - by: liam.oconnell
+        at: "-55d 13:30"
+        text: |
+          Saltmarsh Games asks why their new `matchmaking_calls` meter shows $0 on the invoice draft although the dashboard shows 640k calls. Ticket in support.
+      - by: noah.whitfield
+        at: "-55d 13:50"
+        text: |
+          Looking! Their plan has the first 1M matchmaking calls free each month. 640k is under that, so $0 is right. The draft shows the line so they can see the count.
+      - by: liam.oconnell
+        at: "-55d 14:00"
+        text: |
+          That's what I hoped. Is the free tier visible anywhere for them?
+      - by: noah.whitfield
+        at: "-55d 14:10"
+        text: |
+          On the Plan page, under the meter. Not on the invoice, which is fair to point out.
+      - by: liam.oconnell
+        at: "-55d 14:20"
+        text: |
+          Replied with the Plan page. Dara was fine with it. Closing.
+      - by: carmen.ruiz
+        at: "-55d 15:10"
+        text: |
+          Can we show the free tier on the invoice line itself? Two customers asked the same this quarter.
+      - by: noah.whitfield
+        at: "-55d 15:30"
+        text: |
+          I'll write it up as a feature in billing, with both cases.
+
+  - key: bg-esc-python-flush
+    channel: support-escalations
+    posts:
+      - by: arjun.desai
+        at: "-34d 05:00"
+        text: |
+          A growth-plan customer's nightly batch job sends ~12k events and only ~11.5k arrive. No
+          errors in their logs. Python SDK 2.1.0. Ticket in support with their script (trimmed).
+      - by: tobias.brandt
+        at: "-34d 07:40"
+        text: |
+          Their script exits right after the last `track()`. Before 2.4.0 the SDK didn't flush on exit, so whatever was queued in the last few seconds was dropped. No error, because nothing failed: it was never sent.
+      - by: arjun.desai
+        at: "-34d 07:55"
+        text: |
+          So upgrading to 2.4 fixes it, or calling `flush()` at the end?
+      - by: tobias.brandt
+        at: "-34d 08:05"
+        text: |
+          Either. Upgrade is better. And the missing events from past nights can be resent: we never received them, so no duplicates.
+      - by: arjun.desai
+        at: "-34d 08:12"
+        text: |
+          Sending both options. I'll add "events missing at the end of a batch job" to the known issues with the SDK versions.
+      - by: arjun.desai
+        at: "-31d 05:30"
+        text: |
+          Customer upgraded to 2.4.0, last two nights complete. Closed.
+
+  - key: bg-esc-billing-contact
+    channel: support-escalations
+    posts:
+      - by: beatriz.costa
+        at: "-18d 10:00"
+        text: |
+          A customer says they never received this month's invoice email. Their finance team found out
+          from a payment reminder. Before I promise anything: can someone check where it was sent?
+      - by: amina.yusuf
+        at: "-18d 10:30"
+        text: |
+          The account's billing contact is an address at their domain that bounces. Screenshot of the setting with an arrow is in the ticket.
+      - by: beatriz.costa
+        at: "-18d 10:38"
+        text: |
+          Thank you. Can we change it for them?
+      - by: sofia.marin
+        at: "-18d 10:45"
+        text: |
+          No, their admin has to, it's their setting. Macro "Invoice email not received" covers it.
+      - by: beatriz.costa
+        at: "-18d 10:50"
+        text: |
+          Using the macro, and I'll attach the invoice PDF so they don't wait for the next email.
+      - by: carmen.ruiz
+        at: "-18d 14:10"
+        text: |
+          Good call on attaching the PDF. And good call asking first.
+      - by: beatriz.costa
+        at: "-18d 14:30"
+        text: |
+          Thank you, Carmen. The customer's admin updated the contact and confirmed they have the PDF. Closing.
+
+  - key: bg-esc-webhook-redirect
+    channel: support-escalations
+    posts:
+      - by: liam.oconnell
+        at: "-13d 14:40"
+        text: |
+          Customer's webhook endpoint for `invoice.finalized` gets nothing since they moved their site. Our side says delivered? Ticket in support.
+      - by: samuel.oyelaran
+        at: "-13d 15:00"
+        text: |
+          Our side says each delivery got a 301 back. We don't follow redirects for webhooks, by design, and we stop after 6 tries. Their endpoint redirects `http` to `https`.
+      - by: liam.oconnell
+        at: "-13d 15:05"
+        text: |
+          So they update the URL to https and we resend?
+      - by: samuel.oyelaran
+        at: "-13d 15:12"
+        text: |
+          Yes. They can resend from the dashboard's webhook log after updating the URL. Our docs: https://docs.meterwise.example/webhooks#redirects
+      - by: liam.oconnell
+        at: "-13d 16:30"
+        text: |
+          Done on their side, resends succeeded. Closing.
+        reactions:
+          - {by: samuel.oyelaran, emoji: "+1"}
+      - by: kenji.watanabe
+        at: "-13d 17:00"
+        text: |
+          Added "webhooks stop after a site move: check for redirects" to the known issues.
+
+  - key: bg-esc-plan-start-date
+    channel: support-escalations
+    posts:
+      - by: beatriz.costa
+        at: "-10d 08:20"
+        text: |
+          A growth-plan customer's dashboard shows usage for this month, but the invoice draft is empty. Ticket in support. I don't want to guess on this one.
+      - by: ravi.menon
+        at: "-10d 08:50"
+        text: |
+          Their new plan's start date is the 1st of next month. Usage before a plan starts isn't rated under it, and their old plan ended on the 31st. So nothing is rated this month.
+      - by: beatriz.costa
+        at: "-10d 09:00"
+        text: |
+          Oh. So they'll pay nothing for this month unless the start date changes?
+      - by: ravi.menon
+        at: "-10d 09:15"
+        text: |
+          Correct. Whether that's what they agreed is a Sales question. Ask their account owner before telling them anything.
+      - by: beatriz.costa
+        at: "-10d 09:25"
+        text: |
+          Asking Julia first, then I'll reply. Thank you.
+      - by: julia.becker
+        at: "-10d 13:15"
+        text: |
+          The new plan should start this month; their admin picked the wrong date. I'll call them and fix it with them today.
+      - by: beatriz.costa
+        at: "-10d 15:00"
+        text: |
+          Julia fixed it with them; the draft shows this month's usage now. Closing.
+      - by: carmen.ruiz
+        at: "-10d 15:20"
+        text: |
+          Nice work Beatriz, and right to ask Julia before telling the customer anything.
+
+  # Support team channel.
+  - key: bg-support-hours
+    channel: team-support
+    posts:
+      - by: carmen.ruiz
+        at: "-1180d 15:00"
+        text: |
+          Until we hire, support covers 13:00 to 01:00 UTC on weekdays. Anything outside that gets an
+          answer the next morning, and the auto-reply says so. Escalations that can't wait go to
+          on-call through #support-escalations.
+      - by: kwame.adeyemi
+        at: "-1180d 15:30"
+        text: |
+          Agreed. Two points:
+          1. "Can't wait" means production is broken for the customer, not that they're upset.
+          2. Hiring in Europe first gives us the morning.
+      - by: carmen.ruiz
+        at: "-1180d 15:40"
+        text: |
+          Yes to both. I'll write the severity guide this week.
+      - by: kwame.adeyemi
+        at: "-1180d 16:00"
+        text: |
+          Thanks Carmen. Send me the draft, I'll check the severity examples against what engineering pages for.
+
+  - key: bg-support-welcome-liam
+    channel: team-support
+    posts:
+      - by: carmen.ruiz
+        at: "-798d 14:00"
+        text: |
+          Please welcome @liam.oconnell to Support! Liam is in New York and takes the afternoon shift.
+        reactions:
+          - {by: kenji.watanabe, emoji: wave}
+      - by: kenji.watanabe
+        at: "-798d 16:10"
+        text: |
+          Welcome Liam! Ping me with anything that smells like engineering. I'd rather see it early.
+      - by: liam.oconnell
+        at: "-798d 16:20"
+        text: |
+          Thanks both. Will do, I tend to escalate early anyway and say why.
+
+  - key: bg-support-handover-format
+    channel: team-support
+    posts:
+      - by: kenji.watanabe
+        at: "-598d 16:30"
+        text: |
+          With Sofia starting in Lisbon we'll hand over across time zones every day. Proposal for an
+          end-of-shift post here:
+          - **Open escalations:** ticket, customer, what's next.
+          - **Waiting on:** who, since when.
+          - **Promised:** anything we told a customer, with a time.
+      - by: carmen.ruiz
+        at: "-598d 17:00"
+        text: |
+          Yes. The "promised" line is the important one. Starting Monday.
+      - by: sofia.marin
+        at: "-595d 08:20"
+        text: |
+          Hello everyone! Happy to be here. Format looks good, I'll post the first one this afternoon.
+
+  - key: bg-support-welcome-arjun
+    channel: team-support
+    posts:
+      - by: carmen.ruiz
+        at: "-395d 14:00"
+        text: |
+          Please welcome @arjun.desai, our first support engineer in Asia! Arjun covers the hours
+          nobody covered until now. Customers in Japan, rejoice.
+        reactions:
+          - {by: liam.oconnell, emoji: tada}
+          - {by: sofia.marin, emoji: tada}
+      - by: arjun.desai
+        at: "-392d 04:00"
+        text: |
+          Thank you! I will post my first handover today. I like the format, especially "promised".
+      - by: kenji.watanabe
+        at: "-392d 16:30"
+        text: |
+          Welcome Arjun! The overlap with me is short, so leave anything for engineering in the handover and I'll pick it up.
+
+  - key: bg-support-welcome-beatriz
+    channel: team-support
+    posts:
+      - by: carmen.ruiz
+        at: "-147d 14:00"
+        text: |
+          Please welcome @beatriz.costa! Beatriz joins Sofia in Lisbon. She shadows Sofia for two
+          weeks, then takes her own tickets.
+      - by: sofia.marin
+        at: "-147d 14:05"
+        text: |
+          Welcome!! The macros are your friends, mostly.
+      - by: beatriz.costa
+        at: "-147d 14:20"
+        text: |
+          Thank you. I'll ask a lot of questions at first, before I promise anything to anyone.
+        reactions:
+          - {by: carmen.ruiz, emoji: heart}
+      - by: liam.oconnell
+        at: "-147d 14:30"
+        text: |
+          Welcome Beatriz! Ask anything, any time. Nothing you ask will be the strangest question this channel has seen.
+
+  - key: bg-support-python-flush-answer
+    channel: team-support
+    posts:
+      - by: hana.kobayashi
+        at: "-91d 01:30"
+        text: |
+          Hello Support. About the question whether older Python SDKs will get the flush-on-exit fix:
+          - Python 2.4.0 has it. Please ask customers to upgrade; it's a minor version, no breaking changes.
+          - Older 2.x versions won't get it backported.
+          - 1.x is no longer supported, per the support policy in the sdks repo.
+          Changelog: 2.4.0 section. Thank you for asking.
+      - by: arjun.desai
+        at: "-91d 04:00"
+        text: |
+          Thank you Hana. Adding this to the SDK macro.
+      - by: kenji.watanabe
+        at: "-91d 16:05"
+        text: |
+          Thanks. I'll also add a line for customers who can't upgrade: call `flush()` before the process exits.
+
+  - key: bg-support-macro-owners
+    channel: team-support
+    posts:
+      - by: carmen.ruiz
+        at: "-61d 14:30"
+        text: |
+          Macro housekeeping: every macro in the knowledge base gets an owner and a "last reviewed"
+          line by the end of the month. Pick the ones you use most in the sheet. Approved answers
+          aren't part of this, those change only through me.
+      - by: sofia.marin
+        at: "-61d 14:45"
+        text: |
+          Took the ten invoice and payment macros.
+      - by: arjun.desai
+        at: "-60d 04:15"
+        text: |
+          Took the SDK and API error macros.
+      - by: liam.oconnell
+        at: "-60d 13:30"
+        text: |
+          Took the dashboard and account ones.
+      - by: beatriz.costa
+        at: "-60d 14:00"
+        text: |
+          Can I take a few too? I'd learn them that way. Maybe the usage export ones?
+      - by: carmen.ruiz
+        at: "-60d 14:20"
+        text: |
+          Yes, perfect. Ask Samuel when one looks wrong.
+
+  - key: bg-support-handover-27
+    channel: team-support
+    posts:
+      - by: arjun.desai
+        at: "-27d 11:30"
+        text: |
+          Handover to Europe:
+          - **Open escalations:** none needing engineering.
+          - **Waiting on:** a customer's screenshot (their invoice list shows nothing). Asked yesterday.
+          - **Promised:** nothing with a time.
+      - by: sofia.marin
+        at: "-27d 11:40"
+        text: |
+          Got it, thanks Arjun.
+      - by: sofia.marin
+        at: "-27d 15:30"
+        text: |
+          Customer sent the screenshot: the invoice list's date filter was set to last year. Answered with the dashboard macro.
+
+  - key: bg-support-handover-19
+    channel: team-support
+    posts:
+      - by: sofia.marin
+        at: "-19d 16:30"
+        text: |
+          Handover to the Americas:
+          - **Open escalations:** none new from Europe today.
+          - **Waiting on:** Billing confirms when us-1 invoice drafts are back to normal after Monday's incident. Don't promise customers a date for drafts yet.
+          - **Promised:** a callback to one customer about their invoice email, tomorrow morning (mine).
+      - by: liam.oconnell
+        at: "-19d 16:40"
+        text: |
+          Thanks Sofia. I'll watch #team-eng-billing for the drafts.
+      - by: carmen.ruiz
+        at: "-19d 17:00"
+        text: |
+          Thanks both. Same rule as always during an incident: we say what we know, never a date we don't have.
+
+  - key: bg-support-handover-11
+    channel: team-support
+    posts:
+      - by: liam.oconnell
+        at: "-11d 21:30"
+        text: |
+          Handover to Asia and Europe:
+          - **Open escalations:** Saltmarsh's doubled player-hours ticket: answered yesterday with the credit note from the incident. Nothing else needed unless Dara replies.
+          - **Waiting on:** nothing.
+          - **Promised:** nothing with a time.
+      - by: arjun.desai
+        at: "-10d 03:30"
+        text: |
+          Thanks Liam. Quiet night so far.
+
+  - key: bg-support-handover-5
+    channel: team-support
+    posts:
+      - by: beatriz.costa
+        at: "-5d 16:45"
+        text: |
+          Handover to the Americas (my first one on my own):
+          - **Open escalations:** Halden Robotics, double robot-hours on one day; Carmen asked Kenji to look.
+          - **Waiting on:** Kenji.
+          - **Promised:** nothing. I told Ingrid we're looking and didn't give a date.
+      - by: carmen.ruiz
+        at: "-5d 17:00"
+        text: |
+          Thanks Beatriz. Good handover, and right not to give a date.
+
+  - key: bg-support-queue-stats
+    channel: team-support
+    posts:
+      - by: carmen.ruiz
+        at: "-33d 15:00"
+        text: |
+          Last month in numbers:
+          - 412 tickets, 9% more than the month before.
+          - First reply met for 96% of enterprise tickets, 91% of growth.
+          - 14 escalations to engineering; 9 were customer configuration in the end.
+          - Top three topics: invoice questions, SDK setup, dashboard access.
+          Thank you all. The configuration ones are where better macros pay off most.
+      - by: kenji.watanabe
+        at: "-33d 16:30"
+        text: |
+          9 of 14 matches my gut. I'll go through those nine and see which macro would have caught each one before it reached engineering.
+      - by: liam.oconnell
+        at: "-33d 16:45"
+        text: |
+          Growth at 91% is mostly the Monday morning backlog. Could Arjun's shift pick up growth tickets first on Mondays?
+      - by: arjun.desai
+        at: "-32d 04:00"
+        text: |
+          Yes, happy to. I'll start with growth tickets on Monday mornings and post in the handover what's left.
+      - by: carmen.ruiz
+        at: "-32d 14:20"
+        text: |
+          Good, let's try it for a month and compare.

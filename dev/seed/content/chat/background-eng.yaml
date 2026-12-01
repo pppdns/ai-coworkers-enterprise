@@ -1,0 +1,1832 @@
+# Background life for engineering: the Ingest and Billing weekly updates, small incidents,
+# questions in #eng, review nudges and on-call handovers, the security channel's routine, and a
+# few direct messages. Times are UTC.
+version: 1
+threads:
+  # Ingest weekly updates: Marco, Fridays.
+  - key: bg-ingest-weekly-136
+    channel: team-eng-ingest
+    posts:
+      - by: marco.ferreira
+        at: "-136d 15:30"
+        text: |
+          **Ingest weekly**
+          - eu-1: consumer counts tuned now that real traffic is there; lag under 5s at peak (Sanjay).
+          - ingest-api: batch endpoint design doc is out for comments, please read it by Wednesday (Sanjay).
+          - SDKs: Python 2.2 reads `Retry-After` on 429s, in review (Hana).
+          - On-call: Felix finished shadowing and joins the rotation in two weeks.
+
+          Owners as above. Next update Friday.
+      - by: felix.amoah
+        at: "-136d 16:02"
+        text: |
+          Thanks! Is there a checklist for the first solo week, or do I just read the on-call guide twice?
+      - by: grace.oduya
+        at: "-136d 16:20"
+        text: |
+          The guide, then pair with me on Monday's handover. And you'll get paged by the disk alert at least once, it's tradition.
+
+  - key: bg-ingest-weekly-129
+    channel: team-eng-ingest
+    posts:
+      - by: marco.ferreira
+        at: "-129d 15:30"
+        text: |
+          **Ingest weekly**
+          - event-pipeline 2.20 is out in us-1, eu-1 Monday: faster recovery after restarts (Elena).
+          - Batch endpoint: comments addressed, implementation starts Monday (Sanjay).
+          - Alert noise: 9 pages last week, 6 not actionable. Grace is retuning the lag and disk alerts.
+          - Tobias is scoping how to drop events for deleted meters earlier in the pipeline.
+
+          Owners as above.
+      - by: sanjay.kulkarni
+        at: "-126d 04:00"
+        text: |
+          The batch endpoint's load test plan is in the design doc now. Comments welcome before Wednesday.
+
+  - key: bg-ingest-weekly-122
+    channel: team-eng-ingest
+    posts:
+      - by: marco.ferreira
+        at: "-122d 15:30"
+        text: |
+          **Ingest weekly**
+          - Batch endpoint: in progress, behind a flag (Sanjay). Target: 3.12.
+          - Python SDK 2.2 released with `Retry-After` support (Hana).
+          - Alerts: retuned, two alerts removed, one merged. Tell Grace if something you relied on is gone.
+          - Deleted-meter filtering: design agreed with Billing, Tobias implementing.
+
+          Next week: Felix's first solo on-call week.
+        reactions:
+          - {by: grace.oduya, emoji: "+1"}
+
+  - key: bg-ingest-weekly-115
+    channel: team-eng-ingest
+    posts:
+      - by: marco.ferreira
+        at: "-115d 15:30"
+        text: |
+          **Ingest weekly**
+          - On-call: Felix's first solo week, one page (disk, as promised), handled well.
+          - Dedup: Yuki confirmed the in-process cache loses its keys on every consumer restart and
+            rebalance. We'll move it to a shared store next quarter; Elena will own it.
+          - ingest-api 3.11 next week: labels for API keys (Felix).
+          - Batch endpoint: tests green, load test Tuesday (Sanjay).
+      - by: yuki.harrington
+        at: "-115d 15:48"
+        text: |
+          To be precise: it loses keys on restart, which so far has cost us nothing, because SDKs rarely retry across a restart. "So far" is doing a lot of work in that sentence.
+
+  - key: bg-ingest-weekly-108
+    channel: team-eng-ingest
+    posts:
+      - by: marco.ferreira
+        at: "-108d 15:30"
+        text: |
+          **Ingest weekly**
+          - ingest-api 3.11 shipped to both regions (Felix, first solo deploy).
+          - Batch endpoint load test: 500 events per request holds at 3x today's peak (Sanjay).
+          - Python SDK: automatic `flush()` on exit in review (Hana).
+          - Deleted-meter filtering: PR up, Yuki reviewing (Tobias).
+
+          Owners as above.
+      - by: yuki.harrington
+        at: "-108d 15:50"
+        text: |
+          Deleted-meter PR: two comments. One of them is "why".
+      - by: tobias.brandt
+        at: "-108d 16:05"
+        text: |
+          Answered the why. It's a long answer, sorry. Short version: we write millions of rows a day that rating throws away.
+
+  - key: bg-ingest-weekly-101
+    channel: team-eng-ingest
+    posts:
+      - by: marco.ferreira
+        at: "-101d 15:30"
+        text: |
+          **Ingest weekly**
+          - Tuesday's eu-1 lag incident: resolved in 25 minutes, no data lost, notes in the
+            #incidents thread. Follow-up: alert on lag per partition, not only the total (Sanjay).
+          - Batch endpoint ships in ingest-api 3.12 next week (Sanjay).
+          - Python SDK 2.4 with flush-on-exit is ready, release next week (Hana).
+          - Felix updated the on-call guide's deploy notes.
+
+  - key: bg-ingest-weekly-94
+    channel: team-eng-ingest
+    posts:
+      - by: marco.ferreira
+        at: "-94d 15:30"
+        text: |
+          **Ingest weekly**
+          - Python SDK 2.4 released (Hana).
+          - ingest-api 3.12 with the batch endpoint: us-1 done, eu-1 Monday (Sanjay).
+          - Per-partition lag alert: in review (Sanjay).
+          - Deleted-meter filtering: merged, ships in the next pipeline release (Tobias).
+
+          Owners as above.
+      - by: hana.kobayashi
+        at: "-91d 01:10"
+        text: |
+          Thank you. Support asked if older Python SDKs can get the flush fix; I'll answer in #team-support, the short answer is "please upgrade" with the changelog link.
+
+  - key: bg-ingest-weekly-87
+    channel: team-eng-ingest
+    posts:
+      - by: marco.ferreira
+        at: "-87d 15:30"
+        text: |
+          **Ingest weekly**
+          - TestDedupAcrossPartitions flaked again this week. Tobias added a retry around the
+            assertion; we'll see if that's enough.
+          - Batch endpoint is live in both regions; two customers already use it.
+          - Grace rewrote the on-call guide's escalation section.
+          - Next quarter planning: draft goals in the team doc by Wednesday please.
+      - by: tobias.brandt
+        at: "-87d 15:52"
+        text: |
+          The retry hides the symptom. The cause is probably ordering in the test setup, but I couldn't reproduce it locally in 200 runs.
+
+  - key: bg-ingest-weekly-80
+    channel: team-eng-ingest
+    posts:
+      - by: marco.ferreira
+        at: "-80d 15:30"
+        text: |
+          **Ingest weekly**
+          - Quarter goals agreed: (1) dedup cache to a shared store (Elena, Yuki reviewing),
+            (2) per-partition lag alerts everywhere (Sanjay), (3) on-call load under 5 pages a week (Grace).
+          - Elena has started the shared-store design doc.
+          - Felix: Stratoform's instance type retirement notice; we must move us-1 workers by end of quarter.
+
+          Owners as above.
+        reactions:
+          - {by: elena.vasquez, emoji: muscle}
+      - by: felix.amoah
+        at: "-80d 16:10"
+        text: |
+          The instance type retires in 11 weeks. I'll have a plan in the team doc by the end of the month.
+      - by: grace.oduya
+        at: "-80d 16:20"
+        text: |
+          Good. Pair with me on the first batch of hosts, then you run the rest.
+
+  - key: bg-ingest-weekly-73
+    channel: team-eng-ingest
+    posts:
+      - by: marco.ferreira
+        at: "-73d 15:30"
+        text: |
+          **Ingest weekly**
+          - Shared-store design doc in review with Yuki (Elena).
+          - us-1 worker migration to the new instance type: plan written, starts next week (Felix, Grace).
+          - Per-partition lag alerts live in us-1 (Sanjay).
+          - Pages this week: 4. Under target for the first time this quarter.
+        reactions:
+          - {by: grace.oduya, emoji: tada}
+      - by: elena.vasquez
+        at: "-73d 15:45"
+        text: |
+          Yuki left 14 comments on the doc. Approved in spirit :sweat_smile:
+      - by: yuki.harrington
+        at: "-73d 15:55"
+        text: |
+          13 of them are about naming. Naming is the design.
+
+  - key: bg-ingest-weekly-66
+    channel: team-eng-ingest
+    posts:
+      - by: marco.ferreira
+        at: "-66d 15:30"
+        text: |
+          **Ingest weekly**
+          - event-pipeline 2.27 in us-1 with deleted-meter filtering, eu-1 Monday (Tobias).
+          - Worker migration: a third of us-1 moved, no customer impact (Felix).
+          - Shared-store doc approved; Elena starts on the code.
+          - SDKs: maintenance only for now; Tobias triages SDK issues meanwhile.
+
+  - key: bg-ingest-weekly-59
+    channel: team-eng-ingest
+    posts:
+      - by: marco.ferreira
+        at: "-59d 15:30"
+        text: |
+          **Ingest weekly**
+          - Worker migration: two thirds of us-1 done (Felix, Grace).
+          - Per-partition lag alerts now in eu-1 too (Sanjay).
+          - Shared store for dedup: first PR is the client wrapper, in review (Elena).
+          - Quiet on-call week: 3 pages.
+
+          Owners as above.
+      - by: elena.vasquez
+        at: "-59d 15:50"
+        text: |
+          The wrapper PR is small, I promise!! Reviews welcome from anyone :pray:
+
+  - key: bg-ingest-weekly-52
+    channel: team-eng-ingest
+    posts:
+      - by: marco.ferreira
+        at: "-52d 15:30"
+        text: |
+          **Ingest weekly**
+          - IT turned on secret scanning for every push to our repos. If a push is blocked, ask in
+            #help-it, don't work around it.
+          - Worker migration done in us-1; eu-1 is already on the new type (Felix).
+          - ingest-api: batch limit to 1,000 events next week (Felix, Sanjay).
+          - Dedup shared store: wrapper merged, the cache swap is next (Elena).
+      - by: yuki.harrington
+        at: "-52d 15:58"
+        text: |
+          The scanner flagged a test fixture of mine that is literally the string "not-a-real-key". Good scanner. Annoying, but good.
+
+  - key: bg-ingest-weekly-45
+    channel: team-eng-ingest
+    posts:
+      - by: marco.ferreira
+        at: "-45d 15:30"
+        text: |
+          **Ingest weekly**
+          - Tuesday's 503s in us-1: 9 minutes, caused by a load balancer change on the provider's
+            side. Thread in #incidents. Follow-up with Stratoform about change notices (Grace).
+          - ingest-api 3.13 with 1,000-event batches is out (Felix).
+          - Dedup shared store: cache swap in progress (Elena).
+
+          Owners as above.
+      - by: felix.amoah
+        at: "-45d 15:45"
+        text: |
+          The postmortem draft for Tuesday is done; Grace is reviewing it before it goes in the Engineering book.
+
+  - key: bg-ingest-weekly-38
+    channel: team-eng-ingest
+    posts:
+      - by: marco.ferreira
+        at: "-38d 15:30"
+        text: |
+          **Ingest weekly**
+          - event-pipeline 2.29 to us-1 today, eu-1 Monday (Elena).
+          - TestDedupAcrossPartitions is flaky again despite the retry; Elena filed a new ticket.
+            Rerun when it hits you, and add a comment on the ticket so we can count.
+          - Dedup shared store: code done, tests next, PR in a week or two (Elena).
+          - Stratoform confirmed they'll send load balancer change notices 48h ahead (Grace).
+
+  - key: bg-ingest-weekly-31
+    channel: team-eng-ingest
+    posts:
+      - by: marco.ferreira
+        at: "-31d 15:30"
+        text: |
+          **Ingest weekly**
+          - Dedup shared store: Elena is finishing tests; PR next week, Yuki reviews.
+          - On-call: 5 pages, two from one noisy disk; Grace will raise its threshold.
+          - Sanjay is helping Billing with event counts for the prepaid credits sizing.
+
+          Owners as above.
+      - by: grace.oduya
+        at: "-31d 15:45"
+        text: |
+          Raised that disk's threshold to 90%. It's a log volume that rotates every night, so 80% was never a real problem.
+
+  - key: bg-ingest-weekly-24
+    channel: team-eng-ingest
+    posts:
+      - by: marco.ferreira
+        at: "-24d 15:30"
+        text: |
+          **Ingest weekly**
+          - Dedup cache to the shared store: approved this morning, merging today, deploys to us-1
+            on Monday, eu-1 the day after if us-1 stays quiet (Elena).
+          - Grace on-call next week, Felix secondary.
+          - No other releases planned for Monday, so we can watch this one alone.
+        reactions:
+          - {by: elena.vasquez, emoji: crossed_fingers}
+
+  - key: bg-ingest-weekly-17
+    channel: team-eng-ingest
+    posts:
+      - by: marco.ferreira
+        at: "-17d 15:30"
+        text: |
+          **Ingest weekly**
+          - Monday's incident is closed; thread in #incidents. Grace is writing the postmortem,
+            due within five working days as usual.
+          - Elena picks up the flaky partition test after the incident work.
+          - Sanjay is looking at an alert on the duplicate-key rate.
+
+          Thanks everyone for a long Monday. Owners as above.
+        reactions:
+          - {by: grace.oduya, emoji: pray}
+          - {by: sanjay.kulkarni, emoji: "+1"}
+
+  - key: bg-ingest-weekly-10
+    channel: team-eng-ingest
+    posts:
+      - by: marco.ferreira
+        at: "-10d 15:30"
+        text: |
+          **Ingest weekly**
+          - The postmortem is published: {ref:postmortem}. Please read the action items.
+          - Duplicate-key rate alert: in progress (Sanjay).
+          - Flaky partition test: still open (Elena).
+          - event-pipeline 2.33 is in both regions: lag metrics per partition (Sanjay).
+          - ingest-api 3.15 is out in both regions: request IDs in the access log for 4xx too (Felix).
+      - by: yuki.harrington
+        at: "-10d 15:50"
+        text: |
+          Read it. Good postmortem, and the action items are the right ones.
+
+  - key: bg-ingest-weekly-3
+    channel: team-eng-ingest
+    posts:
+      - by: marco.ferreira
+        at: "-3d 15:30"
+        text: |
+          **Ingest weekly**
+          - Duplicate-key rate alert: still in progress, threshold agreed with Billing (Sanjay).
+          - eu-1 database minor upgrade tomorrow morning, Grace runs it.
+          - Prepaid credits: launch date is set in the launch channel; nothing on Ingest's side
+            needs to change for it.
+          - On-call next week: Felix, with Grace secondary.
+
+          Owners as above. Have a good weekend.
+      - by: felix.amoah
+        at: "-3d 16:00"
+        text: |
+          Ready for next week. Handover on Monday morning, Tobias?
+      - by: tobias.brandt
+        at: "-3d 16:10"
+        text: |
+          Monday 09:00 UTC. Bring coffee.
+
+  # Billing weekly updates: Olivia, Mondays.
+  - key: bg-billing-weekly-140
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-140d 15:15"
+        text: |
+          **Billing this week**
+          - Ledger: README links the runbook and the credentials notes now (Diego).
+          - Invoicing: EUR invoices for eu-1 customers have been stable for two cycles (Clara).
+          - Dashboard: invoices page load time is the next thing (Amina).
+          - Noah: first rating-engine tickets this week.
+
+          Drive-by requests go to the billing project as tickets, not DMs. Thanks.
+      - by: noah.whitfield
+        at: "-140d 16:00"
+        text: |
+          Thanks! First ticket is the rating error messages. Small, but I'll learn the codebase on it.
+
+  - key: bg-billing-weekly-133
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-133d 15:15"
+        text: |
+          **Billing this week**
+          - Integrations: failed-payment webhooks from Corvid Pay into the ledger (Samuel).
+          - Invoicing: plan name and period on the PDF's first page (Clara).
+          - Usage export: first eu-1 customer on Parquet, no issues (Samuel).
+          - QA: Leila is writing the test plan for plan migrations.
+      - by: leila.karimi
+        at: "-133d 15:40"
+        text: |
+          Draft test plan for plan migrations is in the team doc. Table has 14 cases; please add the cases you know break things.
+
+  - key: bg-billing-weekly-126
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-126d 15:15"
+        text: |
+          **Billing this week**
+          - Rating: plan versioning groundwork (Ravi).
+          - Dashboard: per-meter usage charts (Amina).
+          - Ledger: reconciliation alert thresholds, fewer false alarms (Diego).
+          - Integrations: failed-payment webhooks done (Samuel).
+      - by: diego.alvarez
+        at: "-126d 16:00"
+        text: |
+          Reconciliation alert: now fires at 0.1% mismatched amount or any missing payment. It was 0.01%, which fired every night on partner fee rounding. My phone thanks me.
+
+  - key: bg-billing-weekly-119
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-119d 15:15"
+        text: |
+          **Billing this week**
+          - Quiet week, nothing on fire.
+          - Rating: plan versioning in progress (Ravi), rating error messages (Noah).
+          - Invoicing: PDF changes in review (Clara).
+          - Dashboard: usage charts behind a flag (Amina).
+
+          Reminder: if Sales or Support ask you for a quick change, send them to me. That's what I'm for.
+        reactions:
+          - {by: clara.jensen, emoji: pray}
+
+  - key: bg-billing-weekly-112
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-112d 15:15"
+        text: |
+          **Billing this week**
+          - Product has started discovery for prepaid credits (Meera). Nothing for us to build until
+            there's a spec; Ravi joins two customer calls.
+          - Invoicing: PDF changes approved, ship next week (Clara).
+          - Integrations: Brackenbooks export mapping for credit notes (Samuel).
+          - QA: golden totals extended to volume pricing (Leila).
+      - by: ravi.menon
+        at: "-111d 04:30"
+        text: |
+          Happy to join the calls. Please write down what customers mean by "credits": so far I've heard three different things.
+
+  - key: bg-billing-weekly-105
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-105d 15:15"
+        text: |
+          **Billing this week**
+          - Rating: plan versioning PR in review (Ravi, Clara reviewing).
+          - Dashboard: usage charts on for internal accounts (Amina).
+          - Ledger: replica lag alert added (Diego).
+          - Integrations: Brackenbooks credit-note mapping done (Samuel).
+      - by: amina.yusuf
+        at: "-105d 15:50"
+        text: |
+          Screenshot of the charts with our test account is in the PR, arrows point at the two things I'd like opinions on (axis labels, and whether we show the plan minimum as a line).
+
+  - key: bg-billing-weekly-98
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-98d 15:15"
+        text: |
+          **Billing this week**
+          - invoicing 2.10 out: plan name and period on the PDF (Clara).
+          - Rating: plan versioning merged behind a flag (Ravi).
+          - Usage export: per-customer size logging (Samuel).
+          - Noah: rating error messages merged.
+
+  - key: bg-billing-weekly-91
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-91d 15:15"
+        text: |
+          **Billing this week**
+          - Next quarter: prepaid credits is our main project once Product's spec lands. Everything
+            else is maintenance or small.
+          - Rating: last week a plan with tiers out of order rated a negative line (ticket in
+            billing). Ravi adds validation when a plan is saved; deploys this week.
+          - Corvid Pay is retiring their v1 API; Samuel owns our move to v2.
+          - Dashboard: usage charts on for everyone next week (Amina).
+          - QA: Leila cut the regression suite from 14 to 9 minutes.
+        reactions:
+          - {by: leila.karimi, emoji: rocket}
+
+  - key: bg-billing-weekly-84
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-84d 15:15"
+        text: |
+          **Billing this week**
+          - Dashboard: usage charts live for every customer (Amina).
+          - Integrations: Corvid Pay v2 in progress, deadline in 8 weeks (Samuel).
+          - Rating: Noah is exploring how remainders behave across tier boundaries.
+          - Ledger: nothing new, reconciliation green all week (Diego).
+      - by: noah.whitfield
+        at: "-84d 16:00"
+        text: |
+          Writing it up before any code, promise. Remainders across tiers are trickier than they look!
+
+  - key: bg-billing-weekly-77
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-77d 15:15"
+        text: |
+          **Billing this week**
+          - Clara is out next week; Ravi covers invoicing reviews.
+          - Integrations: Corvid Pay v2 sandbox works for invoices, payments next (Samuel).
+          - Dashboard: invoice list filters (Amina).
+          - Rating: tier-order validation in production for ten days, zero plans rejected so far.
+
+  - key: bg-billing-weekly-70
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-70d 15:15"
+        text: |
+          **Billing this week**
+          - Integrations: Corvid Pay v2 for payments in review (Samuel).
+          - Dashboard: invoice list filters shipped (Amina).
+          - Ledger: replica lag alert fired once, a real lag during the provider's maintenance (Diego).
+          - Product's prepaid credits spec draft is expected in about a month.
+      - by: diego.alvarez
+        at: "-70d 16:00"
+        text: |
+          To be clear: the alert was right, the lag was real. Nobody touch the threshold :)
+
+  - key: bg-billing-weekly-63
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-63d 15:15"
+        text: |
+          **Billing this week**
+          - Integrations: Corvid Pay v2 for invoices and payments done in the sandbox; production
+            switch planned in two weeks (Samuel).
+          - Dashboard: accessibility pass with Jonas (Amina).
+          - Rating: Noah writing up the tier remainder idea before any code.
+          - QA: Leila on the Corvid Pay v2 test plan.
+
+  - key: bg-billing-weekly-56
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-56d 15:15"
+        text: |
+          **Billing this week**
+          - Integrations: Corvid Pay v2 switch moved by a week; their sandbox had an outage (Samuel).
+          - Dashboard: contrast fixes from the accessibility pass (Amina).
+          - Ledger: quiet, reconciliation green every night (Diego).
+          - Reminder: first review within two working days. Check your review queue today.
+      - by: clara.jensen
+        at: "-56d 16:30"
+        text: |
+          Cleared my queue today, three reviews done. Sorry for the wait, everyone.
+
+  - key: bg-billing-weekly-49
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-49d 15:15"
+        text: |
+          **Billing this week**
+          - Corvid Pay v2 is live for invoices and payments. Clean switch (Samuel).
+          - Invoicing: Clara on the PDF footer for credit notes.
+          - QA: Leila found an invoice rounding issue while testing EUR and JPY; she's writing it up.
+        reactions:
+          - {by: samuel.oyelaran, emoji: white_check_mark}
+      - by: samuel.oyelaran
+        at: "-49d 15:40"
+        text: |
+          One leftover: v1 webhooks still arrive for 30 days per their docs. We ignore them already.
+
+  - key: bg-billing-weekly-42
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-42d 15:15"
+        text: |
+          **Billing this week**
+          - Leila filed the rounding bug in billing: conversion rounds each line instead of the
+            total. Clara takes it once the credits work frees up.
+          - Prepaid credits: Meera shares the spec next week.
+          - Dashboard: contrast fixes in review (Amina).
+
+  - key: bg-billing-weekly-35
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-35d 15:15"
+        text: |
+          **Billing this week**
+          - Prepaid credits spec lands this week. Please read it before Thursday's estimate session.
+          - Ledger 1.18 next week: unbalanced transactions refused at the API (Diego, Leila).
+          - Invoicing: credit-note footer merged (Clara).
+      - by: ravi.menon
+        at: "-34d 04:30"
+        text: |
+          Read the draft. My comments on balances and currencies are in the doc.
+
+  - key: bg-billing-weekly-28
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-28d 15:15"
+        text: |
+          **Billing this week**
+          - The prepaid credits spec is up: {ref:prepaid-spec}. Estimate session went fine; the
+            big pieces are credit balances in rating and the API, the Corvid Pay purchase sync,
+            and credit lines on invoices.
+          - Leila is writing the credits test plan.
+          - Dashboard: contrast fixes ship this week (Amina).
+      - by: ravi.menon
+        at: "-27d 04:10"
+        text: |
+          One note on the spec: balances must be in minor units of the purchase currency, never floats, and the draw-down order must be stated (oldest grant first). I've added both as comments.
+
+  - key: bg-billing-weekly-21
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-21d 15:15"
+        text: |
+          **Billing this week**
+          - Invoice drafting for us-1 is on hold until Ingest confirms the window of today's
+            incident (thread in #incidents). Don't finalize anything in us-1 until I say so.
+          - Prepaid credits: work starts this week.
+          - Rating 1.22 is out (Noah).
+      - by: clara.jensen
+        at: "-21d 15:40"
+        text: |
+          Should I hold the EUR drafts in eu-1 too?
+      - by: olivia.marsh
+        at: "-21d 15:50"
+        text: |
+          No, eu-1 drafts can go ahead. us-1 only.
+
+  - key: bg-billing-weekly-14
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-14d 15:15"
+        text: |
+          **Billing this week**
+          - Credit notes for the duplicate-events incident went out on {date:-19d}; drafting in us-1
+            is back to normal.
+          - Prepaid credits: the kickoff happened in the launch channel. Ravi is looking at balances
+            in rating, Samuel at the Corvid Pay side, Clara at credit lines on invoices.
+          - QA: credits test plan in the team doc (Leila).
+      - by: leila.karimi
+        at: "-14d 15:40"
+        text: |
+          First cut of the credits test plan next week, as a table.
+
+  - key: bg-billing-weekly-7
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-7d 15:15"
+        text: |
+          **Billing this week**
+          - Prepaid credits: balances in rating behind a flag (Ravi); purchase sync in the Corvid
+            Pay sandbox (Samuel).
+          - Dashboard: credits balance card mocked up with Jonas (Amina).
+          - Reviews: several PRs have waited longer than two working days. Clear your queues before
+            starting new work this week, please.
+      - by: amina.yusuf
+        at: "-7d 15:40"
+        text: |
+          Mockup of the balance card with arrows on the bits that change when credits run low: in the team doc, page 3.
+
+  # Small incidents, each resolved in its thread.
+  - key: bg-incident-corvid-sync-outage
+    channel: incidents
+    posts:
+      - by: ravi.menon
+        at: "-1020d 09:10"
+        text: |
+          **Incident (minor): invoice syncs to Corvid Pay failing with 502 since 08:30 UTC.** Their
+          status page shows an API outage. Nothing is wrong on our side: finalized invoices queue
+          and the sync retries every 15 minutes.
+      - by: grace.oduya
+        at: "-1020d 09:20"
+        text: |
+          Ack. Anything for us to do except wait?
+      - by: ravi.menon
+        at: "-1020d 09:25"
+        text: |
+          No. Invoices and amounts are final; only the copy on the partner's side is late, so customers' payment pages show new invoices late.
+      - by: carmen.ruiz
+        at: "-1020d 13:40"
+        text: |
+          Customers are asking why this month's invoice isn't in their payment portal. Can I say "later today"?
+      - by: olivia.marsh
+        at: "-1020d 13:55"
+        text: |
+          Yes. Corvid Pay recovered at 12:50 UTC and our queue drained by 13:20. Every invoice is synced now.
+      - by: ravi.menon
+        at: "-1020d 14:05"
+        text: |
+          Confirmed: 212 invoices synced after the recovery, none failed for good. Felipe from Corvid Pay will send their root cause note tomorrow; I'll add it to the ticket.
+      - by: carmen.ruiz
+        at: "-1020d 14:10"
+        text: |
+          Thanks both, replying to customers now.
+
+  - key: bg-incident-export-disk-full
+    channel: incidents
+    posts:
+      - by: grace.oduya
+        at: "-613d 07:50"
+        text: |
+          :rotating_light: **Incident: last night's usage exports didn't finish for most customers.**
+          The export host's disk is full. I'm on-call; pulling in Data Platform.
+      - by: petra.novak
+        at: "-613d 08:05"
+        text: |
+          Here. Temp files from the Parquet writer aren't cleaned up when an upload is retried. Clearing them now.
+      - by: grace.oduya
+        at: "-613d 08:12"
+        text: |
+          Disk is back to 60% free.
+      - by: petra.novak
+        at: "-613d 08:25"
+        text: |
+          Rerunning the missed exports, earliest export hour first. About two hours.
+      - by: carmen.ruiz
+        at: "-613d 13:20"
+        text: |
+          Two customers asked where yesterday's export is. What can I tell them?
+      - by: petra.novak
+        at: "-613d 13:30"
+        text: |
+          All reruns finished at 10:40 UTC. They should see yesterday's files in their bucket now. If not, send me the customer and the bucket name.
+      - by: gideon.marlowe
+        at: "-613d 14:00"
+        text: |
+          Fix is up for review: the retry path skipped the temp-file cleanup. @tobias.brandt can you take it?
+      - by: tobias.brandt
+        at: "-613d 14:30"
+        text: |
+          Approved. I also added a disk alert at 80% on the export host, so we hear about it before it's full.
+      - by: grace.oduya
+        at: "-613d 14:45"
+        text: |
+          Thanks all. Resolved: exports late by up to seven hours, no data lost. Petra writes the postmortem.
+        reactions:
+          - {by: petra.novak, emoji: "+1"}
+
+  - key: bg-incident-invoices-page-timeouts
+    channel: incidents
+    posts:
+      - by: tobias.brandt
+        at: "-320d 10:12"
+        text: |
+          :rotating_light: **Incident: the dashboard's Invoices page times out for larger customers
+          in us-1** since about 09:40 UTC. Other pages are fine. I'm on-call.
+      - by: tobias.brandt
+        at: "-320d 10:20"
+        text: |
+          The invoice list query does a sequential scan on `invoice_lines`. It started after last night's invoicing migration.
+      - by: amina.yusuf
+        at: "-320d 10:31"
+        text: |
+          That's ours. The migration recreated the index on `invoice_lines (invoice_id)`. Did the recreate fail?
+      - by: tobias.brandt
+        at: "-320d 10:40"
+        text: |
+          The index is missing in us-1, yes. Recreating it concurrently, about 15 minutes.
+      - by: tobias.brandt
+        at: "-320d 10:58"
+        text: |
+          Index is back. The page loads in ~300ms again.
+      - by: amina.yusuf
+        at: "-320d 11:02"
+        text: |
+          Confirmed with our test account and with two big customers' views (read-only). Screenshot of the timings in the ticket.
+      - by: tobias.brandt
+        at: "-320d 11:05"
+        text: |
+          Resolved: 09:40 to 10:56 UTC, Invoices page only, no data affected. Ticket in ingest; the follow-up on the migration is Billing's.
+      - by: diego.alvarez
+        at: "-320d 14:10"
+        text: |
+          Morning, read the thread, sorry about that. Our migration tool doesn't stop when a concurrent index build fails, it just shrugs. Fixing the tool so it fails loudly.
+      - by: olivia.marsh
+        at: "-320d 14:30"
+        text: |
+          Thanks Tobias. Diego, put that in the postmortem's action items with a date.
+
+  - key: bg-incident-eu1-lag
+    channel: incidents
+    posts:
+      - by: sanjay.kulkarni
+        at: "-104d 06:12"
+        text: |
+          :rotating_light: **Incident: eu-1 consumer lag at 9 minutes and climbing.** Meters in eu-1
+          are behind; no events lost. I'm on-call, updates here.
+      - by: sanjay.kulkarni
+        at: "-104d 06:20"
+        text: |
+          Stratoform replaced a worker node at 05:58. Two consumers came back without partition assignments: partitions 41 to 47 have no reader. Graph attached.
+      - by: sanjay.kulkarni
+        at: "-104d 06:24"
+        text: |
+          Restarting the group coordinator, as the runbook says for a stuck rebalance.
+      - by: sanjay.kulkarni
+        at: "-104d 06:31"
+        text: |
+          All partitions assigned. Lag falling.
+      - by: sanjay.kulkarni
+        at: "-104d 06:38"
+        text: |
+          Lag under 5s. **Resolved:** about 25 minutes above the threshold (06:10 to 06:35 UTC), eu-1 only. Meters were late, never wrong.
+      - by: yuki.harrington
+        at: "-104d 07:20"
+        text: |
+          Why didn't the coordinator notice the dead consumers on its own? It should, in about 30 seconds.
+      - by: sanjay.kulkarni
+        at: "-104d 07:35"
+        text: |
+          The session timeout is 5 minutes in eu-1's config and 30 seconds in us-1's. Copied from the build defaults. Fixing it in infra today.
+      - by: grace.oduya
+        at: "-104d 08:10"
+        text: |
+          Good find. And alert on lag per partition, not only the total: the total looked fine for the first few minutes.
+      - by: sanjay.kulkarni
+        at: "-104d 08:20"
+        text: |
+          Both in the ingest ticket now. Short postmortem page this week.
+      - by: marco.ferreira
+        at: "-104d 08:40"
+        text: |
+          Thanks Sanjay, cleanly handled. Owners: config fix and alert, Sanjay, this week.
+        reactions:
+          - {by: sanjay.kulkarni, emoji: "+1"}
+
+  - key: bg-incident-api-503s
+    channel: incidents
+    posts:
+      - by: felix.amoah
+        at: "-48d 14:04"
+        text: |
+          :rotating_light: **Incident: ingest-api returning 503 for about 30% of requests in us-1**
+          since 14:01 UTC. I'm on-call. Updates here.
+      - by: grace.oduya
+        at: "-48d 14:05"
+        text: |
+          Here. What do the load balancer health checks say?
+      - by: felix.amoah
+        at: "-48d 14:06"
+        text: |
+          Failing on half the targets, but the instances answer fine when I call them directly.
+      - by: felix.amoah
+        at: "-48d 14:07"
+        text: |
+          Stratoform's status page: "scheduled load balancer maintenance in us-1". And our health check now points at port 80, not 8080. We never set that.
+      - by: grace.oduya
+        at: "-48d 14:08"
+        text: |
+          Set the port explicitly in infra and apply. Don't wait for them.
+      - by: felix.amoah
+        at: "-48d 14:10"
+        text: |
+          Applied. Targets going healthy.
+      - by: felix.amoah
+        at: "-48d 14:12"
+        text: |
+          **Resolved:** 503s from 14:01 to 14:10 UTC, us-1 only. The SDKs retried, so customers saw delays, and their events were accepted on retry.
+      - by: liam.oconnell
+        at: "-48d 14:20"
+        text: |
+          One customer already asked about 503s. Is there a sentence I can give them?
+      - by: felix.amoah
+        at: "-48d 14:24"
+        text: |
+          "Between 14:01 and 14:10 UTC a provider change caused some requests to fail with 503. The SDK retried them and no events were lost." Happy to look at their request IDs if they send them.
+      - by: grace.oduya
+        at: "-48d 15:00"
+        text: |
+          Follow-ups, both mine: pin the health check settings in infra, and ask Stratoform for notice before load balancer changes.
+      - by: marco.ferreira
+        at: "-48d 15:20"
+        text: |
+          Thanks Felix, well run for your first one as primary. Short postmortem within five working days, please.
+      - by: felix.amoah
+        at: "-48d 15:25"
+        text: |
+          On it. Writing down everything I looked at while it's fresh.
+      - by: kenji.watanabe
+        at: "-48d 16:40"
+        text: |
+          Linked the customer's ticket to the ingest ticket. Their request IDs all fall inside the window.
+
+  # Questions in #eng, most answered, a few corrected.
+  - key: bg-eng-runbooks-proposal
+    channel: eng
+    posts:
+      - by: kwame.adeyemi
+        at: "-1152d 09:30"
+        text: |
+          Proposal for this quarter, please comment by Friday:
+          1. Every repo gets a runbook under `docs/`: how to deploy, how to roll back, what pages and what to do.
+          2. Every README names the team channel to ask in.
+          3. The wiki's service catalog links to each repo instead of repeating it.
+          4. A runbook nobody has read in a year is a runbook that's wrong. We review them yearly.
+      - by: marco.ferreira
+        at: "-1152d 10:15"
+        text: |
+          Yes to all four. Ingest's repos by end of next month: Yuki event-pipeline, Sanjay ingest-api, Grace infra.
+      - by: petra.novak
+        at: "-1152d 10:40"
+        text: |
+          Data Platform's are mostly in the wiki today. We'll move what we can; some of the export and reconciliation steps involve hosts, so the wiki may stay the home for those.
+      - by: olivia.marsh
+        at: "-1152d 14:05"
+        text: |
+          Billing: ledger, invoicing, rating and dashboard by end of quarter. Ravi and I split them.
+      - by: kwame.adeyemi
+        at: "-1152d 14:30"
+        text: |
+          Thanks. Point 4 is the one I care about most and the one we'll forget. I'll put a reminder on the leads' calendar.
+
+  - key: bg-eng-money-decimals
+    channel: eng
+    posts:
+      - by: clara.jensen
+        at: "-906d 09:15"
+        text: |
+          Hi all, new-ish question: is there a written rule for how we store and round money? I see floats in one old dashboard helper and integers everywhere else.
+      - by: ravi.menon
+        at: "-906d 09:40"
+        text: |
+          The rule:
+          - Amounts are integers in minor units of the currency (cents; yen have none).
+          - Unit prices may carry up to 6 decimal places, as a decimal type, never float.
+          - Round once, half-even, at the invoice total in the invoice currency. Never per line.
+          The float in the dashboard is display-only, but please change it anyway.
+      - by: clara.jensen
+        at: "-906d 10:02"
+        text: |
+          Very clear, thank you! I'll fix the helper and add your three lines to the invoicing README.
+      - by: olivia.marsh
+        at: "-906d 14:10"
+        text: |
+          +1. If you find code that rounds per line, file it in billing.
+
+  - key: bg-eng-flaky-ledger-test
+    channel: eng
+    posts:
+      - by: diego.alvarez
+        at: "-742d 15:20"
+        text: |
+          Can we just mark `TestReconcileLateRefund` as skip? It fails one run in ten and I have re-run CI more times this week than I have eaten lunch.
+      - by: ravi.menon
+        at: "-741d 04:10"
+        text: |
+          No. It's the only test covering refunds that arrive after the period closes. It fails because it uses the wall clock for the period end. Inject the clock and it will pass every time.
+      - by: diego.alvarez
+        at: "-741d 14:30"
+        text: |
+          Fine, fine. Injected the clock. 300 green runs in a row. I still want my lunches back.
+        reactions:
+          - {by: ravi.menon, emoji: "+1"}
+          - {by: olivia.marsh, emoji: joy}
+
+  - key: bg-eng-sdk-deprecation-policy
+    channel: eng
+    posts:
+      - by: hana.kobayashi
+        at: "-556d 01:30"
+        text: |
+          Hello, a proposal for the SDKs, please comment:
+          - We support the current major and the previous one.
+          - A major is deprecated 12 months after the next one ships, announced in the changelog and by email.
+          - Security fixes go to both supported majors.
+          This would let Support give one clear answer. Draft in the sdks repo's docs.
+      - by: kenji.watanabe
+        at: "-556d 16:10"
+        text: |
+          Yes please. Today I answer "which SDK versions are supported" differently every time.
+      - by: marco.ferreira
+        at: "-553d 09:00"
+        text: |
+          Agreed. Hana owns the policy; Product reviews the customer email. Let's adopt it from the next major.
+      - by: kwame.adeyemi
+        at: "-553d 10:20"
+        text: |
+          Two additions:
+          1. The SDK logs a one-line warning when it's on a deprecated major.
+          2. The API never breaks a supported SDK. If it must, the SDK major comes first.
+      - by: hana.kobayashi
+        at: "-552d 00:45"
+        text: |
+          Thank you. Both added. Policy is in the sdks repo under docs/support-policy.md.
+
+  - key: bg-eng-warehouse-readonly
+    channel: eng
+    posts:
+      - by: petra.novak
+        at: "-397d 08:30"
+        text: |
+          Heads-up: the analytics warehouse is read-only on Saturday from 06:00 to 10:00 UTC for the version upgrade. The usage export doesn't read from it, so customers see nothing.
+      - by: sanjay.kulkarni
+        at: "-397d 08:45"
+        text: |
+          Our consumer-lag reports query it on Saturday mornings. I'll move them to the afternoon.
+      - by: petra.novak
+        at: "-397d 08:52"
+        text: |
+          Thanks. I'll post here when it's done.
+      - by: petra.novak
+        at: "-392d 10:20"
+        text: |
+          Upgrade went fine on Saturday; the warehouse has been writable since 09:35 UTC.
+
+  - key: bg-eng-where-is-what
+    channel: eng
+    posts:
+      - by: felix.amoah
+        at: "-250d 14:00"
+        text: |
+          New-person question: is there one list of every service, where it runs and who owns it? I found the service catalog in the wiki but some names don't match the repos.
+      - by: grace.oduya
+        at: "-250d 14:20"
+        text: |
+          The catalog is older than some of our services. For "who owns it", trust the repo's CODEOWNERS and README. For "where it runs", the infra repo's inventory.
+      - by: felix.amoah
+        at: "-250d 14:26"
+        text: |
+          Got it. Writing that down. Should someone update the catalog?
+      - by: grace.oduya
+        at: "-250d 14:40"
+        text: |
+          Someone should. That sentence has been true for a while.
+        reactions:
+          - {by: felix.amoah, emoji: sweat_smile}
+      - by: tobias.brandt
+        at: "-250d 15:10"
+        text: |
+          For the record, I know the catalog well, I helped write parts of it. Ask me when a name doesn't match, I can usually say what it was called before.
+
+  - key: bg-eng-local-rating-plans
+    channel: eng
+    posts:
+      - by: noah.whitfield
+        at: "-180d 14:10"
+        text: |
+          How do I run rating-engine locally against a realistic set of plans? The fixtures only have three and I want to try tiered plans with minimums.
+      - by: diego.alvarez
+        at: "-180d 14:35"
+        text: |
+          Copy prod plans! (Don't copy prod plans.)
+      - by: ravi.menon
+        at: "-179d 04:05"
+        text: |
+          `make fixtures-golden` generates 40 plans covering every pricing model, with and without minimums. They're the same ones the golden totals test uses, so your numbers can be compared to known answers. Never copy customer plans to a laptop.
+      - by: noah.whitfield
+        at: "-179d 13:15"
+        text: |
+          That's exactly what I needed, thanks Ravi! Running them now.
+      - by: diego.alvarez
+        at: "-179d 14:00"
+        text: |
+          Seriously though, `make fixtures-golden` is great. I use it to reproduce rating tickets.
+
+  - key: bg-eng-corvid-sandbox-keys
+    channel: eng
+    posts:
+      - by: samuel.oyelaran
+        at: "-54d 10:05"
+        text: |
+          Where do the Corvid Pay v2 sandbox keys live? I need them for local testing of the purchase sync.
+      - by: rohan.patel
+        at: "-54d 13:10"
+        text: |
+          Secrets manager, under the integrations sandbox path. Read them at runtime. Never in a file, never in a repo, not even sandbox keys. Secret scanning on every push starts this week and will block it anyway.
+      - by: samuel.oyelaran
+        at: "-54d 13:14"
+        text: |
+          Clear. Got access through the existing integrations role, works.
+      - by: rohan.patel
+        at: "-54d 13:20"
+        text: |
+          Good. If anyone else needs sandbox access, ask in #help-it with your team lead's approval on the ticket, same as production.
+
+  - key: bg-eng-staging-eu1
+    channel: eng
+    posts:
+      - by: noah.whitfield
+        at: "-33d 13:30"
+        text: |
+          Is there a staging customer with its data in eu-1? I want to check the credits balance shows the right currency for an EU account.
+      - by: felix.amoah
+        at: "-33d 13:45"
+        text: |
+          I don't think staging has eu-1 at all, only us-1.
+      - by: tobias.brandt
+        at: "-33d 14:20"
+        text: |
+          It has, since the eu-1 build. Staging account `staging-eu` (a test account, not a customer) lives in eu-1 and bills in EUR. Its API key is in the secrets manager next to the us-1 one.
+      - by: felix.amoah
+        at: "-33d 14:24"
+        text: |
+          Oh, my mistake. Adding it to my notes.
+      - by: noah.whitfield
+        at: "-33d 14:31"
+        text: |
+          Found it, thanks both.
+      - by: tobias.brandt
+        at: "-33d 14:40"
+        text: |
+          And staging eu-1 bills in EUR only, so for GBP you need the us-1 test account with a GBP plan.
+
+  - key: bg-eng-timestamp-age
+    channel: eng
+    posts:
+      - by: isaac.feld
+        at: "-26d 09:05"
+        text: |
+          What's the oldest event timestamp the API accepts? Two customers want to backfill 90 days after migrating to us. One said, quote, "we have three months of robot-hours sitting in a bucket".
+      - by: sanjay.kulkarni
+        at: "-26d 09:12"
+        text: |
+          The API accepts any timestamp with a 202. But rating ignores events older than 35 days, so a 90-day backfill would mostly vanish without an error.
+      - by: isaac.feld
+        at: "-26d 09:16"
+        text: |
+          That's a trap. "The API said 202, so where are my events?" Filing it in ingest now: reject them with a clear error instead.
+      - by: isaac.feld
+        at: "-26d 09:52"
+        text: |
+          Separate question: what would it take to rate events up to 90 days old?
+      - by: marco.ferreira
+        at: "-26d 10:15"
+        text: |
+          The API part is small. The real cost is downstream: events for a closed billing period mean re-rating a closed period and maybe re-issuing an invoice. That's Billing's call as much as ours. Please file it in product so Olivia and I can look at it together.
+      - by: isaac.feld
+        at: "-26d 10:22"
+        text: |
+          Fair. Filing that one in product with both customers' quotes.
+
+  - key: bg-eng-glossary-terms
+    channel: eng
+    posts:
+      - by: ruth.abernathy
+        at: "-18d 15:10"
+        text: |
+          Glossary check before the credits docs go out. Which of these do customers see?
+          - idempotency key
+          - dedup key
+          - event ID
+          I see all three in the API reference and they shouldn't all mean the same thing.
+      - by: yuki.harrington
+        at: "-18d 15:32"
+        text: |
+          Customers see "idempotency key": the field they send. "Dedup key" is our internal name for the same thing after hashing; it should never be in customer docs. "Event ID" is what we assign on accept and return in the response.
+      - by: ruth.abernathy
+        at: "-18d 15:40"
+        text: |
+          Thank you. Three terms, two customer-facing. I'll fix the two places where the reference says "dedup key".
+      - by: yuki.harrington
+        at: "-18d 15:50"
+        text: |
+          Thanks. While you're there: "event" in the reference sometimes means one usage event and sometimes one request. One request carries up to a batch of events.
+      - by: ruth.abernathy
+        at: "-18d 16:05"
+        text: |
+          Noted. "Request" for the HTTP call, "event" for each usage record in it. Adding both to the glossary.
+
+  - key: bg-eng-replay-staging
+    channel: eng
+    posts:
+      - by: leila.karimi
+        at: "-12d 09:05"
+        text: |
+          For the credits test plan I need one day of realistic events in staging. Is there a way to replay a day of production events into the staging pipeline, anonymised?
+      - by: sanjay.kulkarni
+        at: "-12d 09:30"
+        text: |
+          Not production events, no. There's a generator in event-pipeline (`tools/loadgen`) that produces a day of traffic with the same shape: customer count, event mix, retry rate. Set `--retry-rate` if you want duplicates in it.
+      - by: leila.karimi
+        at: "-12d 09:41"
+        text: |
+          Perfect, shape is what I need. I'll put the exact command in the test plan.
+      - by: sanjay.kulkarni
+        at: "-12d 09:48"
+        text: |
+          Use `--seed` too, so the run is repeatable.
+      - by: leila.karimi
+        at: "-12d 10:30"
+        text: |
+          Generated one day with `--seed 42 --retry-rate 0.03`. Looks realistic, the dedup panel in staging shows about 3% duplicates dropped, as expected.
+
+  - key: bg-eng-go-sdk-batching
+    channel: eng
+    posts:
+      - by: paul.nakamura
+        at: "-11d 16:10"
+        text: |
+          Does the Go SDK batch events? Demo tomorrow with a prospect who sends ~2k events a second. Quick snippet would be gold.
+      - by: tobias.brandt
+        at: "-11d 16:25"
+        text: |
+          Yes: `client.Track()` queues events and sends them in batches in the background.
+      - by: yuki.harrington
+        at: "-11d 16:40"
+        text: |
+          Small correction: in older majors batching is behind an option and off by default. Use the latest major, where it's on, and check the changelog before the demo.
+      - by: paul.nakamura
+        at: "-11d 17:05"
+        text: |
+          Thanks both. Snippet for the demo, for the record:
+          ```go
+          client := meterwise.New(meterwise.WithAPIKey(apiKey))
+          defer client.Close() // flushes the queue
+          err := client.Track(ctx, meterwise.Event{
+              Customer: "cus_demo", Meter: "api_calls", Quantity: 1, IdempotencyKey: reqID,
+          })
+          ```
+      - by: tobias.brandt
+        at: "-11d 17:12"
+        text: |
+          Yes, that's right. And `Close()` matters, otherwise the last second of events is lost on exit.
+
+  - key: bg-eng-ci-slow
+    channel: eng
+    posts:
+      - by: diego.alvarez
+        at: "-6d 15:05"
+        text: |
+          Is CI slow for everyone or just for my PRs? 25 minutes in the queue. I've had time to make coffee, drink it, and regret it.
+      - by: elena.vasquez
+        at: "-6d 15:10"
+        text: |
+          Same here!! event-pipeline jobs queued too :hourglass:
+      - by: grace.oduya
+        at: "-6d 15:25"
+        text: |
+          One runner host died this morning and the replacement didn't register. Fixed; queue is draining.
+      - by: grace.oduya
+        at: "-6d 15:50"
+        text: |
+          Queue empty. Added a check that alerts when a runner hasn't picked up a job in 10 minutes.
+        reactions:
+          - {by: diego.alvarez, emoji: coffee}
+          - {by: elena.vasquez, emoji: tada}
+      - by: diego.alvarez
+        at: "-6d 16:00"
+        text: |
+          My PR went green on the first try after that, which is somehow more suspicious.
+
+  # Ingest team channel: on-call handovers and review nudges.
+  - key: bg-ingest-cron-hosts
+    channel: team-eng-ingest
+    posts:
+      - by: marco.ferreira
+        at: "-801d 10:00"
+        text: |
+          Heads-up: Ingest's two cron hosts are gone. Our scheduled jobs run from the deploy
+          pipeline now (`run-job`), with logs in the same place as deploys. The infra runbook has
+          the steps. Other teams' hosts are theirs to move.
+      - by: yuki.harrington
+        at: "-801d 10:20"
+        text: |
+          Two fewer hosts to patch. I'll miss neither.
+      - by: grace.oduya
+        at: "-801d 10:45"
+        text: |
+          If a job used to page you from cron, it pages on-call from the pipeline now. Tell me if one stays silent when it shouldn't.
+
+  - key: bg-ingest-handover-105
+    channel: team-eng-ingest
+    posts:
+      - by: tobias.brandt
+        at: "-105d 08:30"
+        text: |
+          On-call handover to @sanjay.kulkarni:
+          - 5 pages last week: 3 lag (all self-healed), 2 disk on the export host.
+          - Nothing open.
+          - Stratoform is replacing worker nodes in eu-1 this week. They announce each one an hour before.
+      - by: sanjay.kulkarni
+        at: "-105d 08:45"
+        text: |
+          Got it. Which days for the node replacements?
+      - by: tobias.brandt
+        at: "-105d 08:52"
+        text: |
+          Tuesday and Thursday, early UTC.
+
+  - key: bg-ingest-handover-49
+    channel: team-eng-ingest
+    posts:
+      - by: yuki.harrington
+        at: "-49d 09:00"
+        text: |
+          On-call handover to @felix.amoah: 2 pages, both disk. Nothing open. The provider has
+          "load balancer maintenance" in us-1 on their calendar this week, details vague as usual.
+      - by: felix.amoah
+        at: "-49d 13:10"
+        text: |
+          Thanks Yuki. First week as primary; Grace is secondary.
+      - by: grace.oduya
+        at: "-49d 13:20"
+        text: |
+          Right here. Page me early rather than late.
+
+  - key: bg-ingest-review-infra-healthcheck
+    channel: team-eng-ingest
+    posts:
+      - by: felix.amoah
+        at: "-41d 14:00"
+        text: |
+          Gentle nudge: my infra PR that pins the load balancer health check settings (follow-up from last week's 503s) has been waiting since Thursday. Grace is the only reviewer on it and she's buried.
+      - by: yuki.harrington
+        at: "-41d 14:30"
+        text: |
+          I can review infra. Looking.
+      - by: yuki.harrington
+        at: "-41d 15:10"
+        text: |
+          Approved. One question inline about the unhealthy threshold.
+      - by: felix.amoah
+        at: "-41d 15:20"
+        text: |
+          Answered, and merging. Thanks!
+
+  - key: bg-ingest-review-sdks-triage
+    channel: team-eng-ingest
+    posts:
+      - by: tobias.brandt
+        at: "-26d 09:50"
+        text: |
+          Small review, anyone from Ingest: the sdks PR adding issue templates and a short guide to the triage labels. It's been open three days. No code.
+      - by: elena.vasquez
+        at: "-26d 10:10"
+        text: |
+          On it!
+      - by: elena.vasquez
+        at: "-26d 10:40"
+        text: |
+          Approved with one nit: the bug template should ask for the SDK version first :blush:
+      - by: tobias.brandt
+        at: "-26d 11:00"
+        text: |
+          Good nit. Fixed and merged.
+
+  - key: bg-ingest-handover-14
+    channel: team-eng-ingest
+    posts:
+      - by: grace.oduya
+        at: "-14d 09:00"
+        text: |
+          On-call handover to @sanjay.kulkarni:
+          - Last week: the duplicate-events incident (closed). The postmortem goes up today.
+          - The flaky partition test still fails now and then: rerun and comment on the ticket.
+          - The duplicate-key alert isn't live yet, so look at the dedup panel once a day.
+      - by: sanjay.kulkarni
+        at: "-14d 09:20"
+        text: |
+          Ack. I'll check the dedup panel every morning until the alert exists.
+
+  - key: bg-ingest-handover-7
+    channel: team-eng-ingest
+    posts:
+      - by: sanjay.kulkarni
+        at: "-7d 06:00"
+        text: |
+          On-call handover to @tobias.brandt:
+          - 3 pages: 2 lag (eu-1, self-healed), 1 disk.
+          - Dedup panel clean every day.
+          - CI runners were flaky on Thursday; Grace knows.
+      - by: tobias.brandt
+        at: "-7d 08:10"
+        text: |
+          Thanks, got it.
+
+  # Billing team channel.
+  - key: bg-billing-escalation-list
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-950d 14:30"
+        text: |
+          Reminder: Billing has no on-call of its own. Ingest's rotation pages us through the
+          escalation list when something is ours. Please check your phone number in the list is
+          current. Today.
+      - by: clara.jensen
+        at: "-950d 14:50"
+        text: |
+          Updated mine, it was my old number from before I moved. Oops!
+      - by: ravi.menon
+        at: "-950d 15:00"
+        text: |
+          Mine is correct. Note that I'm UTC+5:30, so a page at 03:00 UTC is a page at 08:30 for me, which is fine.
+
+  - key: bg-billing-welcome-leila
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-648d 14:00"
+        text: |
+          Please welcome @leila.karimi, Billing's first QA engineer! She starts with invoicing and
+          the ledger. Be nice to her, she will find your bugs.
+        reactions:
+          - {by: ravi.menon, emoji: wave}
+          - {by: clara.jensen, emoji: tada}
+      - by: leila.karimi
+        at: "-648d 14:20"
+        text: |
+          Thank you! First task: a test plan for invoicing. It will be a table, I'm warning you now.
+      - by: diego.alvarez
+        at: "-648d 14:35"
+        text: |
+          Finally, someone who'll make the flaky tests go away. Welcome!! :D
+      - by: leila.karimi
+        at: "-648d 14:41"
+        text: |
+          I will make them visible. Going away is your part.
+        reactions:
+          - {by: olivia.marsh, emoji: joy}
+
+  - key: bg-billing-review-contrast
+    channel: team-eng-billing
+    posts:
+      - by: amina.yusuf
+        at: "-33d 10:00"
+        text: |
+          Review please: the dashboard contrast fixes PR, open for 4 days. Before/after screenshots with arrows are in the description. @clara.jensen you're the reviewer but anyone from Billing is fine.
+      - by: clara.jensen
+        at: "-33d 11:00"
+        text: |
+          Sorry Amina! It slipped under the credits reading. Looking now.
+      - by: clara.jensen
+        at: "-33d 13:30"
+        text: |
+          Approved. Lovely screenshots, the arrows really help.
+      - by: amina.yusuf
+        at: "-33d 13:34"
+        text: |
+          Thank you! Merging, deploy after the next design check with Jonas.
+
+  - key: bg-billing-golden-totals-slow
+    channel: team-eng-billing
+    posts:
+      - by: noah.whitfield
+        at: "-26d 14:10"
+        text: |
+          Is it normal that the golden totals test takes 3 minutes locally? Feels like my laptop is doing something wrong.
+      - by: leila.karimi
+        at: "-26d 14:20"
+        text: |
+          Normal. It's 40 plans times 12 months. Use `-run` with one pricing model while iterating, then the full set before you push.
+      - by: ravi.menon
+        at: "-26d 14:35"
+        text: |
+          And `-short` skips the yearly plans, which are most of the time.
+      - by: noah.whitfield
+        at: "-26d 14:40"
+        text: |
+          Down to 20 seconds with `-short`. Thanks!
+
+  - key: bg-billing-flaky-ledger-parse
+    channel: team-eng-billing
+    posts:
+      - by: diego.alvarez
+        at: "-20d 15:10"
+        text: |
+          `TestNightlyReportParse` in ledger failed three times today. Third flaky test this year. I'm starting a support group.
+      - by: leila.karimi
+        at: "-20d 15:30"
+        text: |
+          I logged all three failures in my table. Same pattern: they fail between 23:00 and 01:00 UTC on the CI host's clock. The fixture's dates are local time.
+      - by: diego.alvarez
+        at: "-20d 15:41"
+        text: |
+          Leila, you're a hero. Fixing the fixture to UTC.
+      - by: diego.alvarez
+        at: "-20d 17:20"
+        text: |
+          Fixed and merged. Support group dissolved.
+        reactions:
+          - {by: leila.karimi, emoji: white_check_mark}
+
+  - key: bg-billing-corvid-webhook-order
+    channel: team-eng-billing
+    posts:
+      - by: samuel.oyelaran
+        at: "-12d 10:30"
+        text: |
+          Corvid Pay's sandbox sometimes delivers purchase webhooks out of order: "paid" before "created". Their docs on ordering: https://docs.corvidpay.example/webhooks#ordering
+      - by: ravi.menon
+        at: "-12d 10:50"
+        text: |
+          Order by the partner's sequence number, never by arrival. The ledger does the same for payments. Keep "paid" until "created" arrives, then apply both in sequence.
+      - by: samuel.oyelaran
+        at: "-12d 11:02"
+        text: |
+          Sequence is per object in their docs. Doing that.
+
+  - key: bg-billing-credits-test-plan
+    channel: team-eng-billing
+    posts:
+      - by: leila.karimi
+        at: "-6d 09:30"
+        text: |
+          Credits test plan, first cut. Comments in the doc please.
+
+          | # | Case | Expected |
+          |---|---|---|
+          | 1 | Usage below the balance | Balance drops, invoice shows 0 due |
+          | 2 | Usage above the balance | Balance 0, remainder invoiced |
+          | 3 | Two grants, usage spans both | Oldest grant drawn first |
+          | 4 | Purchase in EUR, usage rated in EUR | No conversion |
+          | 5 | Grant expires mid-period | Expired part not drawn |
+          | 6 | Purchase webhook arrives twice | One grant |
+      - by: ravi.menon
+        at: "-6d 10:05"
+        text: |
+          Good list. Add: usage exactly equal to the balance (boundary), and a credit note issued after credits were drawn.
+      - by: leila.karimi
+        at: "-6d 10:15"
+        text: |
+          Added as 7 and 8. Thank you.
+      - by: olivia.marsh
+        at: "-6d 15:10"
+        text: |
+          Thanks Leila. Case 6 matters most to me: please run it against the sandbox, not only the fake.
+
+  # Security: routine only, written by its audience.
+  - key: bg-security-disk-encryption
+    channel: security
+    posts:
+      - by: henrik.aalto
+        at: "-700d 08:30"
+        text: |
+          Laptop disk encryption audit: 3 of 31 laptops aren't encrypted. I've contacted the owners
+          directly. Please don't guess who in other channels.
+      - by: maria.santos
+        at: "-700d 09:10"
+        text: |
+          Two are fixed already, the third this afternoon.
+      - by: kwame.adeyemi
+        at: "-700d 09:40"
+        text: |
+          Thanks. Please make it a check in the laptop setup scripts so a new laptop can't skip it.
+      - by: henrik.aalto
+        at: "-700d 10:00"
+        text: |
+          Yes. Adding it to it-tools this week; setup will refuse to finish without encryption.
+      - by: marco.ferreira
+        at: "-700d 10:20"
+        text: |
+          Ingest's laptops confirmed encrypted.
+
+  - key: bg-security-pentest
+    channel: security
+    posts:
+      - by: henrik.aalto
+        at: "-241d 09:00"
+        text: |
+          External penetration test is booked for next month. Scope: ingest-api and the dashboard
+          in us-1, plus eu-1 if it's ready by then. Two weeks, testers get a staging account only.
+      - by: marco.ferreira
+        at: "-241d 10:00"
+        text: |
+          Please keep the eu-1 cutover week out of it. Grace will send you the date.
+      - by: olivia.marsh
+        at: "-241d 14:20"
+        text: |
+          Dashboard is fine any week. Who receives the findings?
+      - by: rohan.patel
+        at: "-241d 14:30"
+        text: |
+          Me. Findings go to the security project; fixes go to your team's project with a link back.
+      - by: kwame.adeyemi
+        at: "-241d 15:00"
+        text: |
+          Good. Please share a summary with the leads once it's done, without exploit details.
+
+  - key: bg-security-access-review
+    channel: security
+    posts:
+      - by: maria.santos
+        at: "-25d 09:00"
+        text: |
+          Quarterly access review: leads, please confirm your team's production and finance-data
+          access lists in the review sheet by Friday.
+      - by: marco.ferreira
+        at: "-25d 10:00"
+        text: |
+          Ingest confirmed. I removed one stale role that nobody had used in a year.
+      - by: olivia.marsh
+        at: "-25d 15:00"
+        text: |
+          Billing confirmed, no changes.
+      - by: maria.santos
+        at: "-25d 15:20"
+        text: |
+          Thanks! Henrik signs off on Monday.
+      - by: henrik.aalto
+        at: "-21d 09:15"
+        text: |
+          Signed off. All teams confirmed.
+
+  - key: bg-security-phishing-results
+    channel: security
+    posts:
+      - by: rohan.patel
+        at: "-10d 14:00"
+        text: |
+          Phishing simulation results: 6 of 50 clicked, 1 entered a password on the fake page.
+          Training is assigned to those people privately. No names here or anywhere else.
+      - by: henrik.aalto
+        at: "-10d 14:20"
+        text: |
+          Better than spring (11 clicked). Thanks Rohan.
+      - by: kwame.adeyemi
+        at: "-10d 14:40"
+        text: |
+          Good. Run the next one around the credits launch; launch weeks are when people click.
+      - by: lucas.pereira
+        at: "-10d 14:45"
+        text: |
+          I'll post a reminder in #help-it about the report-phishing button.
+
+  # Direct messages between engineers.
+  - key: bg-dm-gideon-tobias-export-retry
+    dm: [gideon.marlowe, tobias.brandt]
+    posts:
+      - by: gideon.marlowe
+        at: "-1001d 14:00"
+        text: |
+          Hey, about the export retry ticket: want to pair on it tomorrow?
+      - by: tobias.brandt
+        at: "-1001d 14:20"
+        text: |
+          Yes. 15:00 UTC? I'll bring the failing bucket logs.
+      - by: gideon.marlowe
+        at: "-1001d 14:22"
+        text: |
+          Works. I'll bring coffee, virtually.
+
+  - key: bg-dm-diego-clara-go
+    dm: [diego.alvarez, clara.jensen]
+    posts:
+      - by: diego.alvarez
+        at: "-560d 15:00"
+        text: |
+          Clara, Go question: is there a nicer way than six type switches for the invoice line kinds? My function is longer than my last vacation.
+      - by: clara.jensen
+        at: "-560d 15:20"
+        text: |
+          An interface with a `Total()` method :) Each line kind implements it. I can show you tomorrow morning, your morning.
+      - by: diego.alvarez
+        at: "-560d 15:22"
+        text: |
+          Wow. OK. Yes please.
+
+  - key: bg-dm-ravi-samuel-refunds
+    dm: [ravi.menon, samuel.oyelaran]
+    posts:
+      - by: samuel.oyelaran
+        at: "-26d 09:00"
+        text: |
+          Ravi, partial refunds in Corvid Pay v2 arrive as separate refund objects. One ledger transaction each?
+      - by: ravi.menon
+        at: "-26d 09:30"
+        text: |
+          Yes, one each, linked to the original payment. Never net them, Finance reconciles them one by one.
+      - by: samuel.oyelaran
+        at: "-26d 09:35"
+        text: |
+          Clear, thanks.
+
+  - key: bg-dm-sanjay-yuki-alert
+    dm: [sanjay.kulkarni, yuki.harrington]
+    posts:
+      - by: sanjay.kulkarni
+        at: "-11d 05:00"
+        text: |
+          For the duplicate-key alert: 0.5% of events over 15 minutes. Normal is 0.02 to 0.05% from SDK retries. Too sensitive?
+      - by: yuki.harrington
+        at: "-11d 08:40"
+        text: |
+          No. The incident would have crossed it within minutes, and a normal day never gets near it. Billing agreed to 0.5 anyway.
+      - by: sanjay.kulkarni
+        at: "-11d 09:00"
+        text: |
+          OK, keeping 0.5. I'll ask you to review once the noisy-customer exclusion is in.
+
+  - key: bg-dm-felix-grace-oncall
+    dm: [felix.amoah, grace.oduya]
+    posts:
+      - by: felix.amoah
+        at: "-5d 13:00"
+        text: |
+          On-call again next week. Any tips for this round? I keep rereading the guide.
+      - by: grace.oduya
+        at: "-5d 13:20"
+        text: |
+          You ran the 503s well. Same again: open the thread early, say what you see, ask for help before you need it. And sleep the night before, honestly.
+      - by: felix.amoah
+        at: "-5d 13:30"
+        text: |
+          That helps. Thanks Grace.
+        reactions:
+          - {by: grace.oduya, emoji: heart}
+
+  # More of #eng and the team channels.
+  - key: bg-eng-reconciliation-design
+    channel: eng
+    posts:
+      - by: kwame.adeyemi
+        at: "-1382d 09:00"
+        text: |
+          Decision needed this week: how the ledger reconciles against Corvid Pay.
+          1. Nightly, against the partner's daily settlement report.
+          2. Continuously, from their payment webhooks.
+          3. Both.
+          Whatever we pick must tell us about a missing payment within a day.
+      - by: ravi.menon
+        at: "-1382d 09:30"
+        text: |
+          Nightly. Their report is the source of truth and it's daily. Webhooks arrive out of order and sometimes twice; we'd spend our time reconciling the reconciliation.
+      - by: petra.novak
+        at: "-1382d 09:40"
+        text: |
+          If it's a nightly job, Data Platform can run it on our job host next to the exports. Billing owns the logic, we own the schedule and the host.
+      - by: olivia.marsh
+        at: "-1382d 14:00"
+        text: |
+          Nightly, and the job alerts on any mismatch, not only big ones. Fine with Petra's split.
+      - by: yuki.harrington
+        at: "-1382d 14:20"
+        text: |
+          From the pipeline side: as long as nobody reads payments out of the event stream, I'm happy.
+      - by: kwame.adeyemi
+        at: "-1382d 15:00"
+        text: |
+          Decision: nightly reconciliation against the settlement report. Billing owns the logic, Data Platform runs the job. Alerts on any mismatch go to Billing. Webhooks only update payment status, they never reconcile.
+
+  - key: bg-ingest-winter-rotation
+    channel: team-eng-ingest
+    posts:
+      - by: grace.oduya
+        at: "-370d 10:00"
+        text: |
+          Winter break on-call: we need cover from the 24th to the 2nd. Whoever covers gets the
+          days back in January. Volunteers?
+      - by: sanjay.kulkarni
+        at: "-370d 10:20"
+        text: |
+          I'll take the 24th to the 27th. Those aren't holidays for me.
+      - by: hana.kobayashi
+        at: "-370d 10:40"
+        text: |
+          I can take the 30th to the 2nd.
+      - by: yuki.harrington
+        at: "-370d 11:05"
+        text: |
+          28th and 29th. Someone has to keep the pipeline company over a weekend.
+      - by: elena.vasquez
+        at: "-370d 11:20"
+        text: |
+          I'll be secondary for the whole period, I'm home anyway!! :christmas_tree:
+      - by: grace.oduya
+        at: "-370d 11:40"
+        text: |
+          That's everything covered. Thank you all. Calendar updated; I'm tertiary for anything big.
+      - by: marco.ferreira
+        at: "-370d 12:00"
+        text: |
+          Thanks everyone. Days back in January: book them with me by the 10th.
+
+  - key: bg-eng-state-the-default
+    channel: eng
+    posts:
+      - by: kwame.adeyemi
+        at: "-13d 09:30"
+        text: |
+          Two changes to how we review, after reading the duplicate-events postmortem ({ref:postmortem}):
+          1. A PR that changes a default (a TTL, a timeout, a limit, a retry count) states the old and the new value in its description, even when the new value comes from a library.
+          2. Reviewers ask "what's the default here?" for any new dependency's configuration.
+          3. This isn't anyone's fault. The postmortem shows a gap in how we work, so we change how we work.
+      - by: marco.ferreira
+        at: "-13d 09:50"
+        text: |
+          Agreed. I'll add both to the code review page and to the PR template in Ingest's repos this week.
+      - by: yuki.harrington
+        at: "-13d 10:05"
+        text: |
+          +1. And pin any default we depend on with a test. A description can be skipped; a red test can't.
+      - by: elena.vasquez
+        at: "-13d 10:20"
+        text: |
+          Thank you for framing it this way. I'll do the template change in event-pipeline today.
+      - by: olivia.marsh
+        at: "-13d 14:10"
+        text: |
+          Billing too. Our version of this is rounding modes and currency precision: same rule.
+      - by: kwame.adeyemi
+        at: "-13d 14:30"
+        text: |
+          Thanks. Marco and Olivia own it; I'll check in a month whether PRs actually say it.
+
+  - key: bg-dm-amina-jonas-contrast
+    dm: [amina.yusuf, jonas.weiss]
+    posts:
+      - by: jonas.weiss
+        at: "-47d 09:10"
+        text: |
+          Mockup for the header colour: two options in the design file. B passes contrast with room to spare.
+      - by: amina.yusuf
+        at: "-47d 09:30"
+        text: |
+          B! I put both on the real invoices page with arrows on the bits that change: screenshot in the PR.
+      - by: jonas.weiss
+        at: "-47d 09:45"
+        text: |
+          B on the real page looks better than in my mockup. Ship it.
+      - by: amina.yusuf
+        at: "-47d 09:47"
+        text: |
+          On it, once someone reviews. :)
