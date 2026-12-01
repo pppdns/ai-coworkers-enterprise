@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Launch one coding-agent MCP server over stdio:
 #   .agents/mcp/run.sh <gitea|redmine|redmine-community|bookstack|mattermost|playwright|postgres>
-#   .agents/mcp/run.sh <seed-mattermost|seed-gitea|seed-redmine|seed-bookstack>  (the dev seed's tools)
+#   .agents/mcp/run.sh <seed-mattermost|seed-gitea|seed-redmine|seed-bookstack>  (no tokens needed)
+# Since R8d every tool server reads the development seed's tools (dev/compose.yaml, ports 1xxxx).
 # Or print the HTTP headers for one served over HTTP: .agents/mcp/run.sh headers phoenix
 # Every coding tool's MCP config calls this script, so versions and flags live in one place.
 # Tokens come from .agents/mcp/.env (run .agents/mcp/tokens.sh first). See .agents/AGENTS.md.
@@ -25,24 +26,24 @@ TOOLBOX=us-central1-docker.pkg.dev/database-toolbox/toolbox/toolbox:1.18.0
 case "${1:-}" in
   gitea)
     exec docker run -i --rm \
-      -e GITEA_ACCESS_TOKEN -e GITEA_HOST=http://host.docker.internal:3000 -e GITEA_READONLY=true \
+      -e GITEA_ACCESS_TOKEN -e GITEA_HOST=http://host.docker.internal:13000 -e GITEA_READONLY=true \
       "$GITEA_MCP" /app/gitea-mcp -t stdio ;;
   redmine)
     # The platform's own server (packages/mcp-redmine), read-only, as the admin key's account.
     # --isolated: its own cached environment, so the workspace's .venv is left alone.
-    export REDMINE_URL=http://localhost:3080
+    export REDMINE_URL=http://localhost:13080
     exec uv run --directory "$ROOT" --frozen --isolated --package coworkers-mcp-redmine coworkers-mcp-redmine ;;
   redmine-community)
     # Wiki pages, time entries, projects and the rest our server doesn't cover yet (MS4).
-    export REDMINE_URL=http://localhost:3080 REDMINE_MCP_TRANSPORT=stdio REDMINE_MCP_READ_ONLY=true
+    export REDMINE_URL=http://localhost:13080 REDMINE_MCP_TRANSPORT=stdio REDMINE_MCP_READ_ONLY=true
     export ATTACHMENTS_DIR="$DIR/.attachments"
     exec uvx --from "$REDMINE_MCP" redmine-mcp-server ;;
   bookstack)
-    export BOOKSTACK_BASE_URL=http://localhost:6875   # read-only unless BOOKSTACK_ENABLE_WRITE=true
+    export BOOKSTACK_BASE_URL=http://localhost:16875   # read-only unless BOOKSTACK_ENABLE_WRITE=true
     exec npx -y "$BOOKSTACK_MCP" ;;
   mattermost)
     # No read-only mode: the client asks before write tools (see .claude/settings.json).
-    export MATTERMOST_URL=http://localhost:8065 MATTERMOST_LOG_LEVEL=WARNING
+    export MATTERMOST_URL=http://localhost:18065 MATTERMOST_LOG_LEVEL=WARNING
     exec uvx --from "$MATTERMOST_MCP" mcp-server-mattermost ;;
   playwright)
     exec npx -y "$PLAYWRIGHT_MCP" --isolated ;;
