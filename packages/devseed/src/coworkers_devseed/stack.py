@@ -10,6 +10,7 @@ file; nothing here is a secret.
 
 from __future__ import annotations
 
+import json
 import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -17,6 +18,7 @@ from pathlib import Path
 
 PROJECT = "coworkers-dev"
 COMPOSE_FILE = Path("docker-compose.yml")
+TOOLS_FILE = Path("dev/compose.yaml")  # the tools' own services, which docker-compose.yml includes
 
 # The first admin in every tool (Gitea reserves `admin`), and every seeded person's password.
 ADMIN_LOGIN = "sysadmin"
@@ -84,6 +86,19 @@ def compose(*args: str, input: str | None = None) -> str:
         detail = (done.stderr or done.stdout or "").strip()
         raise StackError(f"`{' '.join(cmd[2:])}` failed: {detail[-2000:]}")
     return done.stdout
+
+
+def services_config(services: Sequence[str]) -> str:
+    """The services as Compose resolves them from the tools' own file, as canonical JSON: only
+    their definitions, so neither the project's name nor the platform's settings in
+    ``docker-compose.yml`` change it."""
+    cmd = ["docker", "compose", "-p", PROJECT, "-f", str(TOOLS_FILE), "config", "--format", "json"]
+    done = subprocess.run(  # noqa: S603 - docker with our own arguments
+        [*cmd, *services], capture_output=True, text=True, check=False
+    )
+    if done.returncode != 0:
+        raise StackError(f"`{' '.join(cmd[2:])}` failed: {(done.stderr or done.stdout).strip()}")
+    return json.dumps(json.loads(done.stdout)["services"], sort_keys=True)
 
 
 def up(services: Sequence[str]) -> None:

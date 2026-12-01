@@ -22,7 +22,8 @@
 #
 # CONNECTOR is redmine, gitea, bookstack or mattermost. Never starts or removes the platform's
 # services; a tool restored or seeded again loses the platform's account and bots there, which
-# the next scripts/up makes again. Needs uv; all but check need Docker. Exits 1 on a problem.
+# the next scripts/up makes again, restarting the platform with the new bot tokens. Needs uv;
+# all but check need Docker. Exits 1 on a problem.
 set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 2

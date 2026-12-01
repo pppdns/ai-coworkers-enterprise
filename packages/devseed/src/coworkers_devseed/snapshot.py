@@ -2,7 +2,8 @@
 
 One snapshot per connector and stage, in a machine-wide cache shared by every worktree
 (``~/.cache/coworkers/seed/<connector>-<stage>-<hash>/``), never in the repo. The hash covers
-what the stage depends on: the tool's Compose services as Compose resolves them, the devseed
+what the stage depends on: the tool's Compose services as Compose resolves them (from
+``dev/compose.yaml`` alone, so the platform's settings don't change it), the devseed
 code that sets it up, and the seed files it reads. A changed input gives a new hash, so a stale
 snapshot is never restored; saving one keeps that connector's newest few of the stage.
 """
@@ -48,7 +49,7 @@ def fingerprint(tool: Tool, stage: str, data: bytes = b"") -> str:
     """The hash of everything the stage's result depends on: the tool's services, the stage's
     code, and ``data``, what it writes (for the structure, ``Structure.canonical``)."""
     h = hashlib.sha256()
-    h.update(stack.compose("config", *tool.services).encode())
+    h.update(stack.services_config(tool.services).encode())
     for name in STAGE_CODE[stage]:
         name = name.format(connector=tool.connector)
         h.update(name.encode() + b"\0" + (PACKAGE / name).read_bytes())

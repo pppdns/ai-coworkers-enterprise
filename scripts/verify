@@ -8,8 +8,8 @@
 #   scripts/verify --live   also test-layer model, which calls the real model (paid, cents)
 #
 # Needs the stack up (scripts/up), with the development seed's tools the layer checks run
-# against. Runs the steps one at a time,
-# since they share one machine, and stops at the first that fails. Prints one line per step.
+# against. Runs the steps one at a time, since they share one machine, and stops at the first
+# that fails. Prints one line per step.
 set -uo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
