@@ -283,7 +283,6 @@ scripts/             project-wide scripts: check, test-layer, verify, eval, seed
 .agents/             coding-agent tooling only
 dev/seed/            the development seed: Meterwise, its storylines and content (D34)
 dev/compose.yaml     the seed's own tools, Compose project coworkers-seed, until R9 (R6)
-scenario-seed/       eval scenarios on top of seed/ (D19), until R9
 seed/, *-init/       the interview's seed and its restore, until R9
 ```
 

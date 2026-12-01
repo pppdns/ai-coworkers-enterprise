@@ -1,6 +1,5 @@
 """Undoing a case's writes (M27): a comment the case made is deleted once, and only that one,
-though a run is undone twice; anyone else's comment with the same text stays, older or newer
-(D19)."""
+though a run is undone twice; anyone else's comment with the same text stays, older or newer."""
 
 from __future__ import annotations
 
@@ -30,15 +29,15 @@ class _Pool:
 def _entry(id_: int, tool: str, args: dict[str, Any]) -> SimpleNamespace:
     body = {"args": args, "result": {"commented": True}}
     return SimpleNamespace(
-        id=id_, kind="tool_call", tool=tool, body=body, agent="helpdesk",
-        requester="lena.rossi", created_at=LOGGED,
+        id=id_, kind="tool_call", tool=tool, body=body, agent="help-bot",
+        requester="alice", created_at=LOGGED,
     )  # fmt: skip
 
 
 async def test_only_the_cases_own_comment_is_undone_and_only_once(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    signed = "Out of date.\n\n(via the agent helpdesk)"
+    signed = "Out of date.\n\n(via the agent help-bot)"
     journals = [
         {"id": 1, "notes": "Out of date.", "created_on": "2026-11-29T11:00:00Z"},  # a person's
         {"id": 2, "notes": signed, "created_on": "2026-11-29T12:00:29Z"},  # the case's
@@ -59,12 +58,12 @@ async def test_only_the_cases_own_comment_is_undone_and_only_once(
         assert request.method == "GET", "nothing of the case's on the issue to delete"
         # The case's text, but another author's: not the case's.
         theirs = {"id": 9, "user": {"login": "someone.else"}, "body": "Ping.\n\n(via the "
-                  "agent helpdesk)", "created_at": "2026-11-29T12:00:29Z"}  # fmt: skip
+                  "agent help-bot)", "created_at": "2026-11-29T12:00:29Z"}  # fmt: skip
         return httpx.Response(200, json=[theirs])
 
     entries = [
         _entry(10, "redmine.add_comment", {"issue_id": 342, "text": "Out of date."}),
-        _entry(11, "gitea.comment", {"repo": "foo/auth", "number": 3, "text": "Ping."}),
+        _entry(11, "gitea.comment", {"repo": "org/auth", "number": 3, "text": "Ping."}),
     ]
 
     async def for_run(_conn: Any, _run_id: uuid.UUID) -> list[Any]:

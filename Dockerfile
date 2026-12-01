@@ -28,12 +28,9 @@ RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 COPY --link --from=build /app/.venv /app/.venv
 # The built-in agents, policies, team file and eval suites (M41); the loader reads them here.
 COPY --link agents/ /app/agents/
-# The scenario seed's data (D19), which the bootstrap writes into the four systems.
-COPY --link scenario-seed/ /app/scenario-seed/
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
-    COWORKERS_CONFIG_DIR=/app/agents \
-    COWORKERS_SCENARIO_DIR=/app/scenario-seed
+    COWORKERS_CONFIG_DIR=/app/agents
 USER 10001
 ENTRYPOINT ["coworkers-platform"]
 CMD ["--help"]

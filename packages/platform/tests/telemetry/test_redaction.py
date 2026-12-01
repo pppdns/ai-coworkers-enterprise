@@ -56,8 +56,8 @@ def test_formats_are_masked(text: str, secret: str, kind: str) -> None:
         "The token received from Gitea was empty.",
         "Bearer authentication failed",
         "used 1200 input tokens",
-        "https://gitea.local/foo/api/pulls/12",
-        "lee.kowalski@foo.example asked in ~team-eng-api-gateway",  # emails stay (D13)
+        "https://gitea.local/org/api/pulls/12",
+        "carol@example.com asked in ~team-eng-platform",  # emails stay (D13)
     ],
 )
 def test_ordinary_text_is_left_alone(text: str) -> None:
@@ -66,7 +66,7 @@ def test_ordinary_text_is_left_alone(text: str) -> None:
 
 def test_sensitive_field_names_mask_the_whole_value() -> None:
     data = {
-        "user": "lee.kowalski",
+        "user": "carol",
         "password": "hunter2",  # short and formatless: only the name gives it away
         "X-Redmine-API-Key": "0123456789abcdef",
         "headers": {"Authorization": "whatever", "Accept": "application/json"},
@@ -75,7 +75,7 @@ def test_sensitive_field_names_mask_the_whole_value() -> None:
         "usage": {"input_tokens": 1200, "max_tokens": 4096},
     }
     out = Redactor(KEY).redact(data)
-    assert out["user"] == "lee.kowalski"
+    assert out["user"] == "carol"
     assert out["password"].startswith("[REDACTED:password:")
     assert out["X-Redmine-API-Key"].startswith("[REDACTED:api_key:")
     assert out["headers"]["Authorization"].startswith("[REDACTED:auth:")

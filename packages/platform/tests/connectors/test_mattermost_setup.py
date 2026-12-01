@@ -81,10 +81,10 @@ class StubMattermost:
             token = os.urandom(8).hex()
             self.tokens[token] = name
             return httpx.Response(200, json={"token": token})
-        if path == "/teams/name/foo":
-            return httpx.Response(200, json={"id": "team-foo"})
-        if path == "/teams/team-foo/channels/name/team-eng-api-gateway":
-            return httpx.Response(200, json={"id": "ch-gateway"})
+        if path == "/teams/name/team":
+            return httpx.Response(200, json={"id": "team-1"})
+        if path == "/teams/team-1/channels/name/team-eng-platform":
+            return httpx.Response(200, json={"id": "ch-platform"})
         if path.endswith("/members"):
             self.joined.append(path.split("/")[2])
             return httpx.Response(201, json={})
@@ -95,9 +95,9 @@ async def test_bots_are_made_once_their_tokens_kept_and_opt_outs_respected(
     db_url: str, tmp_path: Path
 ) -> None:
     spec = {"version": 2, "description": "d", "model": "default", "instructions": "i"}
-    agents = tmp_path / "teams" / "eng-api-gateway" / "agents"
+    agents = tmp_path / "teams" / "eng-platform" / "agents"
     agents.mkdir(parents=True)
-    (agents / "triage.yaml").write_text(yaml.safe_dump(spec | {"bot": "gateway-triage"}))
+    (agents / "triage.yaml").write_text(yaml.safe_dump(spec | {"bot": "platform-triage"}))
     secrets_key = os.urandom(32).hex()
     settings = Settings(
         database_url=SecretStr(db_url), config_dir=tmp_path, secrets_key=SecretStr(secrets_key)
@@ -106,7 +106,7 @@ async def test_bots_are_made_once_their_tokens_kept_and_opt_outs_respected(
     cfg = MattermostSettings(
         enabled=True,
         url="http://mattermost:8065",
-        team="foo",
+        team="team",
         actions_url="http://platform-api:8000/mattermost/actions",
         admin_login="sysadmin",
         admin_password=SecretStr("admin-pass"),
@@ -125,9 +125,9 @@ async def test_bots_are_made_once_their_tokens_kept_and_opt_outs_respected(
         "EnableUserAccessTokens": True,
         "AllowedUntrustedInternalConnections": "localhost platform-api",
     }
-    assert mm.joined == ["team-foo", "ch-gateway"]  # the reader joins nothing
-    token = await stored("mattermost.bot.gateway-triage")
-    assert token is not None and mm.tokens[token] == "gateway-triage"
+    assert mm.joined == ["team-1", "ch-platform"]  # the reader joins nothing
+    token = await stored("mattermost.bot.platform-triage")
+    assert token is not None and mm.tokens[token] == "platform-triage"
     actions_key = await stored("mattermost.actions_key")
     assert actions_key
     reader = await stored("mattermost.reader")  # the MCP server's reads (MS4)
@@ -142,7 +142,7 @@ async def test_bots_are_made_once_their_tokens_kept_and_opt_outs_respected(
     mm.tokens.clear()  # the token was revoked by hand; the team also removed the bot (opt-out)
     mm.joined.clear()
     await ensure_mattermost_bots(setup, cfg, transport=transport)
-    new = await stored("mattermost.bot.gateway-triage")
-    assert new is not None and new != token and mm.tokens[new] == "gateway-triage"
+    new = await stored("mattermost.bot.platform-triage")
+    assert new is not None and new != token and mm.tokens[new] == "platform-triage"
     assert mm.joined == []  # found, not created: it isn't added back
     assert await stored("mattermost.actions_key") == actions_key

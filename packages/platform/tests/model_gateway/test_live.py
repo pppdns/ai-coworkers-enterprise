@@ -28,7 +28,7 @@ CATALOG = "\n".join(
     for i in range(400)
 )
 INSTRUCTIONS = (
-    "You answer questions about Foo's services. Always call the owner tool before answering, "
+    "You answer questions about the company's services. Always call the owner tool before answering, "
     "and answer in one short sentence.\n\nThe service catalog:\n" + CATALOG
 )
 

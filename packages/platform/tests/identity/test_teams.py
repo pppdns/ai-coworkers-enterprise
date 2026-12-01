@@ -13,8 +13,8 @@ TEAMS = TeamFile.model_validate(
     {
         "version": 1,
         "teams": {
-            "eng-api-gateway": {"name": "A", "department": "E", "members": ["lena.rossi"]},
-            "sales-na": {"name": "S", "department": "S", "members": ["ada.tanaka"]},
+            "eng-platform": {"name": "A", "department": "E", "members": ["alice"]},
+            "sales": {"name": "S", "department": "S", "members": ["bob"]},
         },
     }
 )
@@ -23,14 +23,14 @@ TEAMS = TeamFile.model_validate(
 @pytest.mark.parametrize(
     ("requester", "member"),
     [
-        ("lena.rossi", True),  # in the agent's team
-        ("ada.tanaka", False),  # in another team
+        ("alice", True),  # in the agent's team
+        ("bob", False),  # in another team
         ("admin", False),  # in no team
         (None, True),  # a scheduled run stands in for its team (M8)
     ],
 )
 def test_membership_of_the_runs_team(requester: str | None, member: bool) -> None:
-    principal = Principal(requester, "triage", "eng-api-gateway")
+    principal = Principal(requester, "triage", "eng-platform")
     assert TeamDirectory(TEAMS).is_member(principal) is member
 
 

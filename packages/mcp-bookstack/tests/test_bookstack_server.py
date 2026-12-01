@@ -13,7 +13,7 @@ from coworkers_mcp_bookstack import build_server
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 
-LENA = {"act_as": "lena.rossi", "agent": "helpdesk", "run_id": "r1"}
+ALICE = {"act_as": "alice", "agent": "help-bot", "run_id": "r1"}
 EDITOR, PEOPLE = 2, 5
 OPEN = {"inheriting": True}
 
@@ -53,9 +53,7 @@ class StubBookStack:
             self.writes.append(request)
             return httpx.Response(200, json=self.page)
         if path == "/users":
-            return httpx.Response(
-                200, json={"data": [{"id": 917, "email": "lena.rossi@foo.example"}]}
-            )
+            return httpx.Response(200, json={"data": [{"id": 917, "email": "alice@example.com"}]})
         if path == "/users/917":
             return httpx.Response(
                 200, json={"id": 917, "roles": [{"id": r} for r in self.user_roles]}
@@ -83,13 +81,13 @@ def _server(stub: StubBookStack, **kwargs: Any) -> Any:
         "http://wiki",
         "id:secret",
         public_url="http://localhost:6875",
-        email_domain="foo.example",
+        email_domain="example.com",
         transport=httpx.MockTransport(stub.handle),
         **kwargs,
     )
 
 
-async def _call(server: Any, tool: str, args: dict[str, Any], meta: dict | None = LENA) -> Any:
+async def _call(server: Any, tool: str, args: dict[str, Any], meta: dict | None = ALICE) -> Any:
     async with Client(server) as client:
         result = await client.call_tool(tool, args, meta=meta)
     return result.structured_content
@@ -149,7 +147,7 @@ async def test_an_edit_needs_the_requesters_own_update_permission() -> None:
     stub.page["owned_by"] = 917
     await _call(server, "update_page", args)
     [write] = stub.writes
-    assert json.loads(write.content)["changelog"] == "fix (for @lena.rossi via the agent helpdesk)"
+    assert json.loads(write.content)["changelog"] == "fix (for @alice via the agent help-bot)"
 
 
 @pytest.mark.parametrize(
@@ -174,7 +172,7 @@ async def test_a_comment_needs_one_of_the_requesters_roles_to_allow_comments(
         assert (write.method, write.url.path) == ("POST", "/api/comments")
 
 
-@pytest.mark.parametrize("meta", [None, {"agent": "helpdesk"}, {"act_as": "", "agent": "h"}])
+@pytest.mark.parametrize("meta", [None, {"agent": "help-bot"}, {"act_as": "", "agent": "h"}])
 async def test_a_call_without_a_requester_never_reaches_bookstack(meta: dict | None) -> None:
     stub = StubBookStack(roles=[EDITOR])
     seen: list[httpx.Request] = []

@@ -3,9 +3,7 @@
 It only creates what's missing, so it runs on every start: apply migrations, give the app a
 Phoenix API key, and let people sign in to Phoenix with the documented password without a
 forced change; then each enabled connector's own setup, its agent account and credential and,
-for Mattermost, the agents' bots (``connectors``, R4). The scenario seed (``scenarios``, D19)
-is no longer written: since R8b the agents and evals run on the development seed's storylines,
-and R9 deletes it.
+for Mattermost, the agents' bots (``connectors``, R4).
 """
 
 from __future__ import annotations
@@ -18,13 +16,6 @@ from pathlib import Path
 import httpx
 
 from coworkers_platform import connectors
-from coworkers_platform.bootstrap.scenarios import (
-    ScenarioError,
-    ensure_scenarios,
-    ledger,
-    load_scenarios,
-    render,
-)
 from coworkers_platform.db import migrate
 from coworkers_platform.settings import Settings
 from coworkers_platform.telemetry import register_secrets
@@ -151,12 +142,7 @@ def _write_secret(path: Path, value: str) -> None:
 
 __all__ = [
     "BootstrapError",
-    "ScenarioError",
     "ensure_phoenix_admin_login",
     "ensure_phoenix_key",
-    "ensure_scenarios",
-    "ledger",
-    "load_scenarios",
-    "render",
     "run",
 ]

@@ -117,10 +117,9 @@ Each server has unit tests with its system's HTTP stubbed, and contract tests ag
 
 ### Start automation
 
-- **Module checks:** [connectors/test_bookstack_setup.py](../packages/platform/tests/connectors/test_bookstack_setup.py) (Editors' comment permissions, added once) and [bootstrap/test_scenario_files.py](../packages/platform/tests/bootstrap/test_scenario_files.py) (the scenario seed loads and every reference resolves, [D19](ASSUMPTIONS.md#decided)).
+- **Module checks:** [connectors/test_bookstack_setup.py](../packages/platform/tests/connectors/test_bookstack_setup.py) (Editors' comment permissions, added once).
 - **Layer checks** (`runs`):
-  - the Gitea, Mattermost and Redmine connectors' setup against stubbed systems: accounts and bots made once, a working credential kept, a rejected one replaced ([connectors/](../packages/platform/tests/connectors/); [M12](ASSUMPTIONS.md#identity-and-policy), [M41](ASSUMPTIONS.md#delivery));
-  - [api/test_try_links.py](../packages/platform/tests/api/test_try_links.py): the README's `/try/<scenario>` links reach the scenario's thread, and a scenario without one is a 404.
+  - the Gitea, Mattermost and Redmine connectors' setup against stubbed systems: accounts and bots made once, a working credential kept, a rejected one replaced ([connectors/](../packages/platform/tests/connectors/); [M12](ASSUMPTIONS.md#identity-and-policy), [M41](ASSUMPTIONS.md#delivery)).
 - **Live checks:** the app is healthy, and a second `up` changes nothing ([packages/platform/AGENTS.md](../packages/platform/AGENTS.md#verify)).
 
 ### Platform agents

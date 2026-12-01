@@ -14,7 +14,7 @@ from coworkers_mcp_redmine import build_server
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 
-LENA = {"act_as": "lena.rossi", "agent": "triage", "run_id": "r1"}
+ALICE = {"act_as": "alice", "agent": "triage-bot", "run_id": "r1"}
 ISSUE = {
     "id": 7,
     "project": {"name": "Platform tests"},
@@ -42,7 +42,7 @@ def _server(handler: Handler, **kwargs: Any) -> tuple[Any, list[httpx.Request]]:
     return server, seen
 
 
-async def _call(server: Any, tool: str, args: dict[str, Any], meta: dict | None = LENA) -> Any:
+async def _call(server: Any, tool: str, args: dict[str, Any], meta: dict | None = ALICE) -> Any:
     async with Client(server) as client:
         result = await client.call_tool(tool, args, meta=meta)
     return result.structured_content
@@ -53,7 +53,7 @@ async def test_a_call_acts_as_the_requester_in_its_metadata() -> None:
     found = await _call(server, "search_issues", {"query": "vpn", "project": "it"})
     assert found["result"][0]["url"] == "http://localhost:3080/issues/7"
     [request] = seen
-    assert request.headers["X-Redmine-Switch-User"] == "lena.rossi"
+    assert request.headers["X-Redmine-Switch-User"] == "alice"
     assert request.headers["X-Redmine-API-Key"] == "admin-key"
     params = request.url.params
     assert params.get_list("f[]") == ["any_searchable", "status_id"]
@@ -64,10 +64,10 @@ async def test_a_call_acts_as_the_requester_in_its_metadata() -> None:
     "meta",
     [
         None,
-        {"agent": "triage"},
+        {"agent": "triage-bot"},
         # Redmine ignores a blank Switch-User header and answers as the admin key's account.
-        {"act_as": "", "agent": "triage"},
-        {"act_as": "  ", "agent": "triage"},
+        {"act_as": "", "agent": "triage-bot"},
+        {"act_as": "  ", "agent": "triage-bot"},
     ],
 )
 async def test_a_call_without_a_requester_never_reaches_redmine(meta: dict | None) -> None:
@@ -113,7 +113,7 @@ async def test_a_write_names_the_agent_that_made_it() -> None:
     server, seen = _server(handler)
     await _call(server, "create_issue", {"project": "it", "subject": "s", "description": "d"})
     sent = json.loads(seen[0].content)["issue"]
-    assert sent["description"] == "d\n\n(via the agent triage)"
+    assert sent["description"] == "d\n\n(via the agent triage-bot)"
 
 
 async def test_a_close_that_redmine_ignored_is_an_error() -> None:

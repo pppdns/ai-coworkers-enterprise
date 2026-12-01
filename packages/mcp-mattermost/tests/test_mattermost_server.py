@@ -12,7 +12,7 @@ from coworkers_mcp_mattermost import build_server
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 
-LENA = {"act_as": "lena.rossi", "agent": "helpdesk", "run_id": "r1"}
+ALICE = {"act_as": "alice", "agent": "help-bot", "run_id": "r1"}
 POST = {"id": "p" * 26, "channel_id": "c1", "user_id": "u2", "message": "hi", "create_at": 1}
 
 
@@ -25,13 +25,13 @@ class Stub:
         self.requests.append(request)
         path = request.url.path.removeprefix("/api/v4")
         routes: dict[str, Any] = {
-            "/users/username/lena.rossi": {"id": "u1", "username": "lena.rossi"},
+            "/users/username/alice": {"id": "u1", "username": "alice"},
             "/users/u1/teams": [{"id": "t1"}],
-            "/users/u1/tokens": {"id": "tok1", "token": "lena-token"},
+            "/users/u1/tokens": {"id": "tok1", "token": "alice-token"},
             "/users/tokens/revoke": {},
             "/channels/c1": {"id": "c1", "type": self.channel_type, "team_id": "t1", "name": "ch"},
-            "/teams/t1": {"name": "foo"},
-            "/users/u2": {"username": "ada.tanaka"},
+            "/teams/t1": {"name": "team"},
+            "/users/u2": {"username": "bob"},
             f"/posts/{'p' * 26}/thread": {"order": [POST["id"]], "posts": {POST["id"]: POST}},
         }
         if path == "/teams/t1/posts/search":
@@ -48,7 +48,7 @@ class Stub:
 
 
 async def _call(
-    stub: Stub, tool: str, args: dict[str, Any], meta: dict | None = LENA, team: str | None = None
+    stub: Stub, tool: str, args: dict[str, Any], meta: dict | None = ALICE, team: str | None = None
 ) -> Any:
     server = build_server(
         "http://mm", "admin-token", team=team, transport=httpx.MockTransport(stub.handle)
@@ -63,13 +63,13 @@ async def test_a_search_runs_as_the_requester_and_its_token_is_always_revoked(st
     stub = Stub(search=status)
     if status == 200:
         found = await _call(stub, "search_posts", {"terms": "hi"})
-        assert found["result"][0]["url"] == "http://mm/foo/pl/" + "p" * 26
+        assert found["result"][0]["url"] == "http://mm/team/pl/" + "p" * 26
     else:
         with pytest.raises(ToolError):
             await _call(stub, "search_posts", {"terms": "hi"})
     paths = [r.url.path for r in stub.requests]
     at = next(i for i, p in enumerate(paths) if p.endswith("/posts/search"))
-    assert stub.requests[at].headers["Authorization"] == "Bearer lena-token"
+    assert stub.requests[at].headers["Authorization"] == "Bearer alice-token"
     assert any(p.endswith("/users/tokens/revoke") for p in paths[at:])
 
 
@@ -85,14 +85,14 @@ async def test_a_thread_is_read_only_where_the_requester_could_read_it(
         with pytest.raises(ToolError, match="can't see it"):
             await _call(stub, "get_thread", {"post": "p" * 26})
         return
-    got = await _call(stub, "get_thread", {"post": "http://mm/foo/pl/" + "p" * 26})
-    assert (got["audience"], got["posts"][0]["author"]) == (audience, "ada.tanaka")
+    got = await _call(stub, "get_thread", {"post": "http://mm/team/pl/" + "p" * 26})
+    assert (got["audience"], got["posts"][0]["author"]) == (audience, "bob")
 
 
 async def test_a_call_without_a_requester_is_refused() -> None:
     stub = Stub()
     with pytest.raises(ToolError, match="only acts for a named requester"):
-        await _call(stub, "get_user", {"login": "ada.tanaka"}, meta={"agent": "x"})
+        await _call(stub, "get_user", {"login": "bob"}, meta={"agent": "x"})
     assert stub.requests == []
 
 
