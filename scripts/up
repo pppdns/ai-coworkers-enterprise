@@ -13,13 +13,6 @@ cd "$(dirname "$0")/.." || exit 2
 case ${1:-} in
   -h | --help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 esac
-# The tools' volumes, each with when it was made: a tool restored or seeded again gets new ones,
-# and with them loses the platform's account and bots, which the bootstrap then makes again.
-tool_volumes() {
-  docker volume ls -q --filter label=com.docker.compose.project=coworkers-dev | grep -vE '_(pgdata|platform-secrets|phoenix-secrets)$' \
-    | sort | xargs docker volume inspect -f '{{.Name}} {{.CreatedAt}}' 2>/dev/null
-}
-before=$(tool_volumes)
 scripts/seed up "$@" || { echo "scripts/up: the seed's tools didn't come up (scripts/seed up)" >&2; exit 1; }
 # The app image, built once for its three services. A dev image needs no provenance attestation,
 # and the default one gives every build a new image ID, so a rerun would recreate the platform's
@@ -28,12 +21,15 @@ BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose build -q platform-api \
   || { echo "scripts/up: the app image didn't build" >&2; exit 1; }
 docker compose up -d --wait \
   || { echo "scripts/up: the platform didn't come up: docker compose logs platform-bootstrap" >&2; exit 1; }
-if [ "$(tool_volumes)" != "$before" ] && [ -n "$before" ]; then
-  # The api and worker read the bots' tokens at start, so they start again with the new ones.
+# A tool restored or seeded again loses the platform's account and bots, and the bootstrap then
+# stores new credentials and tokens. The api and worker read them at start, so if they were
+# already running before this bootstrap run, they start again with the new ones.
+boot=coworkers-dev-platform-bootstrap-1 api=coworkers-dev-platform-api-1
+boot_start=$(docker inspect -f '{{.State.StartedAt}}' "$boot")
+api_start=$(docker inspect -f '{{.State.StartedAt}}' "$api")
+if docker logs --since "$boot_start" "$boot" 2>&1 | grep -q '"msg": "stored ' && [[ "$api_start" < "$boot_start" ]]; then
   docker compose up -d --wait --no-deps --force-recreate platform-api platform-worker \
-    || { echo "scripts/up: the platform didn't restart with the new bot tokens" >&2; exit 1; }
-  echo "scripts/up: a tool was restored or seeded again; rerun .agents/mcp/tokens.sh"
-else
-  echo "scripts/up: the stack is up${before:+; nothing in the tools changed}"
-  [ -n "$before" ] || echo "scripts/up: new volumes: run .agents/mcp/tokens.sh"
+    || { echo "scripts/up: the platform didn't restart with the new credentials" >&2; exit 1; }
+  echo "scripts/up: the platform restarted with its new credentials"
 fi
+echo "scripts/up: the stack is up; after new or restored tools, rerun .agents/mcp/tokens.sh"
