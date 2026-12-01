@@ -1,0 +1,524 @@
+# ingest-api's baseline: README, CODEOWNERS, runbook and the events API's code, by Ingest over the
+# repo's life. Versions match the deploy notices in content/chat/background-deploys.yaml. PRs on
+# this repo are in content/git/background-more.yaml. Times are UTC.
+version: 1
+repos:
+  - repo: ingest-api
+    commits:
+      - by: yuki.harrington
+        at: "-1795d 10:00"
+        message: Start the events API
+        files:
+          - path: README.md
+            text: |
+              # ingest-api
+
+              The public events API: `POST /v1/events` accepts a customer's usage events and hands
+              them to the event pipeline.
+
+              - **Owner:** the Ingest team (`#team-eng-ingest`).
+          - path: CODEOWNERS
+            text: |
+              * @meterwise/eng-ingest
+          - path: go.mod
+            text: |
+              module git.meterwise.example/eng/ingest-api
+
+              go 1.15
+          - path: cmd/ingest-api/main.go
+            text: |
+              package main
+
+              import (
+              	"log"
+              	"net/http"
+              	"os"
+
+              	"git.meterwise.example/eng/ingest-api/internal/api"
+              )
+
+              func main() {
+              	addr := os.Getenv("LISTEN_ADDR")
+              	if addr == "" {
+              		addr = ":8080"
+              	}
+              	mux := http.NewServeMux()
+              	mux.Handle("/v1/events", api.NewEvents(api.NewQueue(os.Getenv("QUEUE_URL"))))
+              	log.Printf("ingest-api listening on %s", addr)
+              	log.Fatal(http.ListenAndServe(addr, mux))
+              }
+          - path: internal/api/events.go
+            text: |
+              package api
+
+              import (
+              	"encoding/json"
+              	"net/http"
+              	"time"
+              )
+
+              // Event is one usage event as a customer sends it.
+              type Event struct {
+              	IdempotencyKey string            `json:"idempotency_key"`
+              	Customer       string            `json:"customer"`
+              	Meter          string            `json:"meter"`
+              	Quantity       float64           `json:"quantity"`
+              	Timestamp      time.Time         `json:"timestamp"`
+              	Properties     map[string]string `json:"properties,omitempty"`
+              }
+
+              // MaxEvents is the most events one request may carry. The SDKs send up to 100.
+              const MaxEvents = 500
+
+              // Queue is where accepted events go; the event pipeline reads it.
+              type Queue interface {
+              	Publish(e Event) error
+              }
+
+              // Events handles POST /v1/events: {"events": [...]}.
+              type Events struct{ q Queue }
+
+              func NewEvents(q Queue) *Events { return &Events{q: q} }
+
+              func (h *Events) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+              	if r.Method != http.MethodPost {
+              		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+              		return
+              	}
+              	var body struct {
+              		Events []Event `json:"events"`
+              	}
+              	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+              		http.Error(w, "invalid JSON", http.StatusBadRequest)
+              		return
+              	}
+              	if len(body.Events) > MaxEvents {
+              		http.Error(w, "at most 500 events per request", http.StatusRequestEntityTooLarge)
+              		return
+              	}
+              	for _, e := range body.Events {
+              		if err := h.q.Publish(e); err != nil {
+              			http.Error(w, "try again", http.StatusServiceUnavailable)
+              			return
+              		}
+              	}
+              	w.WriteHeader(http.StatusAccepted)
+              }
+      - by: yuki.harrington
+        at: "-1753d 10:30"
+        message: Require an idempotency key on every event
+        files:
+          - path: internal/api/idempotency.go
+            text: |
+              package api
+
+              import "errors"
+
+              // MaxKeyLength is the longest idempotency key we store.
+              const MaxKeyLength = 255
+
+              var (
+              	errNoKey      = errors.New("idempotency_key is required")
+              	errKeyTooLong = errors.New("idempotency_key is longer than 255 characters")
+              )
+
+              // checkKey makes sure an event can be de-duplicated downstream. The API doesn't
+              // de-duplicate itself: the event pipeline does, so retries are always safe to accept.
+              func checkKey(e Event) error {
+              	if e.IdempotencyKey == "" {
+              		return errNoKey
+              	}
+              	if len(e.IdempotencyKey) > MaxKeyLength {
+              		return errKeyTooLong
+              	}
+              	return nil
+              }
+      - by: yuki.harrington
+        at: "-1650d 09:00"
+        message: Validate customer, meter and quantity
+        files:
+          - path: internal/api/validate.go
+            text: |
+              package api
+
+              import (
+              	"errors"
+              	"regexp"
+              )
+
+              var meterName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+
+              // validate rejects events the pipeline can't meter. Messages go back to the customer
+              // as they are, so they say what to fix.
+              func validate(e Event) error {
+              	if err := checkKey(e); err != nil {
+              		return err
+              	}
+              	if e.Customer == "" {
+              		return errors.New("customer is required")
+              	}
+              	if !meterName.MatchString(e.Meter) {
+              		return errors.New("meter must be lowercase letters, digits and underscores")
+              	}
+              	if e.Quantity < 0 {
+              		return errors.New("quantity can't be negative")
+              	}
+              	return nil
+              }
+      - by: marco.ferreira
+        at: "-1490d 11:00"
+        message: Authenticate requests with per-customer API keys
+        files:
+          - path: internal/auth/keys.go
+            text: |
+              package auth
+
+              import (
+              	"crypto/sha256"
+              	"encoding/hex"
+              	"net/http"
+              	"strings"
+              )
+
+              // Store looks up the customer a hashed API key belongs to. Keys are stored hashed
+              // only; nobody can read a key back once it's issued.
+              type Store interface {
+              	CustomerForHash(hash string) (customer string, ok bool)
+              }
+
+              // Customer returns the customer that sent r, from its bearer key.
+              func Customer(s Store, r *http.Request) (string, bool) {
+              	h := r.Header.Get("Authorization")
+              	if !strings.HasPrefix(h, "Bearer ") {
+              		return "", false
+              	}
+              	sum := sha256.Sum256([]byte(strings.TrimPrefix(h, "Bearer ")))
+              	return s.CustomerForHash(hex.EncodeToString(sum[:]))
+              }
+      - by: yuki.harrington
+        at: "-1319d 14:00"
+        message: Send rate-limit headers on every response
+        files:
+          - path: internal/ratelimit/headers.go
+            text: |
+              package ratelimit
+
+              import (
+              	"net/http"
+              	"strconv"
+              	"time"
+              )
+
+              // SetHeaders tells the client how much of its budget is left and when it refills.
+              // Sent on every response, not only on 429s, so clients can slow down before they hit it.
+              func SetHeaders(w http.ResponseWriter, remaining int, reset time.Time) {
+              	w.Header().Set("X-RateLimit-Remaining", strconv.Itoa(remaining))
+              	w.Header().Set("X-RateLimit-Reset", strconv.FormatInt(reset.Unix(), 10))
+              }
+      - by: grace.oduya
+        at: "-1291d 10:00"
+        message: Write the ingest-api runbook
+        files:
+          - path: docs/runbook.md
+            text: |
+              # ingest-api runbook
+
+              **Owner:** Ingest (`#team-eng-ingest`); on-call questions go to `#incidents`.
+
+              - **5xx rate up:** check the queue first. If the queue is down the API returns 503 and
+                clients retry; nothing is lost as long as the SDKs keep retrying.
+              - **One customer gets 429s:** look at their request rate. Raising a customer's limit
+                needs a ticket in `ingest` with their account manager's note.
+              - **Roll back:** the deploy pipeline's `rollback` job with the previous version.
+          - path: README.md
+            text: |
+              # ingest-api
+
+              The public events API: `POST /v1/events` accepts a customer's usage events and hands
+              them to the event pipeline.
+
+              - **Owner:** the Ingest team (`#team-eng-ingest`); on-call questions go to `#incidents`.
+              - **Runbook:** [docs/runbook.md](docs/runbook.md).
+      - by: sanjay.kulkarni
+        at: "-985d 06:00"
+        message: Send Retry-After on 429s
+        files:
+          - path: internal/ratelimit/headers.go
+            text: |
+              package ratelimit
+
+              import (
+              	"math"
+              	"net/http"
+              	"strconv"
+              	"time"
+              )
+
+              // SetHeaders tells the client how much of its budget is left and when it refills.
+              // Sent on every response, not only on 429s, so clients can slow down before they hit it.
+              func SetHeaders(w http.ResponseWriter, remaining int, reset time.Time) {
+              	w.Header().Set("X-RateLimit-Remaining", strconv.Itoa(remaining))
+              	w.Header().Set("X-RateLimit-Reset", strconv.FormatInt(reset.Unix(), 10))
+              }
+
+              // Reject answers 429 with Retry-After in whole seconds, rounded up, so a client that
+              // honours it never retries a moment too early.
+              func Reject(w http.ResponseWriter, reset, now time.Time) {
+              	secs := int(math.Ceil(reset.Sub(now).Seconds()))
+              	if secs < 1 {
+              		secs = 1
+              	}
+              	w.Header().Set("Retry-After", strconv.Itoa(secs))
+              	http.Error(w, "rate limit exceeded", http.StatusTooManyRequests)
+              }
+      - by: grace.oduya
+        at: "-824d 10:00"
+        message: Put the request ID in every error body
+        files:
+          - path: internal/api/errors.go
+            text: |
+              package api
+
+              import (
+              	"encoding/json"
+              	"net/http"
+              )
+
+              // RequestIDHeader is set by the load balancer on every request.
+              const RequestIDHeader = "X-Request-Id"
+
+              // writeError sends a JSON error with the request ID, so a customer can quote it to
+              // Support and we can find the request without a log search.
+              func writeError(w http.ResponseWriter, r *http.Request, status int, msg string) {
+              	w.Header().Set("Content-Type", "application/json")
+              	w.WriteHeader(status)
+              	_ = json.NewEncoder(w).Encode(map[string]string{
+              		"error":      msg,
+              		"request_id": r.Header.Get(RequestIDHeader),
+              	})
+              }
+      - by: sanjay.kulkarni
+        at: "-515d 05:00"
+        message: Replace the per-instance limiter with a shared token bucket
+        files:
+          - path: internal/ratelimit/bucket.go
+            text: |
+              package ratelimit
+
+              import (
+              	"context"
+              	"time"
+              )
+
+              // Counter is the shared store's atomic token bucket. Every instance takes from the
+              // same bucket, so a customer's limit no longer depends on how many instances we run.
+              type Counter interface {
+              	Take(ctx context.Context, key string, rate, burst int, now time.Time) (remaining int, reset time.Time, ok bool, err error)
+              }
+
+              // Limits are a customer's requests per second and the burst on top.
+              type Limits struct {
+              	Rate  int
+              	Burst int
+              }
+
+              // Default is what every customer gets unless their contract says otherwise.
+              var Default = Limits{Rate: 500, Burst: 1000}
+
+              // Bucket is one token bucket per API key.
+              type Bucket struct{ c Counter }
+
+              func NewBucket(c Counter) *Bucket { return &Bucket{c: c} }
+
+              // Allow takes one token for key. If the shared store is down we let the request
+              // through: dropping events is worse than a short burst.
+              func (b *Bucket) Allow(ctx context.Context, key string, l Limits, now time.Time) (int, time.Time, bool) {
+              	remaining, reset, ok, err := b.c.Take(ctx, "rl:"+key, l.Rate, l.Burst, now)
+              	if err != nil {
+              		return l.Burst, now.Add(time.Second), true
+              	}
+              	return remaining, reset, ok
+              }
+      - by: tobias.brandt
+        at: "-320d 10:00"
+        message: Test validation messages
+        files:
+          - path: internal/api/validate_test.go
+            text: |
+              package api
+
+              import (
+              	"strings"
+              	"testing"
+              )
+
+              func TestValidateMessages(t *testing.T) {
+              	ok := Event{IdempotencyKey: "k", Customer: "c", Meter: "api_calls", Quantity: 1}
+              	cases := []struct {
+              		name string
+              		edit func(*Event)
+              		want string
+              	}{
+              		{"no key", func(e *Event) { e.IdempotencyKey = "" }, "idempotency_key"},
+              		{"no customer", func(e *Event) { e.Customer = "" }, "customer"},
+              		{"bad meter", func(e *Event) { e.Meter = "API Calls" }, "meter"},
+              		{"negative", func(e *Event) { e.Quantity = -1 }, "negative"},
+              	}
+              	for _, tc := range cases {
+              		e := ok
+              		tc.edit(&e)
+              		err := validate(e)
+              		if err == nil || !strings.Contains(err.Error(), tc.want) {
+              			t.Errorf("%s: got %v, want an error about %q", tc.name, err, tc.want)
+              		}
+              	}
+              	if err := validate(ok); err != nil {
+              		t.Errorf("valid event: %v", err)
+              	}
+              }
+      - by: grace.oduya
+        at: "-206d 09:00"
+        message: Know which region the API runs in
+        files:
+          - path: internal/config/region.go
+            text: |
+              package config
+
+              import (
+              	"fmt"
+              	"os"
+              )
+
+              // Regions we run in. eu-1 keeps EU customers' events in Frankfurt.
+              var Regions = map[string]string{
+              	"us-1": "api.us-1.meterwise.example",
+              	"eu-1": "api.eu-1.meterwise.example",
+              }
+
+              // Region reads REGION and refuses to start without a known one, so an instance can
+              // never forward events to the wrong region's queue.
+              func Region() (string, error) {
+              	r := os.Getenv("REGION")
+              	if _, ok := Regions[r]; !ok {
+              		return "", fmt.Errorf("REGION must be one of us-1, eu-1; got %q", r)
+              	}
+              	return r, nil
+              }
+      - by: felix.amoah
+        at: "-115d 14:00"
+        message: Reject events older than 35 days with a clear message
+        files:
+          - path: internal/api/validate.go
+            text: |
+              package api
+
+              import (
+              	"errors"
+              	"fmt"
+              	"regexp"
+              	"time"
+              )
+
+              var meterName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+
+              // MaxAge is how old an event may be. Older events would land in a period that's
+              // already invoiced.
+              const MaxAge = 35 * 24 * time.Hour
+
+              // validate rejects events the pipeline can't meter. Messages go back to the customer
+              // as they are, so they say what to fix.
+              func validate(e Event) error {
+              	if err := checkKey(e); err != nil {
+              		return err
+              	}
+              	if e.Customer == "" {
+              		return errors.New("customer is required")
+              	}
+              	if !meterName.MatchString(e.Meter) {
+              		return errors.New("meter must be lowercase letters, digits and underscores")
+              	}
+              	if e.Quantity < 0 {
+              		return errors.New("quantity can't be negative")
+              	}
+              	if age := time.Since(e.Timestamp); age > MaxAge {
+              		return fmt.Errorf("timestamp %s is more than 35 days old; events that old can't be billed",
+              			e.Timestamp.Format(time.RFC3339))
+              	}
+              	return nil
+              }
+      - by: sanjay.kulkarni
+        at: "-110d 05:00"
+        message: Add the batch endpoint for backfills
+        files:
+          - path: internal/api/batch.go
+            text: |
+              package api
+
+              import (
+              	"encoding/json"
+              	"fmt"
+              	"net/http"
+              )
+
+              // MaxBatch is the most events one batch request may carry.
+              const MaxBatch = 500
+
+              // Batch handles POST /v1/events/batch, for backfills. Unlike /v1/events, a batch is
+              // validated first and accepted or rejected as a whole, so a client never has to work
+              // out which half of a backfill got through.
+              type Batch struct{ q Queue }
+
+              func NewBatch(q Queue) *Batch { return &Batch{q: q} }
+
+              func (h *Batch) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+              	var events []Event
+              	if err := json.NewDecoder(r.Body).Decode(&events); err != nil {
+              		http.Error(w, "invalid JSON", http.StatusBadRequest)
+              		return
+              	}
+              	if len(events) > MaxBatch {
+              		http.Error(w, fmt.Sprintf("at most %d events per batch", MaxBatch), http.StatusBadRequest)
+              		return
+              	}
+              	for i, e := range events {
+              		if err := validate(e); err != nil {
+              			http.Error(w, fmt.Sprintf("event %d: %v", i, err), http.StatusBadRequest)
+              			return
+              		}
+              	}
+              	for _, e := range events {
+              		if err := h.q.Publish(e); err != nil {
+              			http.Error(w, "try again", http.StatusServiceUnavailable)
+              			return
+              		}
+              	}
+              	w.WriteHeader(http.StatusAccepted)
+              }
+      - by: felix.amoah
+        at: "-101d 15:00"
+        message: Add eu-1 and the deploy order to the runbook
+        files:
+          - path: docs/runbook.md
+            text: |
+              # ingest-api runbook
+
+              **Owner:** Ingest (`#team-eng-ingest`); on-call questions go to `#incidents`.
+
+              - **5xx rate up:** check the queue first. If the queue is down the API returns 503 and
+                clients retry; nothing is lost as long as the SDKs keep retrying.
+              - **One customer gets 429s:** look at their request rate. Raising a customer's limit
+                needs a ticket in `ingest` with their account manager's note.
+              - **Roll back:** the deploy pipeline's `rollback` job with the previous version.
+              - **Regions:** us-1 and eu-1 run the same version. Deploy to us-1 first, watch it for
+                a day, then eu-1. Post both in `#deploys`.
+              - **Region won't start:** check `REGION` is set; the API refuses to start without a
+                known region on purpose.
+      - by: felix.amoah
+        at: "-33d 13:00"
+        message: Build with Go 1.21
+        files:
+          - path: go.mod
+            text: |
+              module git.meterwise.example/eng/ingest-api
+
+              go 1.21

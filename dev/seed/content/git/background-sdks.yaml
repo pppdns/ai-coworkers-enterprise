@@ -1,0 +1,1470 @@
+# sdks' baseline: README, CODEOWNERS, release steps, the Python, Node and Go clients and their
+# changelogs, and Product's docs/. Versions match the deploy notices in
+# content/chat/background-deploys.yaml and the Ingest weeklies in content/chat/background-eng.yaml.
+# Hana is on leave from -70d, so nothing of hers is later. PRs on this repo are in
+# content/git/background-more.yaml. Times are UTC.
+version: 1
+repos:
+  - repo: sdks
+    commits:
+      - by: yuki.harrington
+        at: "-1250d 10:00"
+        message: Start the SDKs with the Python client
+        files:
+          - path: README.md
+            text: |
+              # sdks
+
+              Client libraries for the events API.
+
+              - `python/`: the Python client, `meterwise` on the package index.
+
+              **Owner:** the Ingest team (`#team-eng-ingest`).
+          - path: CODEOWNERS
+            text: |
+              * @meterwise/eng-ingest
+          - path: python/pyproject.toml
+            text: |
+              [project]
+              name = "meterwise"
+              dynamic = ["version"]  # from the release tag
+              requires-python = ">=3.6"
+              dependencies = ["requests>=2.20"]
+          - path: python/meterwise/__init__.py
+            text: |
+              from .client import Client
+
+              __all__ = ["Client"]
+          - path: python/meterwise/client.py
+            text: |
+              """Send usage events to Meterwise."""
+
+              from datetime import datetime, timezone
+
+              from .transport import Transport
+
+              DEFAULT_URL = "https://api.us-1.meterwise.example"
+
+
+              class Client:
+                  def __init__(self, api_key, url=DEFAULT_URL):
+                      self._transport = Transport(api_key, url)
+
+                  def track(self, customer, meter, quantity, timestamp=None, properties=None):
+                      """Send one usage event. Retries for up to an hour if the API is unreachable."""
+                      self._transport.send([{
+                          "customer": customer,
+                          "meter": meter,
+                          "quantity": quantity,
+                          "timestamp": (timestamp or datetime.now(timezone.utc)).isoformat(),
+                          "properties": properties or {},
+                      }])
+          - path: python/meterwise/transport.py
+            text: |
+              import time
+              import uuid
+
+              import requests
+
+              # The event pipeline remembers idempotency keys for a day, so an hour of retries
+              # can never count an event twice.
+              MAX_RETRY_SECONDS = 3600
+
+
+              class Transport:
+                  def __init__(self, api_key, url):
+                      self._url = url.rstrip("/") + "/v1/events"
+                      self._session = requests.Session()
+                      self._session.headers["Authorization"] = "Bearer " + api_key
+
+                  def send(self, events):
+                      deadline = time.monotonic() + MAX_RETRY_SECONDS
+                      delay = 1
+                      while True:
+                          for e in events:
+                              e["idempotency_key"] = str(uuid.uuid4())
+                          try:
+                              resp = self._session.post(self._url, json={"events": events}, timeout=10)
+                              if resp.status_code < 500 and resp.status_code != 429:
+                                  resp.raise_for_status()
+                                  return
+                          except requests.ConnectionError:
+                              pass
+                          if time.monotonic() + delay > deadline:
+                              raise TimeoutError("events not accepted after an hour of retries")
+                          time.sleep(delay)
+                          delay = min(delay * 2, 60)
+          - path: python/CHANGELOG.md
+            text: |
+              # Changelog: Python
+
+              ## 1.0.0
+              - First release: `Client.track()`, with retries for up to an hour.
+      - by: yuki.harrington
+        at: "-1175d 13:30"
+        message: Make the idempotency key once per event, not once per retry
+        files:
+          - path: python/meterwise/client.py
+            text: |
+              """Send usage events to Meterwise."""
+
+              import uuid
+              from datetime import datetime, timezone
+
+              from .transport import Transport
+
+              DEFAULT_URL = "https://api.us-1.meterwise.example"
+
+
+              class Client:
+                  def __init__(self, api_key, url=DEFAULT_URL):
+                      self._transport = Transport(api_key, url)
+
+                  def track(self, customer, meter, quantity, timestamp=None, properties=None):
+                      """Send one usage event. Retries for up to an hour if the API is unreachable."""
+                      self._transport.send([{
+                          # Made once, here: every retry must carry the same key.
+                          "idempotency_key": str(uuid.uuid4()),
+                          "customer": customer,
+                          "meter": meter,
+                          "quantity": quantity,
+                          "timestamp": (timestamp or datetime.now(timezone.utc)).isoformat(),
+                          "properties": properties or {},
+                      }])
+          - path: python/meterwise/transport.py
+            text: |
+              import time
+
+              import requests
+
+              # The event pipeline remembers idempotency keys for a day, so an hour of retries
+              # can never count an event twice.
+              MAX_RETRY_SECONDS = 3600
+
+
+              class Transport:
+                  def __init__(self, api_key, url):
+                      self._url = url.rstrip("/") + "/v1/events"
+                      self._session = requests.Session()
+                      self._session.headers["Authorization"] = "Bearer " + api_key
+
+                  def send(self, events):
+                      deadline = time.monotonic() + MAX_RETRY_SECONDS
+                      delay = 1
+                      while True:
+                          try:
+                              resp = self._session.post(self._url, json={"events": events}, timeout=10)
+                              if resp.status_code < 500 and resp.status_code != 429:
+                                  resp.raise_for_status()
+                                  return
+                          except requests.ConnectionError:
+                              pass
+                          if time.monotonic() + delay > deadline:
+                              raise TimeoutError("events not accepted after an hour of retries")
+                          time.sleep(delay)
+                          delay = min(delay * 2, 60)
+          - path: python/tests/test_retry.py
+            text: |
+              from meterwise import Client
+
+
+              class FlakySession:
+                  """Fails twice with a 503, then accepts."""
+
+                  def __init__(self):
+                      self.bodies = []
+                      self.headers = {}
+
+                  def post(self, url, json, timeout):
+                      self.bodies.append(json)
+                      status = 503 if len(self.bodies) < 3 else 202
+                      return type("R", (), {"status_code": status, "raise_for_status": lambda s: None})()
+
+
+              def test_retries_reuse_the_idempotency_key(monkeypatch):
+                  monkeypatch.setattr("time.sleep", lambda s: None)
+                  client = Client("mw_test_EXAMPLE")
+                  client._transport._session = FlakySession()
+                  client.track("cus_1", "api_calls", 1)
+                  keys = {b["events"][0]["idempotency_key"] for b in client._transport._session.bodies}
+                  assert len(client._transport._session.bodies) == 3
+                  assert len(keys) == 1
+          - path: python/CHANGELOG.md
+            text: |
+              # Changelog: Python
+
+              ## 1.0.1
+              - Fix: retries reuse the event's idempotency key. Before, each retry made a new key,
+                so an event retried after a timeout could be counted twice. Please upgrade.
+
+              ## 1.0.0
+              - First release: `Client.track()`, with retries for up to an hour.
+      - by: sanjay.kulkarni
+        at: "-1050d 06:00"
+        message: Batch events in the Python client
+        files:
+          - path: python/meterwise/batch.py
+            text: |
+              import threading
+              import time
+
+
+              class Batcher:
+                  """Collects events and sends them together: at 100 events or every 5 seconds,
+                  whichever comes first. One request instead of a hundred."""
+
+                  MAX_EVENTS = 100
+                  MAX_WAIT = 5.0
+
+                  def __init__(self, transport):
+                      self._transport = transport
+                      self._events = []
+                      self._lock = threading.Lock()
+                      self._first_at = None
+
+                  def add(self, event):
+                      with self._lock:
+                          self._events.append(event)
+                          self._first_at = self._first_at or time.monotonic()
+                          due = len(self._events) >= self.MAX_EVENTS or (
+                              time.monotonic() - self._first_at >= self.MAX_WAIT
+                          )
+                      if due:
+                          self.flush()
+
+                  def flush(self):
+                      with self._lock:
+                          events, self._events, self._first_at = self._events, [], None
+                      if events:
+                          self._transport.send(events)
+          - path: python/meterwise/client.py
+            text: |
+              """Send usage events to Meterwise."""
+
+              import uuid
+              from datetime import datetime, timezone
+
+              from .batch import Batcher
+              from .transport import Transport
+
+              DEFAULT_URL = "https://api.us-1.meterwise.example"
+
+
+              class Client:
+                  def __init__(self, api_key, url=DEFAULT_URL, batch=False):
+                      self._transport = Transport(api_key, url)
+                      self._batcher = Batcher(self._transport) if batch else None
+
+                  def track(self, customer, meter, quantity, timestamp=None, properties=None):
+                      """Send one usage event. Retries for up to an hour if the API is unreachable."""
+                      event = {
+                          # Made once, here: every retry must carry the same key.
+                          "idempotency_key": str(uuid.uuid4()),
+                          "customer": customer,
+                          "meter": meter,
+                          "quantity": quantity,
+                          "timestamp": (timestamp or datetime.now(timezone.utc)).isoformat(),
+                          "properties": properties or {},
+                      }
+                      if self._batcher:
+                          self._batcher.add(event)
+                      else:
+                          self._transport.send([event])
+
+                  def flush(self):
+                      """Send any batched events now."""
+                      if self._batcher:
+                          self._batcher.flush()
+          - path: python/CHANGELOG.md
+            text: |
+              # Changelog: Python
+
+              ## 1.1.0
+              - `Client(batch=True)` sends events in batches: at 100 events or every 5 seconds.
+                Call `client.flush()` before your process exits.
+
+              ## 1.0.1
+              - Fix: retries reuse the event's idempotency key. Before, each retry made a new key,
+                so an event retried after a timeout could be counted twice. Please upgrade.
+
+              ## 1.0.0
+              - First release: `Client.track()`, with retries for up to an hour.
+      - by: sanjay.kulkarni
+        at: "-900d 06:30"
+        message: Add the Node client
+        files:
+          - path: node/package.json
+            text: |
+              {
+                "name": "@meterwise/node",
+                "version": "0.0.0-dev",
+                "description": "Send usage events to Meterwise.",
+                "main": "dist/index.js",
+                "types": "dist/index.d.ts",
+                "engines": { "node": ">=12" },
+                "scripts": { "build": "tsc", "test": "node --test dist/" }
+              }
+          - path: node/src/index.ts
+            text: |
+              import { randomUUID } from "crypto";
+
+              export interface Options {
+                apiKey: string;
+                url?: string;
+              }
+
+              export class Client {
+                private url: string;
+
+                constructor(private opts: Options) {
+                  this.url = (opts.url ?? "https://api.us-1.meterwise.example") + "/v1/events";
+                }
+
+                // Fire and forget: errors are logged, never thrown.
+                track(customer: string, meter: string, quantity: number): void {
+                  const event = {
+                    idempotency_key: randomUUID(),
+                    customer,
+                    meter,
+                    quantity,
+                    timestamp: new Date().toISOString(),
+                  };
+                  this.send([event]).catch((err) => console.error("meterwise:", err));
+                }
+
+                private async send(events: object[]): Promise<void> {
+                  const res = await fetch(this.url, {
+                    method: "POST",
+                    headers: {
+                      authorization: `Bearer ${this.opts.apiKey}`,
+                      "content-type": "application/json",
+                    },
+                    body: JSON.stringify({ events }),
+                  });
+                  if (!res.ok) throw new Error(`events API returned ${res.status}`);
+                }
+              }
+          - path: node/CHANGELOG.md
+            text: |
+              # Changelog: Node
+
+              ## 1.0.0
+              - First release: `client.track()`.
+          - path: README.md
+            text: |
+              # sdks
+
+              Client libraries for the events API.
+
+              - `python/`: the Python client, `meterwise` on the package index.
+              - `node/`: the Node client, `@meterwise/node`.
+
+              **Owner:** the Ingest team (`#team-eng-ingest`).
+      - by: hana.kobayashi
+        at: "-588d 01:15"
+        message: "Node 2.0: track() returns a promise"
+        files:
+          - path: node/src/index.ts
+            text: |
+              import { randomUUID } from "crypto";
+              import { withRetry } from "./retry";
+
+              export interface Options {
+                apiKey: string;
+                url?: string;
+              }
+
+              export class Client {
+                private url: string;
+
+                constructor(private opts: Options) {
+                  this.url = (opts.url ?? "https://api.us-1.meterwise.example") + "/v1/events";
+                }
+
+                // Resolves when the API has accepted the event; rejects if it never does.
+                async track(customer: string, meter: string, quantity: number): Promise<void> {
+                  await this.send([{
+                    idempotency_key: randomUUID(),
+                    customer,
+                    meter,
+                    quantity,
+                    timestamp: new Date().toISOString(),
+                  }]);
+                }
+
+                private send(events: object[]): Promise<void> {
+                  return withRetry(() =>
+                    fetch(this.url, {
+                      method: "POST",
+                      headers: {
+                        authorization: `Bearer ${this.opts.apiKey}`,
+                        "content-type": "application/json",
+                      },
+                      body: JSON.stringify({ events }),
+                    }),
+                  );
+                }
+              }
+          - path: node/src/retry.ts
+            text: |
+              // Retries server errors, 429s and network failures for up to an hour, with backoff
+              // from 1 second to a minute. The event pipeline keeps idempotency keys for a day,
+              // so a retried event is never counted twice.
+              const maxRetryMs = 60 * 60 * 1000;
+
+              export async function withRetry(post: () => Promise<Response>): Promise<void> {
+                const deadline = Date.now() + maxRetryMs;
+                let delay = 1000;
+                for (;;) {
+                  try {
+                    const res = await post();
+                    if (res.ok) return;
+                    if (res.status < 500 && res.status !== 429) {
+                      throw new Error(`events API returned ${res.status}`);
+                    }
+                  } catch (err) {
+                    if (!(err instanceof TypeError)) throw err; // TypeError: network failure
+                  }
+                  if (Date.now() + delay > deadline) {
+                    throw new Error("events not accepted after an hour of retries");
+                  }
+                  await new Promise((r) => setTimeout(r, delay));
+                  delay = Math.min(delay * 2, 60_000);
+                }
+              }
+          - path: node/CHANGELOG.md
+            text: |
+              # Changelog: Node
+
+              ## 2.0.0
+              - **Breaking:** `track()` returns a promise. It resolves when the API accepts the
+                event and rejects if it doesn't. Before, errors were only logged.
+              - Server errors, 429s and network failures are retried for up to an hour.
+              - Migrating: `await` the call, or add `.catch()`. Code that ignores the promise will
+                see unhandled rejections when the API is unreachable.
+
+              ## 1.0.0
+              - First release: `client.track()`.
+      - by: hana.kobayashi
+        at: "-580d 02:00"
+        message: Write down how to release
+        files:
+          - path: RELEASING.md
+            text: |
+              # Releasing the SDKs
+
+              **Owner:** Ingest (`#team-eng-ingest`).
+
+              1. Add the version's entry to the client's `CHANGELOG.md`, newest first. Say what
+                 breaks and how to migrate before anything else.
+              2. Merge to main, then tag: `python/v<version>`, `node/v<version>` or
+                 `go/v<version>`. The tag builds and publishes the package; nothing else does.
+              3. Post the release in `#deploys` with the versions and a link to the changelog.
+              4. A major version needs a heads-up in `#support-escalations` a week before, so
+                 Support can update their macros.
+      - by: hana.kobayashi
+        at: "-560d 02:30"
+        message: "Node 2.1: opt-in batching"
+        files:
+          - path: node/src/batch.ts
+            text: |
+              // Collects events and sends them together: at 100 events or every 5 seconds,
+              // whichever comes first. The same defaults as the Python client.
+              export class Batcher {
+                static readonly maxEvents = 100;
+                static readonly maxWaitMs = 5000;
+
+                private events: object[] = [];
+                private timer?: NodeJS.Timeout;
+
+                constructor(private send: (events: object[]) => Promise<void>) {}
+
+                add(event: object): void {
+                  this.events.push(event);
+                  if (this.events.length >= Batcher.maxEvents) {
+                    void this.flush();
+                  } else if (!this.timer) {
+                    this.timer = setTimeout(() => void this.flush(), Batcher.maxWaitMs);
+                  }
+                }
+
+                async flush(): Promise<void> {
+                  clearTimeout(this.timer);
+                  this.timer = undefined;
+                  const events = this.events;
+                  this.events = [];
+                  if (events.length > 0) await this.send(events);
+                }
+              }
+          - path: node/CHANGELOG.md
+            text: |
+              # Changelog: Node
+
+              ## 2.1.0
+              - `new Client({ batch: true })` sends events in batches: at 100 events or every 5
+                seconds, like the Python client. Off by default. Call `await client.close()`
+                before your process exits.
+
+              ## 2.0.0
+              - **Breaking:** `track()` returns a promise. It resolves when the API accepts the
+                event and rejects if it doesn't. Before, errors were only logged.
+              - Server errors, 429s and network failures are retried for up to an hour.
+              - Migrating: `await` the call, or add `.catch()`. Code that ignores the promise will
+                see unhandled rejections when the API is unreachable.
+
+              ## 1.0.0
+              - First release: `client.track()`.
+      - by: hana.kobayashi
+        at: "-521d 02:00"
+        message: Start the Go client (beta)
+        files:
+          - path: go/go.mod
+            text: |
+              module go.meterwise.example/meterwise
+
+              go 1.18
+          - path: go/client.go
+            text: |
+              // Package meterwise sends usage events to Meterwise.
+              package meterwise
+
+              import (
+              	"context"
+              	"crypto/rand"
+              	"encoding/hex"
+              	"net/http"
+              	"time"
+              )
+
+              const DefaultURL = "https://api.us-1.meterwise.example"
+
+              // Event is one usage event.
+              type Event struct {
+              	IdempotencyKey string    `json:"idempotency_key"`
+              	Customer       string    `json:"customer"`
+              	Meter          string    `json:"meter"`
+              	Quantity       float64   `json:"quantity"`
+              	Timestamp      time.Time `json:"timestamp"`
+              }
+
+              // Client sends events. It's safe for concurrent use.
+              type Client struct {
+              	APIKey string
+              	URL    string
+              	HTTP   *http.Client
+              }
+
+              func New(apiKey string) *Client {
+              	return &Client{APIKey: apiKey, URL: DefaultURL, HTTP: &http.Client{Timeout: 10 * time.Second}}
+              }
+
+              // Track sends events, retrying until ctx is done or an hour has passed.
+              func (c *Client) Track(ctx context.Context, events ...Event) error {
+              	for i := range events {
+              		if events[i].IdempotencyKey == "" {
+              			events[i].IdempotencyKey = newKey()
+              		}
+              	}
+              	return c.retry(ctx, events)
+              }
+
+              func newKey() string {
+              	b := make([]byte, 16)
+              	_, _ = rand.Read(b)
+              	return hex.EncodeToString(b)
+              }
+          - path: go/retry.go
+            text: |
+              package meterwise
+
+              import (
+              	"bytes"
+              	"context"
+              	"encoding/json"
+              	"fmt"
+              	"net/http"
+              	"time"
+              )
+
+              const maxRetry = time.Hour
+
+              func (c *Client) retry(ctx context.Context, events []Event) error {
+              	body, err := json.Marshal(map[string][]Event{"events": events})
+              	if err != nil {
+              		return err
+              	}
+              	deadline := time.Now().Add(maxRetry)
+              	delay := time.Second
+              	for {
+              		if err := c.post(ctx, body); err == nil {
+              			return nil
+              		}
+              		if time.Now().Add(delay).After(deadline) {
+              			return fmt.Errorf("meterwise: events not accepted after %s", maxRetry)
+              		}
+              		done := make(chan struct{})
+              		go func() { time.Sleep(delay); close(done) }()
+              		<-done
+              		if delay *= 2; delay > time.Minute {
+              			delay = time.Minute
+              		}
+              	}
+              }
+
+              func (c *Client) post(ctx context.Context, body []byte) error {
+              	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL+"/v1/events", bytes.NewReader(body))
+              	if err != nil {
+              		return err
+              	}
+              	req.Header.Set("Authorization", "Bearer "+c.APIKey)
+              	req.Header.Set("Content-Type", "application/json")
+              	resp, err := c.HTTP.Do(req)
+              	if err != nil {
+              		return err
+              	}
+              	defer resp.Body.Close()
+              	if resp.StatusCode >= 300 {
+              		return fmt.Errorf("meterwise: events API returned %d", resp.StatusCode)
+              	}
+              	return nil
+              }
+          - path: go/CHANGELOG.md
+            text: |
+              # Changelog: Go
+
+              ## 0.1.0
+              - First beta: `Client.Track()`. The API may still change before 1.0.
+          - path: README.md
+            text: |
+              # sdks
+
+              Client libraries for the events API.
+
+              - `python/`: the Python client, `meterwise` on the package index.
+              - `node/`: the Node client, `@meterwise/node`.
+              - `go/`: the Go client, `go.meterwise.example/meterwise` (beta).
+
+              **Owner:** the Ingest team (`#team-eng-ingest`). Releasing: [RELEASING.md](RELEASING.md).
+      - by: hana.kobayashi
+        at: "-459d 02:00"
+        message: "Node 2.4: flush queued events on exit"
+        files:
+          - path: node/src/batch.ts
+            text: |
+              // Collects events and sends them together: at 100 events or every 5 seconds,
+              // whichever comes first. The same defaults as the Python client.
+              export class Batcher {
+                static readonly maxEvents = 100;
+                static readonly maxWaitMs = 5000;
+
+                private events: object[] = [];
+                private timer?: NodeJS.Timeout;
+
+                constructor(private send: (events: object[]) => Promise<void>) {
+                  // Without this, events queued in the last 5 seconds before exit were lost.
+                  process.once("beforeExit", () => void this.flush());
+                }
+
+                add(event: object): void {
+                  this.events.push(event);
+                  if (this.events.length >= Batcher.maxEvents) {
+                    void this.flush();
+                  } else if (!this.timer) {
+                    this.timer = setTimeout(() => void this.flush(), Batcher.maxWaitMs);
+                  }
+                }
+
+                async flush(): Promise<void> {
+                  clearTimeout(this.timer);
+                  this.timer = undefined;
+                  const events = this.events;
+                  this.events = [];
+                  if (events.length > 0) await this.send(events);
+                }
+              }
+          - path: node/CHANGELOG.md
+            text: |
+              # Changelog: Node
+
+              ## 2.4.0
+              - Batched events are flushed when the process exits. Before, events queued in the
+                last few seconds were lost unless you called `client.close()`.
+
+              ## 2.3.0
+              - `await client.close()` waits for retries in flight.
+
+              ## 2.2.0
+              - Errors carry the API's request ID; quote it to Support.
+
+              ## 2.1.0
+              - `new Client({ batch: true })` sends events in batches: at 100 events or every 5
+                seconds, like the Python client. Off by default. Call `await client.close()`
+                before your process exits.
+
+              ## 2.0.0
+              - **Breaking:** `track()` returns a promise. It resolves when the API accepts the
+                event and rejects if it doesn't. Before, errors were only logged.
+              - Server errors, 429s and network failures are retried for up to an hour.
+              - Migrating: `await` the call, or add `.catch()`. Code that ignores the promise will
+                see unhandled rejections when the API is unreachable.
+
+              ## 1.0.0
+              - First release: `client.track()`.
+      - by: hana.kobayashi
+        at: "-458d 03:00"
+        message: "Go: stop the retry backoff when the context is cancelled"
+        files:
+          - path: go/retry.go
+            text: |
+              package meterwise
+
+              import (
+              	"bytes"
+              	"context"
+              	"encoding/json"
+              	"fmt"
+              	"net/http"
+              	"time"
+              )
+
+              const maxRetry = time.Hour
+
+              func (c *Client) retry(ctx context.Context, events []Event) error {
+              	body, err := json.Marshal(map[string][]Event{"events": events})
+              	if err != nil {
+              		return err
+              	}
+              	deadline := time.Now().Add(maxRetry)
+              	delay := time.Second
+              	for {
+              		if err := c.post(ctx, body); err == nil {
+              			return nil
+              		}
+              		if time.Now().Add(delay).After(deadline) {
+              			return fmt.Errorf("meterwise: events not accepted after %s", maxRetry)
+              		}
+              		t := time.NewTimer(delay)
+              		select {
+              		case <-ctx.Done():
+              			t.Stop()
+              			return ctx.Err()
+              		case <-t.C:
+              		}
+              		if delay *= 2; delay > time.Minute {
+              			delay = time.Minute
+              		}
+              	}
+              }
+
+              func (c *Client) post(ctx context.Context, body []byte) error {
+              	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL+"/v1/events", bytes.NewReader(body))
+              	if err != nil {
+              		return err
+              	}
+              	req.Header.Set("Authorization", "Bearer "+c.APIKey)
+              	req.Header.Set("Content-Type", "application/json")
+              	resp, err := c.HTTP.Do(req)
+              	if err != nil {
+              		return err
+              	}
+              	defer resp.Body.Close()
+              	if resp.StatusCode >= 300 {
+              		return fmt.Errorf("meterwise: events API returned %d", resp.StatusCode)
+              	}
+              	return nil
+              }
+          - path: go/retry_test.go
+            text: |
+              package meterwise
+
+              import (
+              	"context"
+              	"net/http"
+              	"net/http/httptest"
+              	"runtime"
+              	"testing"
+              	"time"
+              )
+
+              // Cancelling the context mid-backoff must end the retry, goroutine and all.
+              func TestCancelDuringBackoffLeaksNothing(t *testing.T) {
+              	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+              		w.WriteHeader(http.StatusServiceUnavailable)
+              	}))
+              	defer srv.Close()
+              	c := New("mw_test_EXAMPLE")
+              	c.URL = srv.URL
+              	before := runtime.NumGoroutine()
+              	for i := 0; i < 20; i++ {
+              		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+              		_ = c.Track(ctx, Event{Customer: "c", Meter: "m", Quantity: 1})
+              		cancel()
+              	}
+              	time.Sleep(100 * time.Millisecond)
+              	if after := runtime.NumGoroutine(); after > before+2 {
+              		t.Fatalf("goroutines: %d before, %d after", before, after)
+              	}
+              }
+          - path: go/CHANGELOG.md
+            text: |
+              # Changelog: Go
+
+              ## 0.9.1
+              - Fix: cancelling the context during a retry's backoff left a goroutine behind.
+
+              ## 0.9.0
+              - Release candidate for 1.0. `Track` takes a context and any number of events.
+
+              ## 0.1.0
+              - First beta: `Client.Track()`. The API may still change before 1.0.
+      - by: marco.ferreira
+        at: "-441d 09:00"
+        message: Product owns docs/
+        files:
+          - path: CODEOWNERS
+            text: |
+              * @meterwise/eng-ingest
+              docs/ @meterwise/product
+          - path: docs/README.md
+            text: |
+              # SDK guides
+
+              The public guides for the SDKs, published with the API reference. Product owns them
+              (Ruth Abernathy); Ingest reviews anything that describes behaviour.
+      - by: ruth.abernathy
+        at: "-440d 15:00"
+        message: Add the SDK quickstart
+        files:
+          - path: docs/quickstart.md
+            text: |
+              # Quickstart
+
+              Send your first usage event in five minutes. You need an API key from the
+              dashboard's **Settings > API keys** page.
+
+              ## Terms
+
+              - **Event:** one measured thing a customer of yours did, such as one API call.
+              - **Meter:** the name you give a kind of event, such as `api_calls`.
+              - **Idempotency key:** the event's unique ID. The SDKs make one for you; send the
+                same event twice with the same key and it's counted once.
+
+              ## Python
+
+              ```python
+              from meterwise import Client
+
+              client = Client("mw_live_...")
+              client.track(customer="cus_123", meter="api_calls", quantity=1)
+              ```
+
+              ## Node
+
+              ```ts
+              import { Client } from "@meterwise/node";
+
+              const client = new Client({ apiKey: "mw_live_..." });
+              await client.track("cus_123", "api_calls", 1);
+              ```
+
+              ## Go (beta)
+
+              ```go
+              c := meterwise.New("mw_live_...")
+              err := c.Track(ctx, meterwise.Event{Customer: "cus_123", Meter: "api_calls", Quantity: 1})
+              ```
+
+              Every SDK retries for up to an hour when the API can't be reached, with the same
+              idempotency key, so a retry never counts an event twice.
+      - by: hana.kobayashi
+        at: "-399d 01:00"
+        message: "Go 1.0"
+        files:
+          - path: go/CHANGELOG.md
+            text: |
+              # Changelog: Go
+
+              ## 1.0.0
+              - The API is stable: no breaking changes without a 2.0. Same API as 0.9.1.
+
+              ## 0.9.1
+              - Fix: cancelling the context during a retry's backoff left a goroutine behind.
+
+              ## 0.9.0
+              - Release candidate for 1.0. `Track` takes a context and any number of events.
+
+              ## 0.1.0
+              - First beta: `Client.Track()`. The API may still change before 1.0.
+          - path: README.md
+            text: |
+              # sdks
+
+              Client libraries for the events API.
+
+              - `python/`: the Python client, `meterwise` on the package index.
+              - `node/`: the Node client, `@meterwise/node`.
+              - `go/`: the Go client, `go.meterwise.example/meterwise`.
+              - `docs/`: the public SDK guides, owned by Product.
+
+              **Owner:** the Ingest team (`#team-eng-ingest`); Product owns `docs/`.
+              Releasing: [RELEASING.md](RELEASING.md).
+      - by: hana.kobayashi
+        at: "-300d 02:00"
+        message: "Python 2.0: raise MeterwiseError when the API rejects events"
+        files:
+          - path: python/meterwise/errors.py
+            text: |
+              class MeterwiseError(Exception):
+                  """The API rejected the events. Retrying won't help; the message says what to fix."""
+
+                  def __init__(self, status, message, request_id):
+                      super().__init__(f"{status}: {message} (request {request_id})")
+                      self.status = status
+                      self.request_id = request_id
+
+                  @classmethod
+                  def from_response(cls, resp):
+                      try:
+                          body = resp.json()
+                      except ValueError:
+                          body = {}
+                      return cls(resp.status_code, body.get("error", resp.text), body.get("request_id"))
+          - path: python/meterwise/transport.py
+            text: |
+              import time
+
+              import requests
+
+              from .errors import MeterwiseError
+
+              # The event pipeline remembers idempotency keys for a day, so an hour of retries
+              # can never count an event twice.
+              MAX_RETRY_SECONDS = 3600
+
+
+              class Transport:
+                  def __init__(self, api_key, url):
+                      self._url = url.rstrip("/") + "/v1/events"
+                      self._session = requests.Session()
+                      self._session.headers["Authorization"] = "Bearer " + api_key
+
+                  def send(self, events):
+                      deadline = time.monotonic() + MAX_RETRY_SECONDS
+                      delay = 1
+                      while True:
+                          try:
+                              resp = self._session.post(self._url, json={"events": events}, timeout=10)
+                          except requests.ConnectionError:
+                              resp = None
+                          if resp is not None and resp.status_code < 300:
+                              return
+                          if resp is not None and resp.status_code < 500 and resp.status_code != 429:
+                              raise MeterwiseError.from_response(resp)
+                          if time.monotonic() + delay > deadline:
+                              raise TimeoutError("events not accepted after an hour of retries")
+                          time.sleep(delay)
+                          delay = min(delay * 2, 60)
+          - path: python/pyproject.toml
+            text: |
+              [project]
+              name = "meterwise"
+              dynamic = ["version"]  # from the release tag
+              requires-python = ">=3.8"
+              dependencies = ["requests>=2.20"]
+          - path: python/meterwise/__init__.py
+            text: |
+              from .client import Client
+              from .errors import MeterwiseError
+
+              __all__ = ["Client", "MeterwiseError"]
+          - path: python/CHANGELOG.md
+            text: |
+              # Changelog: Python
+
+              ## 2.0.0
+              - **Breaking:** when the API rejects events (a 4xx other than 429), `track()` and
+                `flush()` raise `MeterwiseError` with the API's message and request ID. Before,
+                they raised `requests.HTTPError`.
+              - **Breaking:** Python 3.8 or later.
+
+              ## 1.1.0
+              - `Client(batch=True)` sends events in batches: at 100 events or every 5 seconds.
+                Call `client.flush()` before your process exits.
+
+              ## 1.0.1
+              - Fix: retries reuse the event's idempotency key. Before, each retry made a new key,
+                so an event retried after a timeout could be counted twice. Please upgrade.
+
+              ## 1.0.0
+              - First release: `Client.track()`, with retries for up to an hour.
+      - by: hana.kobayashi
+        at: "-187d 01:00"
+        message: Add a region option to every client
+        files:
+          - path: python/meterwise/client.py
+            text: |
+              """Send usage events to Meterwise."""
+
+              import uuid
+              from datetime import datetime, timezone
+
+              from .batch import Batcher
+              from .transport import Transport
+
+              # EU customers' events must go to eu-1, so they stay in the EU.
+              URLS = {
+                  "us-1": "https://api.us-1.meterwise.example",
+                  "eu-1": "https://api.eu-1.meterwise.example",
+              }
+
+
+              class Client:
+                  def __init__(self, api_key, region="us-1", batch=False, url=None):
+                      if region not in URLS:
+                          raise ValueError("region must be one of: " + ", ".join(URLS))
+                      self._transport = Transport(api_key, url or URLS[region])
+                      self._batcher = Batcher(self._transport) if batch else None
+
+                  def track(self, customer, meter, quantity, timestamp=None, properties=None):
+                      """Send one usage event. Retries for up to an hour if the API is unreachable."""
+                      event = {
+                          # Made once, here: every retry must carry the same key.
+                          "idempotency_key": str(uuid.uuid4()),
+                          "customer": customer,
+                          "meter": meter,
+                          "quantity": quantity,
+                          "timestamp": (timestamp or datetime.now(timezone.utc)).isoformat(),
+                          "properties": properties or {},
+                      }
+                      if self._batcher:
+                          self._batcher.add(event)
+                      else:
+                          self._transport.send([event])
+
+                  def flush(self):
+                      """Send any batched events now."""
+                      if self._batcher:
+                          self._batcher.flush()
+          - path: python/CHANGELOG.md
+            text: |
+              # Changelog: Python
+
+              ## 2.1.0
+              - `Client(api_key, region="eu-1")` sends events to eu-1. The default stays `us-1`.
+                `url=` still overrides both.
+
+              ## 2.0.0
+              - **Breaking:** when the API rejects events (a 4xx other than 429), `track()` and
+                `flush()` raise `MeterwiseError` with the API's message and request ID. Before,
+                they raised `requests.HTTPError`.
+              - **Breaking:** Python 3.8 or later.
+
+              ## 1.1.0
+              - `Client(batch=True)` sends events in batches: at 100 events or every 5 seconds.
+                Call `client.flush()` before your process exits.
+
+              ## 1.0.1
+              - Fix: retries reuse the event's idempotency key. Before, each retry made a new key,
+                so an event retried after a timeout could be counted twice. Please upgrade.
+
+              ## 1.0.0
+              - First release: `Client.track()`, with retries for up to an hour.
+          - path: node/src/index.ts
+            text: |
+              import { randomUUID } from "crypto";
+              import { withRetry } from "./retry";
+
+              // EU customers' events must go to eu-1, so they stay in the EU.
+              const urls = {
+                "us-1": "https://api.us-1.meterwise.example",
+                "eu-1": "https://api.eu-1.meterwise.example",
+              };
+
+              export interface Options {
+                apiKey: string;
+                region?: keyof typeof urls;
+                url?: string;
+              }
+
+              export class Client {
+                private url: string;
+
+                constructor(private opts: Options) {
+                  this.url = (opts.url ?? urls[opts.region ?? "us-1"]) + "/v1/events";
+                }
+
+                // Resolves when the API has accepted the event; rejects if it never does.
+                async track(customer: string, meter: string, quantity: number): Promise<void> {
+                  await this.send([{
+                    idempotency_key: randomUUID(),
+                    customer,
+                    meter,
+                    quantity,
+                    timestamp: new Date().toISOString(),
+                  }]);
+                }
+
+                private send(events: object[]): Promise<void> {
+                  return withRetry(() =>
+                    fetch(this.url, {
+                      method: "POST",
+                      headers: {
+                        authorization: `Bearer ${this.opts.apiKey}`,
+                        "content-type": "application/json",
+                      },
+                      body: JSON.stringify({ events }),
+                    }),
+                  );
+                }
+              }
+          - path: node/package.json
+            text: |
+              {
+                "name": "@meterwise/node",
+                "version": "0.0.0-dev",
+                "description": "Send usage events to Meterwise.",
+                "main": "dist/index.js",
+                "types": "dist/index.d.ts",
+                "engines": { "node": ">=16" },
+                "scripts": { "build": "tsc", "test": "node --test dist/" }
+              }
+          - path: node/CHANGELOG.md
+            text: |
+              # Changelog: Node
+
+              ## 3.0.0
+              - **Breaking:** Node 16 or later. Node 14 is out of support.
+              - `new Client({ apiKey, region: "eu-1" })` sends events to eu-1. The default stays
+                `us-1`.
+
+              ## 2.4.0
+              - Batched events are flushed when the process exits. Before, events queued in the
+                last few seconds were lost unless you called `client.close()`.
+
+              ## 2.3.0
+              - `await client.close()` waits for retries in flight.
+
+              ## 2.2.0
+              - Errors carry the API's request ID; quote it to Support.
+
+              ## 2.1.0
+              - `new Client({ batch: true })` sends events in batches: at 100 events or every 5
+                seconds, like the Python client. Off by default. Call `await client.close()`
+                before your process exits.
+
+              ## 2.0.0
+              - **Breaking:** `track()` returns a promise. It resolves when the API accepts the
+                event and rejects if it doesn't. Before, errors were only logged.
+              - Server errors, 429s and network failures are retried for up to an hour.
+              - Migrating: `await` the call, or add `.catch()`. Code that ignores the promise will
+                see unhandled rejections when the API is unreachable.
+
+              ## 1.0.0
+              - First release: `client.track()`.
+          - path: go/region.go
+            text: |
+              package meterwise
+
+              import "fmt"
+
+              // URLs per region. EU customers' events must go to eu-1, so they stay in the EU.
+              var regionURLs = map[string]string{
+              	"us-1": "https://api.us-1.meterwise.example",
+              	"eu-1": "https://api.eu-1.meterwise.example",
+              }
+
+              // NewInRegion is New for a region other than the default us-1.
+              func NewInRegion(apiKey, region string) (*Client, error) {
+              	url, ok := regionURLs[region]
+              	if !ok {
+              		return nil, fmt.Errorf("meterwise: unknown region %q", region)
+              	}
+              	c := New(apiKey)
+              	c.URL = url
+              	return c, nil
+              }
+          - path: go/CHANGELOG.md
+            text: |
+              # Changelog: Go
+
+              ## 1.4.0
+              - `NewInRegion(apiKey, "eu-1")` sends events to eu-1. `New` still means `us-1`.
+
+              ## 1.3.0
+              - Errors from the API include its request ID.
+
+              ## 1.2.0
+              - `Track` accepts up to 500 events per call and splits nothing; batch on your side.
+
+              ## 1.1.0
+              - `Client.HTTP` can be replaced, for proxies and tests.
+
+              ## 1.0.0
+              - The API is stable: no breaking changes without a 2.0. Same API as 0.9.1.
+
+              ## 0.9.1
+              - Fix: cancelling the context during a retry's backoff left a goroutine behind.
+
+              ## 0.9.0
+              - Release candidate for 1.0. `Track` takes a context and any number of events.
+
+              ## 0.1.0
+              - First beta: `Client.Track()`. The API may still change before 1.0.
+      - by: hana.kobayashi
+        at: "-137d 02:00"
+        message: "Node 3.1: wait as long as Retry-After says"
+        files:
+          - path: node/src/retry.ts
+            text: |
+              // Retries server errors, 429s and network failures for up to an hour, with backoff
+              // from 1 second to a minute. The event pipeline keeps idempotency keys for a day,
+              // so a retried event is never counted twice.
+              const maxRetryMs = 60 * 60 * 1000;
+
+              export async function withRetry(post: () => Promise<Response>): Promise<void> {
+                const deadline = Date.now() + maxRetryMs;
+                let delay = 1000;
+                for (;;) {
+                  let wait = delay;
+                  try {
+                    const res = await post();
+                    if (res.ok) return;
+                    if (res.status < 500 && res.status !== 429) {
+                      throw new Error(`events API returned ${res.status}`);
+                    }
+                    // A 429 says when the limit resets; retrying sooner just gets another 429.
+                    const retryAfter = Number(res.headers.get("retry-after"));
+                    if (res.status === 429 && retryAfter > 0) wait = Math.max(delay, retryAfter * 1000);
+                  } catch (err) {
+                    if (!(err instanceof TypeError)) throw err; // TypeError: network failure
+                  }
+                  if (Date.now() + wait > deadline) {
+                    throw new Error("events not accepted after an hour of retries");
+                  }
+                  await new Promise((r) => setTimeout(r, wait));
+                  delay = Math.min(delay * 2, 60_000);
+                }
+              }
+          - path: node/CHANGELOG.md
+            text: |
+              # Changelog: Node
+
+              ## 3.1.0
+              - On a 429, retries wait as long as the API's `Retry-After` header says, instead
+                of backing off blindly.
+
+              ## 3.0.0
+              - **Breaking:** Node 16 or later. Node 14 is out of support.
+              - `new Client({ apiKey, region: "eu-1" })` sends events to eu-1. The default stays
+                `us-1`.
+
+              ## 2.4.0
+              - Batched events are flushed when the process exits. Before, events queued in the
+                last few seconds were lost unless you called `client.close()`.
+
+              ## 2.3.0
+              - `await client.close()` waits for retries in flight.
+
+              ## 2.2.0
+              - Errors carry the API's request ID; quote it to Support.
+
+              ## 2.1.0
+              - `new Client({ batch: true })` sends events in batches: at 100 events or every 5
+                seconds, like the Python client. Off by default. Call `await client.close()`
+                before your process exits.
+
+              ## 2.0.0
+              - **Breaking:** `track()` returns a promise. It resolves when the API accepts the
+                event and rejects if it doesn't. Before, errors were only logged.
+              - Server errors, 429s and network failures are retried for up to an hour.
+              - Migrating: `await` the call, or add `.catch()`. Code that ignores the promise will
+                see unhandled rejections when the API is unreachable.
+
+              ## 1.0.0
+              - First release: `client.track()`.
+      - by: hana.kobayashi
+        at: "-124d 02:00"
+        message: "Python 2.2: wait as long as Retry-After says"
+        files:
+          - path: python/meterwise/transport.py
+            text: |
+              import time
+
+              import requests
+
+              from .errors import MeterwiseError
+
+              # The event pipeline remembers idempotency keys for a day, so an hour of retries
+              # can never count an event twice.
+              MAX_RETRY_SECONDS = 3600
+
+
+              class Transport:
+                  def __init__(self, api_key, url):
+                      self._url = url.rstrip("/") + "/v1/events"
+                      self._session = requests.Session()
+                      self._session.headers["Authorization"] = "Bearer " + api_key
+
+                  def send(self, events):
+                      deadline = time.monotonic() + MAX_RETRY_SECONDS
+                      delay = 1
+                      while True:
+                          try:
+                              resp = self._session.post(self._url, json={"events": events}, timeout=10)
+                          except requests.ConnectionError:
+                              resp = None
+                          if resp is not None and resp.status_code < 300:
+                              return
+                          if resp is not None and resp.status_code < 500 and resp.status_code != 429:
+                              raise MeterwiseError.from_response(resp)
+                          wait = delay
+                          if resp is not None and resp.status_code == 429:
+                              # The limit resets then; retrying sooner just gets another 429.
+                              wait = max(delay, float(resp.headers.get("Retry-After", 0)))
+                          if time.monotonic() + wait > deadline:
+                              raise TimeoutError("events not accepted after an hour of retries")
+                          time.sleep(wait)
+                          delay = min(delay * 2, 60)
+          - path: python/CHANGELOG.md
+            text: |
+              # Changelog: Python
+
+              ## 2.2.0
+              - On a 429, retries wait as long as the API's `Retry-After` header says, instead of
+                backing off blindly.
+
+              ## 2.1.0
+              - `Client(api_key, region="eu-1")` sends events to eu-1. The default stays `us-1`.
+                `url=` still overrides both.
+
+              ## 2.0.0
+              - **Breaking:** when the API rejects events (a 4xx other than 429), `track()` and
+                `flush()` raise `MeterwiseError` with the API's message and request ID. Before,
+                they raised `requests.HTTPError`.
+              - **Breaking:** Python 3.8 or later.
+
+              ## 1.1.0
+              - `Client(batch=True)` sends events in batches: at 100 events or every 5 seconds.
+                Call `client.flush()` before your process exits.
+
+              ## 1.0.1
+              - Fix: retries reuse the event's idempotency key. Before, each retry made a new key,
+                so an event retried after a timeout could be counted twice. Please upgrade.
+
+              ## 1.0.0
+              - First release: `Client.track()`, with retries for up to an hour.
+      - by: hana.kobayashi
+        at: "-117d 02:00"
+        message: "Python 2.3: warn about timestamps without a time zone"
+        files:
+          - path: python/meterwise/client.py
+            text: |
+              """Send usage events to Meterwise."""
+
+              import uuid
+              import warnings
+              from datetime import datetime, timezone
+
+              from .batch import Batcher
+              from .transport import Transport
+
+              # EU customers' events must go to eu-1, so they stay in the EU.
+              URLS = {
+                  "us-1": "https://api.us-1.meterwise.example",
+                  "eu-1": "https://api.eu-1.meterwise.example",
+              }
+
+
+              def _timestamp(ts):
+                  if ts is None:
+                      return datetime.now(timezone.utc).isoformat()
+                  if ts.tzinfo is None:
+                      # Read as UTC, as always; the warning is so nobody is surprised by it.
+                      warnings.warn("timestamp has no time zone; reading it as UTC", stacklevel=3)
+                      ts = ts.replace(tzinfo=timezone.utc)
+                  return ts.isoformat()
+
+
+              class Client:
+                  def __init__(self, api_key, region="us-1", batch=False, url=None):
+                      if region not in URLS:
+                          raise ValueError("region must be one of: " + ", ".join(URLS))
+                      self._transport = Transport(api_key, url or URLS[region])
+                      self._batcher = Batcher(self._transport) if batch else None
+
+                  def track(self, customer, meter, quantity, timestamp=None, properties=None):
+                      """Send one usage event. Retries for up to an hour if the API is unreachable."""
+                      event = {
+                          # Made once, here: every retry must carry the same key.
+                          "idempotency_key": str(uuid.uuid4()),
+                          "customer": customer,
+                          "meter": meter,
+                          "quantity": quantity,
+                          "timestamp": _timestamp(timestamp),
+                          "properties": properties or {},
+                      }
+                      if self._batcher:
+                          self._batcher.add(event)
+                      else:
+                          self._transport.send([event])
+
+                  def flush(self):
+                      """Send any batched events now."""
+                      if self._batcher:
+                          self._batcher.flush()
+          - path: python/CHANGELOG.md
+            text: |
+              # Changelog: Python
+
+              ## 2.3.0
+              - A timestamp without a time zone logs a warning. It's still read as UTC.
+
+              ## 2.2.0
+              - On a 429, retries wait as long as the API's `Retry-After` header says, instead of
+                backing off blindly.
+
+              ## 2.1.0
+              - `Client(api_key, region="eu-1")` sends events to eu-1. The default stays `us-1`.
+                `url=` still overrides both.
+
+              ## 2.0.0
+              - **Breaking:** when the API rejects events (a 4xx other than 429), `track()` and
+                `flush()` raise `MeterwiseError` with the API's message and request ID. Before,
+                they raised `requests.HTTPError`.
+              - **Breaking:** Python 3.8 or later.
+
+              ## 1.1.0
+              - `Client(batch=True)` sends events in batches: at 100 events or every 5 seconds.
+                Call `client.flush()` before your process exits.
+
+              ## 1.0.1
+              - Fix: retries reuse the event's idempotency key. Before, each retry made a new key,
+                so an event retried after a timeout could be counted twice. Please upgrade.
+
+              ## 1.0.0
+              - First release: `Client.track()`, with retries for up to an hour.
+      - by: tobias.brandt
+        at: "-40d 10:00"
+        message: Test that the Python batcher flushes at 100 events
+        files:
+          - path: python/tests/test_batch.py
+            text: |
+              from meterwise.batch import Batcher
+
+
+              class RecordingTransport:
+                  def __init__(self):
+                      self.sent = []
+
+                  def send(self, events):
+                      self.sent.append(list(events))
+
+
+              def test_flushes_at_max_events():
+                  t = RecordingTransport()
+                  b = Batcher(t)
+                  for i in range(Batcher.MAX_EVENTS + 1):
+                      b.add({"n": i})
+                  assert [len(s) for s in t.sent] == [Batcher.MAX_EVENTS]
+                  b.flush()
+                  assert [len(s) for s in t.sent] == [Batcher.MAX_EVENTS, 1]

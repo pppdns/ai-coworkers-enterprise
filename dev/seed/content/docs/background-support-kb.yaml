@@ -363,20 +363,6 @@ pages:
 
           Changelogs: each SDK's `CHANGELOG.md` in the `sdks` repo.
       - by: kenji.watanabe
-        at: "-147d 18:00"
-        summary: Python 3.0 renames
-        text: |
-          **Owner:** Carmen Ruiz (Support Lead) · **Last reviewed:** {date:-147d}
-
-          | SDK | Issue | Tell the customer |
-          |---|---|---|
-          | Node before 2.4 | Events queued just before the process exits can be lost | Upgrade to 2.4 or later, which flushes on exit; on older versions call `await client.close()` before exiting |
-          | Python | Timestamps without a time zone are read as UTC | Expected; send timezone-aware timestamps |
-          | Python 3.0 | `send_event` is gone; code that used it fails on upgrade | Use `track`, which takes the same arguments; see the 3.0 upgrade notes |
-          | Go | Batches over 500 events are rejected with `413` | Split batches at 500 |
-
-          Changelogs: each SDK's `CHANGELOG.md` in the `sdks` repo.
-      - by: kenji.watanabe
         at: "-19d 18:00"
         summary: Go 1.8 raises the batch limit
         text: |
@@ -386,7 +372,6 @@ pages:
           |---|---|---|
           | Node before 2.4 | Events queued just before the process exits can be lost | Upgrade to 2.4 or later, which flushes on exit; on older versions call `await client.close()` before exiting |
           | Python | Timestamps without a time zone are read as UTC | Expected; send timezone-aware timestamps |
-          | Python 3.0 | `send_event` is gone; code that used it fails on upgrade | Use `track`, which takes the same arguments; see the 3.0 upgrade notes |
           | Go before 1.8 | Batches over 500 events are rejected with `413` | Upgrade to 1.8, which splits batches itself, or split them at 500 |
 
           Changelogs: each SDK's `CHANGELOG.md` in the `sdks` repo.

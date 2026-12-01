@@ -1,0 +1,378 @@
+# it-tools' baseline (restricted to IT and Security): README, CODEOWNERS, runbook, the laptop setup
+# scripts and the access-request helper, by IT over the repo's life. Matches IT Help's laptop and
+# access pages (content/docs/background-it-help.yaml, content/docs/stuck-access.yaml). PRs on this
+# repo are in content/git/background-more.yaml. Times are UTC.
+version: 1
+repos:
+  - repo: it-tools
+    commits:
+      - by: henrik.aalto
+        at: "-1239d 09:00"
+        message: Start it-tools with the laptop check
+        files:
+          - path: README.md
+            text: |
+              # it-tools
+
+              IT's scripts: laptop setup and checks, and account helpers.
+
+              - **Owner:** IT and Security (`#team-it`). Requests go to `#help-it` or a ticket in
+                IT Requests, not here.
+          - path: CODEOWNERS
+            text: |
+              * @meterwise/it
+          - path: laptop/check.sh
+            text: |
+              #!/bin/sh
+              # Checks a company laptop meets the baseline. Prints one line per check and exits 1
+              # if any fails. Run it on the laptop, as the user: ./laptop/check.sh
+              set -u
+              fail=0
+
+              check() {
+                if eval "$2" >/dev/null 2>&1; then echo "ok    $1"; else echo "FAIL  $1"; fail=1; fi
+              }
+
+              check "disk encryption on"        "fdesetup status | grep -q 'is On'"
+              check "automatic updates on"      "softwareupdate --schedule | grep -q 'on'"
+              check "firewall on"               "/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate | grep -q enabled"
+              check "screen locks within 5 min" "[ \"\$(defaults -currentHost read com.apple.screensaver idleTime)\" -le 300 ]"
+
+              exit $fail
+      - by: henrik.aalto
+        at: "-1151d 10:00"
+        message: Add the new-joiner account checklist
+        files:
+          - path: accounts/onboard.py
+            text: |
+              """Print the account checklist for a new joiner.
+
+              Usage: python accounts/onboard.py <login> <team>
+
+              Every new joiner gets chat, the wiki, the tracker and git on day one. Production and
+              finance access are never on this list: they go through an access request.
+              """
+
+              import sys
+
+              DAY_ONE = ["chat", "wiki", "tracker", "git", "password manager", "email"]
+
+
+              def main(login, team):
+                  print(f"Accounts for {login} ({team}), all as {login}@meterwise.example:")
+                  for system in DAY_ONE:
+                      print(f"  [ ] {system}")
+                  print(f"  [ ] add to the team channel #team-{team}")
+                  print("Anything else is an access request in IT Requests.")
+
+
+              if __name__ == "__main__":
+                  main(*sys.argv[1:3])
+      - by: maria.santos
+        at: "-880d 09:30"
+        message: Add the access-request helper
+        files:
+          - path: access/request.py
+            text: |
+              """Draft an access request ticket for IT Requests.
+
+              Usage: python access/request.py --system "ledger" --level read --why "..." --until 2026-12-31
+
+              Prints the ticket text to paste into a new Request in IT Requests. IT grants
+              production and finance access only after the owning team's lead approves on the
+              ticket.
+              """
+
+              import argparse
+
+              TEMPLATE = """\
+              **System:** {system}
+              **Access level:** {level}
+              **Why:** {why}
+              **Until:** {until}
+
+              Approval: the owning team's lead, on this ticket.
+              """
+
+
+              def main():
+                  p = argparse.ArgumentParser()
+                  p.add_argument("--system", required=True)
+                  p.add_argument("--level", choices=["read", "write"], required=True)
+                  p.add_argument("--why", required=True)
+                  p.add_argument("--until", default="no end date")
+                  a = p.parse_args()
+                  print(TEMPLATE.format(system=a.system, level=a.level, why=a.why, until=a.until))
+
+
+              if __name__ == "__main__":
+                  main()
+      - by: maria.santos
+        at: "-850d 10:00"
+        message: Add the new-laptop setup script
+        files:
+          - path: laptop/setup.sh
+            text: |
+              #!/bin/sh
+              # Runs once, on a new laptop's first sign-in, from the management profile. Installs
+              # the standard apps; takes about 20 minutes. Safe to rerun: it skips what's there.
+              set -eu
+
+              log() { echo "[setup] $*"; }
+
+              log "Checking the management profile"
+              profiles status -type enrollment | grep -q "MDM enrollment: Yes"
+
+              for app in chat browser office-suite; do
+                log "Installing $app"
+                /usr/local/bin/portal install "$app" --skip-if-installed
+              done
+
+              log "Turning on disk encryption and automatic updates"
+              /usr/local/bin/portal apply baseline
+
+              log "Done. Say hello in #help-it so IT knows it worked."
+      - by: henrik.aalto
+        at: "-620d 09:00"
+        message: Write the it-tools runbook
+        files:
+          - path: docs/runbook.md
+            text: |
+              # it-tools runbook
+
+              **Owner:** IT and Security (`#team-it`).
+
+              - **New joiner:** run `accounts/onboard.py <login> <team>` the week before they
+                start, and tick off each account on their onboarding ticket.
+              - **Access request:** never grant production or finance access before the owning
+                team's lead has approved on the ticket. If nobody has asked them, the assignee
+                asks, on the ticket. Then grant within two working days and resolve the ticket.
+              - **Laptop fails the check:** run `laptop/check.sh` with the person on a call; fix
+                what it reports before anything else.
+              - **Leaver:** lock accounts on their last day, not before; laptops come back within
+                two weeks.
+          - path: README.md
+            text: |
+              # it-tools
+
+              IT's scripts: laptop setup and checks, and account and access helpers.
+
+              - **Owner:** IT and Security (`#team-it`). Requests go to `#help-it` or a ticket in
+                IT Requests, not here.
+              - **Access:** IT and Security only.
+              - **Runbook:** [docs/runbook.md](docs/runbook.md).
+      - by: rohan.patel
+        at: "-480d 15:00"
+        message: List accounts without two-factor sign-in
+        files:
+          - path: security/check_2fa.py
+            text: |
+              """List people who haven't set up two-factor sign-in.
+
+              Usage: python security/check_2fa.py users.csv
+
+              users.csv is the identity provider's user export (login, mfa_enrolled, ...). Prints
+              one login per line; exits 1 if there are any. Run it weekly; nudge in a DM first,
+              lock after two weeks.
+              """
+
+              import csv
+              import sys
+
+
+              def main(path):
+                  with open(path, newline="") as f:
+                      missing = [r["login"] for r in csv.DictReader(f) if r["mfa_enrolled"] != "true"]
+                  for login in sorted(missing):
+                      print(login)
+                  sys.exit(1 if missing else 0)
+
+
+              if __name__ == "__main__":
+                  main(sys.argv[1])
+      - by: lucas.pereira
+        at: "-252d 10:00"
+        message: Install the password manager and the VPN client during setup
+        files:
+          - path: laptop/setup.sh
+            text: |
+              #!/bin/sh
+              # Runs once, on a new laptop's first sign-in, from the management profile. Installs
+              # the standard apps; takes about 20 minutes. Safe to rerun: it skips what's there.
+              set -eu
+
+              log() { echo "[setup] $*"; }
+
+              log "Checking the management profile"
+              profiles status -type enrollment | grep -q "MDM enrollment: Yes"
+
+              for app in chat browser office-suite password-manager; do
+                log "Installing $app"
+                /usr/local/bin/portal install "$app" --skip-if-installed
+              done
+
+              # Optional: only people whose work needs the VPN install it, from the portal.
+              log "VPN client 4.1 is available in the software portal if you need it"
+
+              log "Turning on disk encryption and automatic updates"
+              /usr/local/bin/portal apply baseline
+
+              log "Done. Set up the password manager first, then say hello in #help-it."
+      - by: maria.santos
+        at: "-152d 10:00"
+        message: Name the approver for the systems people ask for most
+        files:
+          - path: access/approvers.yaml
+            text: |
+              # Who approves access, by system: the lead of the team that owns it, the team in
+              # its repo's CODEOWNERS. Keep in step with IT Help's access page.
+              ledger:
+                includes: [ledger read replica]
+                team: eng-billing
+                approver: olivia.marsh
+              invoicing:
+                includes: [dashboard admin tools]
+                team: eng-billing
+                approver: olivia.marsh
+              event-pipeline:
+                includes: [production hosts]
+                team: eng-ingest
+                approver: marco.ferreira
+              finance:
+                includes: [accounting exports, finance shared drive]
+                team: finance
+                approver: theo.vandermeer
+          - path: access/request.py
+            text: |
+              """Draft an access request ticket for IT Requests.
+
+              Usage: python access/request.py --system ledger --level read --why "..." --until 2026-12-31
+
+              Prints the ticket text to paste into a new Request in IT Requests, with the approver
+              for the system from approvers.yaml. IT grants production and finance access only
+              after that person approves on the ticket; the IT assignee asks them there.
+              """
+
+              import argparse
+              from pathlib import Path
+
+              import yaml
+
+              TEMPLATE = """\
+              **System:** {system}
+              **Access level:** {level}
+              **Why:** {why}
+              **Until:** {until}
+
+              Approval: {approver} ({team} lead), on this ticket.
+              """
+
+
+              def approver_for(system):
+                  approvers = yaml.safe_load((Path(__file__).parent / "approvers.yaml").read_text())
+                  for key, entry in approvers.items():
+                      if system == key or system in entry.get("includes", []):
+                          return entry["approver"], entry["team"]
+                  return "the owning team's lead", "see CODEOWNERS"
+
+
+              def main():
+                  p = argparse.ArgumentParser()
+                  p.add_argument("--system", required=True)
+                  p.add_argument("--level", choices=["read", "write"], required=True)
+                  p.add_argument("--why", required=True)
+                  p.add_argument("--until", default="no end date")
+                  a = p.parse_args()
+                  approver, team = approver_for(a.system)
+                  print(TEMPLATE.format(system=a.system, level=a.level, why=a.why, until=a.until,
+                                        approver=approver, team=team))
+
+
+              if __name__ == "__main__":
+                  main()
+      - by: lucas.pereira
+        at: "-118d 10:00"
+        message: Point setup at VPN client 4.2
+        files:
+          - path: laptop/setup.sh
+            text: |
+              #!/bin/sh
+              # Runs once, on a new laptop's first sign-in, from the management profile. Installs
+              # the standard apps; takes about 20 minutes. Safe to rerun: it skips what's there.
+              set -eu
+
+              log() { echo "[setup] $*"; }
+
+              log "Checking the management profile"
+              profiles status -type enrollment | grep -q "MDM enrollment: Yes"
+
+              for app in chat browser office-suite password-manager; do
+                log "Installing $app"
+                /usr/local/bin/portal install "$app" --skip-if-installed
+              done
+
+              # Optional: only people whose work needs the VPN install it, from the portal.
+              log "VPN client 4.2 is available in the software portal if you need it"
+
+              log "Turning on disk encryption and automatic updates"
+              /usr/local/bin/portal apply baseline
+
+              log "Done. Set up the password manager first, then say hello in #help-it."
+      - by: rohan.patel
+        at: "-66d 15:00"
+        message: Check two-factor sign-in in git too
+        files:
+          - path: security/check_2fa.py
+            text: |
+              """List people who haven't set up two-factor sign-in.
+
+              Usage: python security/check_2fa.py users.csv [git-users.csv]
+
+              users.csv is the identity provider's user export (login, mfa_enrolled, ...);
+              git-users.csv, if given, is git's (login, two_factor, ...), since git keeps its own.
+              Prints "<login> <where>" per gap; exits 1 if there are any. Run it weekly; nudge in
+              a DM first, lock after two weeks.
+              """
+
+              import csv
+              import sys
+
+
+              def gaps(path, column, where):
+                  with open(path, newline="") as f:
+                      return [(r["login"], where) for r in csv.DictReader(f) if r[column] != "true"]
+
+
+              def main(idp, git=None):
+                  missing = gaps(idp, "mfa_enrolled", "sign-in")
+                  if git:
+                      missing += gaps(git, "two_factor", "git")
+                  for login, where in sorted(missing):
+                      print(login, where)
+                  sys.exit(1 if missing else 0)
+
+
+              if __name__ == "__main__":
+                  main(*sys.argv[1:3])
+      - by: lucas.pereira
+        at: "-32d 10:00"
+        message: Add the repair script behind the portal's Repair setup
+        files:
+          - path: laptop/repair.sh
+            text: |
+              #!/bin/sh
+              # The software portal's "Repair setup" runs this. It finishes a setup that was
+              # interrupted (usually a restart halfway) by rerunning setup.sh, which skips what's
+              # already installed, then runs the baseline check.
+              set -eu
+              here=$(dirname "$0")
+
+              echo "[repair] Rerunning setup"
+              "$here/setup.sh"
+
+              echo "[repair] Checking the baseline"
+              if ! "$here/check.sh"; then
+                echo "[repair] Still failing. File a ticket in IT Requests with the output above."
+                exit 1
+              fi
+              echo "[repair] All good."

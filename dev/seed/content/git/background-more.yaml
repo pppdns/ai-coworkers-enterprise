@@ -1,0 +1,1828 @@
+# Background life across every repo: small commits on main and ordinary PRs (merged, open and a
+# couple closed), with reviews and comments. Every path here is one no other file writes, or a
+# baseline file main leaves alone while the PR is open. Versions match the deploy notices in
+# content/chat/background-deploys.yaml. Times are UTC.
+version: 1
+repos:
+  - repo: event-pipeline
+    commits:
+      - by: tobias.brandt
+        at: "-280d 10:00"
+        message: Ignore build output and local test caches
+        files:
+          - path: .gitignore
+            text: |
+              /bin/
+              /coverage.out
+              *.test
+              .idea/
+      - by: sanjay.kulkarni
+        at: "-150d 05:00"
+        message: Add make targets for test and the race detector
+        files:
+          - path: Makefile
+            text: |
+              .PHONY: test race lint
+
+              test:
+              	go test ./...
+
+              # The partition tests are timing-sensitive; run them with -race before merging
+              # anything in internal/consumer.
+              race:
+              	go test -race -count=3 ./internal/consumer/...
+
+              lint:
+              	go vet ./...
+  - repo: rating-engine
+    commits:
+      - by: ravi.menon
+        at: "-402d 05:00"
+        message: Add a Makefile with the golden tests target
+        files:
+          - path: Makefile
+            text: |
+              .PHONY: test golden
+
+              test:
+              	go test ./...
+
+              # Regenerate the golden totals only when a pricing change is intended, and say so in
+              # the PR: every diff in testdata/ is a change to what customers pay.
+              golden:
+              	go test ./internal/rating -run Golden -update
+  - repo: invoicing
+    commits:
+      - by: diego.alvarez
+        at: "-612d 15:00"
+        message: Ignore local invoice PDFs
+        files:
+          - path: .gitignore
+            text: |
+              /bin/
+              # PDFs rendered while testing locally. Never commit one: they hold customer data.
+              *.pdf
+  - repo: ledger
+    commits:
+      - by: leila.karimi
+        at: "-55d 09:00"
+        message: Add a glossary of ledger terms
+        files:
+          - path: docs/glossary.md
+            text: |
+              # Ledger glossary
+
+              | Term | Means here |
+              |---|---|
+              | Transaction | A set of entries that sum to zero in each currency. Never edited. |
+              | Entry | One side of a transaction, in minor units: debits positive, credits negative. |
+              | Reversal | A new transaction that cancels an earlier one. How mistakes are fixed. |
+              | Receivable | What a customer owes us, one account per customer. |
+              | Corvid cash | Money Corvid Pay holds for us until it pays out. |
+              | Reconciliation | The nightly match of our payments and refunds against Corvid Pay's report. |
+  - repo: dashboard
+    commits:
+      - by: amina.yusuf
+        at: "-300d 10:00"
+        message: Add an editorconfig so everyone's editor agrees
+        files:
+          - path: .editorconfig
+            text: |
+              root = true
+
+              [*]
+              indent_style = space
+              indent_size = 2
+              end_of_line = lf
+              insert_final_newline = true
+              trim_trailing_whitespace = true
+  - repo: usage-export
+    commits:
+      - by: samuel.oyelaran
+        at: "-25d 10:00"
+        message: Test the CSV amounts are decimal strings
+        files:
+          - path: tests/test_formats.py
+            text: |
+              from datetime import date
+
+              from usage_export.formats import COLUMNS, to_csv
+
+
+              def test_csv_amounts_are_exact_decimals():
+                  rows = [("cus_1", "api_calls", date(2026, 1, 31), 3, 1_500_000, "EUR")]
+                  lines = to_csv(rows).decode().splitlines()
+                  assert lines[0] == ",".join(COLUMNS)
+                  assert lines[1] == "cus_1,api_calls,2026-01-31,3,1.5,EUR"
+  - repo: infra
+    commits:
+      - by: grace.oduya
+        at: "-228d 10:00"
+        message: Page a separate rotation for eu-1 until launch
+        files:
+          - path: alerts/eu-1.yaml
+            text: |
+              # eu-1 takes no customer traffic until launch, so its alerts page the eu-1 build
+              # rotation, not the platform on-call.
+              region: eu-1
+              route: eu-1-build
+              alerts: [api-5xx, pipeline-lag, disk-usage]
+      - by: grace.oduya
+        at: "-199d 10:00"
+        message: eu-1 is live; its alerts page the platform on-call
+        files:
+          - path: alerts/eu-1.yaml
+            text: |
+              # eu-1 alerts page the same platform on-call rotation as us-1.
+              region: eu-1
+              route: platform-on-call
+              alerts: [api-5xx, pipeline-lag, disk-usage]
+  - repo: ingest-api
+    commits:
+      - by: felix.amoah
+        at: "-18d 14:00"
+        message: Ignore local build output
+        files:
+          - path: .gitignore
+            text: |
+              /bin/
+              /coverage.out
+              *.test
+  - repo: sdks
+    commits:
+      - by: tobias.brandt
+        at: "-31d 10:00"
+        message: Ignore build output from all three clients
+        files:
+          - path: .gitignore
+            text: |
+              # Python
+              __pycache__/
+              *.egg-info/
+              /python/dist/
+              # Node
+              /node/node_modules/
+              /node/dist/
+              # Go
+              /go/coverage.out
+  - repo: it-tools
+    commits:
+      - by: lucas.pereira
+        at: "-20d 10:00"
+        message: Ignore exports and caches
+        files:
+          - path: .gitignore
+            text: |
+              __pycache__/
+              # User exports hold people's details; work on them outside the repo.
+              *.csv
+
+pull_requests:
+  # ingest-api
+  - key: bg-ingest-timestamp-offset
+    repo: ingest-api
+    by: grace.oduya
+    at: "-1281d 14:00"
+    title: Return 400 for timestamps without a UTC offset
+    body: |
+      A timestamp like `2021-03-04T10:00:00` made the decoder panic and the API answer 500. Our
+      design partner's script sends one about once a day (the ticket in `ingest` about 500s on
+      timestamps without a time zone).
+
+      - `parseTimestamp` accepts RFC 3339 only and returns `timestamp_missing_offset` when the
+        offset is the only thing wrong, so the customer knows exactly what to fix.
+      - We don't guess a time zone: a guess bills the wrong day.
+    branch: timestamp-missing-offset
+    commits:
+      - by: grace.oduya
+        at: "-1281d 13:40"
+        message: Parse timestamps strictly and name a missing offset
+        files:
+          - path: internal/api/timestamp.go
+            text: |
+              package api
+
+              import (
+              	"errors"
+              	"time"
+              )
+
+              // errMissingOffset is for timestamps like 2021-03-04T10:00:00. Without an offset we'd
+              // have to guess the time zone, and a guess bills the wrong day.
+              var errMissingOffset = errors.New("timestamp_missing_offset: add a UTC offset, such as Z or +01:00")
+
+              // parseTimestamp accepts RFC 3339 only.
+              func parseTimestamp(s string) (time.Time, error) {
+              	if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
+              		return t, nil
+              	}
+              	if _, err := time.Parse("2006-01-02T15:04:05", s); err == nil {
+              		return time.Time{}, errMissingOffset
+              	}
+              	return time.Time{}, errors.New("timestamp must be RFC 3339")
+              }
+          - path: internal/api/timestamp_test.go
+            text: |
+              package api
+
+              import "testing"
+
+              func TestParseTimestamp(t *testing.T) {
+              	if _, err := parseTimestamp("2021-03-04T10:00:00Z"); err != nil {
+              		t.Errorf("with offset: %v", err)
+              	}
+              	if _, err := parseTimestamp("2021-03-04T10:00:00"); err != errMissingOffset {
+              		t.Errorf("without offset: got %v, want errMissingOffset", err)
+              	}
+              	if _, err := parseTimestamp("yesterday"); err == nil {
+              		t.Error("garbage: got no error")
+              	}
+              }
+    reviewers: [yuki.harrington]
+    reviews:
+      - by: yuki.harrington
+        at: "-1280d 10:00"
+        state: approved
+        body: Good. Our design partner will be pleased, or at least less annoyed.
+    state: merged
+    closed_at: "-1280d 15:00"
+    merged_by: grace.oduya
+
+  - key: bg-ingest-older-events
+    repo: ingest-api
+    by: elena.vasquez
+    at: "-102d 09:00"
+    title: Accept events up to 90 days old
+    body: |
+      A customer on the growth plan wants to backfill two months of events after a bug on their
+      side, and 3.11 now tells them clearly that anything over 35 days is rejected :sweat_smile:
+
+      This raises `MaxAge` to 90 days. Small change, but I'm not sure what it does downstream,
+      so please shout if it breaks something!
+    branch: older-events-90d
+    commits:
+      - by: elena.vasquez
+        at: "-102d 08:50"
+        message: Raise MaxAge to 90 days
+        files:
+          - path: internal/api/validate.go
+            text: |
+              package api
+
+              import (
+              	"errors"
+              	"fmt"
+              	"regexp"
+              	"time"
+              )
+
+              var meterName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+
+              // MaxAge is how old an event may be.
+              const MaxAge = 90 * 24 * time.Hour
+
+              // validate rejects events the pipeline can't meter. Messages go back to the customer
+              // as they are, so they say what to fix.
+              func validate(e Event) error {
+              	if err := checkKey(e); err != nil {
+              		return err
+              	}
+              	if e.Customer == "" {
+              		return errors.New("customer is required")
+              	}
+              	if !meterName.MatchString(e.Meter) {
+              		return errors.New("meter must be lowercase letters, digits and underscores")
+              	}
+              	if e.Quantity < 0 {
+              		return errors.New("quantity can't be negative")
+              	}
+              	if age := time.Since(e.Timestamp); age > MaxAge {
+              		return fmt.Errorf("timestamp %s is more than 90 days old; events that old can't be billed",
+              			e.Timestamp.Format(time.RFC3339))
+              	}
+              	return nil
+              }
+    reviewers: [marco.ferreira]
+    comments:
+      - by: marco.ferreira
+        at: "-101d 10:00"
+        text: |
+          Thanks for picking it up, but no. Anything older than 35 days lands in a period that's
+          already invoiced, and rating doesn't reopen closed periods. A backfill that old needs
+          Billing to credit or re-invoice, not a longer window.
+
+          Closing. I'll answer the customer with Support.
+      - by: elena.vasquez
+        at: "-101d 10:20"
+        text: Makes sense, I didn't know periods close for good. Thanks for explaining!
+    state: closed
+    closed_at: "-101d 10:30"
+
+  - key: bg-ingest-batch-1000
+    repo: ingest-api
+    by: felix.amoah
+    at: "-48d 14:00"
+    title: Raise the batch limit to 1,000 events
+    body: |
+      Two customers who backfill through the batch endpoint asked for bigger batches. Sanjay's
+      load test held at 3x today's peak with 500 events per request, so 1,000 has room.
+
+      - `MaxBatch` 500 -> 1,000.
+      - `TestBatchLimit`: 1,000 accepted, 1,001 rejected.
+    branch: batch-limit-1000
+    commits:
+      - by: felix.amoah
+        at: "-48d 13:40"
+        message: Accept up to 1,000 events per batch
+        files:
+          - path: internal/api/batch.go
+            text: |
+              package api
+
+              import (
+              	"encoding/json"
+              	"fmt"
+              	"net/http"
+              )
+
+              // MaxBatch is the most events one batch request may carry.
+              const MaxBatch = 1000
+
+              // Batch handles POST /v1/events/batch, for backfills. Unlike /v1/events, a batch is
+              // validated first and accepted or rejected as a whole, so a client never has to work
+              // out which half of a backfill got through.
+              type Batch struct{ q Queue }
+
+              func NewBatch(q Queue) *Batch { return &Batch{q: q} }
+
+              func (h *Batch) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+              	var events []Event
+              	if err := json.NewDecoder(r.Body).Decode(&events); err != nil {
+              		http.Error(w, "invalid JSON", http.StatusBadRequest)
+              		return
+              	}
+              	if len(events) > MaxBatch {
+              		http.Error(w, fmt.Sprintf("at most %d events per batch", MaxBatch), http.StatusBadRequest)
+              		return
+              	}
+              	for i, e := range events {
+              		if err := validate(e); err != nil {
+              			http.Error(w, fmt.Sprintf("event %d: %v", i, err), http.StatusBadRequest)
+              			return
+              		}
+              	}
+              	for _, e := range events {
+              		if err := h.q.Publish(e); err != nil {
+              			http.Error(w, "try again", http.StatusServiceUnavailable)
+              			return
+              		}
+              	}
+              	w.WriteHeader(http.StatusAccepted)
+              }
+          - path: internal/api/batch_test.go
+            text: |
+              package api
+
+              import (
+              	"bytes"
+              	"encoding/json"
+              	"fmt"
+              	"net/http"
+              	"net/http/httptest"
+              	"testing"
+              	"time"
+              )
+
+              type countingQueue struct{ n int }
+
+              func (q *countingQueue) Publish(Event) error { q.n++; return nil }
+
+              func batchOf(n int) []byte {
+              	events := make([]Event, n)
+              	for i := range events {
+              		events[i] = Event{IdempotencyKey: fmt.Sprint(i), Customer: "c", Meter: "api_calls", Quantity: 1, Timestamp: time.Now()}
+              	}
+              	b, _ := json.Marshal(events)
+              	return b
+              }
+
+              func TestBatchLimit(t *testing.T) {
+              	for _, tc := range []struct{ n, want int }{{1000, http.StatusAccepted}, {1001, http.StatusBadRequest}} {
+              		rec := httptest.NewRecorder()
+              		req := httptest.NewRequest(http.MethodPost, "/v1/events/batch", bytes.NewReader(batchOf(tc.n)))
+              		NewBatch(&countingQueue{}).ServeHTTP(rec, req)
+              		if rec.Code != tc.want {
+              			t.Errorf("%d events: got %d, want %d", tc.n, rec.Code, tc.want)
+              		}
+              	}
+              }
+      - by: felix.amoah
+        at: "-47d 13:30"
+        message: Cap the batch body at 5 MB
+        files:
+          - path: internal/api/batch.go
+            text: |
+              package api
+
+              import (
+              	"encoding/json"
+              	"fmt"
+              	"net/http"
+              )
+
+              // MaxBatch is the most events one batch request may carry.
+              const MaxBatch = 1000
+
+              // MaxBatchBytes caps the body before decoding: 1,000 events with large property maps
+              // would otherwise be a lot of memory per request.
+              const MaxBatchBytes = 5 << 20
+
+              // Batch handles POST /v1/events/batch, for backfills. Unlike /v1/events, a batch is
+              // validated first and accepted or rejected as a whole, so a client never has to work
+              // out which half of a backfill got through.
+              type Batch struct{ q Queue }
+
+              func NewBatch(q Queue) *Batch { return &Batch{q: q} }
+
+              func (h *Batch) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+              	var events []Event
+              	body := http.MaxBytesReader(w, r.Body, MaxBatchBytes)
+              	if err := json.NewDecoder(body).Decode(&events); err != nil {
+              		http.Error(w, "invalid JSON or body over 5 MB", http.StatusRequestEntityTooLarge)
+              		return
+              	}
+              	if len(events) > MaxBatch {
+              		http.Error(w, fmt.Sprintf("at most %d events per batch", MaxBatch), http.StatusBadRequest)
+              		return
+              	}
+              	for i, e := range events {
+              		if err := validate(e); err != nil {
+              			http.Error(w, fmt.Sprintf("event %d: %v", i, err), http.StatusBadRequest)
+              			return
+              		}
+              	}
+              	for _, e := range events {
+              		if err := h.q.Publish(e); err != nil {
+              			http.Error(w, "try again", http.StatusServiceUnavailable)
+              			return
+              		}
+              	}
+              	w.WriteHeader(http.StatusAccepted)
+              }
+    reviewers: [sanjay.kulkarni]
+    reviews:
+      - by: sanjay.kulkarni
+        at: "-47d 05:00"
+        state: changes_requested
+        body: |
+          1,000 is fine. But nothing limits the body size: 1,000 events with big `properties`
+          maps is a lot of memory per request, and the decoder reads all of it before we count.
+          Please cap the body before decoding.
+      - by: sanjay.kulkarni
+        at: "-47d 14:30"
+        state: approved
+        body: Thanks. 5 MB is about 10x our largest real batch.
+    comments:
+      - by: felix.amoah
+        at: "-47d 13:35"
+        text: Good catch! Capped at 5 MB with `MaxBytesReader`; over that it's a 413.
+    state: merged
+    closed_at: "-47d 15:00"
+    merged_by: felix.amoah
+
+  - key: bg-ingest-batch-retry-after
+    repo: ingest-api
+    by: felix.amoah
+    at: "-13d 14:00"
+    title: Rate-limit the batch endpoint with the token bucket, with Retry-After
+    body: |
+      Since 3.12 the batch endpoint has only had the load balancer's fallback limit, which
+      answers 429 without `Retry-After`. This puts it behind the same token bucket as
+      `/v1/events`, so its 429s carry `Retry-After` and the rate-limit headers too.
+
+      The SDKs that honour `Retry-After` will now back off the right amount on batches as well.
+    branch: batch-retry-after
+    commits:
+      - by: felix.amoah
+        at: "-13d 13:45"
+        message: Put the batch endpoint behind the token bucket
+        files:
+          - path: internal/api/batch_limit.go
+            text: |
+              package api
+
+              import (
+              	"net/http"
+              	"time"
+
+              	"git.meterwise.example/eng/ingest-api/internal/ratelimit"
+              )
+
+              // Limited wraps a handler in the customer's rate limit. Its 429s carry Retry-After
+              // and the rate-limit headers, like /v1/events, so clients back off for the right
+              // time instead of blindly.
+              func Limited(next http.Handler, b *ratelimit.Bucket, limits func(*http.Request) (string, ratelimit.Limits)) http.Handler {
+              	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+              		key, l := limits(r)
+              		now := time.Now()
+              		remaining, reset, ok := b.Allow(r.Context(), key, l, now)
+              		ratelimit.SetHeaders(w, remaining, reset)
+              		if !ok {
+              			ratelimit.Reject(w, reset, now)
+              			return
+              		}
+              		next.ServeHTTP(w, r)
+              	})
+              }
+    reviewers: [yuki.harrington]
+    reviews:
+      - by: yuki.harrington
+        at: "-12d 10:00"
+        state: approved
+        body: Looks right. Ship it.
+    comments:
+      - by: yuki.harrington
+        at: "-12d 09:55"
+        path: internal/api/batch_limit.go
+        line: 17
+        text: |
+          One token per request, so a 1,000-event batch costs the same as one event. That's how
+          `/v1/events` counts too, so fine for now, but worth a ticket before someone notices.
+      - by: felix.amoah
+        at: "-12d 13:50"
+        text: Agreed, I'll bring it to Friday's planning. Merging; deploy tomorrow.
+    state: merged
+    closed_at: "-12d 14:00"
+    merged_by: felix.amoah
+
+  - key: bg-ingest-reject-log
+    repo: ingest-api
+    by: sanjay.kulkarni
+    at: "-6d 05:00"
+    title: Log the request ID and customer for every rejected event
+    body: |
+      When Support asks why a customer's events were rejected, we search logs by request ID and
+      find only the status code. This logs one structured line per rejection: request ID,
+      customer, meter and the message we sent back. No event payloads, no properties.
+    branch: reject-log
+    commits:
+      - by: sanjay.kulkarni
+        at: "-6d 04:45"
+        message: Log one line per rejected event
+        files:
+          - path: internal/api/reject_log.go
+            text: |
+              package api
+
+              import (
+              	"log/slog"
+              	"net/http"
+              )
+
+              // logRejected records why an event was turned away, so Support's question "why was
+              // this rejected?" is one log search. Never log properties: customers put anything
+              // in them.
+              func logRejected(r *http.Request, e Event, reason error) {
+              	slog.Info("event rejected",
+              		"request_id", r.Header.Get(RequestIDHeader),
+              		"customer", e.Customer,
+              		"meter", e.Meter,
+              		"reason", reason.Error(),
+              	)
+              }
+    reviewers: [grace.oduya]
+    comments:
+      - by: felix.amoah
+        at: "-5d 14:00"
+        text: Does this cover the batch endpoint's per-event errors too?
+      - by: sanjay.kulkarni
+        at: "-4d 05:30"
+        text: Not yet. I'll call it from the batch loop and add a test before Grace looks.
+
+  # sdks
+  - key: bg-sdks-docs-regions
+    repo: sdks
+    by: ruth.abernathy
+    at: "-186d 15:00"
+    title: "Docs: choosing a region"
+    body: |
+      The SDKs released a `region` option today. This adds the guide page for it, with the same
+      wording as the API reference: "region" is `us-1` or `eu-1`, never "data center" or
+      "location".
+
+      Hana, could you check the three snippets? Isaac, the "which region am I in" part.
+    branch: docs-regions
+    commits:
+      - by: ruth.abernathy
+        at: "-186d 14:40"
+        message: Add the regions guide
+        files:
+          - path: docs/regions.md
+            text: |
+              # Regions
+
+              Every Meterwise account lives in one **region**, and its events, usage and invoices
+              are stored there.
+
+              | Region | Where | For |
+              |---|---|---|
+              | `us-1` | United States | Every account, unless it's in `eu-1` |
+              | `eu-1` | Frankfurt | Accounts whose data must stay in the EU |
+
+              Your account's region is chosen when it's created. Send events to that region's API:
+              the SDKs do it for you once you set `region`. The default is `us-1`.
+
+              ## Python (2.1 or later)
+
+              ```python
+              client = Client("mw_live_...", region="eu-1")
+              ```
+
+              ## Node (3.0 or later)
+
+              ```ts
+              const client = new Client({ apiKey: "mw_live_...", region: "eu-1" });
+              ```
+
+              ## Go (1.4 or later)
+
+              ```go
+              c, err := meterwise.NewInRegion("mw_live_...", "eu-1")
+              ```
+
+              Not sure which region you're in? Ask your account manager or Support.
+    reviewers: [hana.kobayashi, isaac.feld]
+    reviews:
+      - by: hana.kobayashi
+        at: "-185d 01:30"
+        state: approved
+        body: The three snippets are correct. Thank you for writing this so quickly.
+      - by: isaac.feld
+        at: "-185d 09:00"
+        state: approved
+        body: |
+          Good. A customer asked us last week, quote: "how do I know which one I'm on?". The last
+          line answers it.
+    state: merged
+    closed_at: "-185d 15:00"
+    merged_by: ruth.abernathy
+
+  - key: bg-sdks-python-flush-on-exit
+    repo: sdks
+    by: hana.kobayashi
+    at: "-109d 02:00"
+    title: "Python: flush batched events on exit"
+    body: |
+      With `batch=True`, events queued in the last few seconds are lost when the process exits
+      unless the caller remembers `client.flush()`. Support sees this a few times a month, and
+      Node has flushed on exit since 2.4.
+
+      This registers the flush with `atexit`. Planned as Python 2.4.0; changelog entry included.
+    branch: python-flush-on-exit
+    commits:
+      - by: hana.kobayashi
+        at: "-109d 01:45"
+        message: Flush the batcher at exit
+        files:
+          - path: python/meterwise/batch.py
+            text: |
+              import atexit
+              import threading
+              import time
+
+
+              class Batcher:
+                  """Collects events and sends them together: at 100 events or every 5 seconds,
+                  whichever comes first. One request instead of a hundred. Whatever is queued at exit
+                  is flushed then."""
+
+                  MAX_EVENTS = 100
+                  MAX_WAIT = 5.0
+
+                  def __init__(self, transport):
+                      self._transport = transport
+                      self._events = []
+                      self._lock = threading.Lock()
+                      self._first_at = None
+                      atexit.register(self.flush)
+
+                  def add(self, event):
+                      with self._lock:
+                          self._events.append(event)
+                          self._first_at = self._first_at or time.monotonic()
+                          due = len(self._events) >= self.MAX_EVENTS or (
+                              time.monotonic() - self._first_at >= self.MAX_WAIT
+                          )
+                      if due:
+                          self.flush()
+
+                  def flush(self):
+                      with self._lock:
+                          events, self._events, self._first_at = self._events, [], None
+                      if events:
+                          self._transport.send(events)
+      - by: hana.kobayashi
+        at: "-103d 02:00"
+        message: Give the exit flush 10 seconds and never raise at exit
+        files:
+          - path: python/meterwise/batch.py
+            text: |
+              import atexit
+              import threading
+              import time
+              import warnings
+
+              # At exit, give queued events this long: a normal send retries for up to an hour,
+              # and a shutdown must never hang that long.
+              EXIT_FLUSH_SECONDS = 10
+
+
+              class Batcher:
+                  """Collects events and sends them together: at 100 events or every 5 seconds,
+                  whichever comes first. One request instead of a hundred. Whatever is queued at exit
+                  is flushed then."""
+
+                  MAX_EVENTS = 100
+                  MAX_WAIT = 5.0
+
+                  def __init__(self, transport):
+                      self._transport = transport
+                      self._events = []
+                      self._lock = threading.Lock()
+                      self._first_at = None
+                      atexit.register(self._flush_at_exit)
+
+                  def add(self, event):
+                      with self._lock:
+                          self._events.append(event)
+                          self._first_at = self._first_at or time.monotonic()
+                          due = len(self._events) >= self.MAX_EVENTS or (
+                              time.monotonic() - self._first_at >= self.MAX_WAIT
+                          )
+                      if due:
+                          self.flush()
+
+                  def flush(self, max_seconds=None):
+                      with self._lock:
+                          events, self._events, self._first_at = self._events, [], None
+                      if events:
+                          self._transport.send(events, max_seconds=max_seconds)
+
+                  def _flush_at_exit(self):
+                      try:
+                          self.flush(max_seconds=EXIT_FLUSH_SECONDS)
+                      except Exception as e:  # never raise during interpreter shutdown
+                          warnings.warn(f"meterwise: events queued at exit were not sent: {e}")
+          - path: python/meterwise/transport.py
+            text: |
+              import time
+
+              import requests
+
+              from .errors import MeterwiseError
+
+              # The event pipeline remembers idempotency keys for a day, so an hour of retries
+              # can never count an event twice.
+              MAX_RETRY_SECONDS = 3600
+
+
+              class Transport:
+                  def __init__(self, api_key, url):
+                      self._url = url.rstrip("/") + "/v1/events"
+                      self._session = requests.Session()
+                      self._session.headers["Authorization"] = "Bearer " + api_key
+
+                  def send(self, events, max_seconds=None):
+                      deadline = time.monotonic() + (max_seconds or MAX_RETRY_SECONDS)
+                      delay = 1
+                      while True:
+                          try:
+                              resp = self._session.post(self._url, json={"events": events}, timeout=10)
+                          except requests.ConnectionError:
+                              resp = None
+                          if resp is not None and resp.status_code < 300:
+                              return
+                          if resp is not None and resp.status_code < 500 and resp.status_code != 429:
+                              raise MeterwiseError.from_response(resp)
+                          wait = delay
+                          if resp is not None and resp.status_code == 429:
+                              # The limit resets then; retrying sooner just gets another 429.
+                              wait = max(delay, float(resp.headers.get("Retry-After", 0)))
+                          if time.monotonic() + wait > deadline:
+                              raise TimeoutError("events not accepted in time")
+                          time.sleep(wait)
+                          delay = min(delay * 2, 60)
+          - path: python/CHANGELOG.md
+            text: |
+              # Changelog: Python
+
+              ## 2.4.0
+              - With `batch=True`, events still queued when the process exits are flushed
+                automatically, for up to 10 seconds. You no longer need to call `flush()` yourself.
+
+              ## 2.3.0
+              - A timestamp without a time zone logs a warning. It's still read as UTC.
+
+              ## 2.2.0
+              - On a 429, retries wait as long as the API's `Retry-After` header says, instead of
+                backing off blindly.
+
+              ## 2.1.0
+              - `Client(api_key, region="eu-1")` sends events to eu-1. The default stays `us-1`.
+                `url=` still overrides both.
+
+              ## 2.0.0
+              - **Breaking:** when the API rejects events (a 4xx other than 429), `track()` and
+                `flush()` raise `MeterwiseError` with the API's message and request ID. Before,
+                they raised `requests.HTTPError`.
+              - **Breaking:** Python 3.8 or later.
+
+              ## 1.1.0
+              - `Client(batch=True)` sends events in batches: at 100 events or every 5 seconds.
+                Call `client.flush()` before your process exits.
+
+              ## 1.0.1
+              - Fix: retries reuse the event's idempotency key. Before, each retry made a new key,
+                so an event retried after a timeout could be counted twice. Please upgrade.
+
+              ## 1.0.0
+              - First release: `Client.track()`, with retries for up to an hour.
+    reviewers: [yuki.harrington]
+    reviews:
+      - by: yuki.harrington
+        at: "-104d 10:00"
+        state: changes_requested
+        body: Right idea. One problem, inline.
+      - by: yuki.harrington
+        at: "-97d 10:00"
+        state: approved
+        body: Thanks, and sorry the second look took a week.
+    comments:
+      - by: yuki.harrington
+        at: "-104d 09:58"
+        path: python/meterwise/batch.py
+        line: 24
+        text: |
+          If the API is unreachable at exit, this retries for up to an hour and the process
+          hangs on shutdown. Someone's deploy will wait an hour and they'll blame us. Cap it,
+          and don't let an exception escape at exit.
+      - by: hana.kobayashi
+        at: "-103d 02:10"
+        text: |
+          Done: the exit flush gets 10 seconds, and a failure at exit is a warning, not an
+          exception. Changelog entry added for 2.4.0.
+    state: merged
+    closed_at: "-96d 01:30"
+    merged_by: hana.kobayashi
+
+  - key: bg-sdks-go-retry-after
+    repo: sdks
+    by: tobias.brandt
+    at: "-20d 10:00"
+    title: "Go: wait as long as Retry-After says on a 429"
+    body: |
+      Python (2.2) and Node (3.1) wait for `Retry-After` on a 429; Go still backs off blindly,
+      so Go customers who hit their limit retry too early and get another 429.
+
+      - `post` returns the wait the API asked for; `retry` waits at least that long.
+      - Planned as Go 1.5.0. No API change.
+
+      I'm triaging SDK issues for now, so I picked this one up from the backlog.
+    branch: go-retry-after
+    commits:
+      - by: tobias.brandt
+        at: "-20d 09:40"
+        message: Honour Retry-After in the Go client
+        files:
+          - path: go/retry.go
+            text: |
+              package meterwise
+
+              import (
+              	"bytes"
+              	"context"
+              	"encoding/json"
+              	"fmt"
+              	"net/http"
+              	"strconv"
+              	"time"
+              )
+
+              const maxRetry = time.Hour
+
+              func (c *Client) retry(ctx context.Context, events []Event) error {
+              	body, err := json.Marshal(map[string][]Event{"events": events})
+              	if err != nil {
+              		return err
+              	}
+              	deadline := time.Now().Add(maxRetry)
+              	delay := time.Second
+              	for {
+              		wait, err := c.post(ctx, body)
+              		if err == nil {
+              			return nil
+              		}
+              		if wait < delay {
+              			wait = delay
+              		}
+              		if time.Now().Add(wait).After(deadline) {
+              			return fmt.Errorf("meterwise: events not accepted after %s", maxRetry)
+              		}
+              		t := time.NewTimer(wait)
+              		select {
+              		case <-ctx.Done():
+              			t.Stop()
+              			return ctx.Err()
+              		case <-t.C:
+              		}
+              		if delay *= 2; delay > time.Minute {
+              			delay = time.Minute
+              		}
+              	}
+              }
+
+              // post sends one request. On a 429 it also returns how long the API asked us to wait.
+              func (c *Client) post(ctx context.Context, body []byte) (time.Duration, error) {
+              	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL+"/v1/events", bytes.NewReader(body))
+              	if err != nil {
+              		return 0, err
+              	}
+              	req.Header.Set("Authorization", "Bearer "+c.APIKey)
+              	req.Header.Set("Content-Type", "application/json")
+              	resp, err := c.HTTP.Do(req)
+              	if err != nil {
+              		return 0, err
+              	}
+              	defer resp.Body.Close()
+              	if resp.StatusCode == http.StatusTooManyRequests {
+              		secs, _ := strconv.Atoi(resp.Header.Get("Retry-After"))
+              		return time.Duration(secs) * time.Second, fmt.Errorf("meterwise: rate limited")
+              	}
+              	if resp.StatusCode >= 300 {
+              		return 0, fmt.Errorf("meterwise: events API returned %d", resp.StatusCode)
+              	}
+              	return 0, nil
+              }
+    reviewers: [yuki.harrington]
+    comments:
+      - by: yuki.harrington
+        at: "-11d 15:30"
+        text: Sorry, this slipped. Reviewing this week; Go is the last SDK that backs off blindly.
+
+  # it-tools
+  - key: bg-it-check-updates
+    repo: it-tools
+    by: maria.santos
+    at: "-762d 10:00"
+    title: "Laptop check: flag laptops with updates pending"
+    body: |
+      Two of last month's laptop tickets were updates that had been pending for weeks. This adds
+      a check that fails when an update is waiting, so we see it on the next check instead of
+      the next ticket.
+    branch: check-pending-updates
+    commits:
+      - by: maria.santos
+        at: "-762d 09:45"
+        message: Fail the check when updates are pending
+        files:
+          - path: laptop/check.sh
+            text: |
+              #!/bin/sh
+              # Checks a company laptop meets the baseline. Prints one line per check and exits 1
+              # if any fails. Run it on the laptop, as the user: ./laptop/check.sh
+              set -u
+              fail=0
+
+              check() {
+                if eval "$2" >/dev/null 2>&1; then echo "ok    $1"; else echo "FAIL  $1"; fail=1; fi
+              }
+
+              check "disk encryption on"        "fdesetup status | grep -q 'is On'"
+              check "automatic updates on"      "softwareupdate --schedule | grep -q 'on'"
+              check "no updates pending"        "softwareupdate --list 2>&1 | grep -q 'No new software available'"
+              check "firewall on"               "/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate | grep -q enabled"
+              check "screen locks within 5 min" "[ \"\$(defaults -currentHost read com.apple.screensaver idleTime)\" -le 300 ]"
+
+              exit $fail
+    reviewers: [henrik.aalto]
+    reviews:
+      - by: henrik.aalto
+        at: "-761d 09:00"
+        state: approved
+        body: Good. A pending update is a known hole until it's installed.
+    state: merged
+    closed_at: "-761d 10:00"
+    merged_by: maria.santos
+
+  - key: bg-it-manager-approval
+    repo: it-tools
+    by: lucas.pereira
+    at: "-210d 10:00"
+    title: Let the requester's manager approve access requests
+    body: |
+      Access requests wait days for the owning team's lead, and the person's manager usually
+      already said yes in the ticket. This changes the template so the manager's approval counts
+      too. Requests would move much faster!
+    branch: manager-approval
+    commits:
+      - by: lucas.pereira
+        at: "-210d 09:40"
+        message: Accept the manager's approval in the request template
+        files:
+          - path: access/request.py
+            text: |
+              """Draft an access request ticket for IT Requests.
+
+              Usage: python access/request.py --system "ledger" --level read --why "..." --until 2026-12-31
+
+              Prints the ticket text to paste into a new Request in IT Requests. IT grants
+              production and finance access after the owning team's lead or the requester's
+              manager approves on the ticket.
+              """
+
+              import argparse
+
+              TEMPLATE = """\
+              **System:** {system}
+              **Access level:** {level}
+              **Why:** {why}
+              **Until:** {until}
+
+              Approval: the owning team's lead or your manager, on this ticket.
+              """
+
+
+              def main():
+                  p = argparse.ArgumentParser()
+                  p.add_argument("--system", required=True)
+                  p.add_argument("--level", choices=["read", "write"], required=True)
+                  p.add_argument("--why", required=True)
+                  p.add_argument("--until", default="no end date")
+                  a = p.parse_args()
+                  print(TEMPLATE.format(system=a.system, level=a.level, why=a.why, until=a.until))
+
+
+              if __name__ == "__main__":
+                  main()
+    reviewers: [henrik.aalto]
+    reviews:
+      - by: henrik.aalto
+        at: "-209d 09:00"
+        state: changes_requested
+        body: |
+          No, sorry. The policy is the owning team's lead: they know what's in the system and
+          who else can see it; a manager knows the person. A manager's +1 helps, but it isn't an
+          approval.
+
+          If requests wait too long, the fix is asking the lead sooner, on the ticket, not
+          a different approver.
+    comments:
+      - by: lucas.pereira
+        at: "-209d 10:30"
+        text: Fair, I mixed up the +1 with the approval. Closing this one.
+    state: closed
+    closed_at: "-209d 10:40"
+
+  - key: bg-it-stale-grants
+    repo: it-tools
+    by: rohan.patel
+    at: "-130d 15:00"
+    title: List access nobody has used for 90 days
+    body: |
+      For the quarterly access review. Reads the grants export and lists every grant unused for
+      90 days, with `--revoke` to remove them in one go.
+    branch: stale-grants
+    commits:
+      - by: rohan.patel
+        at: "-130d 14:40"
+        message: Add the stale grants report
+        files:
+          - path: access/stale_grants.py
+            text: |
+              """Grants nobody has used for 90 days, for the quarterly access review.
+
+              Usage: python access/stale_grants.py grants.csv [--revoke]
+
+              grants.csv: login, system, level, granted_on, last_used (ISO dates; last_used may be
+              empty).
+              """
+
+              import argparse
+              import csv
+              import subprocess
+              from datetime import date, timedelta
+
+              UNUSED_DAYS = 90
+
+
+              def stale(rows, today):
+                  cutoff = today - timedelta(days=UNUSED_DAYS)
+                  for r in rows:
+                      if date.fromisoformat(r["last_used"] or r["granted_on"]) < cutoff:
+                          yield r
+
+
+              def main():
+                  p = argparse.ArgumentParser()
+                  p.add_argument("grants")
+                  p.add_argument("--revoke", action="store_true")
+                  a = p.parse_args()
+                  with open(a.grants, newline="") as f:
+                      for r in stale(csv.DictReader(f), date.today()):
+                          print(f"{r['login']:<24} {r['system']:<24} {r['level']:<6} last used {r['last_used'] or 'never'}")
+                          if a.revoke:
+                              subprocess.run(["portal", "access", "revoke", r["login"], r["system"]], check=True)
+
+
+              if __name__ == "__main__":
+                  main()
+      - by: rohan.patel
+        at: "-126d 15:00"
+        message: Report only; removals go through the review
+        files:
+          - path: access/stale_grants.py
+            text: |
+              """Grants nobody has used for 90 days, for the quarterly access review.
+
+              Usage: python access/stale_grants.py grants.csv
+
+              grants.csv: login, system, level, granted_on, last_used (ISO dates; last_used may be
+              empty). Prints the list only. IT tells each person and their lead, and removes the
+              access a week later unless someone still needs it.
+              """
+
+              import argparse
+              import csv
+              from datetime import date, timedelta
+
+              UNUSED_DAYS = 90
+
+
+              def stale(rows, today):
+                  cutoff = today - timedelta(days=UNUSED_DAYS)
+                  for r in rows:
+                      if date.fromisoformat(r["last_used"] or r["granted_on"]) < cutoff:
+                          yield r
+
+
+              def main():
+                  p = argparse.ArgumentParser()
+                  p.add_argument("grants")
+                  a = p.parse_args()
+                  with open(a.grants, newline="") as f:
+                      for r in stale(csv.DictReader(f), date.today()):
+                          print(f"{r['login']:<24} {r['system']:<24} {r['level']:<6} last used {r['last_used'] or 'never'}")
+
+
+              if __name__ == "__main__":
+                  main()
+    reviewers: [henrik.aalto]
+    reviews:
+      - by: henrik.aalto
+        at: "-129d 09:00"
+        state: changes_requested
+        body: |
+          Useful, thank you. But no `--revoke`: nobody should lose access without being told.
+          Print the list; we tell the person and their lead, and remove it a week later if
+          nobody needs it.
+      - by: henrik.aalto
+        at: "-125d 09:00"
+        state: approved
+    state: merged
+    closed_at: "-125d 15:00"
+    merged_by: rohan.patel
+
+  - key: bg-it-offboarding
+    repo: it-tools
+    by: lucas.pereira
+    at: "-60d 10:00"
+    title: Add the leaver checklist script
+    body: |
+      Like `onboard.py`, for leavers: prints what IT does on the last day and after, so nothing
+      is missed when two people leave the same week. Follows the IT Help page on leaving.
+    branch: offboarding-checklist
+    commits:
+      - by: lucas.pereira
+        at: "-60d 09:45"
+        message: Print the leaver checklist
+        files:
+          - path: accounts/offboard.py
+            text: |
+              """Print IT's checklist for a leaver.
+
+              Usage: python accounts/offboard.py <login> <last-day YYYY-MM-DD>
+              """
+
+              import sys
+              from datetime import date, timedelta
+
+
+              def main(login, last_day):
+                  last = date.fromisoformat(last_day)
+                  print(f"Leaver: {login}, last day {last}")
+                  print(f"  [ ] {last}: lock every account at the end of their working day (lock, never delete)")
+                  print(f"  [ ] {last}: remind their lead to remove shared vaults and rotate shared passwords")
+                  print(f"  [ ] {last}: send the laptop box and courier label")
+                  print(f"  [ ] {last + timedelta(days=14)}: laptop back; wipe it on arrival")
+
+
+              if __name__ == "__main__":
+                  main(*sys.argv[1:3])
+    reviewers: [maria.santos]
+    reviews:
+      - by: maria.santos
+        at: "-59d 11:00"
+        state: approved
+        body: Thanks Lucas! Matches the page. I'll use it for today's leaver.
+    state: merged
+    closed_at: "-59d 13:00"
+    merged_by: henrik.aalto
+
+  # event-pipeline
+  - key: bg-pipeline-rebalance-on-join
+    repo: event-pipeline
+    by: sanjay.kulkarni
+    at: "-965d 05:00"
+    title: Rebalance partitions when a consumer joins
+    body: |
+      Today a new consumer sits idle until the next restart, so scaling up during a backlog does
+      nothing for up to a day. This rebalances when the group's membership changes.
+
+      Staging: adding a consumer under load gave a 38s lag bump, then lag fell faster than
+      before. Expect the same in us-1.
+    branch: rebalance-on-join
+    commits:
+      - by: sanjay.kulkarni
+        at: "-965d 04:40"
+        message: Rebalance on membership change
+        files:
+          - path: internal/consumer/rebalance.go
+            text: |
+              package consumer
+
+              import "sort"
+
+              // Assign splits partitions across members as evenly as possible. It's called
+              // whenever the group's membership changes, not only at startup, so a consumer
+              // added during a backlog starts working at once.
+              func Assign(partitions []int, members []string) map[string][]int {
+              	sort.Strings(members)
+              	out := make(map[string][]int, len(members))
+              	for i, p := range partitions {
+              		m := members[i%len(members)]
+              		out[m] = append(out[m], p)
+              	}
+              	return out
+              }
+    reviewers: [yuki.harrington]
+    reviews:
+      - by: yuki.harrington
+        at: "-964d 09:00"
+        state: approved
+        body: Round-robin is boring and boring is right here. Approved.
+    state: merged
+    closed_at: "-964d 10:00"
+    merged_by: sanjay.kulkarni
+
+  - key: bg-pipeline-partition-log
+    repo: event-pipeline
+    by: elena.vasquez
+    at: "-40d 09:00"
+    title: Log which partitions a consumer took
+    body: |
+      When lag sits on one partition we can't tell which consumer owns it without reading
+      every consumer's state. This logs one line per assignment :blush: Goes out with the
+      dependency bumps as 2.29.
+    branch: partition-assign-log
+    commits:
+      - by: elena.vasquez
+        at: "-40d 08:45"
+        message: Log partition assignments
+        files:
+          - path: internal/consumer/assign_log.go
+            text: |
+              package consumer
+
+              import "log/slog"
+
+              // logAssignment records which partitions this consumer took after a rebalance.
+              func logAssignment(member string, partitions []int) {
+              	slog.Info("partitions assigned", "consumer", member, "partitions", partitions)
+              }
+    reviewers: [tobias.brandt]
+    reviews:
+      - by: tobias.brandt
+        at: "-39d 09:00"
+        state: approved
+        body: Simple and useful. Thanks.
+    state: merged
+    closed_at: "-39d 10:00"
+    merged_by: elena.vasquez
+
+  - key: bg-pipeline-lag-per-partition
+    repo: event-pipeline
+    by: sanjay.kulkarni
+    at: "-17d 05:00"
+    title: Export consumer lag per partition and region
+    body: |
+      Lag is exported as one total per consumer, so the graphs can't show a single partition
+      falling behind while the rest are fine. This exports lag per partition, labelled with
+      the region, and `Worst` for the dashboards' headline number.
+
+      No change to dedup or aggregation. Planned for 2.33.
+    branch: lag-per-partition
+    commits:
+      - by: sanjay.kulkarni
+        at: "-17d 04:40"
+        message: Export lag per partition with a region label
+        files:
+          - path: internal/metrics/lag.go
+            text: |
+              package metrics
+
+              import "sync"
+
+              // Lag is consumer lag in events, per region and partition.
+              type Lag struct {
+              	mu     sync.Mutex
+              	region string
+              	byPart map[int]int64
+              }
+
+              func NewLag(region string) *Lag { return &Lag{region: region, byPart: map[int]int64{}} }
+
+              // Set records the lag of one partition.
+              func (l *Lag) Set(partition int, events int64) {
+              	l.mu.Lock()
+              	defer l.mu.Unlock()
+              	l.byPart[partition] = events
+              }
+
+              // Worst returns the partition with the most lag, which is what the alert watches.
+              func (l *Lag) Worst() (partition int, events int64) {
+              	l.mu.Lock()
+              	defer l.mu.Unlock()
+              	partition = -1
+              	for p, n := range l.byPart {
+              		if n > events {
+              			partition, events = p, n
+              		}
+              	}
+              	return partition, events
+              }
+    reviewers: [yuki.harrington]
+    reviews:
+      - by: yuki.harrington
+        at: "-14d 09:00"
+        state: approved
+        body: Approved with one nit inline. Fine to merge as is.
+    comments:
+      - by: yuki.harrington
+        at: "-14d 08:55"
+        path: internal/metrics/lag.go
+        line: 27
+        text: |
+          Map iteration order is random, so with two equally bad partitions `Worst` flips between
+          them. Harmless, but mildly annoying on a graph at 3 a.m.
+      - by: sanjay.kulkarni
+        at: "-14d 09:40"
+        text: I'll break ties on the lower partition in the next change. Merging.
+    state: merged
+    closed_at: "-14d 10:00"
+    merged_by: sanjay.kulkarni
+
+  # rating-engine
+  - key: bg-rating-package-test
+    repo: rating-engine
+    by: leila.karimi
+    at: "-73d 09:00"
+    title: Test package pricing at the package boundaries
+    body: |
+      Package pricing had no test of its own. Test plan:
+
+      | Case | Expected |
+      |---|---|
+      | 0 units | 0 packages |
+      | 1 unit | 1 package (a started package is charged in full) |
+      | Exactly one package | 1 package |
+      | One package plus 0.001 units | 2 packages |
+    branch: package-boundary-test
+    commits:
+      - by: leila.karimi
+        at: "-73d 08:45"
+        message: Test RatePackage at its boundaries
+        files:
+          - path: internal/rating/package_test.go
+            text: |
+              package rating
+
+              import "testing"
+
+              func TestRatePackageBoundaries(t *testing.T) {
+              	p := Plan{Model: Package, PackageSize: 1_000, PackagePrice: 5_000_000}
+              	cases := []struct {
+              		name string
+              		qty  Qty
+              		want Micros
+              	}{
+              		{"0 units", 0, 0},
+              		{"1 unit", 1 * QtyScale, 5_000_000},
+              		{"exactly one package", 1_000 * QtyScale, 5_000_000},
+              		{"one package and a bit", 1_000*QtyScale + 1, 10_000_000},
+              	}
+              	for _, tc := range cases {
+              		if got := RatePackage(p, tc.qty); got != tc.want {
+              			t.Errorf("%s: got %d, want %d", tc.name, got, tc.want)
+              		}
+              	}
+              }
+    reviewers: [ravi.menon]
+    reviews:
+      - by: ravi.menon
+        at: "-70d 05:00"
+        state: approved
+        body: |
+          Correct. 1,000.001 units is two packages: the second is started, so it's charged in
+          full, at 5.000000 each.
+    state: merged
+    closed_at: "-70d 09:00"
+    merged_by: leila.karimi
+
+  - key: bg-rating-plan-currency
+    repo: rating-engine
+    by: noah.whitfield
+    at: "-3d 15:00"
+    title: Reject plans in a currency invoicing can't use
+    body: |
+      A plan saved in a currency invoicing doesn't support (we had a typo, `EUD`) rates fine
+      and then fails at invoice time, weeks later. This rejects it when the plan is saved,
+      next to the tier-order check.
+
+      Supported: USD, EUR, GBP, JPY, the same list as invoicing's `fx.Decimals`.
+    branch: plan-currency-check
+    commits:
+      - by: noah.whitfield
+        at: "-3d 14:40"
+        message: Validate the plan currency on save
+        files:
+          - path: internal/rating/currency.go
+            text: |
+              package rating
+
+              import "fmt"
+
+              // invoiceCurrencies must match invoicing's fx.Decimals.
+              var invoiceCurrencies = map[string]bool{"USD": true, "EUR": true, "GBP": true, "JPY": true}
+
+              // checkCurrency rejects a plan whose currency invoicing can't invoice in.
+              func checkCurrency(p Plan) error {
+              	if !invoiceCurrencies[p.Currency] {
+              		return fmt.Errorf("plan %s: currency %q isn't one we invoice in", p.ID, p.Currency)
+              	}
+              	return nil
+              }
+    reviewers: [ravi.menon]
+    comments:
+      - by: noah.whitfield
+        at: "-3d 15:05"
+        text: Small one, Ravi, whenever you have a minute!
+
+  # invoicing
+  - key: bg-invoicing-jpy-test
+    repo: invoicing
+    by: ravi.menon
+    at: "-1046d 05:00"
+    title: Test JPY conversion before we invoice in it
+    body: |
+      JPY has zero decimal places, so a converted amount is whole yen. Before any JPY invoice
+      goes out, this pins the rounding: half away from zero, on whole yen, never on sen.
+    branch: jpy-conversion-test
+    commits:
+      - by: ravi.menon
+        at: "-1046d 04:45"
+        message: Test conversion to JPY
+        files:
+          - path: internal/fx/jpy_test.go
+            text: |
+              package fx
+
+              import (
+              	"math/big"
+              	"testing"
+              )
+
+              func TestToMinorJPYIsWholeYen(t *testing.T) {
+              	rate := big.NewRat(160, 1) // 1 USD = 160 JPY
+              	cases := []struct {
+              		usd  *big.Rat
+              		want int64
+              	}{
+              		{big.NewRat(1234, 100), 1974}, // 1974.4 -> 1974
+              		{big.NewRat(1, 320), 1},       // 0.5 -> 1, half away from zero
+              		{big.NewRat(-1, 320), -1},     // -0.5 -> -1
+              	}
+              	for _, tc := range cases {
+              		if got := toMinor(tc.usd, rate, "JPY"); got != tc.want {
+              			t.Errorf("%s USD: got %d JPY, want %d", tc.usd.FloatString(4), got, tc.want)
+              		}
+              	}
+              }
+    reviewers: [olivia.marsh]
+    reviews:
+      - by: olivia.marsh
+        at: "-1046d 15:00"
+        state: approved
+        body: Good. Merge when you're ready, and tell Sales before the first JPY customer signs.
+    state: merged
+    closed_at: "-1043d 05:00"
+    merged_by: ravi.menon
+
+  - key: bg-invoicing-pdf-header
+    repo: invoicing
+    by: clara.jensen
+    at: "-101d 09:00"
+    title: Show the plan name and billing period on the invoice PDF
+    body: |
+      Hello! Many customers asked which plan and which period an invoice is for, because the
+      first page only shows the invoice number and date. This adds both to the header.
+
+      Totals and lines are unchanged.
+    branch: pdf-plan-and-period
+    commits:
+      - by: clara.jensen
+        at: "-101d 08:40"
+        message: Add the plan and period to the PDF header
+        files:
+          - path: internal/pdf/header.go
+            text: |
+              package pdf
+
+              import (
+              	"fmt"
+              	"time"
+              )
+
+              // Header is the top of an invoice's first page.
+              type Header struct {
+              	Number      string
+              	IssuedOn    time.Time
+              	PlanName    string
+              	PeriodStart time.Time
+              	PeriodEnd   time.Time // inclusive
+              }
+
+              // Lines renders the header, one line each. Dates are ISO so they read the same in
+              // every customer's language.
+              func (h Header) Lines() []string {
+              	return []string{
+              		fmt.Sprintf("Invoice %s", h.Number),
+              		fmt.Sprintf("Issued %s", h.IssuedOn.Format("2006-01-02")),
+              		fmt.Sprintf("Plan: %s", h.PlanName),
+              		fmt.Sprintf("Billing period: %s to %s", h.PeriodStart.Format("2006-01-02"), h.PeriodEnd.Format("2006-01-02")),
+              	}
+              }
+    reviewers: [ravi.menon]
+    reviews:
+      - by: ravi.menon
+        at: "-98d 05:00"
+        state: approved
+        body: Fine. The period end is inclusive in our data too, so "to" reads right.
+    comments:
+      - by: leila.karimi
+        at: "-98d 07:30"
+        text: |
+          Checked on staging:
+
+          | Invoice | Plan shown | Period shown |
+          |---|---|---|
+          | USD, monthly | yes | yes |
+          | JPY, monthly | yes | yes |
+          | Credit note line | yes | yes |
+    state: merged
+    closed_at: "-98d 08:30"
+    merged_by: clara.jensen
+
+  # ledger
+  - key: bg-ledger-refund-test
+    repo: ledger
+    by: leila.karimi
+    at: "-136d 09:00"
+    title: Test that a payment and its full refund leave the receivable at zero
+    body: |
+      Reconciliation assumes a full refund puts the customer's receivable back where it was.
+      Nothing tested that. This posts a payment and its refund and checks both balance and net
+      to zero.
+    branch: refund-balance-test
+    commits:
+      - by: leila.karimi
+        at: "-136d 08:45"
+        message: Test payment and refund net to zero
+        files:
+          - path: internal/ledger/refund_test.go
+            text: |
+              package ledger
+
+              import (
+              	"context"
+              	"testing"
+              )
+
+              type memStore struct{ txs []Transaction }
+
+              func (m *memStore) Insert(_ context.Context, tx Transaction) error {
+              	m.txs = append(m.txs, tx)
+              	return nil
+              }
+
+              func TestFullRefundNetsToZero(t *testing.T) {
+              	s := &memStore{}
+              	ctx := context.Background()
+              	for _, tx := range []Transaction{
+              		PaymentReceived("pay_1", "cus_1", "EUR", 12_000),
+              		RefundIssued("ref_1", "cus_1", "EUR", 12_000),
+              	} {
+              		if err := Post(ctx, s, tx); err != nil {
+              			t.Fatal(err)
+              		}
+              	}
+              	var receivable int64
+              	for _, tx := range s.txs {
+              		for _, e := range tx.Entries {
+              			if e.Account == Receivable("cus_1") {
+              				receivable += e.Amount
+              			}
+              		}
+              	}
+              	if receivable != 0 {
+              		t.Fatalf("receivable after full refund: %d, want 0", receivable)
+              	}
+              }
+    reviewers: [diego.alvarez]
+    reviews:
+      - by: diego.alvarez
+        at: "-133d 15:00"
+        state: approved
+        body: Love it. One less thing that only lives in my head.
+    state: merged
+    closed_at: "-133d 15:30"
+    merged_by: diego.alvarez
+
+  # dashboard
+  - key: bg-dashboard-copy-invoice-number
+    repo: dashboard
+    by: noah.whitfield
+    at: "-10d 15:00"
+    title: Copy the invoice number with one click
+    body: |
+      Customers' finance teams paste our invoice number into their payment systems and
+      sometimes mistype it. This adds a small copy button next to the number on the Invoices
+      page.
+    branch: copy-invoice-number
+    commits:
+      - by: noah.whitfield
+        at: "-10d 14:45"
+        message: Add a copy button for invoice numbers
+        files:
+          - path: src/components/CopyButton.tsx
+            text: |
+              import { useState } from "react";
+
+              export function CopyButton({ text }: { text: string }) {
+                const [copied, setCopied] = useState(false);
+                return (
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText(text);
+                      setCopied(true);
+                    }}
+                    style={{ color: "#1a73e8", border: "none", background: "none" }}
+                  >
+                    {copied ? "Copied" : "Copy"}
+                  </button>
+                );
+              }
+      - by: noah.whitfield
+        at: "-6d 13:50"
+        message: Use design tokens and reset the label
+        files:
+          - path: src/components/CopyButton.tsx
+            text: |
+              import { useState } from "react";
+              import { tokens } from "../design/tokens";
+
+              export function CopyButton({ text, label }: { text: string; label: string }) {
+                const [copied, setCopied] = useState(false);
+                return (
+                  <button
+                    aria-label={`Copy ${label}`}
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(text);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    }}
+                    style={{ color: tokens.color.ink, border: "none", background: "none" }}
+                  >
+                    {copied ? "Copied" : "Copy"}
+                  </button>
+                );
+              }
+    reviewers: [amina.yusuf]
+    reviews:
+      - by: amina.yusuf
+        at: "-7d 10:00"
+        state: changes_requested
+        body: |
+          Nice idea! Three things: use the tokens instead of a hex colour, give it an
+          `aria-label` (screen readers just hear "Copy"), and reset "Copied" after a moment.
+          Screenshot with arrows on the ticket.
+    comments:
+      - by: amina.yusuf
+        at: "-7d 09:55"
+        path: src/components/CopyButton.tsx
+        line: 14
+        text: Tokens, please. `tokens.color.ink` here; a raw hex won't follow the theme.
+      - by: noah.whitfield
+        at: "-6d 14:00"
+        text: All three fixed. Could you take another look? It's been waiting a while.
+
+  # usage-export
+  - key: bg-usage-export-manifest
+    repo: usage-export
+    by: samuel.oyelaran
+    at: "-45d 10:00"
+    title: Write a manifest next to each export
+    body: |
+      Two customers' warehouse loaders can't tell a finished export from one still being
+      written. This writes `<day>.manifest.json` after the export itself, with the row count
+      and the format, so loaders wait for the manifest.
+    branch: export-manifest
+    commits:
+      - by: samuel.oyelaran
+        at: "-45d 09:45"
+        message: Write a manifest after each export
+        files:
+          - path: usage_export/manifest.py
+            text: |
+              """The manifest written after each export. Loaders wait for it: an export without
+              a manifest may still be being written."""
+
+              import json
+
+
+              def manifest(customer_id, day, fmt, rows):
+                  return json.dumps({
+                      "customer_id": customer_id,
+                      "day": day.isoformat(),
+                      "format": fmt,
+                      "rows": rows,
+                  }).encode()
+
+
+              def manifest_key(export_key):
+                  base, _, _ = export_key.rpartition(".")
+                  return base + ".manifest.json"
+    reviewers: [diego.alvarez]
+    reviews:
+      - by: diego.alvarez
+        at: "-42d 15:00"
+        state: approved
+        body: Writing it last is the important bit. Approved.
+    state: merged
+    closed_at: "-42d 16:00"
+    merged_by: samuel.oyelaran
+
+  # infra
+  - key: bg-infra-eu1-db
+    repo: infra
+    by: grace.oduya
+    at: "-10d 10:00"
+    title: Add the eu-1 database to the inventory with its next minor version
+    body: |
+      The eu-1 database wasn't in `inventory/` at all, which the runbook says shouldn't happen.
+      This adds it, with the minor version upgrade for the maintenance window announced in
+      `#deploys`. The db group's changes apply only in a maintenance window.
+    branch: eu1-db-inventory
+    commits:
+      - by: grace.oduya
+        at: "-10d 09:45"
+        message: Add the eu-1 database group
+        files:
+          - path: inventory/eu-1/db.yaml
+            text: |
+              # The eu-1 primary and its replica. Changes apply only in an announced
+              # maintenance window; events queue during a switchover.
+              group: db
+              region: eu-1
+              size: large-8
+              count: 2
+              engine_version: "16.6"
+              maintenance_window: "Sat 07:00-07:30 UTC"
+    reviewers: [marco.ferreira]
+    reviews:
+      - by: marco.ferreira
+        at: "-7d 09:00"
+        state: approved
+        body: Thanks for closing the inventory gap. Owners and window are clear.
+    state: merged
+    closed_at: "-7d 10:00"
+    merged_by: grace.oduya

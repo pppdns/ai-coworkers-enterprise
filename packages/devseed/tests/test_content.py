@@ -40,23 +40,29 @@ def seed() -> content.Content:
 def test_tickets_are_numbered_by_creation_across_projects(seed: content.Content) -> None:
     numbers = [seed.links[t.key].number for t in seed.all_tickets()]
     assert numbers == list(range(1, len(numbers) + 1))
-    # the oldest ticket first, whatever file or project it's in
-    assert seed.links["flaky-dedup-test-1"].number == 1
+    # in creation order, whatever file or project each is in
+    created = [t.at for t in seed.all_tickets()]
+    assert created == sorted(created)
     assert seed.links["flaky-dedup-test-2"].number < seed.links["incident-ticket"].number
 
 
 @pytest.mark.parametrize(
     ("text", "tool_type", "repo", "want"),
     [
-        ("{ref:incident-ticket}", "tickets", "", "#3"),
-        ("{ref:incident-ticket}", "chat", "", "http://tickets.example/issues/3"),
-        ("{ref:restore-dedup-window}", "git", "event-pipeline", "#2"),
-        ("{ref:restore-dedup-window}", "git", "ledger", "meterwise/event-pipeline#2"),
+        ("{ref:incident-ticket}", "tickets", "", "#{incident-ticket}"),
+        ("{ref:incident-ticket}", "chat", "", "http://tickets.example/issues/{incident-ticket}"),
+        ("{ref:restore-dedup-window}", "git", "event-pipeline", "#{restore-dedup-window}"),
+        (
+            "{ref:restore-dedup-window}",
+            "git",
+            "ledger",
+            "meterwise/event-pipeline#{restore-dedup-window}",
+        ),
         (
             "{ref:restore-dedup-window}",
             "tickets",
             "",
-            "http://git.example/meterwise/event-pipeline/pulls/2",
+            "http://git.example/meterwise/event-pipeline/pulls/{restore-dedup-window}",
         ),
         (
             "{ref:postmortem}",
@@ -71,6 +77,9 @@ def test_tickets_are_numbered_by_creation_across_projects(seed: content.Content)
 def test_links_render_natively_inside_their_tool_and_as_urls_outside(
     seed: content.Content, text: str, tool_type: str, repo: str, want: str
 ) -> None:
+    # numbers are planned from all the content, so read them from the plan
+    for key in ("incident-ticket", "restore-dedup-window"):
+        want = want.replace("{" + key + "}", str(seed.links[key].number))
     assert seed.render(text, tool_type, URLS, repo=repo).startswith(want)
 
 
