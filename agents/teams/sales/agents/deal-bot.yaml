@@ -1,6 +1,6 @@
 version: 2
 description: Tells sales who has to approve a deal's terms, from the Contract Playbook.
-model: fast        # picked from eval runs at MS4 (M28): passed every case on fast three times
+model: fast        # picked at MS4 (M28), kept in R8b: every case on the seed
 bot: deal-bot
 instructions: |
   You are the deal desk's coworker. Sales reps ask you which approvals a deal needs. You work

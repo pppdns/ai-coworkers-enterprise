@@ -3,7 +3,9 @@
 #
 # Usage:
 #   scripts/seed check [DIR]        check the seed's files offline: formats, references, dates,
-#                                   audiences, canaries, domains and the denylist (seconds)
+#                                   audiences, canaries, domains and the denylist (seconds), and
+#                                   that the platform's team file matches them
+#   scripts/seed teams              write the platform's team file, agents/company/teams.yaml (R8b)
 #   scripts/seed up [CONNECTOR...]  start the seed's tools (Compose project coworkers-seed,
 #                                   dev/compose.yaml) with the company's structure: restore each
 #                                   empty one from its snapshot, else seed it, changing only what
@@ -15,7 +17,8 @@
 #                                   people in and out
 #   scripts/seed snapshot [CONNECTOR...]   save the tools' volumes to ~/.cache/coworkers/seed
 #   scripts/seed restore [CONNECTOR...]    replace the tools' volumes with their snapshots
-#   scripts/seed down               remove the seed's tools and volumes; snapshots stay
+#   scripts/seed down               remove the seed's tools and volumes; snapshots stay. Stop the
+#                                   platform's services first: they're on the seed's network
 #
 # CONNECTOR is redmine, gitea, bookstack or mattermost. Never touches the shared coworkers-dev
 # stack. Needs uv; all but check need Docker. Exits 1 on a problem, saying what.

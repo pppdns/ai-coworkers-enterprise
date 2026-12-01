@@ -6,14 +6,14 @@ The agents and connectors are a fixed set maintained in this repo. A company ena
 
 ## Status
 
-**Early, and changing fast.** Next: our own development seed. Its company is designed ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)) and its people, teams, places and whole history (15 storylines and the background life) are written into a second set of tools ([R6](docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure), [R7](docs/MILESTONES.md#r7-seed-content-engines-per-connector-then-storylines)); the agents, tests and evals move onto it next ([R8](docs/MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed)). The platform's core works end to end on four self-hosted open source tools: Mattermost (chat), Gitea (git), Redmine (tickets) and BookStack (docs). The project started as a take-home exercise for a fictional company, Foo Corp, and is being turned into a general platform; the roadmap is [docs/MILESTONES.md](docs/MILESTONES.md).
+**Early, and changing fast.** The platform, its agents, tests and evals now run on our own development seed, a fictional company whose people, teams, places and whole history live in its own set of tools ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)–[R8](docs/MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed)). Next: removing the interview's old seed ([R9](docs/MILESTONES.md#r9-remove-the-old-seed)). The platform's core works end to end on four self-hosted open source tools: Mattermost (chat), Gitea (git), Redmine (tickets) and BookStack (docs). The project started as a take-home exercise for a fictional company, Foo Corp, and is being turned into a general platform; the roadmap is [docs/MILESTONES.md](docs/MILESTONES.md).
 
 | Part | State |
 |---|---|
 | Core | Built: runs that resume after a crash or a wait, a job queue, an append-only audit log, run limits, layered default-deny policy, approvals as chat buttons, redacted logs and traces in Arize Phoenix |
 | Connectors | Mattermost, Gitea, Redmine and BookStack, each turned on by its settings; agents use whichever are on ([R4](docs/MILESTONES.md#r4-connector-registry-and-agent-resolution)). Next: chat as a connector type, identity mapping, then new connectors from a kit |
 | Agents | `@help-bot` (company-wide), `@triage-bot` (Billing) and `@deal-bot` (Sales), with eval suites from the development seed's storylines that they pass (R8). Next: `support-bot` and thread summaries ([R14](docs/MILESTONES.md#r14-more-agent-skills)) |
-| Development data | The interview's seed with a scenario layer on top, until our own fictional company, Meterwise ([dev/seed/](dev/seed/README.md)), replaces it ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)–[R9](docs/MILESTONES.md#r9-remove-the-old-seed)) |
+| Development data | Our own fictional company, Meterwise ([dev/seed/](dev/seed/README.md)): the platform, its tests and evals run on it since [R8](docs/MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed); the interview's old seed is removed in [R9](docs/MILESTONES.md#r9-remove-the-old-seed) |
 | Deployment against your own tools | Not yet ([R12](docs/MILESTONES.md#r12-dev-stack-and-deployment-split)) |
 
 ## How it works
@@ -103,7 +103,7 @@ Open the link, sign in as the person named (password `Seed-User-2026!`), and pos
 | **`@deal-bot`**, Sales | | | | |
 | Who approves a deal | [channel](http://localhost:18065/meterwise/channels/team-sales) | `marcus.bell` | `@deal-bot Quarry Analytics wants 18% off and a custom SLA (99.95%). Who needs to approve?` | The VP Sales and Legal review, from the Contract Playbook |
 | **`@triage-bot`**, Billing | | | | |
-| Chase a stale review | [channel](http://localhost:18065/meterwise/channels/team-eng-billing) | `noah.whitfield` | `@triage-bot my rating-engine PR that carries remainders across tiers has waited 12 days for review. Can you chase it?` | The PR's real age (19 days), and reviews requested from named Billing people |
+| Chase a stale review | [channel](http://localhost:18065/meterwise/channels/team-eng-billing) | `noah.whitfield` | `@triage-bot my rating-engine PR that carries remainders across tiers has waited 12 days for review. Can you chase it?` | The PR's real age from the repo (more than the 12 days Noah says), and reviews requested from named Billing people |
 | A merge asks first | [channel](http://localhost:18065/meterwise/channels/team-eng-billing) | `ravi.menon` | `@triage-bot please merge meterwise/invoicing pull request 4` | Approve and Decline buttons only Ravi can use ([D28](docs/ASSUMPTIONS.md#decided)). Decline, to keep the seed as it is |
 
 Writes are real and stay until the seed is restored (`scripts/seed restore`), which also drops the platform's bots and account: restart `platform-bootstrap` afterwards to make them again. Every step is in the run's audit log, which the requester and platform admins can read (`docker compose -p coworkers-dev exec -T platform-api coworkers-platform runs show <run> --as <login>`, as the login you asked with, or `sysadmin`; run IDs are in the worker's logs), and in its trace in Phoenix.

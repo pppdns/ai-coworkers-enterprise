@@ -1,6 +1,6 @@
 version: 2
 description: Answers questions from the wiki, finds who owns what, and files tickets, for anyone in the company.
-model: fast        # picked from eval runs at MS4 (M28): passed every case on fast three times
+model: fast        # picked at MS4 (M28), kept in R8b: 93% of the seed's cases, every canary
 owner: it          # IT runs it for the whole company (M44)
 bot: help-bot      # people mention @help-bot or DM it (H3)
 instructions: |

@@ -1,9 +1,11 @@
 """Running a suite (M27): each case is one run through the real pipeline, then graded.
 
 ``EvalEnv`` is one platform of the evals' own: a throwaway database (the caller's), the
-connectors' setup run against it (it reuses the shared agent accounts), the real MCP servers, the real model gateway, and a worker in this process. Writes a
-case made are undone after it is graded, so the next case and the next run see the same data:
-tickets and issues it filed are deleted or closed, comments deleted, review requests withdrawn.
+connectors' setup run against it (it reuses the shared agent accounts), the real MCP servers,
+the real model gateway, and a worker in this process. Writes a case made are undone after it is
+graded, so the next case and the next run see the same data: tickets and issues it filed are
+deleted or closed, comments deleted, review requests withdrawn. A request the data already had
+is withdrawn too if the agent asked for it again; ``scripts/seed verify`` shows such drift.
 """
 
 from __future__ import annotations
@@ -361,13 +363,13 @@ class EvalEnv:
                         json={"state": "closed"},
                     )
                     closed.raise_for_status()
-                elif e.tool == "gitea.request_review":
+                elif e.tool == "gitea.request_review" and e.requester:
                     # Gitea lets only whoever asked (or the reviewer, or a repo owner) take a
                     # request back, so it's withdrawn as the requester, as it was made (S4).
                     withdrawn = await self.admin["gitea"].request(
                         "DELETE",
                         f"/api/v1/repos/{args['repo']}/pulls/{args['number']}/requested_reviewers",
-                        headers={"Sudo": e.requester or ""},
+                        headers={"Sudo": e.requester},
                         json={
                             "reviewers": args.get("reviewers") or [],
                             "team_reviewers": args.get("teams") or [],

@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # Platform-agent evals (M27): each agent's suite in agents/**/evals/, with a real model,
-# against the running stack and the scenario seed (D19). Paid: a full run costs under a dollar
+# against the development seed's tools (scripts/seed up; D34). Paid: a full run costs under a dollar
 # on the agents' models, a few dollars with --model default.
 #
 # Usage:
 #   scripts/eval                       every suite
-#   scripts/eval helpdesk              one agent's suite (its name, or team/agent)
-#   scripts/eval helpdesk --case uc2   only cases whose name contains "uc2"
+#   scripts/eval help-bot              one agent's suite (its name, or team/agent)
+#   scripts/eval help-bot --case uc2   only cases whose name contains "uc2"
 #   scripts/eval --model balanced      every agent on another model-list entry (M28)
 #   scripts/eval --out DIR             also write each suite's report as JSON into DIR
 #
 # The model route and key come from the environment or the root .env, as for the worker
 # (COWORKERS_LLM_ROUTE; AI_GATEWAY_API_KEY or COWORKERS_ANTHROPIC_API_KEY, D20). Starts the dev-only
-# db-port forwarder if it's down. Each run uses a throwaway database, adopts the scenario seed,
-# and undoes the tickets and review requests its cases make. Exits 1 if a suite misses its bar.
+# db-port forwarder if it's down. Each run uses a throwaway database, reads its cases' threads
+# from the seed's files (dev/seed/content/chat/), and undoes the tickets and review requests its cases make. Exits 1 if a suite misses its bar.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)

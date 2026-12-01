@@ -553,6 +553,9 @@ def _verify_repo(
             diffs.append(
                 f"~ {where}: requested reviewers {requested}, the files {expect_requested}"
             )
+        # The files request people only; a team's request is someone else's (an eval's, a demo's).
+        if teams := sorted(t["name"] for t in got.get("requested_reviewers_teams") or []):
+            diffs.append(f"~ {where}: requested teams {teams}, the files none")
         comments = [
             (x["user"]["login"], x["body"], _utc(x["created_at"]))
             for x in _pages(http, f"{base}/issues/{n}/comments")
