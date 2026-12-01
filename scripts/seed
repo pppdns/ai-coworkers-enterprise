@@ -5,7 +5,7 @@
 #   scripts/seed check [DIR]        check the seed's files offline: formats, references, dates,
 #                                   audiences, canaries, domains and the denylist (seconds), and
 #                                   that the platform's team file matches them
-#   scripts/seed teams              write the platform's team file, agents/company/teams.yaml (R8b)
+#   scripts/seed teams              write the seed's team file, dev/team-file.yaml (R8b, R12)
 #   scripts/seed up [CONNECTOR...]  start the seed's tools (dev/compose.yaml, in the coworkers-dev
 #                                   stack) with the company's structure: restore each
 #                                   empty one from its snapshot, else seed it, changing only what

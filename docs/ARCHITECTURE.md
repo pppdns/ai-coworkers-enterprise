@@ -141,7 +141,7 @@ stateDiagram-v2
 **Outline.** [D4](ASSUMPTIONS.md#decided), [M8](ASSUMPTIONS.md#identity-and-policy)–[M13](ASSUMPTIONS.md#identity-and-policy), [S4](ASSUMPTIONS.md#simplifications).
 - Every run carries a principal: requester, agent and team. The team is the agent's owning team. A scheduled run ([F41](FUTURE_WORK.md#f41-scheduled-work)) would have no requester, so that team would stand in for the person.
 - Effective permissions are the overlap of agent grants, the requester's access and team policy.
-- **Decided (R11):** a person's teams come from a directory: the connector `COWORKERS_DIRECTORY` names (Redmine's groups in development), or else the team file, `agents/company/teams.yaml` ([D33](ASSUMPTIONS.md#decided), [H4](ASSUMPTIONS.md#high-confidence)). It's asked again on every job, and one that can't be read makes the requester no member for that job. A run's team is the agent's owning team; the requester's teams only decide whether rules treat them as a member.
+- **Decided (R11):** a person's teams come from a directory: the connector `COWORKERS_DIRECTORY` names (Redmine's groups in development), or else the team file `COWORKERS_TEAM_FILE` names, or else nobody is in a team ([D33](ASSUMPTIONS.md#decided), [H4](ASSUMPTIONS.md#high-confidence), R12). It's asked again on every job, and one that can't be read makes the requester no member for that job. A run's team is the agent's owning team; the requester's teams only decide whether rules treat them as a member.
 - **Decided:** the rule format ([M9](ASSUMPTIONS.md#identity-and-policy)). Inside a layer the first matching rule decides, and no match means deny. Across the company, team and agent layers the strictest answer wins. The agent's layer is its spec's resolved tools, the enabled connectors' blocks (R4).
 
 ```yaml
@@ -240,7 +240,7 @@ limits:                   # optional; can only lower the platform's defaults (M1
   steps: 20
 ```
 
-- **Decided:** four paths, because MS1 and MS2 read them: `teams/<team>/agents/<name>.yaml`, `teams/<team>/policy.yaml`, `company/policy.yaml` and `company/teams.yaml`, the team file ([H4](ASSUMPTIONS.md#high-confidence)). MS4 added `company/agents/<name>.yaml`, a company-wide agent with an `owner` team ([M44](ASSUMPTIONS.md#composition)).
+- **Decided:** four paths, because MS1 and MS2 read them: `teams/<team>/agents/<name>.yaml`, `teams/<team>/policy.yaml`, `company/policy.yaml` and `company/teams.yaml`, the team file ([H4](ASSUMPTIONS.md#high-confidence)); R12 moved the team file out, to a path setting. MS4 added `company/agents/<name>.yaml`, a company-wide agent with an `owner` team ([M44](ASSUMPTIONS.md#composition)).
 - **Decided (MS4):** eval suites at `company/evals/<agent>.yaml` and `teams/<team>/evals/<agent>.yaml` ([M27](ASSUMPTIONS.md#observability-and-quality)).
 - **Not designed:** instructions per connector, for an agent whose prompt names one tool's ways (CODEOWNERS, a wiki's layout) once a type has a second connector ([R13](MILESTONES.md#r13-connector-kit-and-the-first-new-connector)); skills ([F44](FUTURE_WORK.md#f44-skills)).
 
@@ -335,16 +335,31 @@ packages/platform/
 
 ## Deployment
 
-**Outline.** In development, the app joins the Docker Compose stack with the four tools, next to one Arize Phoenix container ([M30](ASSUMPTIONS.md#delivery)). One command starts everything ([H9](ASSUMPTIONS.md#high-confidence)). A deployment without the tools is [R12](MILESTONES.md#r12-dev-stack-and-deployment-split).
+**Decided (R12, [D39](ASSUMPTIONS.md#decided)).** One Compose file runs the platform: [deploy/compose.yaml](../deploy/compose.yaml), with its app, Postgres and one Arize Phoenix container ([M30](ASSUMPTIONS.md#delivery)), against tools that already run. A company fills in two env files and runs `docker compose up` ([H9](ASSUMPTIONS.md#high-confidence), [guide](../deploy/README.md)). The development stack, the root `docker-compose.yml`, is the same file with the development seed's settings and secrets ([dev/platform.env](../dev/platform.env), [dev/compose.env](../dev/compose.env)) and the seed's tools beside it ([dev/compose.yaml](../dev/compose.yaml)); one command, `scripts/up`, starts it.
+
+```mermaid
+flowchart LR
+    subgraph deploy["deploy/compose.yaml"]
+        I[platform-init] --> PX[phoenix] --> B[platform-bootstrap] --> A[platform-api] & W[platform-worker]
+        PG[(postgres)]
+    end
+    S[".env: secrets"] -.-> B & W
+    C["coworkers.env: settings"] -.-> B & A & W
+    B -->|admin login: accounts, tokens, bots| T[The company's tools]
+    A & W -->|as each requester| T
+```
+
 - **Decided (MS0):** five services, started in this order on every `up`:
   1. `platform-init` (one-shot) generates the secrets and creates the platform's database, its role and Phoenix's schema.
   2. `phoenix` starts.
-  3. `platform-bootstrap` (one-shot, the app image) applies migrations, makes sure the app has a Phoenix key, and, once Redmine is healthy, that the secrets store holds a working key for the shared Redmine account (MS2). Once Mattermost answers, it makes sure every agent has its bot and a working token, and that Mattermost may call the approval URL (MS3).
-  4. `platform-api` (127.0.0.1:8090) and `platform-worker` start.
+  3. `platform-bootstrap` (one-shot, the app image) applies migrations, makes sure the app has a Phoenix key, and sets up each enabled connector: its shared account with a working credential in the secrets store, and for the chat connector each agent's bot and token and the approval URL (MS2, MS3, R4). It waits for each tool itself.
+  4. `platform-api` (127.0.0.1:8090 by default) and `platform-worker` start.
 
   Secrets sit in two volumes: `phoenix-secrets` for Phoenix and the bootstrap, and `platform-secrets` for the app. The api and worker never mount the first.
-- **Decided:** a one-shot bootstrap sets up the four systems on first start and only creates what's missing ([M41](ASSUMPTIONS.md#delivery)).
+- **Decided (R12):** the settings every role reads come from `coworkers.env`; the secrets from `.env`, each interpolated only into the service that needs it: the LLM key into the worker, the tools' admin logins into the bootstrap ([D39](ASSUMPTIONS.md#decided)).
+- **Decided:** the bootstrap sets the tools up with their admin login and only creates what's missing ([M41](ASSUMPTIONS.md#delivery)); after the first start the admin logins may be removed. What it makes in each tool: [docs/connectors/](connectors/README.md).
 - **Decided (MS3):** one bot per agent, named in its spec, with its token in the secrets store ([H3](ASSUMPTIONS.md#high-confidence), answers AQ10). The `api` role holds each bot's intake and serves `POST /<connector>/actions` (today `/mattermost/actions`) for approval buttons (R10); the `worker` posts as the bots. Only the worker gets the LLM key.
+- **Checked by** `scripts/test-layer deploy`: the deployment file as its own project, configured only by connector settings and credentials, against the seed's tools at their host URLs, answering a DM in chat.
 
 ## Verification
 

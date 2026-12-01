@@ -69,7 +69,8 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
   - **[R9](docs/MILESTONES.md#r9-remove-the-old-seed) is done** (2026-12-01): the interview's seed and tools are gone; one stack, `coworkers-dev`, holds the seed's tools and the platform, started from scratch with `scripts/up`.
   - **[R10](docs/MILESTONES.md#r10-chat-as-a-connector-type) is done** (2026-12-01): chat is a connector type; the core names no chat tool, and Mattermost is one chat connector, with its intake, posting and bots in `connectors/mattermost/`.
   - **[R11](docs/MILESTONES.md#r11-identity-mapping-and-the-directory) is done** (2026-12-01): a person is their chat login, and the platform acts as their own account in each tool, found by email or a per-connector override ([D38](docs/ASSUMPTIONS.md#decided)); teams come from a directory connector, Redmine's groups in development, with the team file as the fallback ([D33](docs/ASSUMPTIONS.md#decided)).
-  - **Next: [R12](docs/MILESTONES.md#r12-dev-stack-and-deployment-split),** the dev stack and deployment split (Phase D).
+  - **[R12](docs/MILESTONES.md#r12-dev-stack-and-deployment-split) is done** (2026-12-01): `deploy/compose.yaml` runs the platform alone against a company's tools, configured by two env files, with a setup guide per connector ([D39](docs/ASSUMPTIONS.md#decided)); the dev stack is that file with `dev/`'s settings and the seed's tools, and the image carries no development data.
+  - **Next: [R13](docs/MILESTONES.md#r13-connector-kit-and-the-first-new-connector),** the connector kit and the first new connector (Phase D).
   - **Work one milestone per session.** Each milestone in [MILESTONES.md](docs/MILESTONES.md) lists its goal, scope, what to decide first with the user, its fast check and when it's done.
 - **Open questions:** each milestone's *Decide first* list ([MILESTONES.md](docs/MILESTONES.md)).
 - **Not designed yet:** see the section labels and the open design questions in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#open-design-questions).
@@ -81,6 +82,8 @@ Read a doc when the task needs it, not up front.
 | Doc | What it holds |
 |---|---|
 | [README.md](README.md) | Overview for humans: what the platform does, status, the development stack, tools and logins. |
+| [deploy/README.md](deploy/README.md) | Running the platform alone against a company's own tools: the two env files, first start, upgrades, volumes ([D39](docs/ASSUMPTIONS.md#decided)). |
+| [docs/connectors/](docs/connectors/README.md) | A setup guide per connector: its accounts, what the bootstrap makes or changes in the tool, every setting. |
 | [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) | Platform decisions, assumptions with confidence levels, simplifications. IDs: `D`, `H`, `M`, `S`; the direction is D29–D37. |
 | [docs/FUTURE_WORK.md](docs/FUTURE_WORK.md) | Platform features cut for now, and how each fits later. IDs: `F`. |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | *Draft.* Platform design with diagrams; each section marked Decided, Outline or Not designed. IDs: `AQ` (open design questions). |
@@ -101,7 +104,7 @@ Read a doc when the task needs it, not up front.
 
 ## Environment
 
-One shared Compose stack, `coworkers-dev`, runs everything: the development seed's tools (Mattermost, Gitea, BookStack and Redmine holding the fictional company Meterwise, [D34](docs/ASSUMPTIONS.md#decided), [dev/seed/](dev/seed/README.md), in [dev/compose.yaml](dev/compose.yaml)), and the platform working against them: its database in the shared Postgres, Arize Phoenix, and the app's `api` and `worker` roles, set up on every start by two one-shot services ([packages/platform/AGENTS.md](packages/platform/AGENTS.md)). Details and logins are in [README.md](README.md).
+One shared Compose stack, `coworkers-dev` (the root `docker-compose.yml`), runs everything: the deployment file [deploy/compose.yaml](deploy/compose.yaml) with the development settings in `dev/` (`platform.env`, `compose.env`, `platform.yaml`), and the development seed's tools (Mattermost, Gitea, BookStack and Redmine holding the fictional company Meterwise, [D34](docs/ASSUMPTIONS.md#decided), [dev/seed/](dev/seed/README.md), in [dev/compose.yaml](dev/compose.yaml)), and the platform working against them: its database in the shared Postgres, Arize Phoenix, and the app's `api` and `worker` roles, set up on every start by two one-shot services ([packages/platform/AGENTS.md](packages/platform/AGENTS.md)). Details and logins are in [README.md](README.md).
 
 ```sh
 scripts/up                                     # start, from anything down to deleted volumes: the seed's tools, then the platform
@@ -206,7 +209,7 @@ A coding agent's task is done only when a check it ran shows the work does what 
 | Chat intake, the Mattermost connector and UI | `scripts/check chat api connectors runs`: the intake through any chat connector with the fake chat, Mattermost's trigger filter, the restricted-source note and signed buttons | `scripts/test-layer mattermost`: the Mattermost test driver ([M37](docs/ASSUMPTIONS.md#verification)) in a throwaway channel; buttons and dialogs in a real browser (MCP `playwright`) |
 | Database migrations | `scripts/check db`, then `scripts/test-layer db`: a throwaway database on the shared server, applied, rerun (nothing applies), an edited file refused, dropped | Inspect the schema; check existing rows survive |
 | Logs, traces and redaction | `scripts/check telemetry` (redaction table and pipeline tests) | Find the run's spans in Phoenix: the expected attributes are there, no secret is (`coworkers-platform trace-check`; [how](packages/platform/AGENTS.md#verify)) |
-| Compose and start automation | Run the start step you changed twice: the second run changes nothing | The stack comes up healthy, and again after the reset a from-scratch start needs ([when to reset](#coding-agent-workflow)) |
+| Compose and start automation | `docker compose -p coworkers-dev config` before and after (only what you meant differs), then run the start step you changed twice: the second run changes nothing | The stack comes up healthy, and again after the reset a from-scratch start needs ([when to reset](#coding-agent-workflow)); for `deploy/`, `scripts/test-layer deploy` |
 | Platform-agent specs and prompts | `scripts/check policy` (every default spec's tools exist and policy grants them), then one eval case: `scripts/eval <agent> --case <name>` (paid, cents) | The full evals, `scripts/eval` ([M27](docs/ASSUMPTIONS.md#observability-and-quality)); read failing traces, not just the score |
 | Development seed (`dev/seed/`) | `scripts/seed check`: formats, references, dates, audiences, canaries, domains, denylist (under a second) | From R6: seed the tools and find each storyline's facts through the platform's MCP servers |
 | Coding-agent tooling | Run the script or hook with sample input | Use the skill or subagent on a real task, in a fresh session or subagent |
@@ -222,8 +225,9 @@ Three tiers ([M36](docs/ASSUMPTIONS.md#verification), [M39](docs/ASSUMPTIONS.md#
   - `mcp-redmine`, the Redmine server's contract tests against the development seed's Redmine (R8c).
   - `mcp-gitea`, `mcp-bookstack` and `mcp-mattermost`, the other servers', against the seed's other tools.
   - `mattermost`, end to end: the tests' own api and worker, with a scripted model, against the development seed's Mattermost and Redmine; the permission canaries included.
+  - `deploy`, the deployment file on its own against the seed's tools, answering a DM in chat (R12; the shared stack answers it too, with the real model).
   - `model`, the real model through each route (paid, cents; needs no stack).
-- **When the work is done, before merging:** the full gates, `scripts/verify`: every module check, then every layer check one at a time (about two minutes); `scripts/verify --live` adds `model`. Then the live checks in the changed part's `AGENTS.md`.
+- **When the work is done, before merging:** the full gates, `scripts/verify`: every module check, then every layer check one at a time (about two minutes); `scripts/verify --live` adds `deploy` and `model`. Then the live checks in the changed part's `AGENTS.md`.
 - **Before merging platform-agent spec or prompt changes, and before a release:** the platform-agent evals with a real model, `scripts/eval` (a few minutes, under a dollar a full run on the agents' models): each agent passes 80% of its cases and every canary case ([M27](docs/ASSUMPTIONS.md#observability-and-quality)). `--model <entry>` compares a model-list entry.
 
 **Keep only long-term useful tests.** Every test costs run time on every change for as long as it lives. A test stays only if it guards real branching logic, permissions (policy tables, permission canaries), repeated writes, crash and resume, redaction, a named past regression, or a schema drift. Temporary tests written while building are fine; delete the ones that fail this bar before finishing. Prefer one table-driven test over many near-identical ones. Never assert copy, constants, or that a fake received the test's own input.

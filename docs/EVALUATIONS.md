@@ -10,7 +10,7 @@ Every check that evaluates the platform, grouped by the part of the system it co
 |---|---|---|---|---|
 | **Module checks** | `scripts/check [<module>]` | uv and Node; no network or containers ([M36](ASSUMPTIONS.md#verification)) | Seconds | While iterating; the pre-commit hook runs the static part on staged files; CI runs all of it on every push and pull request ([check.yml](../.github/workflows/check.yml)) |
 | **Layer checks** | `scripts/test-layer <layer>` | The running stack; `model` needs only keys | Seconds to a minute each | When a layer is done |
-| **Full gates** | `scripts/verify [--live]` | The running stack | About two minutes; `--live` adds cents | Before merging |
+| **Full gates** | `scripts/verify [--live]` | The running stack | About two minutes; `--live` adds the `deploy` and `model` layers, cents | Before merging |
 | **Platform-agent evals** | `scripts/eval [<agent>] [--case <name>]` | The stack, the development seed's tools ([D34](ASSUMPTIONS.md#decided)) and a model key | Paid: under a dollar a full run | Before merging spec or prompt changes, and before a release ([M27](ASSUMPTIONS.md#observability-and-quality), [M36](ASSUMPTIONS.md#verification)) |
 | **Live checks** | By hand, from each part's Verify section | The running stack | Minutes | After changing a part, before merging |
 
@@ -31,7 +31,7 @@ Where a part has checks in several tiers, the table says which. Test files are u
 | [Model gateway](#model-gateway) | route switch | `model` (paid) | |
 | [Specs and config](#specs-and-config) | spec schema v2, built-in connectors only, resolution against the enabled ones, connector settings | `runs` (an off agent starts no run) | `coworkers-platform agents` |
 | [Secrets, logs and traces](#secrets-logs-and-traces) | redaction, pipeline, secrets store | `runs` (secrets store) | `trace-check` in Phoenix |
-| [Start automation](#start-automation) | connector setup | `runs` (connector setup) | `scripts/up` healthy and idempotent from deleted volumes |
+| [Start automation](#start-automation) | connector setup | `runs` (connector setup), `deploy` (the deployment on its own) | `scripts/up` healthy and idempotent from deleted volumes |
 | [Platform agents](#platform-agents) | | | `scripts/eval`: three suites |
 | [Development seed](#development-seed) | `scripts/seed check`, its table tests, the link plan's tests | | `scripts/seed up` and `verify`: seed, snapshot, restore, content read back, probes |
 
@@ -126,6 +126,7 @@ Each server has unit tests with its system's HTTP stubbed, and contract tests ag
 
 - **Layer checks** (`runs`):
   - the Gitea, Mattermost and Redmine connectors' setup against stubbed systems: accounts and bots made once, a working credential kept, a rejected one replaced ([connectors/](../packages/platform/tests/connectors/); [M12](ASSUMPTIONS.md#identity-and-policy), [M41](ASSUMPTIONS.md#delivery)).
+- **Layer check** (`deploy`, in `scripts/verify --live`, R12): [deploy/compose.yaml](../deploy/compose.yaml) as its own project with its own database and Phoenix, configured only by connector settings and credentials ([dev/deploy-check/](../dev/deploy-check/coworkers.env)), against the seed's tools at their host URLs. It starts, its agents are on, and a DM to `help-bot` gets the deployment's own answer: with no LLM key, a failure naming a run in its own database ([D39](ASSUMPTIONS.md#decided)). Its DM costs cents, as the shared stack's `help-bot` answers it too.
 - **Live checks:** the app is healthy, and a second `up` changes nothing ([packages/platform/AGENTS.md](../packages/platform/AGENTS.md#verify)).
 
 ### Platform agents

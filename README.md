@@ -6,16 +6,16 @@ The agents and connectors are a fixed set maintained in this repo. A company ena
 
 ## Status
 
-**Early, and changing fast.** The platform, its agents, tests and evals now run on our own development seed, a fictional company whose people, teams, places and whole history live in its own set of tools ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)–[R9](docs/MILESTONES.md#r9-remove-the-old-seed)). Chat is a connector type like the others ([R10](docs/MILESTONES.md#r10-chat-as-a-connector-type)), and a person can have a different account in each tool, with teams read from a directory tool ([R11](docs/MILESTONES.md#r11-identity-mapping-and-the-directory)); next: splitting the development stack from a deployment ([R12](docs/MILESTONES.md#r12-dev-stack-and-deployment-split)). The platform's core works end to end on four self-hosted open source tools: Mattermost (chat), Gitea (git), Redmine (tickets) and BookStack (docs). The project started as a take-home exercise for a fictional company, Foo Corp, and is being turned into a general platform; the roadmap is [docs/MILESTONES.md](docs/MILESTONES.md).
+**Early, and changing fast.** The platform, its agents, tests and evals now run on our own development seed, a fictional company whose people, teams, places and whole history live in its own set of tools ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)–[R9](docs/MILESTONES.md#r9-remove-the-old-seed)). Chat is a connector type like the others ([R10](docs/MILESTONES.md#r10-chat-as-a-connector-type)), and a person can have a different account in each tool, with teams read from a directory tool ([R11](docs/MILESTONES.md#r11-identity-mapping-and-the-directory)), and the platform runs on its own against a company's tools ([R12](docs/MILESTONES.md#r12-dev-stack-and-deployment-split)); next: a kit for new connectors ([R13](docs/MILESTONES.md#r13-connector-kit-and-the-first-new-connector)). The platform's core works end to end on four self-hosted open source tools: Mattermost (chat), Gitea (git), Redmine (tickets) and BookStack (docs). The project started as a take-home exercise for a fictional company, Foo Corp, and is being turned into a general platform; the roadmap is [docs/MILESTONES.md](docs/MILESTONES.md).
 
 | Part | State |
 |---|---|
 | Core | Built: runs that resume after a crash or a wait, a job queue, an append-only audit log, run limits, layered default-deny policy, approvals as chat buttons, redacted logs and traces in Arize Phoenix |
 | Connectors | Mattermost, Gitea, Redmine and BookStack, each turned on by its settings; agents use whichever are on ([R4](docs/MILESTONES.md#r4-connector-registry-and-agent-resolution)); the core names no chat tool, and Mattermost is one chat connector ([R10](docs/MILESTONES.md#r10-chat-as-a-connector-type)) |
-| Identity | A person is their chat login; the platform finds their own account in each tool by email, or by a per-connector override, and acts only as that account; teams come from a directory tool (Redmine's groups in development) or a team file ([R11](docs/MILESTONES.md#r11-identity-mapping-and-the-directory)). Next: a deployment without the development stack, then new connectors from a kit |
+| Identity | A person is their chat login; the platform finds their own account in each tool by email, or by a per-connector override, and acts only as that account; teams come from a directory tool (Redmine's groups in development) or a team file ([R11](docs/MILESTONES.md#r11-identity-mapping-and-the-directory)). Next: new connectors from a kit |
 | Agents | `@help-bot` (company-wide), `@triage-bot` (Billing) and `@deal-bot` (Sales), with eval suites from the development seed's storylines that they pass (R8). Next: `support-bot` and thread summaries ([R14](docs/MILESTONES.md#r14-more-agent-skills)) |
 | Development data | Our own fictional company, Meterwise ([dev/seed/](dev/seed/README.md)): the platform, its tests and evals run on it since [R8](docs/MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed), and it's the only data since [R9](docs/MILESTONES.md#r9-remove-the-old-seed) |
-| Deployment against your own tools | Not yet ([R12](docs/MILESTONES.md#r12-dev-stack-and-deployment-split)) |
+| Deployment against your own tools | A Compose file with only the platform, two env files and a setup guide per connector ([deploy/](deploy/README.md), [R12](docs/MILESTONES.md#r12-dev-stack-and-deployment-split)); checked against the development seed's tools, not yet a company's |
 
 ## How it works
 
@@ -44,6 +44,10 @@ What's built today, each with the decision behind it:
 - **A full trail:** every model call, tool call and policy decision in an append-only audit log, readable by the requester and platform admins, and traced in Arize Phoenix with secrets redacted ([S3](docs/ASSUMPTIONS.md#simplifications), [M25](docs/ASSUMPTIONS.md#observability-and-quality), [D13](docs/ASSUMPTIONS.md#decided)).
 - **Evals with a real model:** each agent's cases run through the real pipeline, with a pass bar and canary cases; each agent's model is picked from those runs ([M27](docs/ASSUMPTIONS.md#observability-and-quality), [M28](docs/ASSUMPTIONS.md#observability-and-quality)).
 
+## Run it against your own tools
+
+[deploy/](deploy/README.md) runs the platform alone, its app, Postgres and Phoenix, against the tools your company already runs, configured by two env files: connector settings and their credentials ([R12](docs/MILESTONES.md#r12-dev-stack-and-deployment-split)). Each connector's guide says which account it needs, what its setup makes in the tool and every setting ([docs/connectors/](docs/connectors/README.md)). Tested against the development seed's tools only so far.
+
 ## Run the development stack
 
 **Tested on macOS (Apple Silicon, Docker Desktop) only;** other systems aren't verified. On Linux, for example, the end-to-end tests need `host.docker.internal`, which only Docker Desktop provides ([details](packages/platform/AGENTS.md#verify)).
@@ -60,7 +64,7 @@ Agents need an LLM key ([D20](docs/ASSUMPTIONS.md#decided)). Put a Vercel AI Gat
 
 It starts the development seed's four tools and fills them with the fictional company Meterwise: its people, teams, channels, repos, tickets, wiki and history ([dev/seed/](dev/seed/README.md); minutes the first time, seconds from its local snapshots). Then it builds the platform's image and starts it: its database, generated secrets, Arize Phoenix for traces, the app, and a chat bot for each agent in the seed's chat. Nothing needs configuring by hand ([D18](docs/ASSUMPTIONS.md#decided)).
 
-Each tool is a connector, configured in [docker-compose.yml](docker-compose.yml) as `COWORKERS_<NAME>__ENABLED`, `__URL`, `__PUBLIC_URL`, the tool's admin the setup signs in as (`__ADMIN_LOGIN`, `__ADMIN_PASSWORD`) and the shared account it makes (`__ACCOUNT_LOGIN`, `__ACCOUNT_NAME`, `__ACCOUNT_EMAIL`); Mattermost also `__TEAM` and `__ACTIONS_URL`. An agent whose needed tool type has no connector on is off; to see which agents are on:
+The development stack is the deployment ([deploy/](deploy/README.md)) configured for the seed's tools: its settings are [dev/platform.env](dev/platform.env), its secrets and the tools' admin logins [dev/compose.env](dev/compose.env). Each tool is a connector, set as `COWORKERS_<NAME>__ENABLED`, `__URL`, `__PUBLIC_URL`, the shared account (`__ACCOUNT_LOGIN`, `__ACCOUNT_NAME`, `__ACCOUNT_EMAIL`) and the tool's admin the setup signs in as (`__ADMIN_LOGIN`, `__ADMIN_PASSWORD`); Mattermost also `__TEAM` and `__ACTIONS_URL` ([docs/connectors/](docs/connectors/README.md)). An agent whose needed tool type has no connector on is off; to see which agents are on:
 
 ```sh
 docker compose -p coworkers-dev run --rm --no-deps platform-worker agents
@@ -120,11 +124,12 @@ scripts/check telemetry        # one module
 scripts/test-layer db          # a layer against the running stack
 scripts/test-layer runs        # the database-backed tests, crash and resume included (starts db-port)
 scripts/test-layer mattermost  # end to end against the seed's Mattermost and Redmine (scripts/up first), scripted model
+scripts/test-layer deploy      # deploy/compose.yaml on its own against the seed's tools, answering in chat (about a minute)
 scripts/test-layer model       # the real model through each route (paid, cents)
 scripts/seed check             # the development seed's files, offline (dev/seed/)
 scripts/seed up                # only the seed's tools, with its people, places and content (ports 1xxxx)
 scripts/seed verify            # those tools match the seed, and restricted places show only to their audience
-scripts/verify                 # all of the above, before merging (--live adds the paid model check)
+scripts/verify                 # all of the above, before merging (--live adds the deploy and paid model checks)
 scripts/eval                   # the agents' evals with a real model (paid, under a dollar)
 scripts/rename-project --from coworkers --to NAME   # the final rename (D36); then recreate the stack
 ```

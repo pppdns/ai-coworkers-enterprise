@@ -1,0 +1,36 @@
+# BookStack (docs)
+
+Wiki search and pages, and comments for the requester. BookStack can't act as another user, so the platform's BookStack server checks the requester's own roles against each page's permissions on every call ([M11](../ASSUMPTIONS.md#identity-and-policy), [S4](../ASSUMPTIONS.md#simplifications)). Code: `connectors/bookstack.py` in the core package and [packages/mcp-bookstack](../../packages/mcp-bookstack/AGENTS.md).
+
+## Accounts
+
+- **The tool's admin** (`ADMIN_LOGIN`, **an email**, and `ADMIN_PASSWORD`): an admin who signs in through BookStack's login form (no SSO-only or MFA account). BookStack has no API for making tokens, so the bootstrap uses its web forms. Only the bootstrap uses it.
+- **The shared account,** known to BookStack by `ACCOUNT_EMAIL`. It has the **Admin** role, because the server must see every page to check the requester's permissions on it.
+- **A person's account** is the one with their chat account's email. BookStack has no usernames.
+
+## What the bootstrap creates or changes
+
+When no stored token works, as the tool's admin:
+1. Finds the shared account by email, or creates it with the role named `Admin` and a random password.
+2. Makes an API token for it through the web form and stores it. Older tokens aren't revoked.
+
+It changes no role (R12).
+
+## The tool must have
+
+- **A role named `Admin`.**
+- **A role every employee has** (`PUBLIC_ROLE`, default `Editor`). A page that role may view counts as public. An answer that cites any other page carries the restricted-source note ([D27](../ASSUMPTIONS.md#decided)).
+- **Comment permissions on people's own roles,** for agents to comment for them. BookStack's default Editor role has them.
+- **API rate limit:** each call makes several permission reads. The development stack raises BookStack's `API_REQUESTS_PER_MIN`; a busy deployment may need to as well.
+
+## Settings
+
+| Setting | |
+|---|---|
+| `COWORKERS_BOOKSTACK__ENABLED` | `true` to turn it on |
+| `__URL`, `__PUBLIC_URL` | where the platform reaches BookStack; where people do |
+| `__ACCOUNT_EMAIL` | **required to set it up:** the shared account's email |
+| `__ACCOUNT_NAME` | its display name (default `Coworkers`) |
+| `__PUBLIC_ROLE` | the role every employee has (default `Editor`) |
+| `__ACCOUNTS` | an override from chat login to BookStack email |
+| `__ADMIN_LOGIN`, `__ADMIN_PASSWORD` | in `.env`; the bootstrap's only |

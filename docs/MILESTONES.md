@@ -53,7 +53,7 @@ flowchart LR
 | R9 | Remove the old seed | Done |
 | R10 | Chat as a connector type | Done |
 | R11 | Identity mapping and the directory | Done |
-| R12 | Dev stack and deployment split | Not started |
+| R12 | Dev stack and deployment split | Done |
 | R13 | Connector kit and the first new connector | Not started |
 | R14 | More agent skills | Not started |
 | R15 | Scheduled work | Not started |
@@ -287,7 +287,7 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 - **Status:** done on 2026-12-01, in one merge.
   - **Decided with the user on 2026-12-01** ([D30](ASSUMPTIONS.md#decided)): the read MCP server stays part of the chat connector, so tool blocks, grants and evals are unchanged; every agent is reached through the enabled chat connector, with no spec field for reach (`needs: [chat]` still means chat tools); at most one chat connector is on, and a second stops the start; the milestone merges unattended once its checks and an independent review pass.
   - **Built:** the chat interface (`chat`) covers intake as well as posting: `listen`, `requester`, `acknowledge`, `notice`, and the approval callback (`parse_action`, `answered`, `refused`); `FakeChat` implements all of it. Mattermost's adapter, WebSocket intake and bot setup moved into `connectors/mattermost/`. `Connector` gained `chat` (its interface's loader) and `bot_rule`, which `Catalog` carries to the spec loader. The api's `ChatIntake` and the worker take the chat connector from the registry (`connectors.load_chat`); the callback is `POST /<connector>/actions`, so `/mattermost/actions` and its setting stay. `Event.source` is the connector's name, and migration 0009 widens its check to any lowercase name. A new import contract keeps the core outside the connector from importing Mattermost code; it passed on the old code too, since the adapter then sat in the core itself, so a grep backs it up (`grep -rni mattermost packages/platform/src/coworkers_platform --exclude-dir=mattermost` finds only the registry's list).
-  - **Left open:** email matching trusts the chat tool's emails ([D38](ASSUMPTIONS.md#decided)); refusing unverified chat emails needs the chat tool to track verification, which the development Mattermost doesn't. Nothing checks that the stack's `COWORKERS_REDMINE__ACCOUNTS` in `docker-compose.yml` matches `people.yaml` (the evals and the `identity` layer derive theirs from the seed).
+  - **Left open:** email matching trusts the chat tool's emails ([D38](ASSUMPTIONS.md#decided)); refusing unverified chat emails needs the chat tool to track verification, which the development Mattermost doesn't. Nothing checks that the stack's `COWORKERS_REDMINE__ACCOUNTS` (in `dev/platform.env` since R12) matches `people.yaml` (the evals and the `identity` layer derive theirs from the seed).
   - **Changed on the way:** a click from a bot account is refused like someone else's; the callback answers 503 while no intake runs, since the core can't shape a chat tool's reply without its adapter; the picked-up reaction is best effort, like the others.
   - **Checked:** `scripts/check`; `scripts/test-layer db`, `runs` and `mattermost` (the end-to-end test now gets its adapter from `connectors.load_chat`); one eval case per agent (all pass; deal-bot's `get_thread` errors on the eval's made-up thread happen on `main` too); `scripts/verify`, every gate passing. An independent review found nothing important; its fixes: the evals' `reply_to` lost Mattermost's channel codes, a click for a bot with no token answers "try again" instead of a 500, a test of which bots the intake listens to, and stale docs.
 - **Goal:** the core names no chat tool; Mattermost is one chat connector.
@@ -305,7 +305,7 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
     - **The directory.** `identity.Directory`, with the team file as `TeamFileDirectory`; `COWORKERS_DIRECTORY` names a connector that can be one (`Connector.directory`): Redmine, by its groups, through each person's own Redmine account. A bad name stops the start.
     - **`coworkers-platform whois <login>`**, and the `identity` layer check.
     - **The seed:** `accounts` per person and tool type; each tool's seeder and writer get the structure as that tool knows people (`Structure.for_tool`). `diego.alvarez` is `dalvarez` in Gitea (found by email) and `diego`, with another email, in Redmine (the stack's override).
-  - **Left open:** email matching trusts the chat tool's emails ([D38](ASSUMPTIONS.md#decided)); refusing unverified chat emails needs the chat tool to track verification, which the development Mattermost doesn't. Nothing checks that the stack's `COWORKERS_REDMINE__ACCOUNTS` in `docker-compose.yml` matches `people.yaml` (the evals and the `identity` layer derive theirs from the seed).
+  - **Left open:** email matching trusts the chat tool's emails ([D38](ASSUMPTIONS.md#decided)); refusing unverified chat emails needs the chat tool to track verification, which the development Mattermost doesn't. Nothing checks that the stack's `COWORKERS_REDMINE__ACCOUNTS` (in `dev/platform.env` since R12) matches `people.yaml` (the evals and the `identity` layer derive theirs from the seed).
   - **Changed on the way:** the run's first prompt names the requester's accounts that are another login (`dalvarez in gitea`), so "my PRs" finds his; emails aren't named, since naming BookStack's for everyone changed an eval's answer.
   - **Checked:** `scripts/check`; `scripts/seed check` and `verify` after the reseed (every tool 0 differences, every probe passing); `whois` for diego, julia and an unknown login; the new `scripts/test-layer identity` (14 cases, three of them failing without the override); `scripts/verify`, every gate passing, the end-to-end canaries included; `scripts/eval`: every suite over its bar and every canary case passing, diego's two new triage-bot cases (his PRs under `dalvarez`, filing as a Billing member through his Redmine account) and his canary cases included. help-bot's `uc1-no-repo` and `uc6-ask-when-unsure` (haiku, judged) fail some runs on `main` too. An independent review (the `verifier` and `/code-review`) found, and this fixed: lookups that got a garbled body escaped instead of failing closed; a chat override could make the chat server read as someone else; Gitea's search matched addresses others can add to their own accounts, and an override's account could be found by email for someone else; the directory read one page of Redmine's users; its HTTP clients weren't closed; a tool login could equal another person's own login in the seed.
 - **Goal:** a person can have different accounts in each tool, and teams come from a live source ([D33](ASSUMPTIONS.md#decided)).
@@ -316,6 +316,33 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 
 ### R12. Dev stack and deployment split
 
+- **Status:** done on 2026-12-01.
+  - **Decided with the user on 2026-12-01** ([D39](ASSUMPTIONS.md#decided)):
+    - the operator's settings are two env files: `coworkers.env` for every app role, and `.env` for the secrets, each given only to the service that needs it;
+    - the bootstrap sets the tools up with their admin login, as in development;
+    - `packages/devseed` moves to `dev/devseed`;
+    - the seed's team file moves to `dev/` behind a path setting, and the eval suites leave the image.
+  - **Built:**
+    - [deploy/](../deploy/README.md): `compose.yaml` with Postgres, `platform-init` (moved here), Phoenix and the three roles; the two env examples; the operator guide.
+    - A setup guide per connector, [docs/connectors/](connectors/README.md).
+    - The root `docker-compose.yml` includes `deploy/compose.yaml` merged with `dev/platform.yaml` (the bootstrap waits for the seed's tools; the LLM key from the root `.env`), interpolated with `dev/compose.env`. The settings are `dev/platform.env`. The resolved dev config is unchanged but for `platform-init`'s path, so no volume or container name moved.
+    - `COWORKERS_TEAM_FILE`, with no default: without a directory connector or a team file, nobody is in a team, and the api and worker log it. `connectors.directory` always returns a directory.
+    - `COWORKERS_BOOKSTACK__PUBLIC_ROLE`. The BookStack Editor role's comment permissions moved from the bootstrap to the seed, so the bootstrap changes no role in a company's tool.
+    - `scripts/test-layer deploy`, the fast check and done-when, also in `scripts/verify --live`.
+  - **Left open:**
+    - The built-in agents' team ids (`it`, `eng-billing`, `sales`, `support`) and `help-bot`'s Redmine project names are the development seed's, so a company's directory groups must use those ids.
+    - The bootstrap never revokes a token it replaces.
+    - The admin logins must sign in with a password (no SSO-only or MFA accounts). Supplying hand-made tokens instead was the alternative not chosen.
+    - Tested against the seed's tools only, with Docker Desktop's `host.docker.internal`; not against a company's own tools or on Linux.
+    - Nothing checks that `dev/platform.env`'s `COWORKERS_REDMINE__ACCOUNTS` matches `people.yaml` (carried from R11).
+  - **Checked:**
+    - `scripts/check`, `scripts/test-layer runs` and `mcp-bookstack`.
+    - `docker compose -p coworkers-dev config` against the one from before.
+    - `scripts/up` twice, the second recreating nothing.
+    - `scripts/seed up bookstack` (reseeded; the Editor role changed once) and `scripts/seed verify bookstack`.
+    - `scripts/test-layer deploy`: passing, and failing without Mattermost's admin password. After it, the shared stack's bootstrap found every credential working.
+    - The image holds no eval suite, team file or devseed.
+    - `scripts/verify --live`, and an independent review.
 - **Goal:** a company can run the platform against its own tools without the development stack.
 - **Scope:** everything seed- and tool-container-related moves under one dev-only folder; a deployment Compose file runs only the app's roles, Postgres and Phoenix; a setup guide per connector (what account, which permissions, which settings, including the shared account and admin logins R8a made settings).
 - **Decide first:** where the operator's settings live (env file, mounted file); whether the bootstrap's account setup runs against a company's real tools or the operator does it by hand from the guide.

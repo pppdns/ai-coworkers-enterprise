@@ -5,7 +5,8 @@
 # Usage:
 #   scripts/verify          the free gates: check, then test-layer db, runs, mcp-redmine, mcp-gitea,
 #                           mcp-bookstack, mcp-mattermost, mattermost, identity
-#   scripts/verify --live   also test-layer model, which calls the real model (paid, cents)
+#   scripts/verify --live   also test-layer deploy, whose DM the shared stack's help-bot answers with
+#                           the real model too, and test-layer model (paid, cents each)
 #
 # Needs the stack up (scripts/up), with the development seed's tools the layer checks run
 # against. Runs the steps one at a time, since they share one machine, and stops at the first
@@ -19,7 +20,7 @@ live=0
 case "${1:-}" in
   "") ;;
   --live) live=1 ;;
-  -h | --help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h | --help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) echo "unknown option: $1" >&2; exit 2 ;;
 esac
 
@@ -27,7 +28,7 @@ steps=("scripts/check" "scripts/test-layer db" "scripts/test-layer runs"
   "scripts/test-layer mcp-redmine" "scripts/test-layer mcp-gitea"
   "scripts/test-layer mcp-bookstack" "scripts/test-layer mcp-mattermost"
   "scripts/test-layer mattermost" "scripts/test-layer identity")
-[ $live = 1 ] && steps+=("scripts/test-layer model")
+[ $live = 1 ] && steps+=("scripts/test-layer deploy" "scripts/test-layer model")
 
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
