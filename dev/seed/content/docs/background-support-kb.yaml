@@ -1,0 +1,421 @@
+# Background life in the Support Knowledge Base: how support works, everyday macros and known
+# issues. The approved answers, the invoice-discrepancy macro and the dashboard-users macro are
+# storylines'. Times are UTC.
+version: 1
+pages:
+  - key: kb-support-hours
+    book: support-kb
+    chapter: How we work
+    title: Support hours and escalations
+    revisions:
+      - by: carmen.ruiz
+        at: "-1148d 16:00"
+        summary: First version
+        text: |
+          **Owner:** Carmen Ruiz (Support Lead) · **Last reviewed:** {date:-1148d}
+
+          - **Hours:** weekdays, 13:00 to 01:00 UTC.
+          - **First reply:** within one business day, for every customer.
+          - **Engineering:** post in `#support-escalations` with the customer, what they see and
+            since when.
+      - by: carmen.ruiz
+        at: "-385d 16:00"
+        summary: Five time zones; targets per plan; tickets for escalations
+        text: |
+          **Owner:** Carmen Ruiz (Support Lead) · **Last reviewed:** {date:-385d}
+
+          ## Hours
+
+          Weekdays, **04:00 to 01:00 UTC**, across five time zones. Outside those hours,
+          enterprise customers' severity-1 reports page engineering's on-call.
+
+          ## First reply
+
+          | Plan | First reply |
+          |---|---|
+          | Enterprise | 2 business hours |
+          | Growth | 8 business hours |
+          | Other plans | 2 business days |
+
+          ## Escalating to engineering
+
+          1. File a ticket in **Support Escalations**: the customer, what they see, since when,
+             request IDs, and what you've ruled out.
+          2. Post the link in `#support-escalations`. Kenji picks it up or finds the right team.
+          3. If it's an ongoing incident, link the incident's ticket instead of starting a new
+             investigation; customer updates come from the incident thread.
+          4. You own the customer conversation until it's closed, whoever fixes it.
+
+          We decide severity from the customer's side. Be firm about it.
+      - by: kenji.watanabe
+        at: "-70d 18:00"
+        summary: Duplicates and linking
+        text: |
+          **Owner:** Carmen Ruiz (Support Lead) · **Last reviewed:** {date:-385d}
+
+          ## Hours
+
+          Weekdays, **04:00 to 01:00 UTC**, across five time zones. Outside those hours,
+          enterprise customers' severity-1 reports page engineering's on-call.
+
+          ## First reply
+
+          | Plan | First reply |
+          |---|---|
+          | Enterprise | 2 business hours |
+          | Growth | 8 business hours |
+          | Other plans | 2 business days |
+
+          ## Escalating to engineering
+
+          1. File a ticket in **Support Escalations**: the customer, what they see, since when,
+             request IDs, and what you've ruled out.
+          2. Post the link in `#support-escalations`. Kenji picks it up or finds the right team.
+          3. If it's an ongoing incident, link the incident's ticket instead of starting a new
+             investigation; customer updates come from the incident thread.
+          4. You own the customer conversation until it's closed, whoever fixes it.
+
+          We decide severity from the customer's side. Be firm about it.
+
+          ## Before you file
+
+          Search Support Escalations and the engineering projects for the symptom first. If a
+          bug is already open, **link your escalation to it** rather than filing a new one: a
+          bug with five linked customers gets fixed sooner than five separate tickets.
+
+  - key: kb-macro-resend-invoice
+    book: support-kb
+    chapter: Macros
+    title: "Macro: Resending an invoice"
+    revisions:
+      - by: sofia.marin
+        at: "-553d 10:00"
+        summary: First version
+        text: |
+          **Owner:** Carmen Ruiz (Support Lead) · **Last reviewed:** {date:-553d}
+
+          **When:** a customer can't find an invoice or asks us to send it again.
+
+          **Reply:**
+
+          > Hi {first name},
+          >
+          > You can download every invoice from the dashboard under **Invoices**; each row has a
+          > PDF. I've also resent {invoice number} to your billing contact, {billing contact}.
+          >
+          > Best, {your name}
+      - by: beatriz.costa
+        at: "-91d 11:00"
+        summary: Only to the billing contact on file
+        text: |
+          **Owner:** Carmen Ruiz (Support Lead) · **Last reviewed:** {date:-553d}
+
+          **When:** a customer can't find an invoice or asks us to send it again.
+
+          **Check first:** we resend only to the billing contact on the account. If they ask
+          for it to go somewhere else, use {ref:kb-macro-billing-contact} instead.
+
+          **Reply:**
+
+          > Hi {first name},
+          >
+          > You can download every invoice from the dashboard under **Invoices**; each row has a
+          > PDF. I've also resent {invoice number} to your billing contact, {billing contact}.
+          >
+          > Best, {your name}
+
+  - key: kb-macro-billing-contact
+    book: support-kb
+    chapter: Macros
+    title: "Macro: Changing the billing contact"
+    revisions:
+      - by: liam.oconnell
+        at: "-700d 15:00"
+        summary: First version
+        text: |
+          **Owner:** Carmen Ruiz (Support Lead) · **Last reviewed:** {date:-700d}
+
+          **When:** a customer asks to send invoices to a different person or address.
+
+          **Check first:** the request comes from one of the account's admins. Invoices carry
+          payment details, so we never change where they go for anyone else.
+
+          **Reply:**
+
+          > Hi {first name},
+          >
+          > Account admins can change the billing contact under **Settings → Billing**. New
+          > invoices go to the new address from the next one; past invoices stay downloadable
+          > under **Invoices**.
+          >
+          > Best, {your name}
+      - by: arjun.desai
+        at: "-210d 06:00"
+        summary: What to do when the request isn't from an admin
+        text: |
+          **Owner:** Carmen Ruiz (Support Lead) · **Last reviewed:** {date:-210d}
+
+          **When:** a customer asks to send invoices to a different person or address.
+
+          **Check first:** the request comes from one of the account's admins. Invoices carry
+          payment details, so we never change where they go for anyone else.
+
+          **Reply:**
+
+          > Hi {first name},
+          >
+          > Account admins can change the billing contact under **Settings → Billing**. New
+          > invoices go to the new address from the next one; past invoices stay downloadable
+          > under **Invoices**.
+          >
+          > Best, {your name}
+
+          **Not from an admin?** Reply that an admin needs to make the change, and name the
+          account's admins. If the email asks for new bank details or urgency, don't reply at
+          all: report it as phishing (see IT Help) and tell the account executive.
+
+  - key: kb-macro-api-key
+    book: support-kb
+    chapter: Macros
+    title: "Macro: Customer asks us to reset an API key"
+    revisions:
+      - by: kenji.watanabe
+        at: "-896d 18:00"
+        summary: First version
+        text: |
+          **Owner:** Carmen Ruiz (Support Lead) · **Last reviewed:** {date:-896d}
+
+          **When:** a customer thinks an API key leaked, or wants a new one.
+
+          **Never** send, read out or create an API key for a customer. We can't see their keys,
+          and we don't want to.
+
+          **Reply:**
+
+          > Hi {first name},
+          >
+          > Account admins can create and revoke keys under **Settings → API keys**:
+          >
+          > 1. Create a new key and deploy it wherever the old one is used.
+          > 2. Revoke the old key. Requests with it fail from that moment.
+          >
+          > If you think a key leaked, revoke it first and deploy the new one after: a short
+          > gap in events is better than someone else sending usage on your account. Events
+          > your SDK couldn't send are retried once the new key is in place.
+          >
+          > Best, {your name}
+      - by: sofia.marin
+        at: "-33d 10:00"
+        summary: Keys pasted in a ticket
+        text: |
+          **Owner:** Carmen Ruiz (Support Lead) · **Last reviewed:** {date:-896d}
+
+          **When:** a customer thinks an API key leaked, or wants a new one.
+
+          **Never** send, read out or create an API key for a customer. We can't see their keys,
+          and we don't want to.
+
+          **Reply:**
+
+          > Hi {first name},
+          >
+          > Account admins can create and revoke keys under **Settings → API keys**:
+          >
+          > 1. Create a new key and deploy it wherever the old one is used.
+          > 2. Revoke the old key. Requests with it fail from that moment.
+          >
+          > If you think a key leaked, revoke it first and deploy the new one after: a short
+          > gap in events is better than someone else sending usage on your account. Events
+          > your SDK couldn't send are retried once the new key is in place.
+          >
+          > Best, {your name}
+
+          **If the customer pasted a key in the ticket:** reply with this macro, tell them to
+          revoke that key now, and redact it from the ticket before you send.
+
+  - key: kb-macro-export-rejected
+    book: support-kb
+    chapter: Macros
+    title: "Macro: Usage export rejected by the customer's storage"
+    revisions:
+      - by: kenji.watanabe
+        at: "-693d 17:00"
+        summary: First version, from the late-exports postmortem
+        text: |
+          **Owner:** Carmen Ruiz (Support Lead) · **Last reviewed:** {date:-693d}
+
+          **When:** the nightly usage export alerts that a customer's storage rejected the
+          upload, or a customer says last night's file is missing. Background:
+          {ref:eng-pm-export-late}.
+
+          **Reply:**
+
+          > Hi {first name},
+          >
+          > Last night's usage export couldn't be written to {bucket}: your storage refused our
+          > upload ({error}). This usually means the access policy changed or the credentials
+          > we were given expired.
+          >
+          > Once it's fixed, reply here and we'll rerun the export for the missing days. Nothing
+          > is lost in the meantime.
+          >
+          > Best, {your name}
+      - by: sofia.marin
+        at: "-336d 10:00"
+        summary: Where to ask for a rerun after the reorg
+        text: |
+          **Owner:** Carmen Ruiz (Support Lead) · **Last reviewed:** {date:-336d}
+
+          **When:** the nightly usage export alerts that a customer's storage rejected the
+          upload, or a customer says last night's file is missing. Background:
+          {ref:eng-pm-export-late}.
+
+          **Reply:**
+
+          > Hi {first name},
+          >
+          > Last night's usage export couldn't be written to {bucket}: your storage refused our
+          > upload ({error}). This usually means the access policy changed or the credentials
+          > we were given expired.
+          >
+          > Once it's fixed, reply here and we'll rerun the export for the missing days. Nothing
+          > is lost in the meantime.
+          >
+          > Best, {your name}
+
+          **The rerun:** ask in `#support-escalations` with the customer and the days. Don't
+          ask the old Data Platform channel; it's archived.
+
+  - key: kb-known-dashboard
+    book: support-kb
+    chapter: Known issues
+    title: "Known issues: dashboard"
+    revisions:
+      - by: arjun.desai
+        at: "-77d 06:00"
+        summary: First version
+        text: |
+          **Owner:** Carmen Ruiz (Support Lead) · **Last reviewed:** {date:-77d}
+
+          Issues customers report that we know about, with what to tell them.
+
+          | Issue | Tell the customer | Status |
+          |---|---|---|
+          | The usage chart's days are in UTC, not the account's time zone | Expected for now; the CSV download has full timestamps | Product knows; no date |
+          | Invoice PDFs open blank in some browsers' built-in viewers | Download the PDF and open it from the file | Bug filed with Billing |
+          | The date picker's weeks start on Sunday whatever the language | Cosmetic; no workaround needed | Not planned |
+      - by: amina.yusuf
+        at: "-42d 10:00"
+        summary: Blank PDFs fixed
+        text: |
+          **Owner:** Carmen Ruiz (Support Lead) · **Last reviewed:** {date:-77d}
+
+          Issues customers report that we know about, with what to tell them.
+
+          | Issue | Tell the customer | Status |
+          |---|---|---|
+          | The usage chart's days are in UTC, not the account's time zone | Expected for now; the CSV download has full timestamps | Product knows; no date |
+          | ~~Invoice PDFs open blank in some browsers' built-in viewers~~ | — | **Fixed** on {date:-42d}; ask them to reload |
+          | The date picker's weeks start on Sunday whatever the language | Cosmetic; no workaround needed | Not planned |
+      - by: arjun.desai
+        at: "-14d 06:00"
+        summary: Slow invite emails
+        text: |
+          **Owner:** Carmen Ruiz (Support Lead) · **Last reviewed:** {date:-14d}
+
+          Issues customers report that we know about, with what to tell them.
+
+          | Issue | Tell the customer | Status |
+          |---|---|---|
+          | The usage chart's days are in UTC, not the account's time zone | Expected for now; the CSV download has full timestamps | Product knows; no date |
+          | The date picker's weeks start on Sunday whatever the language | Cosmetic; no workaround needed | Not planned |
+          | Invite emails to new dashboard users can take up to 15 minutes | Wait 15 minutes and check spam before resending; resending sends a second link and the first stops working | Known; low priority |
+
+          Fixed and removed: blank invoice PDFs (fixed {date:-42d}).
+
+  - key: kb-known-sdks
+    book: support-kb
+    chapter: Known issues
+    title: "Known issues: SDKs"
+    revisions:
+      - by: kenji.watanabe
+        at: "-497d 18:00"
+        summary: First version
+        text: |
+          **Owner:** Carmen Ruiz (Support Lead) · **Last reviewed:** {date:-497d}
+
+          | SDK | Issue | Tell the customer |
+          |---|---|---|
+          | Node 2.x | Events queued just before the process exits can be lost | Call `await client.close()` before exiting; it waits for retries |
+          | Python | Timestamps without a time zone are read as UTC | Expected; send timezone-aware timestamps |
+          | Go | Batches over 500 events are rejected with `413` | Split batches at 500 |
+      - by: hana.kobayashi
+        at: "-455d 02:00"
+        summary: Node 2.4 fixes the exit issue
+        text: |
+          **Owner:** Carmen Ruiz (Support Lead) · **Last reviewed:** {date:-497d}
+
+          | SDK | Issue | Tell the customer |
+          |---|---|---|
+          | Node before 2.4 | Events queued just before the process exits can be lost | Upgrade to 2.4 or later, which flushes on exit; on older versions call `await client.close()` before exiting |
+          | Python | Timestamps without a time zone are read as UTC | Expected; send timezone-aware timestamps |
+          | Go | Batches over 500 events are rejected with `413` | Split batches at 500 |
+
+          Changelogs: each SDK's `CHANGELOG.md` in the `sdks` repo.
+      - by: kenji.watanabe
+        at: "-147d 18:00"
+        summary: Python 3.0 renames
+        text: |
+          **Owner:** Carmen Ruiz (Support Lead) · **Last reviewed:** {date:-147d}
+
+          | SDK | Issue | Tell the customer |
+          |---|---|---|
+          | Node before 2.4 | Events queued just before the process exits can be lost | Upgrade to 2.4 or later, which flushes on exit; on older versions call `await client.close()` before exiting |
+          | Python | Timestamps without a time zone are read as UTC | Expected; send timezone-aware timestamps |
+          | Python 3.0 | `send_event` is gone; code that used it fails on upgrade | Use `track`, which takes the same arguments; see the 3.0 upgrade notes |
+          | Go | Batches over 500 events are rejected with `413` | Split batches at 500 |
+
+          Changelogs: each SDK's `CHANGELOG.md` in the `sdks` repo.
+      - by: kenji.watanabe
+        at: "-19d 18:00"
+        summary: Go 1.8 raises the batch limit
+        text: |
+          **Owner:** Carmen Ruiz (Support Lead) · **Last reviewed:** {date:-19d}
+
+          | SDK | Issue | Tell the customer |
+          |---|---|---|
+          | Node before 2.4 | Events queued just before the process exits can be lost | Upgrade to 2.4 or later, which flushes on exit; on older versions call `await client.close()` before exiting |
+          | Python | Timestamps without a time zone are read as UTC | Expected; send timezone-aware timestamps |
+          | Python 3.0 | `send_event` is gone; code that used it fails on upgrade | Use `track`, which takes the same arguments; see the 3.0 upgrade notes |
+          | Go before 1.8 | Batches over 500 events are rejected with `413` | Upgrade to 1.8, which splits batches itself, or split them at 500 |
+
+          Changelogs: each SDK's `CHANGELOG.md` in the `sdks` repo.
+
+  - key: kb-macro-prepaid-preview
+    book: support-kb
+    chapter: Macros
+    title: "Macro: Questions about prepaid credits before launch"
+    revisions:
+      - by: beatriz.costa
+        at: "-10d 11:00"
+        summary: First version, until the launch macros are ready
+        text: |
+          **Owner:** Carmen Ruiz (Support Lead) · **Status:** temporary, until launch
+
+          **When:** a customer has heard about prepaid credits and asks how they work, what
+          they cost or when they can buy them.
+
+          **Don't promise** a date, prices, bonus credits or how expiry works. Product is still
+          deciding some of it, and the launch macros will replace this one.
+
+          **Reply:**
+
+          > Hi {first name},
+          >
+          > Thanks for asking! Prepaid credits are coming soon: you'll be able to pay up front
+          > for usage and draw it down month by month. Your account executive, {AE name}, can
+          > tell you more and will let you know as soon as you can buy them.
+          >
+          > Best, {your name}
+
+          Copy the account executive on the reply.

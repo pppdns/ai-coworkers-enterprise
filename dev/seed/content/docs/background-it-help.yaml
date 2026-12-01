@@ -1,0 +1,340 @@
+# Background life in IT Help: laptops, the password manager, Wi-Fi, two-factor sign-in,
+# leaving, and suspicious email. Times are UTC.
+version: 1
+pages:
+  - key: it-laptop-setup
+    book: it-help
+    chapter: Laptops
+    title: Setting up your laptop
+    revisions:
+      - by: maria.santos
+        at: "-850d 09:00"
+        summary: First version
+        text: |
+          **Owner:** Maria Santos (IT) · **Last reviewed:** {date:-850d}
+
+          Your laptop arrives with the company's management profile installed. The first sign-in
+          finishes the setup.
+
+          1. Connect to your home Wi-Fi and sign in with the temporary password from IT's email.
+          2. Choose a new password: at least 14 characters. Store it in the password manager.
+          3. Wait for the setup to finish installing the standard apps (about 20 minutes). Don't
+             restart it halfway.
+          4. Sign in to chat, then say hello in `#help-it` so we know it worked.
+
+          Disk encryption and automatic updates are on, and can't be turned off.
+      - by: lucas.pereira
+        at: "-250d 10:00"
+        summary: Password manager and VPN steps
+        text: |
+          **Owner:** Maria Santos (IT) · **Last reviewed:** {date:-250d}
+
+          Your laptop arrives with the company's management profile installed. The first sign-in
+          finishes the setup.
+
+          1. Connect to your home Wi-Fi and sign in with the temporary password from IT's email.
+          2. Choose a new password: at least 14 characters.
+          3. Set up the password manager ({ref:it-password-manager}) and store the new password
+             there first.
+          4. Set up two-factor sign-in on your phone ({ref:it-two-factor}).
+          5. Wait for the setup to finish installing the standard apps (about 20 minutes). Don't
+             restart it halfway.
+          6. Install the VPN client 4.1 from the software portal, if your work needs it.
+          7. Sign in to chat, then say hello in `#help-it` so we know it worked.
+
+          Disk encryption and automatic updates are on, and can't be turned off.
+      - by: lucas.pereira
+        at: "-31d 11:00"
+        summary: VPN step points to the VPN page
+        text: |
+          **Owner:** Maria Santos (IT) · **Last reviewed:** {date:-250d}
+
+          Your laptop arrives with the company's management profile installed. The first sign-in
+          finishes the setup.
+
+          1. Connect to your home Wi-Fi and sign in with the temporary password from IT's email.
+          2. Choose a new password: at least 14 characters.
+          3. Set up the password manager ({ref:it-password-manager}) and store the new password
+             there first.
+          4. Set up two-factor sign-in on your phone ({ref:it-two-factor}).
+          5. Wait for the setup to finish installing the standard apps (about 20 minutes). Don't
+             restart it halfway.
+          6. If your work needs the VPN, set it up with {ref:it-help-vpn}.
+          7. Sign in to chat, then say hello in `#help-it` so we know it worked.
+
+          Disk encryption and automatic updates are on, and can't be turned off.
+
+          **Something didn't install?** Run "Repair setup" from the software portal before you
+          file a ticket; it fixes most half-finished setups.
+
+  - key: it-password-manager
+    book: it-help
+    chapter: Accounts and access
+    title: Password manager
+    revisions:
+      - by: henrik.aalto
+        at: "-1200d 10:00"
+        summary: First version
+        text: |
+          **Owner:** Henrik Aalto (IT and Security) · **Last reviewed:** {date:-1200d}
+
+          Everyone at Meterwise uses the company password manager, for work accounts only.
+
+          - Your laptop password and your password manager's master password are the two
+            passwords you remember. Everything else is generated and stored.
+          - Never reuse a password, and never put one in chat, a ticket, an email or the wiki.
+      - by: maria.santos
+        at: "-500d 09:30"
+        summary: Shared vaults; what to do when you leave
+        text: |
+          **Owner:** Henrik Aalto (IT and Security) · **Last reviewed:** {date:-500d}
+
+          Everyone at Meterwise uses the company password manager, for work accounts only.
+
+          - Your laptop password and your password manager's master password are the two
+            passwords you remember. Everything else is generated and stored.
+          - Never reuse a password, and never put one in chat, a ticket, an email or the wiki.
+
+          ## Shared vaults
+
+          Each team has a shared vault for the few accounts a team shares (a vendor's portal, a
+          test account). Your team lead manages who's in it; ask them, not IT.
+
+          Service credentials and API keys don't belong in the password manager: they live in
+          the secrets manager, which engineering runs.
+
+          ## Forgot your master password
+
+          IT can't see it or reset it for you. File a ticket in IT Requests; we recover your
+          account with your manager's confirmation, usually the same day.
+      - by: maria.santos
+        at: "-73d 09:00"
+        summary: Sharing one item
+        text: |
+          **Owner:** Henrik Aalto (IT and Security) · **Last reviewed:** {date:-500d}
+
+          Everyone at Meterwise uses the company password manager, for work accounts only.
+
+          - Your laptop password and your password manager's master password are the two
+            passwords you remember. Everything else is generated and stored.
+          - Never reuse a password, and never put one in chat, a ticket, an email or the wiki.
+
+          ## Shared vaults
+
+          Each team has a shared vault for the few accounts a team shares (a vendor's portal, a
+          test account). Your team lead manages who's in it; ask them, not IT.
+
+          Service credentials and API keys don't belong in the password manager: they live in
+          the secrets manager, which engineering runs.
+
+          ## Forgot your master password
+
+          IT can't see it or reset it for you. File a ticket in IT Requests; we recover your
+          account with your manager's confirmation, usually the same day.
+
+          ## Sharing one password
+
+          Need to give one login to someone outside your team for a day? Share the item from the
+          password manager with an expiry, never the password itself. They never see it, and it
+          stops working for them when the share expires.
+
+  - key: it-wifi
+    book: it-help
+    chapter: Office
+    title: Wi-Fi in the offices
+    revisions:
+      - by: lucas.pereira
+        at: "-290d 10:00"
+        summary: First version
+        text: |
+          **Owner:** Lucas Pereira (IT) · **Last reviewed:** {date:-290d}
+
+          | Network | Who | How to join |
+          |---|---|---|
+          | `MW-Staff` | Company laptops | Joins automatically; nothing to do |
+          | `MW-Guest` | Phones, visitors | The password is on the board at reception |
+
+          Company laptops should never use `MW-Guest`: it can't reach the printers.
+      - by: lucas.pereira
+        at: "-45d 15:00"
+        summary: New York network and the guest password
+        text: |
+          **Owner:** Lucas Pereira (IT) · **Last reviewed:** {date:-45d}
+
+          | Network | Who | How to join |
+          |---|---|---|
+          | `MW-Staff` | Company laptops | Joins automatically, in both offices |
+          | `MW-Guest` | Phones, visitors | The password is on the board at reception; it changes on the first of each month |
+
+          - Company laptops should never use `MW-Guest`: it can't reach the printers.
+          - **New York:** the building's own network is the guest network there. `MW-Staff`
+            works at the desks by the window; the meeting room has a cable.
+          - **Laptop won't join `MW-Staff`?** Its Wi-Fi certificate is renewed with the
+            management profile. Connect to any other network for ten minutes so the laptop can
+            check in, then try again. Still stuck: a ticket in IT Requests.
+
+          Please don't post the guest password in chat channels; visitors ask at reception.
+
+  - key: it-two-factor
+    book: it-help
+    chapter: Accounts and access
+    title: Two-factor sign-in and a lost phone
+    revisions:
+      - by: rohan.patel
+        at: "-480d 15:00"
+        summary: First version
+        text: |
+          **Owner:** Rohan Patel (Security) · **Last reviewed:** {date:-480d}
+
+          Every company account signs in with two factors: your password and a prompt on your
+          phone's authenticator app.
+
+          ## Setting it up
+
+          1. Install the authenticator app from your phone's app store.
+          2. Sign in to the account portal and scan the code under **Security → Add device**.
+          3. Save the recovery codes in the password manager, not on your laptop's desktop.
+
+          ## Lost or new phone
+
+          - **New phone, old one still works:** add the new device in the portal, then remove
+            the old one.
+          - **Lost or stolen phone:** tell `#help-it` straight away, then file a ticket in IT
+            Requests. IT disables the old device and walks you through a new one on a call,
+            with your camera on.
+      - by: rohan.patel
+        at: "-122d 16:00"
+        summary: We never ask for codes
+        text: |
+          **Owner:** Rohan Patel (Security) · **Last reviewed:** {date:-122d}
+
+          Every company account signs in with two factors: your password and a prompt on your
+          phone's authenticator app.
+
+          ## Setting it up
+
+          1. Install the authenticator app from your phone's app store.
+          2. Sign in to the account portal and scan the code under **Security → Add device**.
+          3. Save the recovery codes in the password manager, not on your laptop's desktop.
+
+          ## Lost or new phone
+
+          - **New phone, old one still works:** add the new device in the portal, then remove
+            the old one.
+          - **Lost or stolen phone:** tell `#help-it` straight away, then file a ticket in IT
+            Requests. IT disables the old device and walks you through a new one on a call,
+            with your camera on.
+
+          ## Prompts you didn't expect
+
+          Deny any sign-in prompt you didn't start, and tell IT and Security. **Nobody at
+          Meterwise will ever ask you for a code or to approve a prompt for them**, IT
+          included. See {ref:it-phishing}.
+
+  - key: it-offboarding
+    book: it-help
+    chapter: Accounts and access
+    title: Leaving Meterwise - laptop and accounts
+    revisions:
+      - by: maria.santos
+        at: "-700d 09:00"
+        summary: First version
+        text: |
+          **Owner:** Maria Santos (IT) · **Last reviewed:** {date:-700d}
+
+          For managers and for people leaving. People tells IT the last day; IT does the rest.
+
+          - **On the last day,** at the end of the person's working day, IT locks every account.
+            Accounts are locked, not deleted: what they wrote stays where it is.
+          - **Shared vaults:** the team lead removes them the same day and rotates any shared
+            password they knew.
+          - **The laptop** goes back by courier within two weeks; IT sends the box and the
+            label. It's wiped on arrival.
+          - **Monitors, chairs and other home-office things** bought with the home-office budget
+            are theirs to keep.
+
+          Managers: move anything the person owned (tickets, repos, recurring meetings, wiki
+          pages) to someone else before the last day.
+
+  - key: it-phishing
+    book: it-help
+    chapter: Security
+    title: Reporting a suspicious email or message
+    revisions:
+      - by: rohan.patel
+        at: "-403d 15:00"
+        summary: First version
+        text: |
+          **Owner:** Rohan Patel (Security) · **Last reviewed:** {date:-403d}
+
+          If an email or message asks you to sign in, pay, change bank details or share a code,
+          and you didn't expect it, stop.
+
+          1. Don't click, reply or forward it to colleagues.
+          2. Use **Report phishing** in the mail client, or forward it as an attachment to
+             `security@meterwise.example`.
+          3. Clicked already, or typed a password? Tell `#help-it` now. Nobody gets in trouble
+             for reporting fast; we only need the time.
+      - by: rohan.patel
+        at: "-96d 14:30"
+        summary: Fake invoices and bank-detail changes
+        text: |
+          **Owner:** Rohan Patel (Security) · **Last reviewed:** {date:-96d}
+
+          If an email or message asks you to sign in, pay, change bank details or share a code,
+          and you didn't expect it, stop.
+
+          1. Don't click, reply or forward it to colleagues.
+          2. Use **Report phishing** in the mail client, or forward it as an attachment to
+             `security@meterwise.example`.
+          3. Clicked already, or typed a password? Tell `#help-it` now. Nobody gets in trouble
+             for reporting fast; we only need the time.
+
+          ## What we've seen lately
+
+          - **Fake vendor invoices** with "new bank details". Finance never changes a vendor's
+            bank details from an email; they call the vendor back on a known number.
+          - **Messages that look like they're from the CEO** asking for gift cards or an urgent
+            transfer. Rosa will never ask for either.
+          - **"Your mailbox is full"** sign-in pages. Our sign-in page is only ever on
+            `login.meterwise.example`.
+
+  - key: it-laptop-refresh
+    book: it-help
+    chapter: Laptops
+    title: Laptop replacement
+    revisions:
+      - by: lucas.pereira
+        at: "-66d 10:00"
+        summary: First version
+        text: |
+          **Owner:** Lucas Pereira (IT) · **Last reviewed:** {date:-66d}
+
+          Laptops are replaced every **three years**, or sooner if one breaks and isn't worth
+          repairing.
+
+          - IT emails you when yours is due. You don't need to ask.
+          - The new one arrives set up. Move your files over the same week; IT wipes the old one
+            when it comes back by courier.
+          - Broken screen, keyboard or battery: file a ticket in IT Requests with a photo. A
+            spare laptop goes out the next working day while yours is repaired.
+      - by: maria.santos
+        at: "-11d 10:00"
+        summary: This winter's batch
+        text: |
+          **Owner:** Lucas Pereira (IT) · **Last reviewed:** {date:-11d}
+
+          Laptops are replaced every **three years**, or sooner if one breaks and isn't worth
+          repairing.
+
+          - IT emails you when yours is due. You don't need to ask.
+          - The new one arrives set up. Move your files over the same week; IT wipes the old one
+            when it comes back by courier.
+          - Broken screen, keyboard or battery: file a ticket in IT Requests with a photo. A
+            spare laptop goes out the next working day while yours is repaired.
+
+          ## This winter's batch
+
+          Laptops bought three years ago are being replaced now, a few a week. If yours is in
+          the batch you already have a ticket in IT Requests with your delivery week; reply
+          there if you'll be away. Nothing ships over the winter break.

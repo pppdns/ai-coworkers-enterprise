@@ -1,0 +1,288 @@
+# Background life in the restricted Sales Playbook (sales, finance, leadership): discovery calls,
+# objections, the demo and the hand-off to customer success. The Contract Playbook is a
+# storyline's. Times are UTC.
+version: 1
+pages:
+  - key: sp-discovery
+    book: sales-playbook
+    chapter: Selling
+    title: Discovery call guide
+    audience: {teams: [sales, finance, leadership]}
+    revisions:
+      - by: victor.lindgren
+        at: "-1001d 15:00"
+        summary: First version
+        text: |
+          **Owner:** Victor Lindgren (VP Sales) · **Last reviewed:** {date:-1001d}
+
+          The first call is for us to learn, not to pitch. 30 minutes; talk for ten of them at
+          most.
+
+          1. **How do they charge their customers today?** Per seat, per unit, a mix?
+          2. **How do they bill it?** Spreadsheets, home-grown, another vendor?
+          3. **What hurts?** Late invoices, disputes, finance doing it by hand?
+          4. **Who decides, and by when?** Get a name and a date before you hang up.
+      - by: tessa.morgan
+        at: "-420d 15:00"
+        summary: Qualification fields; log it the same day
+        text: |
+          **Owner:** Victor Lindgren (VP Sales) · **Last reviewed:** {date:-420d}
+
+          The first call is for us to learn, not to pitch. 30 minutes; talk for ten of them at
+          most.
+
+          ## Ask
+
+          1. **How do they charge their customers today?** Per seat, per unit, a mix?
+          2. **What would they meter?** API calls, hours, kilometres, terabytes. Get a rough
+             monthly volume.
+          3. **How do they bill it?** Spreadsheets, home-grown, another vendor?
+          4. **What hurts?** Late invoices, disputes, finance doing it by hand?
+          5. **Which currencies and countries?** EUR, GBP and JPY are fine; anything else,
+             check with the deal desk.
+          6. **Who decides, and by when?** Get a name and a date before you hang up.
+
+          ## After the call
+
+          Log the call in the CRM the same day with the six answers. The deal desk can't help
+          with a deal it can't see.
+      - by: aisha.rahman
+        at: "-91d 18:00"
+        summary: Where their data must live
+        text: |
+          **Owner:** Victor Lindgren (VP Sales) · **Last reviewed:** {date:-420d}
+
+          The first call is for us to learn, not to pitch. 30 minutes; talk for ten of them at
+          most.
+
+          ## Ask
+
+          1. **How do they charge their customers today?** Per seat, per unit, a mix?
+          2. **What would they meter?** API calls, hours, kilometres, terabytes. Get a rough
+             monthly volume.
+          3. **How do they bill it?** Spreadsheets, home-grown, another vendor?
+          4. **What hurts?** Late invoices, disputes, finance doing it by hand?
+          5. **Which currencies and countries?** EUR, GBP and JPY are fine; anything else,
+             check with the deal desk.
+          6. **Must their data stay in the EU?** If yes, they sign up in eu-1; moving an account
+             later isn't supported yet, so ask now.
+          7. **Who decides, and by when?** Get a name and a date before you hang up.
+
+          ## After the call
+
+          Log the call in the CRM the same day with the seven answers. The deal desk can't help
+          with a deal it can't see.
+
+  - key: sp-objections
+    book: sales-playbook
+    chapter: Selling
+    title: Objection handling
+    audience: {teams: [sales, finance, leadership]}
+    revisions:
+      - by: victor.lindgren
+        at: "-952d 15:00"
+        summary: First version
+        text: |
+          **Owner:** Victor Lindgren (VP Sales) · **Last reviewed:** {date:-952d}
+
+          **"We'll build it ourselves."** Ask how many engineers, for how long, and who handles
+          the first invoice dispute. Then ask again in three months.
+
+          **"It's too expensive."** Compared with what? Get their number. Don't discount on the
+          first call.
+
+          **"You're too small."** Kelpie Logistics has run on us for years. Offer a reference
+          call.
+      - by: paul.nakamura
+        at: "-301d 18:00"
+        summary: Technical objections
+        text: |
+          **Owner:** Victor Lindgren (VP Sales) · **Last reviewed:** {date:-301d}
+
+          **"We'll build it ourselves."** Ask how many engineers, for how long, and who handles
+          the first invoice dispute. Then ask again in three months.
+
+          **"It's too expensive."** Compared with what? Get their number. Don't discount on the
+          first call, and never before you've read the Contract Playbook
+          ({ref:contract-playbook}).
+
+          **"You're too small."** Kelpie Logistics has run on us for years. Offer a reference
+          call.
+
+          **"What if your API is down when we send events?"** The SDKs retry with the same
+          idempotency key, so nothing is counted twice or lost. Show it in the demo:
+
+          ```python
+          client.track(meter="api_calls", quantity=1, idempotency_key=request_id)
+          ```
+
+          **"Where's our data?"** In us-1, our US region. If they need the EU, tell them it's
+          on the roadmap, with no date.
+      - by: paul.nakamura
+        at: "-147d 18:00"
+        summary: eu-1 is live; security claims
+        text: |
+          **Owner:** Victor Lindgren (VP Sales) · **Last reviewed:** {date:-147d}
+
+          **"We'll build it ourselves."** Ask how many engineers, for how long, and who handles
+          the first invoice dispute. Then ask again in three months.
+
+          **"It's too expensive."** Compared with what? Get their number. Don't discount on the
+          first call, and never before you've read the Contract Playbook
+          ({ref:contract-playbook}).
+
+          **"You're too small."** Kelpie Logistics has run on us for years. Offer a reference
+          call.
+
+          **"What if your API is down when we send events?"** The SDKs retry with the same
+          idempotency key, so nothing is counted twice or lost. Show it in the demo:
+
+          ```python
+          client.track(meter="api_calls", quantity=1, idempotency_key=request_id)
+          ```
+
+          **"Where's our data?"** EU customers can sign up in eu-1, in Frankfurt; their usage
+          data stays there. Use Product's wording in {ref:eu-residency-spec}, and don't promise
+          to move an existing account.
+
+          **"Is it secure?"** Say only what the handbook allows ({ref:handbook-claims}). For a
+          security questionnaire, ask the deal desk; Security fills it in, not us.
+      - by: chloe.durand
+        at: "-40d 10:00"
+        summary: Switching from another vendor
+        text: |
+          **Owner:** Victor Lindgren (VP Sales) · **Last reviewed:** {date:-147d}
+
+          **"We'll build it ourselves."** Ask how many engineers, for how long, and who handles
+          the first invoice dispute. Then ask again in three months.
+
+          **"It's too expensive."** Compared with what? Get their number. Don't discount on the
+          first call, and never before you've read the Contract Playbook
+          ({ref:contract-playbook}).
+
+          **"You're too small."** Kelpie Logistics has run on us for years. Offer a reference
+          call.
+
+          **"What if your API is down when we send events?"** The SDKs retry with the same
+          idempotency key, so nothing is counted twice or lost. Show it in the demo:
+
+          ```python
+          client.track(meter="api_calls", quantity=1, idempotency_key=request_id)
+          ```
+
+          **"Where's our data?"** EU customers can sign up in eu-1, in Frankfurt; their usage
+          data stays there. Use Product's wording in {ref:eu-residency-spec}, and don't promise
+          to move an existing account.
+
+          **"Is it secure?"** Say only what the handbook allows ({ref:handbook-claims}). For a
+          security questionnaire, ask the deal desk; Security fills it in, not us.
+
+          **"We already use another billing vendor."** Ask what they'd change about it, then
+          stop talking. Switching is the real worry: offer a parallel month, where they send
+          events to both and compare invoices before they cut over.
+
+  - key: sp-demo
+    book: sales-playbook
+    chapter: Selling
+    title: Demo script
+    audience: {teams: [sales, finance, leadership]}
+    revisions:
+      - by: paul.nakamura
+        at: "-784d 18:00"
+        summary: First version
+        text: |
+          **Owner:** Paul Nakamura (Sales Engineering) · **Last reviewed:** {date:-784d}
+
+          20 minutes, in the demo account. Use their meter name if you got it on the discovery
+          call.
+
+          1. **Send an event** from a terminal with the Python SDK (2 min).
+          2. **See it in the dashboard** a few seconds later (3 min).
+          3. **Change the price plan** to tiered and watch the draft invoice change (5 min).
+          4. **Show the invoice** and its sync to Corvid Pay (5 min).
+          5. Questions (5 min).
+
+          Reset the demo account afterwards: Settings → Reset demo data.
+      - by: paul.nakamura
+        at: "-63d 18:00"
+        summary: Usage alerts; SDK 3.0 snippet
+        text: |
+          **Owner:** Paul Nakamura (Sales Engineering) · **Last reviewed:** {date:-63d}
+
+          20 minutes, in the demo account. Use their meter name if you got it on the discovery
+          call.
+
+          1. **Send an event** from a terminal with the Python SDK (2 min):
+
+             ```python
+             from meterwise import Client
+             client = Client(api_key=DEMO_KEY)
+             client.track(meter="robot_hours", quantity=3.5, idempotency_key="demo-0001")
+             ```
+
+          2. **See it in the dashboard** a few seconds later (3 min).
+          3. **Change the price plan** to tiered and watch the draft invoice change (4 min).
+          4. **Set a usage alert** and send enough events to trip it (3 min). Finance people
+             love this one.
+          5. **Show the invoice** and its sync to Corvid Pay (3 min).
+          6. Questions (5 min).
+
+          Reset the demo account afterwards: Settings → Reset demo data. The demo key is in the
+          Sales shared vault, never in a slide.
+
+  - key: sp-handoff
+    book: sales-playbook
+    chapter: Customers
+    title: Handing a new customer to Customer Success
+    audience: {teams: [sales, finance, leadership]}
+    revisions:
+      - by: julia.becker
+        at: "-546d 09:00"
+        summary: First version
+        text: |
+          **Owner:** Julia Becker (Customer Success) · **Last reviewed:** {date:-546d}
+
+          When a deal closes, the account executive hands the customer to Customer Success
+          within a week.
+
+          ## The hand-off note
+
+          Post it in the CRM record and send me the link:
+
+          - Who's who: the champion, the decider, the billing contact.
+          - What they bought, and anything non-standard in the contract.
+          - What they expect in the first 90 days, in their words.
+          - Anything you promised. All of it.
+
+          ## The kick-off call
+
+          AE, CSM and the customer's champion: 30 minutes, within two weeks of signing.
+      - by: julia.becker
+        at: "-105d 09:00"
+        summary: Renewal dates and churn signs
+        text: |
+          **Owner:** Julia Becker (Customer Success) · **Last reviewed:** {date:-105d}
+
+          When a deal closes, the account executive hands the customer to Customer Success
+          within a week.
+
+          ## The hand-off note
+
+          Post it in the CRM record and send me the link:
+
+          - Who's who: the champion, the decider, the billing contact.
+          - What they bought, and anything non-standard in the contract, with the deal-desk
+            thread or Legal ticket that approved it.
+          - The renewal date, and the notice period.
+          - Their region (us-1 or eu-1).
+          - What they expect in the first 90 days, in their words.
+          - Anything you promised. All of it.
+
+          ## The kick-off call
+
+          AE, CSM and the customer's champion: 30 minutes, within two weeks of signing.
+
+          ## Afterwards
+
+          I flag churn risk in `#team-sales` when I see it: usage dropping two months in a row,
+          a champion leaving, invoices disputed. The AE stays on the account for renewals.

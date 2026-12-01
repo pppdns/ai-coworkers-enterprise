@@ -1,0 +1,554 @@
+# Background life in the Employee Handbook: onboarding, remote work, travel, offices and the
+# other pages people read once. Times are UTC.
+version: 1
+pages:
+  - key: hb-first-week
+    book: handbook
+    chapter: Getting started
+    title: Your first week
+    revisions:
+      - by: fatima.benali
+        at: "-1103d 10:00"
+        summary: First version
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-1103d}
+
+          Welcome to Meterwise. This page is what your first week looks like, so nothing comes
+          as a surprise.
+
+          ## Before day one
+
+          - IT ships your laptop to your home. It arrives set up; sign in with the temporary
+            password IT sends to your personal email and change it straight away.
+          - Your manager sends you a short plan for the first two weeks.
+
+          ## Day one
+
+          - A video call with your manager in the morning, your time.
+          - Your accounts are ready: chat, the wiki, the tracker, git and email.
+          - Read this handbook. It's short on purpose.
+
+          ## The rest of the week
+
+          - Meet your team, one to one where you can.
+          - Pick one small task with your manager and ship it. Small is fine.
+      - by: miguel.torres
+        at: "-280d 15:00"
+        summary: Add the buddy and the welcome post
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-280d}
+
+          Welcome to Meterwise! This page is what your first week looks like, so nothing comes
+          as a surprise.
+
+          ## Before day one
+
+          - IT ships your laptop to your home. It arrives set up; follow {ref:it-laptop-setup}
+            for the first sign-in.
+          - Your manager sends you a short plan for the first two weeks.
+          - People pairs you with an **onboarding buddy** from another team. They're your
+            person for "is it OK to ask…?" questions.
+
+          ## Day one
+
+          - A video call with your manager in the morning, your time.
+          - Your accounts are ready: chat, the wiki, the tracker, git and email. Access to
+            production systems or finance data is requested separately: {ref:it-help-access}.
+          - We post a welcome in `#kudos`. Say hi; a line about where you are and what you like
+            outside work is plenty.
+          - Read this handbook. It's short on purpose.
+
+          ## The rest of the week
+
+          - Meet your team, one to one where you can, and have a coffee call with your buddy.
+          - Pick one small task with your manager and ship it. Small is fine.
+          - On Friday, tell your manager one thing that confused you. We fix the page.
+      - by: miguel.torres
+        at: "-38d 16:00"
+        summary: Link the who-to-ask page
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-280d}
+
+          Welcome to Meterwise! This page is what your first week looks like, so nothing comes
+          as a surprise.
+
+          ## Before day one
+
+          - IT ships your laptop to your home. It arrives set up; follow {ref:it-laptop-setup}
+            for the first sign-in.
+          - Your manager sends you a short plan for the first two weeks.
+          - People pairs you with an **onboarding buddy** from another team. They're your
+            person for "is it OK to ask…?" questions.
+
+          ## Day one
+
+          - A video call with your manager in the morning, your time.
+          - Your accounts are ready: chat, the wiki, the tracker, git and email. Access to
+            production systems or finance data is requested separately: {ref:it-help-access}.
+          - We post a welcome in `#kudos`. Say hi; a line about where you are and what you like
+            outside work is plenty.
+          - Read this handbook. It's short on purpose.
+          - Not sure where a question goes? {ref:hb-who-to-ask}.
+
+          ## The rest of the week
+
+          - Meet your team, one to one where you can, and have a coffee call with your buddy.
+          - Pick one small task with your manager and ship it. Small is fine.
+          - On Friday, tell your manager one thing that confused you. We fix the page.
+
+  - key: hb-who-to-ask
+    book: handbook
+    chapter: Getting started
+    title: Who to ask
+    revisions:
+      - by: priya.raman
+        at: "-600d 14:00"
+        summary: First version
+        text: |
+          Where questions go, so they reach someone who can answer. Ask in the channel rather
+          than in a direct message: the next person with the same question finds the answer.
+
+          - **Laptops, accounts, VPN, access:** `#help-it`
+          - **Benefits, leave, hiring, policy:** `#ask-people`
+          - **Expenses, invoices, purchasing:** `#ask-finance`
+          - **Contracts, privacy, what we can claim:** `#ask-legal`
+          - **A customer problem engineering must look at:** `#support-escalations`
+          - **Something is down:** `#incidents`
+          - **Anything about a service:** `#eng`
+      - by: priya.raman
+        at: "-59d 15:00"
+        summary: Add the deal desk; when to file a ticket
+        text: |
+          Where questions go, so they reach someone who can answer. Ask in the channel rather
+          than in a direct message: the next person with the same question finds the answer.
+
+          - **Laptops, accounts, VPN, access:** `#help-it`
+          - **Benefits, leave, hiring, policy:** `#ask-people`. Anything personal: message
+            someone in People directly.
+          - **Expenses, invoices, purchasing, the close:** `#ask-finance`
+          - **Contracts, privacy, what we can claim:** `#ask-legal`
+          - **Pricing or terms on an open deal:** `#deal-desk`
+          - **A customer problem engineering must look at:** `#support-escalations`
+          - **Something is down:** `#incidents`
+          - **Anything about a service:** `#eng`
+
+          ## When it needs a ticket
+
+          A question in a channel is fine. A request someone has to act on (access, a purchase,
+          a contract review, a bug) needs a ticket in that team's project, or it gets lost. If
+          you're not sure which project, ask in the channel and someone will point you.
+
+  - key: hb-remote-work
+    book: handbook
+    chapter: Working here
+    title: Remote work
+    revisions:
+      - by: rosa.lindqvist
+        at: "-1650d 10:00"
+        summary: First version
+        text: |
+          We work from wherever works for you. Lisbon has an office if you want one.
+
+          - Write things down. If it was decided in a call, post the decision in the thread.
+          - Be reachable during your team's working hours.
+          - Ask for what you need to work well at home.
+      - by: fatima.benali
+        at: "-900d 10:00"
+        summary: Overlap hours and working from abroad
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-900d}
+
+          We're remote-first: most of us work from home, and the offices are there for whoever
+          wants them.
+
+          ## Written by default
+
+          - Decisions happen in threads and land in tickets or this wiki. If something was
+            decided in a call, post the decision where people will look for it.
+          - Write so someone eight time zones away can act without waiting for you.
+
+          ## Overlap hours
+
+          Each team agrees two or three hours a day when everyone is online, and writes them in
+          its channel's header. Outside them, nobody expects an instant answer.
+
+          ## Working from somewhere else
+
+          You can work from another country for up to 30 days a year. Tell your manager first.
+      - by: greta.holm
+        at: "-333d 09:00"
+        summary: Tell People before working abroad
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-333d}
+
+          We're remote-first: most of us work from home, and the offices are there for whoever
+          wants them.
+
+          ## Written by default
+
+          - Decisions happen in threads and land in tickets or this wiki. If something was
+            decided in a call, post the decision where people will look for it.
+          - Write so someone eight time zones away can act without waiting for you.
+
+          ## Overlap hours
+
+          Each team agrees two or three hours a day when everyone is online, and writes them in
+          its channel's header. Outside them, nobody expects an instant answer.
+
+          ## Working from somewhere else
+
+          You can work from another country for up to 30 days a year. Tell your manager **and
+          People** before you go: some countries count even a short stay for tax or work
+          permits, and we check that for you. Moving for good is a different conversation;
+          talk to People first.
+      - by: greta.holm
+        at: "-46d 09:00"
+        summary: Coworking days
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-46d}
+
+          We're remote-first: most of us work from home, and the offices are there for whoever
+          wants them.
+
+          ## Written by default
+
+          - Decisions happen in threads and land in tickets or this wiki. If something was
+            decided in a call, post the decision where people will look for it.
+          - Write so someone eight time zones away can act without waiting for you.
+
+          ## Overlap hours
+
+          Each team agrees two or three hours a day when everyone is online, and writes them in
+          its channel's header. Outside them, nobody expects an instant answer.
+
+          ## Working from somewhere else
+
+          You can work from another country for up to 30 days a year. Tell your manager **and
+          People** before you go: some countries count even a short stay for tax or work
+          permits, and we check that for you. Moving for good is a different conversation;
+          talk to People first.
+
+          ## Coworking
+
+          Prefer a desk near home over the offices? A coworking day pass is a normal expense,
+          cost centre **Home office**. Several days a week: talk to your manager about a monthly
+          membership instead of the home-office budget.
+
+  - key: hb-travel
+    book: handbook
+    chapter: Money and spending
+    title: Business travel
+    revisions:
+      - by: theo.vandermeer
+        at: "-950d 15:00"
+        summary: First version
+        text: |
+          **Owner:** Theo van der Meer (Head of Finance) · **Last reviewed:** {date:-950d}
+
+          Travel when meeting in person is worth it: a customer, an offsite, a new team.
+
+          - Ask your manager before you book.
+          - Economy class. For flights over six hours, premium economy is fine.
+          - Hotels: somewhere sensible and close to where you need to be.
+          - Keep every receipt.
+      - by: naomi.fischer
+        at: "-243d 15:00"
+        summary: Point to the expenses page; per diems
+        text: |
+          **Owner:** Naomi Fischer (Controller) · **Last reviewed:** {date:-243d}
+
+          Travel when meeting in person is worth it: a customer, an offsite, a new team.
+
+          ## Booking
+
+          - Ask your manager before you book. A trip's total (flights, hotel, everything) counts
+            as one expense: over the limit in {ref:handbook-expenses}, it needs pre-approval
+            first.
+          - Economy class. For flights over six hours, premium economy is fine. Business class
+            only with approval.
+          - Hotels: somewhere sensible and close to where you need to be.
+
+          ## On the trip
+
+          - Meals are covered at cost, within reason; no alcohol on the company card except at
+            a team or customer dinner.
+          - Taxis are fine late at night or with luggage; otherwise public transport.
+
+          ## Afterwards
+
+          Claim everything with receipts within 30 days of the trip, as for any expense.
+          Questions: `#ask-finance`.
+
+  - key: hb-company-days
+    book: handbook
+    chapter: Working here
+    title: Company days off
+    revisions:
+      - by: fatima.benali
+        at: "-803d 11:00"
+        summary: First version
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-803d}
+
+          The whole company stops between **24 December and 1 January**. These are company
+          days: they don't come out of your 25 holidays.
+
+          On-call still runs over the break; the rotation is agreed in November, and whoever is
+          on call gets the days back in January.
+      - by: greta.holm
+        at: "-315d 10:00"
+        summary: Public holidays that fall in the break
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-315d}
+
+          The whole company stops between **24 December and 1 January**. These are company
+          days: they don't come out of your 25 holidays (see {ref:handbook-leave}).
+
+          - If one of your country's public holidays falls inside the break, take it on another
+            day in January instead.
+          - On-call still runs over the break; the rotation is agreed in November, and whoever
+            is on call gets the days back in January.
+          - Customer support keeps a small rota too, agreed by the Support Lead.
+      - by: greta.holm
+        at: "-24d 09:00"
+        summary: Yearly reminder; no changes
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-24d}
+
+          The whole company stops between **24 December and 1 January**. These are company
+          days: they don't come out of your 25 holidays (see {ref:handbook-leave}).
+
+          - If one of your country's public holidays falls inside the break, take it on another
+            day in January instead.
+          - On-call still runs over the break; the rotation is agreed in November, and whoever
+            is on call gets the days back in January.
+          - Customer support keeps a small rota too, agreed by the Support Lead.
+          - Company days count as holidays for anything that runs on business days, such as
+            Finance's month-end close.
+
+  - key: hb-offices
+    book: handbook
+    chapter: Offices
+    title: Offices
+    revisions:
+      - by: rosa.lindqvist
+        at: "-1400d 09:00"
+        summary: First version
+        text: |
+          **Lisbon** is home. Come in any day; desks are first come, first served. Last one out
+          locks up and turns off the coffee machine.
+      - by: priya.raman
+        at: "-560d 15:00"
+        summary: Add New York
+        text: |
+          Both offices are open to everyone at the company. Desks are first come, first served.
+
+          ## Lisbon (headquarters)
+
+          - Two floors. Desks and the kitchen on the second, meeting rooms on the third.
+          - Last one out locks up and turns off the coffee machine.
+
+          ## New York
+
+          - A small shared office with eight desks and one meeting room.
+          - Book the meeting room in the shared calendar; the office manager has the keys.
+
+          Visiting the other office? Tell its channel the day before so someone says hello.
+      - by: lucas.pereira
+        at: "-90d 10:00"
+        summary: Wi-Fi and printers
+        text: |
+          Both offices are open to everyone at the company. Desks are first come, first served.
+
+          ## Lisbon (headquarters)
+
+          - Two floors. Desks, the kitchen and the colour printer on the second, meeting rooms
+            and the black-and-white printer on the third.
+          - Last one out locks up and turns off the coffee machine.
+
+          ## New York
+
+          - A small shared office with eight desks and one meeting room.
+          - Book the meeting room in the shared calendar; the office manager has the keys.
+
+          ## Wi-Fi and printing
+
+          - Wi-Fi: {ref:it-wifi}.
+          - Printers: {ref:it-help-printers}.
+
+          Visiting the other office? Tell its channel the day before so someone says hello.
+
+  - key: hb-code-of-conduct
+    book: handbook
+    chapter: Working here
+    title: Code of conduct
+    revisions:
+      - by: fatima.benali
+        at: "-1120d 10:00"
+        summary: First version
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-1120d}
+
+          We want Meterwise to be a place where everyone can do their best work. That needs a
+          few things from all of us.
+
+          1. **Be kind and assume good intent.** Most friction is a misunderstanding; ask before
+             you judge.
+          2. **No harassment or discrimination,** in any channel, call, office or event, towards
+             colleagues, customers or partners.
+          3. **Disagree about the work, not the person.** Say what you think in the thread, then
+             commit once it's decided.
+          4. **Respect confidentiality.** Customer data, colleagues' personal details and
+             anything marked restricted stay where they are.
+
+          ## If something is wrong
+
+          Talk to your manager, to anyone in People, or to the CEO. You can also message People
+          privately; we keep it confidential and nobody is punished for raising a concern in
+          good faith.
+
+  - key: hb-home-office
+    book: handbook
+    chapter: Money and spending
+    title: Home office equipment
+    revisions:
+      - by: fatima.benali
+        at: "-1000d 10:00"
+        summary: First version
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-1000d}
+
+          IT gives you a laptop. For the rest of a good setup at home (a desk, a chair, a
+          monitor, a headset), you have **€600 / $700** in your first year.
+
+          Buy what you need and claim it as an expense with the receipts. It's yours to keep.
+      - by: naomi.fischer
+        at: "-403d 15:30"
+        summary: New amount; refresh every two years
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-403d}
+
+          IT gives you a laptop. For the rest of a good setup at home (a desk, a chair, a
+          monitor, a headset), you have **€700 / $800** in your first year, and the same again
+          every two years after that.
+
+          - Buy what you need and claim it as an expense with the receipts, in Finance's
+            expense tool, under the cost centre **Home office**.
+          - It's yours to keep, including when you leave.
+          - Monitors and keyboards from IT are also available: ask in `#help-it`.
+      - by: lucas.pereira
+        at: "-52d 10:00"
+        summary: Monitors and docks from IT
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-403d}
+
+          IT gives you a laptop. For the rest of a good setup at home (a desk, a chair, a
+          monitor, a headset), you have **€700 / $800** in your first year, and the same again
+          every two years after that.
+
+          - Buy what you need and claim it as an expense with the receipts, in Finance's
+            expense tool, under the cost centre **Home office**.
+          - It's yours to keep, including when you leave.
+          - Monitors, docks and keyboards from IT are also available: ask in `#help-it`. They
+            go back to IT when you leave, like the laptop. Laptop replacements:
+            {ref:it-laptop-refresh}.
+
+  - key: hb-reviews
+    book: handbook
+    chapter: Working here
+    title: Feedback and performance reviews
+    revisions:
+      - by: fatima.benali
+        at: "-720d 10:00"
+        summary: First version
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-720d}
+
+          Feedback is best when it's often and small. Once a year we also write it down.
+
+          ## Every year, in September
+
+          1. You write a short self-review: what went well, what didn't, what you want next.
+          2. Two colleagues you choose write a few lines each.
+          3. Your manager writes their review and you talk it through together.
+      - by: greta.holm
+        at: "-175d 09:30"
+        summary: Twice a year; pay reviewed separately
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-175d}
+
+          Feedback is best when it's often and small. Twice a year we also write it down.
+
+          ## In March and September
+
+          1. You write a short self-review: what went well, what didn't, what you want next.
+          2. Two colleagues you choose write a few lines each.
+          3. Your manager writes their review and you talk it through together, within two
+             weeks of the cycle closing.
+
+          ## Pay
+
+          Pay is reviewed once a year, separately from the September conversation, so the
+          review stays about the work. People explains how it works when the cycle opens; ask
+          in `#ask-people` or your manager.
+      - by: greta.holm
+        at: "-31d 09:00"
+        summary: Where the forms are
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-175d}
+
+          Feedback is best when it's often and small. Twice a year we also write it down.
+
+          ## In March and September
+
+          1. You write a short self-review: what went well, what didn't, what you want next.
+          2. Two colleagues you choose write a few lines each.
+          3. Your manager writes their review and you talk it through together, within two
+             weeks of the cycle closing.
+
+          ## Pay
+
+          Pay is reviewed once a year, separately from the September conversation, so the
+          review stays about the work. People explains how it works when the cycle opens; ask
+          in `#ask-people` or your manager.
+
+          ## The forms
+
+          Each cycle opens with a post in `#announcements` that links the self-review and peer
+          forms and gives the dates. Peer feedback goes to your manager, who shares it with you
+          as a summary.
+
+  - key: hb-learning-budget
+    book: handbook
+    chapter: Money and spending
+    title: Learning and conferences
+    revisions:
+      - by: fatima.benali
+        at: "-84d 10:00"
+        summary: First version
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-84d}
+
+          Everyone has **€1,000 / $1,100 a year** for learning: books, courses, conferences,
+          a language class. Pick what helps you do your job better, or the next one.
+
+          - Tell your manager what you're planning; they'll rarely say no.
+          - Claim it as an expense, cost centre **Learning**.
+          - Conference travel comes out of your team's travel budget, not this one
+            ({ref:hb-travel}).
+      - by: naomi.fischer
+        at: "-26d 15:00"
+        summary: Pre-approval for conferences with travel
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-26d}
+
+          Everyone has **€1,000 / $1,100 a year** for learning: books, courses, conferences,
+          a language class. Pick what helps you do your job better, or the next one.
+
+          - Tell your manager what you're planning; they'll rarely say no.
+          - Claim it as an expense, cost centre **Learning**.
+          - Conference travel comes out of your team's travel budget, not this one
+            ({ref:hb-travel}).
+          - A conference ticket plus its travel and hotel is one expense for the pre-approval
+            rule in {ref:handbook-expenses}: add them up before you book.
+          - Unused budget doesn't carry over to next year.

@@ -1,0 +1,150 @@
+# Background life in the restricted People Ops Confidential book (people-ops only): the hiring
+# process and how compensation bands are set, with no figures. The relocation stipend is a
+# storyline's. Times are UTC.
+version: 1
+pages:
+  - key: pc-hiring
+    book: people-confidential
+    chapter: Hiring
+    title: Hiring process
+    audience: {teams: [people-ops]}
+    revisions:
+      - by: fatima.benali
+        at: "-1001d 10:00"
+        summary: First version
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-1001d}
+
+          For People only. Hiring managers get the parts they need from us, one step at a time.
+
+          1. **Intake:** the hiring manager and People agree the role, the level and what good
+             looks like in the first six months.
+          2. **Screen:** a 30-minute call with People.
+          3. **Hiring manager interview.**
+          4. **Panel:** two or three interviews with the team, each on one thing.
+          5. **Offer:** People drafts it inside the role's band; the Head of People approves.
+
+          Candidates hear from us within five working days of every step, yes or no.
+      - by: miguel.torres
+        at: "-280d 16:00"
+        summary: Scorecards, the work sample and references
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-280d}
+
+          For People only. Hiring managers get the parts they need from us, one step at a time.
+
+          1. **Intake:** the hiring manager and People agree the role, the level, the band and a
+             **scorecard**: four or five things the person must be able to do, each with what
+             strong and weak look like.
+          2. **Screen:** a 30-minute call with the recruiter. Salary expectations are asked
+             here, never later.
+          3. **Hiring manager interview.**
+          4. **Work sample:** a short task close to the real job, done in the interview, never
+             as unpaid homework.
+          5. **Panel:** two or three interviews with the team, each on one line of the
+             scorecard. Everyone writes their notes **before** the debrief.
+          6. **Debrief:** hire or no hire, against the scorecard. The hiring manager decides;
+             People can stop a hire that doesn't meet the bar.
+          7. **References:** two, after the decision, with the candidate's permission.
+          8. **Offer:** People drafts it inside the role's band; the Head of People approves.
+             Above the band needs the CEO.
+
+          Candidates hear from us within five working days of every step, yes or no.
+      - by: miguel.torres
+        at: "-28d 16:00"
+        summary: Candidate records; welcome post
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-28d}
+
+          For People only. Hiring managers get the parts they need from us, one step at a time.
+
+          1. **Intake:** the hiring manager and People agree the role, the level, the band and a
+             **scorecard**: four or five things the person must be able to do, each with what
+             strong and weak look like.
+          2. **Screen:** a 30-minute call with the recruiter. Salary expectations are asked
+             here, never later.
+          3. **Hiring manager interview.**
+          4. **Work sample:** a short task close to the real job, done in the interview, never
+             as unpaid homework.
+          5. **Panel:** two or three interviews with the team, each on one line of the
+             scorecard. Everyone writes their notes **before** the debrief.
+          6. **Debrief:** hire or no hire, against the scorecard. The hiring manager decides;
+             People can stop a hire that doesn't meet the bar.
+          7. **References:** two, after the decision, with the candidate's permission.
+          8. **Offer:** People drafts it inside the role's band; the Head of People approves.
+             Above the band needs the CEO.
+
+          Candidates hear from us within five working days of every step, yes or no.
+
+          ## Records
+
+          - Interview notes stay in the applicant tracking system, never in chat or the
+            tracker. Delete them 12 months after a rejection unless the candidate agreed to be
+            kept on file.
+          - After the offer is signed, Miguel tells IT the start date (laptop), and posts the
+            welcome in `#kudos` on day one, not before.
+
+  - key: pc-comp-bands
+    book: people-confidential
+    chapter: Compensation and benefits
+    title: Compensation bands process
+    audience: {teams: [people-ops]}
+    revisions:
+      - by: fatima.benali
+        at: "-798d 10:00"
+        summary: First version
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-798d}
+
+          For People only. How bands are set and used; the figures themselves live in the
+          compensation spreadsheet, which only People and the Head of Finance can open. Never
+          copy figures into this wiki, chat or a ticket.
+
+          ## Structure
+
+          - Every role has a **job family** (engineering, product, support, sales, operations)
+            and a **level** (1 to 6).
+          - Each family and level has a band with a minimum, a midpoint and a maximum.
+          - Bands differ by **location zone**, not by country: three zones today.
+
+          ## Setting the bands
+
+          Once a year, before the pay review:
+
+          1. People compares each band with two salary surveys.
+          2. People proposes changes; the Head of Finance checks the cost.
+          3. The CEO approves.
+      - by: fatima.benali
+        at: "-168d 10:00"
+        summary: Placement in the band; promotions
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-168d}
+
+          For People only. How bands are set and used; the figures themselves live in the
+          compensation spreadsheet, which only People and the Head of Finance can open. Never
+          copy figures into this wiki, chat or a ticket.
+
+          ## Structure
+
+          - Every role has a **job family** (engineering, product, support, sales, operations)
+            and a **level** (1 to 6).
+          - Each family and level has a band with a minimum, a midpoint and a maximum.
+          - Bands differ by **location zone**, not by country: three zones today.
+
+          ## Setting the bands
+
+          Once a year, before the pay review:
+
+          1. People compares each band with two salary surveys.
+          2. People proposes changes; the Head of Finance checks the cost.
+          3. The CEO approves.
+
+          ## Using them
+
+          - **New hires** start between the minimum and the midpoint; above the midpoint needs
+            the Head of People.
+          - **Promotions** move someone to the next level's band, at least to its minimum.
+          - **The pay review** moves people within their band based on the September review
+            and where they sit in it. Managers propose; People checks for consistency across
+            teams before anything is shared.
+          - **Changes reach payroll** through the payroll channel, never by email.

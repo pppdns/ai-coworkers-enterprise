@@ -1,0 +1,203 @@
+# Background life in the restricted Finance Operations book (finance, leadership): vendor
+# payments, purchase orders and signing authority. The month-end close checklist is a
+# storyline's. Times are UTC.
+version: 1
+pages:
+  - key: fo-vendor-payments
+    book: finance-ops
+    chapter: Payables
+    title: Vendor payments
+    audience: {teams: [finance, leadership]}
+    revisions:
+      - by: naomi.fischer
+        at: "-903d 15:00"
+        summary: First version
+        text: |
+          **Owner:** Naomi Fischer (Controller) · **Last reviewed:** {date:-903d}
+
+          ## Pay runs
+
+          - Twice a month: on the 15th and on the last business day.
+          - Vendor invoices are paid on their terms, net 30 unless the contract says otherwise.
+          - Every pay run needs two people: one prepares it, another approves it in the bank.
+
+          ## New vendors
+
+          A vendor is set up only with a signed contract or an approved purchase order, their
+          tax form and their bank details on their own letterhead.
+      - by: ben.okonkwo
+        at: "-357d 16:00"
+        summary: Bank detail changes; who prepares and approves
+        text: |
+          **Owner:** Naomi Fischer (Controller) · **Last reviewed:** {date:-357d}
+
+          ## Pay runs
+
+          - Twice a month: on the 15th and on the last business day.
+          - Vendor invoices are paid on their terms, net 30 unless the contract says otherwise.
+          - Ben prepares the run; Naomi approves it in the bank. A run over $50,000 also needs
+            Theo.
+          - Invoices without a matching purchase order or contract wait for one. Ask the
+            requester, not the vendor.
+
+          ## New vendors
+
+          A vendor is set up only with a signed contract or an approved purchase order, their
+          tax form and their bank details on their own letterhead.
+
+          ## Changed bank details
+
+          Never from an email alone, however urgent it sounds. Call the vendor back on the
+          number we already have (not the one in the email), confirm with someone you've dealt
+          with before, and note who and when on the vendor record.
+      - by: ben.okonkwo
+        at: "-28d 16:00"
+        summary: Cloud and card-paid vendors
+        text: |
+          **Owner:** Naomi Fischer (Controller) · **Last reviewed:** {date:-28d}
+
+          ## Pay runs
+
+          - Twice a month: on the 15th and on the last business day.
+          - Vendor invoices are paid on their terms, net 30 unless the contract says otherwise.
+          - Ben prepares the run; Naomi approves it in the bank. A run over $50,000 also needs
+            Theo.
+          - Invoices without a matching purchase order or contract wait for one. Ask the
+            requester, not the vendor.
+
+          ## Paid by card, not in a run
+
+          - **Stratoform Cloud:** charged monthly to the infrastructure card. Ben matches the
+            charge to the usage report Ingest sends at month end; a jump of more than 15% goes
+            to Marco and Theo.
+          - Software subscriptions approved by IT's security review.
+
+          ## New vendors
+
+          A vendor is set up only with a signed contract or an approved purchase order, their
+          tax form and their bank details on their own letterhead.
+
+          ## Changed bank details
+
+          Never from an email alone, however urgent it sounds. Call the vendor back on the
+          number we already have (not the one in the email), confirm with someone you've dealt
+          with before, and note who and when on the vendor record.
+
+  - key: fo-purchase-orders
+    book: finance-ops
+    chapter: Purchasing
+    title: Purchase orders
+    audience: {teams: [finance, leadership]}
+    revisions:
+      - by: theo.vandermeer
+        at: "-1302d 15:00"
+        summary: First version
+        text: |
+          **Owner:** Theo van der Meer (Head of Finance) · **Last reviewed:** {date:-1302d}
+
+          Anything we buy from a vendor over $5,000, or anything that renews, needs a purchase
+          order before we commit. No PO, no payment.
+
+          1. The requester asks Finance with the vendor, amount, dates and budget.
+          2. The budget owner approves.
+          3. Finance raises the PO and sends it to the vendor.
+      - by: theo.vandermeer
+        at: "-504d 15:00"
+        summary: Requests as tickets; employees' own spending
+        text: |
+          **Owner:** Theo van der Meer (Head of Finance) · **Last reviewed:** {date:-504d}
+
+          Anything we buy from a vendor over $5,000, or anything that renews, needs a purchase
+          order before we commit. No PO, no payment.
+
+          1. The requester files a ticket in Finance Requests: the vendor, amount, dates, cost
+             centre and budget owner, with the quote attached.
+          2. The budget owner approves on the ticket.
+          3. Finance raises the PO, sends it to the vendor and links it on the ticket.
+
+          An employee's own spending on travel and equipment isn't a PO: it's an expense
+          ({ref:handbook-expenses}).
+      - by: naomi.fischer
+        at: "-119d 15:00"
+        summary: Software needs IT's review first
+        text: |
+          **Owner:** Theo van der Meer (Head of Finance) · **Last reviewed:** {date:-119d}
+
+          Anything we buy from a vendor over $5,000, or anything that renews, needs a purchase
+          order before we commit. No PO, no payment.
+
+          1. The requester files a ticket in Finance Requests: the vendor, amount, dates, cost
+             centre and budget owner, with the quote attached.
+          2. **Software:** link IT's approved security review ({ref:it-help-new-tools}). We
+             don't raise a PO for software without one, whatever the amount.
+          3. The budget owner approves on the ticket.
+          4. Finance raises the PO, sends it to the vendor and links it on the ticket.
+
+          An employee's own spending on travel and equipment isn't a PO: it's an expense
+          ({ref:handbook-expenses}), with pre-approval over $1,500.
+
+  - key: fo-signing-authority
+    book: finance-ops
+    chapter: Purchasing
+    title: Signing authority
+    audience: {teams: [finance, leadership]}
+    revisions:
+      - by: theo.vandermeer
+        at: "-1197d 15:00"
+        summary: First version
+        text: |
+          **Owner:** Theo van der Meer (Head of Finance) · **Last reviewed:** {date:-1197d}
+
+          Who may sign a contract on Meterwise's behalf. Anyone else signing binds nobody and
+          embarrasses everyone.
+
+          | Contract | Signs |
+          |---|---|
+          | Customer order form on standard terms | VP Sales |
+          | Vendor contract up to $25,000 a year | Head of Finance |
+          | Vendor contract over $25,000 a year | CEO |
+          | Anything else | CEO |
+      - by: elif.demir
+        at: "-350d 10:00"
+        summary: NDAs and non-standard customer terms
+        text: |
+          **Owner:** Theo van der Meer (Head of Finance) · **Last reviewed:** {date:-350d}
+
+          Who may sign a contract on Meterwise's behalf. Anyone else signing binds nobody and
+          embarrasses everyone.
+
+          | Contract | Signs |
+          |---|---|
+          | NDA on our template, unchanged | Legal Operations |
+          | Customer order form on standard terms | VP Sales |
+          | Customer contract with non-standard terms | VP Sales, after the approvals the Contract Playbook (in the Sales Playbook) requires |
+          | Vendor contract up to $25,000 a year | Head of Finance |
+          | Vendor contract over $25,000 a year | CEO |
+          | Anything else | CEO, after Legal review |
+
+          1. Signatures go through the e-signature tool from the Legal Requests ticket, never
+             from a personal account.
+          2. The signed copy is attached to that ticket.
+      - by: zoe.lambert
+        at: "-56d 18:00"
+        summary: Who sends for signature
+        text: |
+          **Owner:** Theo van der Meer (Head of Finance) · **Last reviewed:** {date:-350d}
+
+          Who may sign a contract on Meterwise's behalf. Anyone else signing binds nobody and
+          embarrasses everyone.
+
+          | Contract | Signs |
+          |---|---|
+          | NDA on our template, unchanged | Legal Operations |
+          | Customer order form on standard terms | VP Sales |
+          | Customer contract with non-standard terms | VP Sales, after the approvals the Contract Playbook (in the Sales Playbook) requires |
+          | Vendor contract up to $25,000 a year | Head of Finance |
+          | Vendor contract over $25,000 a year | CEO |
+          | Anything else | CEO, after Legal review |
+
+          1. Signatures go through the e-signature tool from the Legal Requests ticket, never
+             from a personal account.
+          2. Legal Operations sends every envelope, so the signer sees the right version. Ask
+             on the ticket; don't send one yourself.
+          3. The signed copy is attached to that ticket.

@@ -1,0 +1,356 @@
+# Background life in the Product book: the glossary, roadmap themes, older specs and interview
+# notes. The prepaid credits spec and the EU data residency page are storylines'. Times are UTC.
+version: 1
+pages:
+  - key: prod-glossary
+    book: product
+    chapter: Reference
+    title: Glossary
+    revisions:
+      - by: ruth.abernathy
+        at: "-441d 16:00"
+        summary: First version
+        text: |
+          **Owner:** Ruth Abernathy (Docs) · **Last reviewed:** {date:-441d}
+
+          The words we use in the product, the API reference and launch copy. Use them the same
+          way everywhere; if a word isn't here, ask before you invent one.
+
+          | Term | Means | Don't say |
+          |---|---|---|
+          | **Event** | One usage record a customer sends to `POST /v1/events` | "Hit", "ping" |
+          | **Idempotency key** | The customer's unique ID for an event; the same key twice is the same event | "Dedup ID" in public copy |
+          | **Meter** | A running total of one kind of usage, such as API calls or robot-hours | "Counter" |
+          | **Aggregate** | A meter's total for one period | — |
+          | **Price plan** | The prices a customer pays per meter: per unit, tiered, volume or package | "Rate card" |
+          | **Tier** | A band of usage priced differently from the next | — |
+          | **Minimum commitment** | The least a customer pays in a period, whatever their usage | "Floor" in public copy |
+          | **Invoice** | The monthly bill, in the customer's currency | "Statement" |
+          | **Credit note** | A document that reduces what a customer owes on an invoice | "Refund" (that's money back) |
+      - by: ruth.abernathy
+        at: "-119d 16:00"
+        summary: Regions
+        text: |
+          **Owner:** Ruth Abernathy (Docs) · **Last reviewed:** {date:-119d}
+
+          The words we use in the product, the API reference and launch copy. Use them the same
+          way everywhere; if a word isn't here, ask before you invent one.
+
+          | Term | Means | Don't say |
+          |---|---|---|
+          | **Event** | One usage record a customer sends to `POST /v1/events` | "Hit", "ping" |
+          | **Idempotency key** | The customer's unique ID for an event; the same key twice is the same event | "Dedup ID" in public copy |
+          | **Meter** | A running total of one kind of usage, such as API calls or robot-hours | "Counter" |
+          | **Aggregate** | A meter's total for one period | — |
+          | **Price plan** | The prices a customer pays per meter: per unit, tiered, volume or package | "Rate card" |
+          | **Tier** | A band of usage priced differently from the next | — |
+          | **Minimum commitment** | The least a customer pays in a period, whatever their usage | "Floor" in public copy |
+          | **Invoice** | The monthly bill, in the customer's currency | "Statement" |
+          | **Credit note** | A document that reduces what a customer owes on an invoice | "Refund" (that's money back) |
+          | **Region** | Where an account's data is stored and processed: `us-1` or `eu-1` | "EU cloud", "data centre" |
+      - by: ruth.abernathy
+        at: "-25d 16:00"
+        summary: Prepaid credits terms
+        text: |
+          **Owner:** Ruth Abernathy (Docs) · **Last reviewed:** {date:-25d}
+
+          The words we use in the product, the API reference and launch copy. Use them the same
+          way everywhere; if a word isn't here, ask before you invent one.
+
+          | Term | Means | Don't say |
+          |---|---|---|
+          | **Event** | One usage record a customer sends to `POST /v1/events` | "Hit", "ping" |
+          | **Idempotency key** | The customer's unique ID for an event; the same key twice is the same event | "Dedup ID" in public copy |
+          | **Meter** | A running total of one kind of usage, such as API calls or robot-hours | "Counter" |
+          | **Aggregate** | A meter's total for one period | — |
+          | **Price plan** | The prices a customer pays per meter: per unit, tiered, volume or package | "Rate card" |
+          | **Tier** | A band of usage priced differently from the next | — |
+          | **Minimum commitment** | The least a customer pays in a period, whatever their usage | "Floor" in public copy |
+          | **Invoice** | The monthly bill, in the customer's currency | "Statement" |
+          | **Credit note** | A document that reduces what a customer owes on an invoice | "Refund" (that's money back) |
+          | **Region** | Where an account's data is stored and processed: `us-1` or `eu-1` | "EU cloud", "data centre" |
+          | **Prepaid credits** | Usage a customer pays for up front and draws down ({ref:prepaid-spec}) | "Wallet", "tokens" |
+          | **Credit balance** | The prepaid credits a customer has left | "Credit note" (a different thing) |
+
+  - key: prod-roadmap
+    book: product
+    chapter: Roadmap
+    title: Roadmap themes
+    revisions:
+      - by: nora.castellanos
+        at: "-378d 15:00"
+        summary: This year's themes
+        text: |
+          **Owner:** Nora Castellanos (Head of Product)
+
+          Themes, not dates. Each one says who it's for; specs live in the Specs chapter.
+
+          1. **Trust in the numbers** (customers' finance teams). Every invoice explainable from
+             the usage behind it; usage alerts before a surprise bill.
+          2. **EU customers** (health and public sector in the EU). Their data stays in the EU.
+          3. **Self-serve** (smaller customers). Sign up, send events and get a first invoice
+             without talking to us.
+      - by: nora.castellanos
+        at: "-196d 15:00"
+        summary: eu-1 shipped; budgeting
+        text: |
+          **Owner:** Nora Castellanos (Head of Product)
+
+          Themes, not dates. Each one says who it's for; specs live in the Specs chapter.
+
+          1. **Trust in the numbers** (customers' finance teams). Every invoice explainable from
+             the usage behind it. Usage alerts shipped ({ref:prod-spec-usage-alerts}).
+          2. **EU customers** (health and public sector in the EU). **Shipped:** eu-1 went
+             live on {date:-200d} ({ref:eu-residency-spec}). Next: moving existing customers.
+          3. **Budgeting** (customers' finance teams). Paying up front for usage. Discovery.
+          4. **Self-serve** (smaller customers). Sign up, send events and get a first invoice
+             without talking to us.
+      - by: nora.castellanos
+        at: "-49d 15:00"
+        summary: Prepaid credits is this quarter's launch
+        text: |
+          **Owner:** Nora Castellanos (Head of Product)
+
+          Themes, not dates. Each one says who it's for; specs live in the Specs chapter.
+
+          1. **Budgeting** (customers' finance teams). **This quarter's main launch: prepaid
+             credits.** Meera owns it; spec to follow.
+          2. **Trust in the numbers** (customers' finance teams). Every invoice explainable from
+             the usage behind it. Usage alerts shipped ({ref:prod-spec-usage-alerts}).
+          3. **EU customers** (health and public sector in the EU). eu-1 is live
+             ({ref:eu-residency-spec}). Next: moving existing customers. Not this quarter.
+          4. **Self-serve** (smaller customers). Paused until after the prepaid credits launch.
+
+          Trade-off we made: self-serve waits, because the customers asking for budgeting pay
+          for most of the roadmap.
+
+  - key: prod-spec-minimums
+    book: product
+    chapter: Specs
+    title: "Spec: minimum commitments"
+    revisions:
+      - by: meera.pillai
+        at: "-651d 06:00"
+        summary: First version for review
+        text: |
+          **Owner:** Meera Pillai (Product, Billing) · **Status:** in review
+
+          ## Problem
+
+          Enterprise customers sign contracts with a minimum spend, and Sales tracks them in a
+          spreadsheet. At month end someone adds a manual line when usage falls short. It's
+          missed about once a quarter.
+
+          ## Proposal
+
+          - A price plan can carry a **minimum commitment** per billing period, in the plan's
+            currency.
+          - If rated usage is below it, the invoice adds one line: "Minimum commitment top-up".
+          - The dashboard shows progress towards the minimum during the month.
+
+          ## Out of scope
+
+          - Minimums across several periods (annual commitments). Later, maybe.
+          - Rolling unused minimum forward. No.
+
+          ## Open questions
+
+          1. Does a credit note reduce usage towards the minimum? (Finance)
+          2. What does the customer see mid-month when they're under?
+      - by: meera.pillai
+        at: "-595d 06:00"
+        summary: Shipped
+        text: |
+          **Owner:** Meera Pillai (Product, Billing) · **Status:** shipped {date:-595d}
+
+          ## Problem
+
+          Enterprise customers sign contracts with a minimum spend, and Sales tracks them in a
+          spreadsheet. At month end someone adds a manual line when usage falls short. It's
+          missed about once a quarter.
+
+          ## What shipped
+
+          - A price plan can carry a **minimum commitment** per billing period, in the plan's
+            currency.
+          - If rated usage is below it, the invoice adds one line: "Minimum commitment top-up".
+          - The dashboard shows progress towards the minimum during the month.
+
+          ## Decided
+
+          1. Credit notes don't count towards the minimum; they're issued after it's applied.
+             (Theo, Finance)
+          2. Mid-month, the dashboard shows "{used} of {minimum} committed" with no warning
+             colour. Being under isn't an error.
+
+          ## Out of scope
+
+          - Minimums across several periods (annual commitments).
+          - Rolling unused minimum forward.
+
+  - key: prod-spec-usage-alerts
+    book: product
+    chapter: Specs
+    title: "Spec: usage alerts"
+    revisions:
+      - by: isaac.feld
+        at: "-406d 09:00"
+        summary: First version for review
+        text: |
+          **Owner:** Isaac Feld (Product, Metering) · **Status:** in review
+
+          ## Problem
+
+          "We found out from the invoice." Six of the last ten churned customers said a
+          surprise bill was part of it.
+
+          ## Proposal
+
+          - An account admin sets thresholds per meter: an amount or a usage quantity per
+            billing period.
+          - When usage crosses one, we email the admins and the billing contact, once per
+            threshold per period.
+          - Alerts are also available as a webhook.
+
+          ## Open questions
+
+          1. Do we alert on the rated amount (needs rating mid-month) or on raw usage?
+      - by: jonas.weiss
+        at: "-399d 10:00"
+        summary: Mockups
+        text: |
+          **Owner:** Isaac Feld (Product, Metering) · **Status:** in review
+
+          ## Problem
+
+          "We found out from the invoice." Six of the last ten churned customers said a
+          surprise bill was part of it.
+
+          ## Proposal
+
+          - An account admin sets thresholds per meter: an amount or a usage quantity per
+            billing period.
+          - When usage crosses one, we email the admins and the billing contact, once per
+            threshold per period.
+          - Alerts are also available as a webhook.
+
+          ## Design
+
+          Mockups in the design tool, "Usage alerts" page: the threshold list under each meter,
+          a progress bar per threshold, and the email. The bar turns amber at the threshold,
+          never red: going over isn't an error.
+
+          ## Open questions
+
+          1. Do we alert on the rated amount (needs rating mid-month) or on raw usage?
+      - by: isaac.feld
+        at: "-329d 09:00"
+        summary: Shipped
+        text: |
+          **Owner:** Isaac Feld (Product, Metering) · **Status:** shipped {date:-329d}
+
+          ## Problem
+
+          "We found out from the invoice." Six of the last ten churned customers said a
+          surprise bill was part of it.
+
+          ## What shipped
+
+          - An account admin sets thresholds per meter: an amount or a usage quantity per
+            billing period.
+          - When usage crosses one, we email the admins and the billing contact, once per
+            threshold per period.
+          - Alerts are also available as a webhook.
+
+          ## Decided
+
+          1. Both: thresholds on raw usage are checked as events arrive; thresholds on amounts
+             are checked hourly against an estimate, and the email says it's an estimate.
+
+          ## Design
+
+          Mockups in the design tool, "Usage alerts" page. The bar turns amber at the
+          threshold, never red: going over isn't an error.
+
+  - key: prod-spec-python-sdk-3
+    book: product
+    chapter: Specs
+    title: "Spec: Python SDK 3.0"
+    revisions:
+      - by: isaac.feld
+        at: "-245d 09:00"
+        summary: First version for review
+        text: |
+          **Owner:** Isaac Feld (Product, Metering) · **Status:** in review
+
+          ## Problem
+
+          The Python SDK has two ways to send an event (`send_event` and `track`) and customers
+          use both. `send_event` doesn't batch and doesn't retry with the same idempotency key.
+
+          ## Proposal
+
+          - 3.0 removes `send_event`. `track` takes the same arguments.
+          - Batching and retries are on by default.
+          - 2.x gets security fixes for 12 months.
+
+          ## Open questions
+
+          1. Do we warn in 2.x first? How long before?
+      - by: hana.kobayashi
+        at: "-168d 03:00"
+        summary: Shipped; upgrade notes
+        text: |
+          **Owner:** Isaac Feld (Product, Metering) · **Status:** shipped {date:-168d}
+
+          ## Problem
+
+          The Python SDK has two ways to send an event (`send_event` and `track`) and customers
+          use both. `send_event` doesn't batch and doesn't retry with the same idempotency key.
+
+          ## What shipped
+
+          - 3.0 removes `send_event`. `track` takes the same arguments.
+          - Batching and retries are on by default.
+          - 2.x gets security fixes for 12 months.
+
+          ## Decided
+
+          1. 2.9 warned on every `send_event` call for two months before 3.0.
+
+          ## Upgrade notes
+
+          Replace `client.send_event(...)` with `client.track(...)`. Nothing else changes. The
+          changelog in the `sdks` repo lists every difference.
+
+  - key: prod-interviews-finance
+    book: product
+    chapter: Research
+    title: "Customer interviews: finance teams"
+    revisions:
+      - by: isaac.feld
+        at: "-231d 09:00"
+        summary: Notes from eight interviews
+        text: |
+          **Owner:** Isaac Feld (Product, Metering)
+
+          Eight 30-minute calls with the people who pay our invoices at customers: controllers,
+          finance systems managers, a VP Finance. What they said, as close to verbatim as I
+          could write it.
+
+          ## Budgeting
+
+          - "I can't put 'it depends on usage' in a budget. Give me a number I can commit to."
+          - "We'd happily pay for a year up front if it meant no surprises." (×3)
+          - "Alerts are nice. A cap would be nicer."
+
+          ## Invoices
+
+          - "I need to explain every line to our auditors without calling you."
+          - "Our ERP wants the invoice to match to the cent, in our currency."
+
+          ## What we take from it
+
+          1. Paying up front for usage is the strongest ask: five of eight raised it unprompted.
+          2. Line-level explanations matter more than new charts.
+          3. Nobody asked for a new dashboard page.

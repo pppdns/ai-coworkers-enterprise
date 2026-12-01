@@ -1,0 +1,856 @@
+# Background life in the Engineering book: the architecture overview, on-call, incidents,
+# deploys, code review, the postmortem template and three older postmortems. The service catalog,
+# the ledger reconciliation runbook and the double charge's postmortem are storylines'. Times are
+# UTC.
+version: 1
+pages:
+  - key: eng-architecture
+    book: engineering
+    chapter: Overview
+    title: Architecture overview
+    revisions:
+      - by: kwame.adeyemi
+        at: "-1603d 10:00"
+        summary: First version
+        text: |
+          How an event becomes an invoice. One region, `us-1`, on Stratoform Cloud.
+
+          1. **Events API** (`ingest-api`): customers `POST /v1/events` with an idempotency key.
+             The API authenticates, rate-limits and accepts.
+          2. **Event pipeline** (`event-pipeline`): consumes accepted events, de-duplicates them
+             by idempotency key and writes meter aggregates.
+          3. **Rating** (`rating-engine`): prices aggregates against each customer's price plan.
+          4. **Invoicing** (`invoicing`): builds the monthly invoice and syncs it to Corvid Pay.
+          5. **Ledger** (`ledger`): every charge, credit and payment as double-entry records.
+          6. **Dashboard** (`dashboard`): what customers see.
+
+          Data Platform runs the usage export and the warehouse on top of the aggregates.
+      - by: yuki.harrington
+        at: "-903d 10:00"
+        summary: SDKs, scheduled jobs, the accounting export
+        text: |
+          How an event becomes an invoice. One region, `us-1`, on Stratoform Cloud.
+
+          ```
+          SDKs → ingest-api → event-pipeline → rating-engine → invoicing → Corvid Pay
+                                   ↓                              ↓
+                             meter aggregates                   ledger
+          ```
+
+          1. **SDKs** (`sdks`): Python, Node and Go clients. They retry on network errors with
+             the same idempotency key, so retries are safe.
+          2. **Events API** (`ingest-api`): customers `POST /v1/events` with an idempotency key.
+             The API authenticates, rate-limits and accepts.
+          3. **Event pipeline** (`event-pipeline`): consumes accepted events, de-duplicates them
+             by idempotency key and writes meter aggregates.
+          4. **Rating** (`rating-engine`): prices aggregates against each customer's price plan:
+             per unit, tiered, volume or package, with minimums and discounts.
+          5. **Invoicing** (`invoicing`): builds the monthly invoice in the customer's currency,
+             syncs it to Corvid Pay and exports it to Brackenbooks.
+          6. **Ledger** (`ledger`): every charge, credit and payment as double-entry records.
+          7. **Dashboard** (`dashboard`): usage, invoices and plans for customers.
+
+          Scheduled jobs run from the deploy pipeline (see {ref:eng-deploys}).
+
+          Data Platform runs the usage export and the warehouse on top of the aggregates.
+      - by: kwame.adeyemi
+        at: "-189d 09:00"
+        summary: eu-1; ownership lives in CODEOWNERS
+        text: |
+          How an event becomes an invoice. Two regions on Stratoform Cloud: `us-1` (Virginia)
+          and `eu-1` (Frankfurt). Each region runs the whole chain below; an `eu-1` customer's
+          data stays in `eu-1` ({ref:eu-residency-spec}).
+
+          ```
+          SDKs → ingest-api → event-pipeline → rating-engine → invoicing → Corvid Pay
+                                   ↓                              ↓          Brackenbooks
+                             meter aggregates                   ledger
+                                   ↓
+                             usage-export → customers' storage
+          ```
+
+          1. **SDKs** (`sdks`): Python, Node and Go clients. They retry on network errors with
+             the same idempotency key, so retries are safe.
+          2. **Events API** (`ingest-api`): customers `POST /v1/events` with an idempotency key.
+             The API authenticates, rate-limits and accepts.
+          3. **Event pipeline** (`event-pipeline`): consumes accepted events, de-duplicates them
+             by idempotency key and writes meter aggregates.
+          4. **Rating** (`rating-engine`): prices aggregates against each customer's price plan:
+             per unit, tiered, volume or package, with minimums and discounts.
+          5. **Invoicing** (`invoicing`): builds the monthly invoice in the customer's currency,
+             syncs it to Corvid Pay and exports it to Brackenbooks.
+          6. **Ledger** (`ledger`): every charge, credit and payment as double-entry records,
+             reconciled nightly against Corvid Pay by a scheduled job.
+          7. **Dashboard** (`dashboard`): usage, invoices and plans for customers.
+          8. **Usage export** (`usage-export`): nightly exports of usage to customers' own
+             storage.
+
+          Scheduled jobs run from the deploy pipeline (see {ref:eng-deploys}).
+
+          ## Who owns what
+
+          This page doesn't list owners: it went stale every time a team changed. Each repo's
+          `CODEOWNERS` says which team owns it, and its README names the team's channel.
+
+  - key: eng-oncall
+    book: engineering
+    chapter: On-call and incidents
+    title: On-call guide
+    revisions:
+      - by: grace.oduya
+        at: "-1253d 10:00"
+        summary: First version
+        text: |
+          **Owner:** Grace Oduya (Ingest) · **Last reviewed:** {date:-1253d}
+
+          Ingest runs one on-call rotation for the whole platform.
+
+          - Shifts are a week, Monday to Monday, handed over at 09:00 UTC.
+          - Acknowledge a page within 15 minutes, day or night.
+          - Roll back first, investigate after.
+          - Open a thread in `#incidents` for anything customers can see.
+      - by: grace.oduya
+        at: "-602d 10:00"
+        summary: Primary and secondary; Billing services
+        text: |
+          **Owner:** Grace Oduya (Ingest) · **Last reviewed:** {date:-602d}
+
+          Ingest runs one on-call rotation for the whole platform, Billing's services included.
+
+          ## The rotation
+
+          - Shifts are a week, Monday to Monday, handed over at 09:00 UTC.
+          - Each week has a **primary** and a **secondary**. The secondary takes a page the
+            primary hasn't acknowledged in 15 minutes.
+          - Swaps are fine: agree them with each other and update the schedule.
+
+          ## When you're paged
+
+          1. Acknowledge within 15 minutes, day or night.
+          2. Customers can see it? Open a thread in `#incidents` and follow the incident
+             process ({ref:eng-incident-process}).
+          3. Roll back first, investigate after: the pipeline's `rollback` job.
+          4. A Billing service (rating, invoicing, ledger, dashboard)? Roll back if a deploy
+             caused it, then post in `#team-eng-billing`; in their working hours, Billing takes
+             it from there.
+
+          ## Escalation
+
+          Secondary, then Marco Ferreira, then Kwame Adeyemi.
+      - by: felix.amoah
+        at: "-231d 15:00"
+        summary: Notes from my first shift
+        text: |
+          **Owner:** Grace Oduya (Ingest) · **Last reviewed:** {date:-602d}
+
+          Ingest runs one on-call rotation for the whole platform, Billing's services included.
+
+          ## The rotation
+
+          - Shifts are a week, Monday to Monday, handed over at 09:00 UTC.
+          - Each week has a **primary** and a **secondary**. The secondary takes a page the
+            primary hasn't acknowledged in 15 minutes.
+          - Swaps are fine: agree them with each other and update the schedule.
+          - New people shadow two shifts before their first one.
+
+          ## Before your first shift
+
+          - Check you can reach the production consoles over the VPN.
+          - Run the `rollback` job once against staging, so you know where it is.
+          - Read the last three postmortems in this book.
+
+          ## When you're paged
+
+          1. Acknowledge within 15 minutes, day or night.
+          2. Customers can see it? Open a thread in `#incidents` and follow the incident
+             process ({ref:eng-incident-process}).
+          3. Roll back first, investigate after: the pipeline's `rollback` job.
+          4. A Billing service (rating, invoicing, ledger, dashboard)? Roll back if a deploy
+             caused it, then post in `#team-eng-billing`; in their working hours, Billing takes
+             it from there.
+
+          ## Escalation
+
+          Secondary, then Marco Ferreira, then Kwame Adeyemi.
+      - by: grace.oduya
+        at: "-35d 10:00"
+        summary: Handover notes; the winter break
+        text: |
+          **Owner:** Grace Oduya (Ingest) · **Last reviewed:** {date:-35d}
+
+          Ingest runs one on-call rotation for the whole platform, Billing's services included.
+
+          ## The rotation
+
+          - Shifts are a week, Monday to Monday, handed over at 09:00 UTC.
+          - Each week has a **primary** and a **secondary**. The secondary takes a page the
+            primary hasn't acknowledged in 15 minutes.
+          - Swaps are fine: agree them with each other and update the schedule.
+          - New people shadow two shifts before their first one.
+          - The winter break's rotation is agreed in November; whoever covers it gets the days
+            back in January ({ref:hb-company-days}).
+
+          ## Before your first shift
+
+          - Check you can reach the production consoles over the VPN.
+          - Run the `rollback` job once against staging, so you know where it is.
+          - Read the last three postmortems in this book.
+
+          ## When you're paged
+
+          1. Acknowledge within 15 minutes, day or night.
+          2. Customers can see it? Open a thread in `#incidents` and follow the incident
+             process ({ref:eng-incident-process}).
+          3. Roll back first, investigate after: the pipeline's `rollback` job.
+          4. A Billing service (rating, invoicing, ledger, dashboard)? Roll back if a deploy
+             caused it, then post in `#team-eng-billing`; in their working hours, Billing takes
+             it from there.
+
+          ## Handover
+
+          On Monday, the outgoing primary posts a handover in `#team-eng-ingest`: pages taken,
+          anything still flapping, anything rolled back and not yet fixed.
+
+          ## Escalation
+
+          Secondary, then Marco Ferreira, then Kwame Adeyemi.
+
+  - key: eng-incident-process
+    book: engineering
+    chapter: On-call and incidents
+    title: Incident process
+    revisions:
+      - by: marco.ferreira
+        at: "-1204d 10:00"
+        summary: First version
+        text: |
+          **Owner:** Marco Ferreira (Ingest) · **Last reviewed:** {date:-1204d}
+
+          An incident is anything customers can see: errors, delays, wrong numbers.
+
+          1. On-call opens a thread in `#incidents` and posts updates there.
+          2. On-call files a ticket in Ingest Engineering and owns it until it's resolved.
+          3. A postmortem goes in this book within five working days.
+      - by: marco.ferreira
+        at: "-406d 10:00"
+        summary: Severities, roles and customer updates
+        text: |
+          **Owner:** Marco Ferreira (Ingest) · **Last reviewed:** {date:-406d}
+
+          An incident is anything customers can see: errors, delays, wrong numbers.
+
+          ## Severity
+
+          | Severity | Means | Example |
+          |---|---|---|
+          | 1 | Customers can't send events, or are billed wrongly | The events API returns errors for everyone |
+          | 2 | A feature is broken or late for some customers | Usage exports a few hours late |
+          | 3 | Degraded, with a workaround | The dashboard's charts are slow |
+
+          ## Steps
+
+          1. **Declare it.** On-call opens one thread in `#incidents`: what's wrong, since when,
+             the severity. Every update goes in that thread.
+          2. **File the ticket.** On-call files a ticket in Ingest Engineering and owns it until
+             it's resolved, whichever team fixes the cause.
+          3. **Tell customers.** For severity 1 and 2, Support posts the customer update; on-call
+             gives Support a line every 30 minutes.
+          4. **Write it up.** A postmortem goes in this book within **five working days**, from
+             {ref:eng-postmortem-template}. Blameless: what happened, why, what changes.
+      - by: grace.oduya
+        at: "-98d 10:00"
+        summary: Hold invoices when the numbers may be wrong
+        text: |
+          **Owner:** Marco Ferreira (Ingest) · **Last reviewed:** {date:-98d}
+
+          An incident is anything customers can see: errors, delays, wrong numbers.
+
+          ## Severity
+
+          | Severity | Means | Example |
+          |---|---|---|
+          | 1 | Customers can't send events, or are billed wrongly | The events API returns errors for everyone |
+          | 2 | A feature is broken or late for some customers | Usage exports a few hours late |
+          | 3 | Degraded, with a workaround | The dashboard's charts are slow |
+
+          ## Steps
+
+          1. **Declare it.** On-call opens one thread in `#incidents`: what's wrong, since when,
+             the severity. Every update goes in that thread.
+          2. **File the ticket.** On-call files a ticket in Ingest Engineering and owns it until
+             it's resolved, whichever team fixes the cause.
+          3. **Protect the invoices.** If usage numbers may be wrong, ask Billing in the thread
+             to hold invoice drafting until the numbers are confirmed. Billing decides on
+             corrections and credit notes, not on-call.
+          4. **Tell customers.** For severity 1 and 2, Support posts the customer update; on-call
+             gives Support a line every 30 minutes.
+          5. **Write it up.** A postmortem goes in this book within **five working days**, from
+             {ref:eng-postmortem-template}. Blameless: what happened, why, what changes.
+      - by: marco.ferreira
+        at: "-11d 10:00"
+        summary: Link the postmortem back
+        text: |
+          **Owner:** Marco Ferreira (Ingest) · **Last reviewed:** {date:-98d}
+
+          An incident is anything customers can see: errors, delays, wrong numbers.
+
+          ## Severity
+
+          | Severity | Means | Example |
+          |---|---|---|
+          | 1 | Customers can't send events, or are billed wrongly | The events API returns errors for everyone |
+          | 2 | A feature is broken or late for some customers | Usage exports a few hours late |
+          | 3 | Degraded, with a workaround | The dashboard's charts are slow |
+
+          ## Steps
+
+          1. **Declare it.** On-call opens one thread in `#incidents`: what's wrong, since when,
+             the severity. Every update goes in that thread.
+          2. **File the ticket.** On-call files a ticket in Ingest Engineering and owns it until
+             it's resolved, whichever team fixes the cause.
+          3. **Protect the invoices.** If usage numbers may be wrong, ask Billing in the thread
+             to hold invoice drafting until the numbers are confirmed. Billing decides on
+             corrections and credit notes, not on-call.
+          4. **Tell customers.** For severity 1 and 2, Support posts the customer update; on-call
+             gives Support a line every 30 minutes.
+          5. **Write it up.** A postmortem goes in this book within **five working days**, from
+             {ref:eng-postmortem-template}. Blameless: what happened, why, what changes.
+          6. **Close the loop.** Link the postmortem on the incident ticket and in the
+             incident thread, and resolve the ticket once the postmortem is published. The
+             action items get tickets of their own.
+
+  - key: eng-postmortem-template
+    book: engineering
+    chapter: Postmortems
+    title: Postmortem template
+    revisions:
+      - by: marco.ferreira
+        at: "-1197d 10:00"
+        summary: First version
+        text: |
+          Copy this page into a new page in this chapter, titled `Postmortem: <what customers
+          saw>`.
+
+          **Owner:** <on-call> · **Date:** <incident date>
+
+          ## Summary
+
+          Two or three sentences: what broke, for whom, for how long.
+
+          ## What happened
+
+          A timeline in UTC.
+
+          ## Why it happened
+
+          The causes, not the people.
+
+          ## Action items
+
+          | Item | Owner | Status |
+          |---|---|---|
+      - by: grace.oduya
+        at: "-405d 09:30"
+        summary: Add the incident ticket and customer impact
+        text: |
+          Copy this page into a new page in this chapter, titled `Postmortem: <what customers
+          saw>`. Write it within five working days of the incident ({ref:eng-incident-process}).
+
+          **Owner:** <on-call> · **Incident ticket:** <link> · **Date:** <incident date>
+
+          ## Summary
+
+          Two or three sentences: what broke, for whom, for how long.
+
+          ## Customer impact
+
+          Which customers, which numbers, what Support told them. Name customers here; this book
+          is internal.
+
+          ## What happened
+
+          A timeline in UTC, from the first sign to the all-clear.
+
+          ## Why it happened
+
+          The causes, not the people. Ask "why" until the answer is something we can change.
+
+          ## Action items
+
+          | Item | Owner | Status |
+          |---|---|---|
+
+          Every item has one owner. Review the open ones at the next Ingest weekly.
+      - by: grace.oduya
+        at: "-12d 10:00"
+        summary: Add detection
+        text: |
+          Copy this page into a new page in this chapter, titled `Postmortem: <what customers
+          saw>`. Write it within five working days of the incident ({ref:eng-incident-process}).
+
+          **Owner:** <on-call> · **Incident ticket:** <link> · **Date:** <incident date>
+
+          ## Summary
+
+          Two or three sentences: what broke, for whom, for how long.
+
+          ## Customer impact
+
+          Which customers, which numbers, what Support told them. Name customers here; this book
+          is internal.
+
+          ## What happened
+
+          A timeline in UTC, from the first sign to the all-clear.
+
+          ## How we found out
+
+          Who or what noticed first, and when, compared with when it started. If a customer or
+          a colleague noticed before an alert did, that's an action item.
+
+          ## Why it happened
+
+          The causes, not the people. Ask "why" until the answer is something we can change.
+
+          ## Action items
+
+          | Item | Owner | Status |
+          |---|---|---|
+
+          Every item has one owner. Review the open ones at the next Ingest weekly.
+
+  - key: eng-pm-ingest-delay
+    book: engineering
+    chapter: Postmortems
+    title: "Postmortem: events delayed by up to 40 minutes in us-1"
+    revisions:
+      - by: sanjay.kulkarni
+        at: "-952d 07:00"
+        summary: First version
+        text: |
+          **Owner:** Sanjay Kulkarni (on-call) · **Date:** {date:-956d}
+
+          ## Summary
+
+          From 11:05 to 12:40 UTC, accepted events took up to 40 minutes to reach meter
+          aggregates in us-1. No events were lost and nothing was counted twice; dashboards
+          showed usage late.
+
+          ## What happened
+
+          - **11:05** A pipeline consumer stops committing its offsets after a config deploy.
+          - **11:30** The lag alert fires; on-call starts looking.
+          - **12:10** The consumer's new batch size is identified: ten times the old one, above
+            the queue's message limit.
+          - **12:25** Config rolled back; the backlog drains by 12:40.
+
+          ## Why it happened
+
+          The batch size was raised to cut costs, and nothing tested it against the queue's
+          limit. The lag alert waited 25 minutes before firing.
+
+          ## Action items
+
+          | Item | Owner | Status |
+          |---|---|---|
+          | Validate consumer config against queue limits in CI | Sanjay Kulkarni | Open |
+          | Lag alert after 5 minutes, not 25 | Grace Oduya | Open |
+      - by: marco.ferreira
+        at: "-948d 10:00"
+        summary: Action items done
+        text: |
+          **Owner:** Sanjay Kulkarni (on-call) · **Date:** {date:-956d}
+
+          ## Summary
+
+          From 11:05 to 12:40 UTC, accepted events took up to 40 minutes to reach meter
+          aggregates in us-1. No events were lost and nothing was counted twice; dashboards
+          showed usage late.
+
+          ## What happened
+
+          - **11:05** A pipeline consumer stops committing its offsets after a config deploy.
+          - **11:30** The lag alert fires; on-call starts looking.
+          - **12:10** The consumer's new batch size is identified: ten times the old one, above
+            the queue's message limit.
+          - **12:25** Config rolled back; the backlog drains by 12:40.
+
+          ## Why it happened
+
+          The batch size was raised to cut costs, and nothing tested it against the queue's
+          limit. The lag alert waited 25 minutes before firing.
+
+          ## Action items
+
+          | Item | Owner | Status |
+          |---|---|---|
+          | Validate consumer config against queue limits in CI | Sanjay Kulkarni | Done |
+          | Lag alert after 5 minutes, not 25 | Grace Oduya | Done |
+
+  - key: eng-pm-export-late
+    book: engineering
+    chapter: Postmortems
+    title: "Postmortem: nightly usage exports delivered nine hours late"
+    revisions:
+      - by: petra.novak
+        at: "-724d 10:00"
+        summary: First version
+        text: |
+          **Owner:** Petra Novak (Data Platform) · **Date:** {date:-728d}
+
+          ## Summary
+
+          The nightly usage export, run then by Data Platform, reached customers' storage nine
+          hours late. 31 customers' files arrived at 11:00 UTC instead of 02:00. Contents were
+          correct.
+
+          ## What happened
+
+          - **02:00** The export starts and stalls on one customer's bucket, which rejects the
+            upload with a permissions error.
+          - **02:00 to 09:40** The export retries that customer forever; every customer after it
+            in the list waits.
+          - **09:40** Support asks why two customers have no file.
+          - **10:15** The stuck customer is skipped by hand; the rest finish by 11:00.
+
+          ## Why it happened
+
+          Customers were exported one after another, and a failing upload retried without a
+          limit.
+
+          ## Action items
+
+          | Item | Owner | Status |
+          |---|---|---|
+          | Give up on a customer after 3 attempts and move on | Gideon Marlowe | Open |
+          | Alert when the export hasn't finished by 04:00 | Petra Novak | Open |
+          | Tell the customer when their bucket rejects us | Support | Open |
+      - by: petra.novak
+        at: "-690d 10:00"
+        summary: Items done
+        text: |
+          **Owner:** Petra Novak (Data Platform) · **Date:** {date:-728d}
+
+          ## Summary
+
+          The nightly usage export, run then by Data Platform, reached customers' storage nine
+          hours late. 31 customers' files arrived at 11:00 UTC instead of 02:00. Contents were
+          correct.
+
+          ## What happened
+
+          - **02:00** The export starts and stalls on one customer's bucket, which rejects the
+            upload with a permissions error.
+          - **02:00 to 09:40** The export retries that customer forever; every customer after it
+            in the list waits.
+          - **09:40** Support asks why two customers have no file.
+          - **10:15** The stuck customer is skipped by hand; the rest finish by 11:00.
+
+          ## Why it happened
+
+          Customers were exported one after another, and a failing upload retried without a
+          limit.
+
+          ## Action items
+
+          | Item | Owner | Status |
+          |---|---|---|
+          | Give up on a customer after 3 attempts and move on | Gideon Marlowe | Done |
+          | Alert when the export hasn't finished by 04:00 | Petra Novak | Done |
+          | Tell the customer when their bucket rejects us | Support | Done (macro) |
+
+  - key: eng-pm-invoice-drafting
+    book: engineering
+    chapter: Postmortems
+    title: "Postmortem: invoice drafting stalled for five hours"
+    revisions:
+      - by: olivia.marsh
+        at: "-283d 16:00"
+        summary: First version
+        text: |
+          **Owner:** Olivia Marsh (Billing) · **Date:** {date:-287d}
+
+          ## Summary
+
+          Monthly invoice drafting stalled from 00:30 to 05:40 UTC. No invoice was wrong;
+          drafts reached Corvid Pay about five hours late, still on the day Finance needed them.
+
+          ## What happened
+
+          - **00:30** Drafting starts and stops after 40 customers, waiting on a lock in the
+            ledger.
+          - **04:50** Ravi notices no drafts in the dashboard and pages on-call.
+          - **05:20** A ledger migration from the previous evening is found holding the lock.
+          - **05:40** The migration's session is ended; drafting completes by 07:10.
+
+          ## Why it happened
+
+          A schema migration ran in a long transaction the night before invoices are drafted,
+          and drafting has no alert of its own.
+
+          ## Action items
+
+          | Item | Owner | Status |
+          |---|---|---|
+          | No ledger migrations in the two days before drafting | Diego Alvarez | Open |
+          | Alert when drafting makes no progress for 15 minutes | Diego Alvarez | Open |
+      - by: diego.alvarez
+        at: "-280d 16:30"
+        summary: Items done
+        text: |
+          **Owner:** Olivia Marsh (Billing) · **Date:** {date:-287d}
+
+          ## Summary
+
+          Monthly invoice drafting stalled from 00:30 to 05:40 UTC. No invoice was wrong;
+          drafts reached Corvid Pay about five hours late, still on the day Finance needed them.
+
+          ## What happened
+
+          - **00:30** Drafting starts and stops after 40 customers, waiting on a lock in the
+            ledger.
+          - **04:50** Ravi notices no drafts in the dashboard and pages on-call.
+          - **05:20** A ledger migration from the previous evening is found holding the lock.
+          - **05:40** The migration's session is ended; drafting completes by 07:10.
+
+          ## Why it happened
+
+          A schema migration ran in a long transaction the night before invoices are drafted,
+          and drafting has no alert of its own.
+
+          ## Action items
+
+          | Item | Owner | Status |
+          |---|---|---|
+          | No ledger migrations in the two days before drafting | Diego Alvarez | Done, the migration tool refuses them |
+          | Alert when drafting makes no progress for 15 minutes | Diego Alvarez | Done (we hope it never fires lol) |
+
+  - key: eng-deploys
+    book: engineering
+    chapter: How we work
+    title: Deploy process
+    revisions:
+      - by: grace.oduya
+        at: "-1288d 10:00"
+        summary: First version
+        text: |
+          **Owner:** Grace Oduya (Ingest) · **Last reviewed:** {date:-1288d}
+
+          One pipeline deploys every service.
+
+          1. Merge to the main branch. The pipeline builds and tests.
+          2. It rolls out to one instance (the canary) and watches it for ten minutes.
+          3. If the canary is healthy, it rolls out to the rest.
+          4. Something wrong? The pipeline's `rollback` job with the previous version.
+
+          Post in `#deploys` when you start a deploy and when it's done.
+      - by: marco.ferreira
+        at: "-798d 10:00"
+        summary: Scheduled jobs
+        text: |
+          **Owner:** Grace Oduya (Ingest) · **Last reviewed:** {date:-798d}
+
+          One pipeline deploys every service.
+
+          1. Merge to the main branch. The pipeline builds and tests.
+          2. It rolls out to one instance (the canary) and watches it for ten minutes.
+          3. If the canary is healthy, it rolls out to the rest.
+          4. Something wrong? The pipeline's `rollback` job with the previous version.
+
+          Post in `#deploys` when you start a deploy and when it's done.
+
+          ## Scheduled jobs
+
+          A service's scheduled jobs live in its own repo, in `deploy/*.yaml`, with a cron
+          schedule in UTC. They deploy with the service, and the pipeline's scheduler runs them
+          and alerts the channel the job names when a run fails. To run one now: the pipeline's
+          `run-job`. Jobs outside a repo aren't supported; if you find one, tell
+          `#team-eng-ingest`.
+      - by: grace.oduya
+        at: "-196d 10:00"
+        summary: Two regions; when not to deploy
+        text: |
+          **Owner:** Grace Oduya (Ingest) · **Last reviewed:** {date:-196d}
+
+          One pipeline deploys every service, in `us-1` and `eu-1`.
+
+          1. Merge to the main branch. The pipeline builds and tests.
+          2. It rolls out to one instance (the canary) in `us-1` and watches it for ten minutes.
+          3. If the canary is healthy, it rolls out to the rest of `us-1`.
+          4. **`eu-1` follows the next working day,** if `us-1` stayed quiet. Same steps.
+          5. Something wrong? The pipeline's `rollback` job with the previous version. Roll back
+             first, investigate after.
+
+          Post in `#deploys` when you start a deploy, when each region is done, and if you roll
+          back.
+
+          ## When not to deploy
+
+          - Fridays after 14:00 UTC, and during the winter break, unless it's a fix for an
+            incident.
+          - The night before invoices are drafted, for anything in Billing's services.
+
+          ## Scheduled jobs
+
+          A service's scheduled jobs live in its own repo, in `deploy/*.yaml`, with a cron
+          schedule in UTC. They deploy with the service, and the pipeline's scheduler runs them
+          in every region and alerts the channel the job names when a run fails. To run one
+          now: the pipeline's `run-job`. Jobs outside a repo aren't supported; if you find one,
+          tell `#team-eng-ingest`.
+      - by: yuki.harrington
+        at: "-28d 10:00"
+        summary: Config changes are deploys
+        text: |
+          **Owner:** Grace Oduya (Ingest) · **Last reviewed:** {date:-196d}
+
+          One pipeline deploys every service, in `us-1` and `eu-1`.
+
+          1. Merge to the main branch. The pipeline builds and tests.
+          2. It rolls out to one instance (the canary) in `us-1` and watches it for ten minutes.
+          3. If the canary is healthy, it rolls out to the rest of `us-1`.
+          4. **`eu-1` follows the next working day,** if `us-1` stayed quiet. Same steps.
+          5. Something wrong? The pipeline's `rollback` job with the previous version. Roll back
+             first, investigate after.
+
+          Post in `#deploys` when you start a deploy, when each region is done, and if you roll
+          back.
+
+          ## When not to deploy
+
+          - Fridays after 14:00 UTC, and during the winter break, unless it's a fix for an
+            incident.
+          - The night before invoices are drafted, for anything in Billing's services.
+
+          ## Scheduled jobs
+
+          A service's scheduled jobs live in its own repo, in `deploy/*.yaml`, with a cron
+          schedule in UTC. They deploy with the service, and the pipeline's scheduler runs them
+          in every region and alerts the channel the job names when a run fails. To run one
+          now: the pipeline's `run-job`. Jobs outside a repo aren't supported; if you find one,
+          tell `#team-eng-ingest`.
+
+          ## Config changes
+
+          A config change is a deploy: same pipeline, same canary, same posts in `#deploys`.
+          Nobody edits config on a running host.
+
+  - key: eng-code-review
+    book: engineering
+    chapter: How we work
+    title: Code review
+    revisions:
+      - by: kwame.adeyemi
+        at: "-1302d 10:00"
+        summary: First version
+        text: |
+          **Owner:** Kwame Adeyemi (CTO) · **Last reviewed:** {date:-1302d}
+
+          1. Every change goes through a pull request.
+          2. Every pull request needs one approval from someone in the team that owns the code.
+          3. Keep them small. A reviewer can read 200 lines carefully; 2,000, nobody can.
+      - by: marco.ferreira
+        at: "-504d 10:00"
+        summary: CODEOWNERS and the two-day norm
+        text: |
+          **Owner:** Kwame Adeyemi (CTO) · **Last reviewed:** {date:-504d}
+
+          1. Every change goes through a pull request; nobody pushes to the main branch.
+          2. Every pull request needs **one approval from a code owner**: a member of a team its
+             repo's `CODEOWNERS` names for the files it changes.
+          3. **First review within two working days** of the request. Can't make it? Say so on
+             the pull request and suggest someone else.
+          4. Keep them small. A reviewer can read 200 lines carefully; 2,000, nobody can.
+          5. The author merges once it's approved and the checks pass.
+
+          ## As a reviewer
+
+          - Say whether a comment blocks the merge or is a suggestion.
+          - Ask what happens when it fails: retries, timeouts, errors swallowed.
+      - by: olivia.marsh
+        at: "-63d 16:00"
+        summary: Ping in the team channel, not by DM
+        text: |
+          **Owner:** Kwame Adeyemi (CTO) · **Last reviewed:** {date:-504d}
+
+          1. Every change goes through a pull request; nobody pushes to the main branch.
+          2. Every pull request needs **one approval from a code owner**: a member of a team its
+             repo's `CODEOWNERS` names for the files it changes.
+          3. **First review within two working days** of the request. Can't make it? Say so on
+             the pull request and suggest someone else.
+          4. Keep them small. A reviewer can read 200 lines carefully; 2,000, nobody can.
+          5. The author merges once it's approved and the checks pass.
+
+          ## As a reviewer
+
+          - Say whether a comment blocks the merge or is a suggestion.
+          - Ask what happens when it fails: retries, timeouts, errors swallowed.
+
+          ## Waiting for a review
+
+          After two working days, ping in your team's channel with the link, not in a DM: the
+          team lead sees it and can reassign. Say how long it's been waiting; the pull request's
+          date is right there.
+
+  - key: eng-pipeline-backlog
+    book: engineering
+    chapter: Runbooks
+    title: Event pipeline backlog runbook
+    revisions:
+      - by: sanjay.kulkarni
+        at: "-77d 06:00"
+        summary: First version
+        text: |
+          **Owner:** Sanjay Kulkarni (Ingest) · **Last reviewed:** {date:-77d}
+
+          For the "consumer lag" alert: accepted events are waiting longer than five minutes to
+          reach meter aggregates. Events aren't lost while they wait; dashboards show usage
+          late.
+
+          ## Check
+
+          1. The pipeline's lag graph: one partition or all of them?
+          2. **All partitions:** more events than usual (a big customer backfilling) or slower
+             consumers (a deploy)? Check `#deploys` for the last hour.
+          3. **One partition:** usually one event the consumer can't process. Its error log
+             names the offset.
+
+          ## Fix
+
+          - **Slower after a deploy:** roll back with the pipeline's `rollback` job.
+          - **More events than usual:** scale the `pipeline` group with the `scale` job, up to
+            twice its usual count. Never to zero.
+          - **One stuck event:** move it to the dead-letter queue with the consumer's `skip`
+            command and the offset, then file a ticket in Ingest Engineering with it.
+
+          Post what you did in `#incidents` if it lasted over 30 minutes.
+      - by: felix.amoah
+        at: "-38d 15:00"
+        summary: eu-1 and how long draining takes
+        text: |
+          **Owner:** Sanjay Kulkarni (Ingest) · **Last reviewed:** {date:-77d}
+
+          For the "consumer lag" alert: accepted events are waiting longer than five minutes to
+          reach meter aggregates. Events aren't lost while they wait; dashboards show usage
+          late.
+
+          ## Check
+
+          1. The pipeline's lag graph, **for the region that alerted**: us-1 and eu-1 have
+             their own consumers and alerts. One partition or all of them?
+          2. **All partitions:** more events than usual (a big customer backfilling) or slower
+             consumers (a deploy)? Check `#deploys` for the last hour.
+          3. **One partition:** usually one event the consumer can't process. Its error log
+             names the offset.
+
+          ## Fix
+
+          - **Slower after a deploy:** roll back with the pipeline's `rollback` job.
+          - **More events than usual:** scale the `pipeline` group with the `scale` job, up to
+            twice its usual count. Never to zero.
+          - **One stuck event:** move it to the dead-letter queue with the consumer's `skip`
+            command and the offset, then file a ticket in Ingest Engineering with it.
+
+          A backlog of an hour drains in about 15 minutes at twice the consumers. Scale back
+          down once the lag is under a minute.
+
+          Post what you did in `#incidents` if it lasted over 30 minutes.
