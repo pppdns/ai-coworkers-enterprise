@@ -19,7 +19,7 @@ import httpx
 
 from coworkers_devseed.content import Content, at, canonical
 from coworkers_devseed.model import Ticket
-from coworkers_devseed.seeders.base import Probe, check
+from coworkers_devseed.seeders.base import THROWAWAY, Probe, check
 from coworkers_devseed.stack import ADMIN_LOGIN, ADMIN_PASSWORD, TOOLS, exec_in, pipe_in
 from coworkers_devseed.structure import Structure
 
@@ -122,23 +122,20 @@ def _utc(value: str | None) -> str | None:
 
 def verify(c: Content, s: Structure) -> tuple[list[str], list[Probe]]:
     """Every ticket as the files say: its number, fields, times, journal and relations, and
-    no ticket nobody wrote in the seed's projects."""
+    no ticket nobody wrote outside the contract tests' project."""
     diffs: list[str] = []
     data = _data(c)
     with _client() as http:
         logins = _logins(http, s)
-        # Only the seed's projects: the contract tests keep their own (scripts/test-layer).
-        total = sum(
-            check(
-                http.get(
-                    "/issues.json",
-                    params={"project_id": p.key, "subproject_id": "!*", "status_id": "*",
-                            "limit": 1},
-                ),
-                f"issues in {p.key}",
-            ).json()["total_count"]
-            for p in s.projects
-        )  # fmt: skip
+        # Every ticket but the contract tests' (scripts/test-layer), in their own project.
+        total = check(
+            http.get("/issues.json", params={"status_id": "*", "limit": 1}), "issues"
+        ).json()["total_count"]
+        tests = http.get(
+            "/issues.json", params={"project_id": THROWAWAY, "status_id": "*", "limit": 1}
+        )
+        if tests.status_code != 404:
+            total -= check(tests, f"issues in {THROWAWAY}").json()["total_count"]
         if total != len(data["tickets"]):
             diffs.append(f"~ tickets: the tracker has {total}, the files {len(data['tickets'])}")
         for want in data["tickets"]:

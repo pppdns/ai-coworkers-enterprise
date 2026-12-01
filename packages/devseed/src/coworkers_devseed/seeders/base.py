@@ -52,6 +52,11 @@ class Changes:
         return "; ".join(parts)
 
 
+# The platform's contract tests' own places (scripts/test-layer): the Redmine project, the Gitea
+# repo and the BookStack book's slug. ``verify`` leaves them out; everything else is checked.
+THROWAWAY = "platform-tests"
+
+
 @dataclass(frozen=True)
 class Probe:
     """One permission check against the live tool: ``who`` should (or shouldn't) see ``what``."""

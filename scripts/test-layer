@@ -24,7 +24,7 @@
 #                             BookStack, with its admin's fixed token: the role "Platform
 #                             testers" with tobias.brandt in it, and the book "Platform tests"
 #                             only that role may read; writes pages and comments only there.
-#                             Comments need the platform's bootstrap to have run against it.
+#                             Lets the Editor role comment, as the platform's bootstrap does.
 #   scripts/test-layer mcp-mattermost
 #                             the Mattermost read server's contract tests against the seed's
 #                             Mattermost, as its admin's session: a private and a public
@@ -128,7 +128,7 @@ layer_runs() {
 # exports the admin's key as REDMINE_KEY. Roles and trackers by name: the seed has its own IDs.
 redmine_test_project() {
   local url=$1 admin=(-sf -u "$SEED_ADMIN:$SEED_PASSWORD")
-  local member_id roles trackers developer project=platform-tests
+  local member_id members trackers developer project=platform-tests
   REDMINE_KEY=$(curl "${admin[@]}" "$url/users/current.json" | jq -r .user.api_key) ||
     fail "Redmine isn't answering at $url (scripts/seed up)"
   if ! curl "${admin[@]}" -o /dev/null "$url/projects/$project.json"; then
@@ -143,12 +143,14 @@ redmine_test_project() {
     ok "created the private project $project"
   fi
   # Every run, not only on creation: a membership lost by hand or a half-done first run.
-  member_id=$(curl "${admin[@]}" "$url/users.json?name=$MEMBER" | jq --arg l "$MEMBER" '[.users[] | select(.login == $l)][0].id // empty')
+  member_id=$(curl "${admin[@]}" "$url/users.json?name=$MEMBER" | jq --arg l "$MEMBER" '[.users[] | select(.login == $l)][0].id // empty') ||
+    fail "couldn't look $MEMBER up in Redmine"
   [ -n "$member_id" ] || fail "$MEMBER has no Redmine account"
-  roles=$(curl "${admin[@]}" "$url/projects/$project/memberships.json?limit=100" |
+  members=$(curl "${admin[@]}" "$url/projects/$project/memberships.json?limit=100" |
     jq -r '[.memberships[].user.id // empty] | join(",")') || fail "couldn't read $project's members"
-  if [[ ",$roles," != *",$member_id,"* ]]; then
-    developer=$(curl "${admin[@]}" "$url/roles.json" | jq '[.roles[] | select(.name == "Developer")][0].id // empty')
+  if [[ ",$members," != *",$member_id,"* ]]; then
+    developer=$(curl "${admin[@]}" "$url/roles.json" | jq '[.roles[] | select(.name == "Developer")][0].id // empty') ||
+      fail "couldn't read Redmine's roles"
     [ -n "$developer" ] || fail "Redmine has no Developer role"
     curl "${admin[@]}" -o /dev/null -H 'Content-Type: application/json' -X POST \
       "$url/projects/$project/memberships.json" -d "{\"membership\": {\"user_id\": $member_id, \"role_ids\": [$developer]}}" ||
@@ -208,18 +210,22 @@ bookstack_test_book() {
   curl -sf -o /dev/null "$url/login" || fail "BookStack isn't answering at $url (scripts/seed up)"
   BOOKSTACK_TOKEN=$SEED_BOOKSTACK_TOKEN
   local api=(-sf -H "Authorization: Token $BOOKSTACK_TOKEN" -H 'Content-Type: application/json')
-  role=$(curl "${api[@]}" "$url/api/roles" | jq '[.data[] | select(.display_name == "Platform testers")][0].id // empty')
+  role=$(curl "${api[@]}" "$url/api/roles" | jq '[.data[] | select(.display_name == "Platform testers")][0].id // empty') ||
+    fail "couldn't read BookStack's roles"
   if [ -z "$role" ]; then
     role=$(curl "${api[@]}" -X POST "$url/api/roles" \
       -d '{"display_name": "Platform testers", "description": "For the platform'"'"'s contract tests (scripts/test-layer).", "permissions": []}' |
       jq .id) || fail "couldn't create the Platform testers role"
   fi
-  member=$(curl "${api[@]}" -g "$url/api/users?filter[email]=$MEMBER@$SEED_DOMAIN" | jq '.data[0].id // empty')
+  member=$(curl "${api[@]}" -g "$url/api/users?filter[email]=$MEMBER@$SEED_DOMAIN" | jq '.data[0].id // empty') ||
+    fail "couldn't look $MEMBER up in BookStack"
   [ -n "$member" ] || fail "$MEMBER has no BookStack account"
-  roles=$(curl "${api[@]}" "$url/api/users/$member" | jq -c "[.roles[].id, $role] | unique")
+  roles=$(curl "${api[@]}" "$url/api/users/$member" | jq -c "[.roles[].id, $role] | unique") ||
+    fail "couldn't read $MEMBER's roles"
   curl "${api[@]}" -o /dev/null -X PUT "$url/api/users/$member" -d "{\"roles\": $roles}" ||
     fail "couldn't give $MEMBER the Platform testers role"
-  book=$(curl "${api[@]}" -g "$url/api/books?filter[name]=Platform%20tests" | jq '.data[0].id // empty')
+  book=$(curl "${api[@]}" -g "$url/api/books?filter[name]=Platform%20tests" | jq '.data[0].id // empty') ||
+    fail "couldn't look the Platform tests book up"
   if [ -z "$book" ]; then
     book=$(curl "${api[@]}" -X POST "$url/api/books" \
       -d '{"name": "Platform tests", "description": "Throwaway pages from the platform'"'"'s contract tests (scripts/test-layer)."}' |
@@ -231,6 +237,18 @@ bookstack_test_book() {
     fail "couldn't limit the Platform tests book"
   BOOKSTACK_BOOK=$book
   ok "the book Platform tests is readable only by the Platform testers role, with $MEMBER in it"
+  # Editors may comment once the platform's bootstrap has run against the tool; a restored
+  # snapshot hasn't had it, so grant the same permissions here (connectors/bookstack.py).
+  local editor perms
+  editor=$(curl "${api[@]}" "$url/api/roles" | jq '[.data[] | select(.display_name == "Editor")][0].id // empty') ||
+    fail "couldn't read BookStack's roles"
+  [ -n "$editor" ] || fail "BookStack has no Editor role"
+  perms=$(curl "${api[@]}" "$url/api/roles/$editor" |
+    jq -c '.permissions + ["comment-create-all", "comment-update-own", "comment-delete-own"] | unique') ||
+    fail "couldn't read the Editor role"
+  curl "${api[@]}" -o /dev/null -X PUT "$url/api/roles/$editor" -d "{\"permissions\": $perms}" ||
+    fail "couldn't let Editors comment"
+  ok "Editors may comment"
 }
 
 layer_mcp_bookstack() {

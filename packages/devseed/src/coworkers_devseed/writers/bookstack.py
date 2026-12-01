@@ -27,7 +27,7 @@ import httpx
 from coworkers_devseed.admins import bookstack_auth
 from coworkers_devseed.content import Content, at, canonical, slug
 from coworkers_devseed.model import Audience, Page
-from coworkers_devseed.seeders.base import Probe, check
+from coworkers_devseed.seeders.base import THROWAWAY, Probe, check
 from coworkers_devseed.seeders.bookstack import FULL, NONE, _session
 from coworkers_devseed.stack import TOOLS, StackError, exec_in
 from coworkers_devseed.structure import Structure
@@ -207,19 +207,18 @@ def _page_sql(page_id: int, page: dict[str, Any], ids: dict[str, int]) -> list[s
 
 def verify(c: Content, s: Structure) -> tuple[list[str], list[Probe]]:
     """Every page where the files put it, with its text, times, authors and revisions, and no
-    page nobody wrote in the seed's books."""
+    page nobody wrote outside the contract tests' book."""
     diffs: list[str] = []
     data = _data(c)
     with _client() as http:
         users = {u["id"]: u["email"].split("@")[0] for u in _all(http, "/users")}
         books = {b["id"]: b["slug"] for b in _all(http, "/books")}
         chapters = {ch["id"]: ch["name"] for ch in _all(http, "/chapters")}
-        # Only the seed's books: the contract tests keep their own (scripts/test-layer).
-        seeded = {w["book_slug"] for w in data}
+        # Every page but the contract tests' (scripts/test-layer), in their own book.
         have = {
             (books.get(p["book_id"]), p["slug"]): p
             for p in _all(http, "/pages")
-            if books.get(p["book_id"]) in seeded
+            if books.get(p["book_id"]) != THROWAWAY
         }
         rows = _sql(
             "SELECT page_id, revision_number, created_by, "

@@ -4,8 +4,9 @@ One invite-only team, the company's key. People get their title as position and 
 zone; people who left are deactivated. Public channels are open (``O``), restricted ones private
 (``P``); members are reconciled both ways. The seed's admin creates the channels and is taken out of
 each again (it reads them as an admin), except Town Square, which every team member is in and
-nobody can leave. Bots are left where they are: they're the platform's (its agents' and its
-reader's, R8), which the platform adds itself. The team's default Off-Topic channel isn't
+nobody can leave. Bots are left where they are in the team and public channels: they're the
+platform's (its agents' and its reader's, R8), which the platform adds itself; a restricted
+channel keeps exactly its audience, bots included. The team's default Off-Topic channel isn't
 one of the company's places, so it's archived.
 """
 
@@ -145,7 +146,7 @@ def _channels(
                     check(http.put(f"/channels/{channel['id']}/patch", json=want), c.key)
             elif channel["type"] == kind:
                 changes.ok("channel")
-        _members(http, changes, c.key, channel["id"], {users[m] for m in c.members if m in users}, me, names, bots)  # fmt: skip
+        _members(http, changes, c.key, channel["id"], {users[m] for m in c.members if m in users}, me, names, set() if c.private else bots)  # fmt: skip
     resp = http.get(f"/teams/{team}/channels/name/off-topic")
     if resp.status_code == 200 and changes.change("channel", "off-topic: archive"):
         check(http.delete(f"/channels/{resp.json()['id']}"), "archive off-topic")

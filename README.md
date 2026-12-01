@@ -120,7 +120,7 @@ scripts/check                  # all module checks: lint, format, types, import 
 scripts/check telemetry        # one module
 scripts/test-layer db          # a layer against the running stack
 scripts/test-layer runs        # the database-backed tests, crash and resume included (starts db-port)
-scripts/test-layer mattermost  # end to end against the real Mattermost and Redmine, with a scripted model
+scripts/test-layer mattermost  # end to end against the seed's Mattermost and Redmine (scripts/seed up first), scripted model
 scripts/test-layer model       # the real model through each route (paid, cents)
 scripts/seed check             # the development seed's files, offline (dev/seed/)
 scripts/seed up                # the seed's own tools with its people, places and content, beside the stack (ports 1xxxx)

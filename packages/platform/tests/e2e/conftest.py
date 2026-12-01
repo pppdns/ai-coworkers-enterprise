@@ -6,7 +6,8 @@ agent has a bot of its own, ``platform-e2e``, made by the real bootstrap part, s
 own platform never hears these posts. Each session makes a throwaway public channel in the
 development seed's team ``meterwise`` with tobias.brandt (in eng-ingest, a member of the private
 Redmine project ``platform-tests``) and julia.becker (neither), and archives it afterwards. The
-team file and policies are the test's own, so the agents in ``agents/`` can change freely. Mattermost calls
+team file and the team's policy are the test's own, under the real company policy, so the agents
+in ``agents/`` can change freely. Mattermost calls
 the approval callback on ``host.docker.internal``, which the bootstrap part adds to its allowed
 internal hosts.
 """
@@ -15,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import shutil
 import socket
 import uuid
 from collections.abc import AsyncIterator, Callable
@@ -57,7 +59,8 @@ TEAM, AGENT, BOT = "eng-ingest", "e2e", "platform-e2e"
 MM_TEAM = "meterwise"  # the seed's Mattermost team
 MEMBER, OUTSIDER = "tobias.brandt", "julia.becker"  # the seed's people (dev/seed/people.yaml)
 ADMIN_LOGIN, ADMIN_PASSWORD = "sysadmin", "Seed-Admin-2026!"  # the seed's (packages/devseed)
-# The layers the agent runs under: the company's risk defaults (M10) and a team that lets its
+REPO_CONFIG = Path(__file__).parents[4] / "agents"
+# The test's own team file and team policy, under the real company layer: a team that lets its
 # own people use every tool and anyone else only read (M9).
 CONFIG = {
     "company/teams.yaml": {
@@ -66,13 +69,6 @@ CONFIG = {
             TEAM: {"name": "Ingest", "department": "Engineering", "members": [MEMBER]},
             "sales": {"name": "Sales", "department": "Sales", "members": [OUTSIDER]},
         },
-    },
-    "company/policy.yaml": {
-        "version": 1,
-        "rules": [
-            {"tools": ["*"], "risk": ["read", "write"], "effect": "allow"},
-            {"tools": ["*"], "risk": ["hard_write", "external"], "effect": "ask"},
-        ],
     },
     f"teams/{TEAM}/policy.yaml": {
         "version": 1,
@@ -145,6 +141,9 @@ def _free_port() -> int:
 
 
 def _config(root: Path) -> None:
+    rel = "company/policy.yaml"  # the real company layer: the approval test relies on it
+    (root / rel).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(REPO_CONFIG / rel, root / rel)
     for rel, content in CONFIG.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_text(yaml.safe_dump(content))

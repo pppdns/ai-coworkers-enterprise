@@ -122,7 +122,7 @@ async def test_reads_as_an_engineer() -> None:
 
 async def test_a_reader_cant_merge_and_a_stranger_cant_read() -> None:
     number = _open_pr_as(AUTHOR)
-    with pytest.raises(ToolError, match=r"refused|can't see it"):
+    with pytest.raises(ToolError, match="refused"):  # they see it, so it's Gitea that refuses
         await _call("merge_pr", {"repo": REPO, "number": number}, READER)
     with pytest.raises(ToolError, match="no Gitea account"):
         await _call("get_pull_request", {"repo": REPO, "number": number}, NO_ACCOUNT)

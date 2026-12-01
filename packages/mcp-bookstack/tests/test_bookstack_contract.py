@@ -2,7 +2,7 @@
 check agrees with BookStack's, as the requester (M11, D4).
 
 ``tobias.brandt`` (Ingest) has the ``Platform testers`` role, the only one that may read the
-``Platform tests`` book; ``julia.becker`` (Sales) has only Editor. Pages are written only in that
+``Platform tests`` book; ``julia.becker`` (Sales) doesn't. Pages are written only in that
 book. Both are the development seed's people (``dev/seed/people.yaml``).
 """
 
@@ -72,7 +72,8 @@ async def test_a_page_in_a_restricted_book_as_a_member_and_as_an_outsider() -> N
         MEMBER,
     )
     assert updated["id"] == page
-    # Editors may comment once the bootstrap has run; the account comments for them (D4).
+    # Editors may comment (scripts/test-layer grants it, as the bootstrap does); the account
+    # comments for them (D4).
     await _call("comment_on_page", {"page_id": page, "text": f"Checked {token}."}, MEMBER)
     [comment] = _admin(f"/comments?filter[commentable_type]=page&filter[commentable_id]={page}")[
         "data"
