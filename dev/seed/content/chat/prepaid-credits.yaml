@@ -1,0 +1,152 @@
+# Prepaid credits (storylines/prepaid-credits.yaml): the launch channel over three weeks, from the
+# kickoff to the launch date, and the bonus-credit pricing argued in leadership. Times are UTC.
+version: 1
+storyline: prepaid-credits
+threads:
+  - key: credits-kickoff-thread
+    channel: launch-prepaid-credits
+    posts:
+      - by: meera.pillai
+        at: "-17d 09:30"
+        text: |
+          Kicking off the prepaid credits launch here. Spec: {ref:prepaid-spec}. Four open
+          questions, in the order I'd like to close them:
+          1. Do credits expire, and when?
+          2. Bonus credits for larger purchases? (Leadership is looking at pricing.)
+          3. Revenue recognition of unused credits (Finance).
+          4. Launch date.
+          Please keep scope creep out of this channel :pray:
+      - by: isaac.feld
+        at: "-17d 10:15"
+        text: |
+          From the last customer calls, verbatim: "We'd prepay a year if the credits don't vanish
+          at month end" (Kelpie). "Our CFO wants a number she can put in the budget" (Saltmarsh).
+          Nobody asked for credits that never expire, but nobody wants them to expire monthly.
+      - by: ravi.menon
+        at: "-17d 11:05"
+        text: |
+          On rating: balances must be held in the customer's currency with 4 decimal places,
+          drawn down per invoice, not per event, or we'll repeat the rounding problems from the
+          EUR invoices. I'll write up the balance model.
+      - by: ruth.abernathy
+        at: "-17d 15:20"
+        text: |
+          Terminology before it spreads: in the docs it's **credits** and the **credit balance**,
+          not "prepaid balance" or "wallet". I'll add both to the glossary.
+      - by: nora.castellanos
+        at: "-17d 15:45"
+        text: |
+          Thanks all. The trade-off on expiry: no expiry is friendlier but leaves Finance with a
+          liability that never closes; monthly is hostile. Who is this for? Finance teams that
+          budget yearly. Let's decide expiry next week.
+      - by: julia.becker
+        at: "-17d 16:10"
+        text: |
+          +1. Two of my accounts asked about this in QBRs; I'd like to tell them a date as soon as
+          we have one.
+
+  - key: credits-expiry-thread
+    channel: launch-prepaid-credits
+    posts:
+      - by: nora.castellanos
+        at: "-12d 14:30"
+        text: |
+          Expiry options: (a) never, (b) 24 months, (c) 12 months after purchase. Isaac's calls
+          point to a year. @naomi.fischer what does each mean for Finance?
+      - by: naomi.fischer
+        at: "-12d 15:00"
+        text: |
+          (a) is the hardest: unused credits sit on the balance sheet indefinitely. (b) and (c)
+          both work; (c) lines up with how customers budget. How we recognize the unused part
+          at expiry is a separate question I still need to answer with the auditors.
+      - by: meera.pillai
+        at: "-12d 15:20"
+        text: (c) for me. Oldest credits used first, so expiry is predictable.
+      - by: nora.castellanos
+        at: "-12d 16:00"
+        text: |
+          Decision: **credits expire 12 months after purchase**, oldest used first. Meera, please
+          put it in the spec.
+        reactions:
+          - {by: meera.pillai, emoji: white_check_mark}
+          - {by: isaac.feld, emoji: "+1"}
+
+  - key: credits-corvid-thread
+    channel: launch-prepaid-credits
+    posts:
+      - by: samuel.oyelaran
+        at: "-6d 10:00"
+        text: |
+          Corvid Pay side: a credit purchase is a one-off invoice, which the sync already
+          supports. I'll add a line type so their reports show it as a purchase, not usage.
+      - by: ravi.menon
+        at: "-6d 10:40"
+        text: |
+          Good. The balance API reads from the ledger, so the purchase must post there first.
+          Samuel, can the sync wait for the ledger entry before it marks the invoice paid?
+      - by: samuel.oyelaran
+        at: "-6d 11:05"
+        text: Yes, I'll gate it on the ledger entry.
+
+  - key: credits-launch-thread
+    channel: launch-prepaid-credits
+    posts:
+      - by: meera.pillai
+        at: "-3d 09:00"
+        text: |
+          Proposal: launch on **{date:+14d}**. Rating and the API are on track (Ravi), the
+          Corvid Pay change is small (Samuel). Objections by end of day?
+      - by: nora.castellanos
+        at: "-3d 14:10"
+        text: |
+          No objections from Product. Decision: **we launch on {date:+14d}.**
+      - by: naomi.fischer
+        at: "-3d 14:40"
+        text: |
+          One thing stays open: how unused credits are recognized as revenue at expiry. That's
+          mine to answer; I'm waiting on the auditors and won't have it before launch. It doesn't
+          block the launch, only our own books.
+      - by: meera.pillai
+        at: "-3d 15:00"
+        text: |
+          Summary, so nobody has to scroll:
+          - **Decided:** credits expire 12 months after purchase; launch on {date:+14d}.
+          - **Open:** revenue recognition of unused credits, owed by @naomi.fischer.
+          - **Action items:**
+            - Credit balances in rating and the API: @ravi.menon
+            - Docs and launch copy: @ruth.abernathy
+            - Customer emails: @julia.becker
+            - Corvid Pay sync for purchases: @samuel.oyelaran
+            - The launch overall: me.
+        reactions:
+          - {by: nora.castellanos, emoji: pray}
+          - {by: ruth.abernathy, emoji: memo}
+      - by: julia.becker
+        at: "-3d 15:30"
+        text: I'll draft the customer email this week and send it to Ruth for wording.
+
+  - key: credits-bonus-thread
+    channel: leadership
+    posts:
+      - by: victor.lindgren
+        at: "-11d 15:00"
+        text: |
+          Bonus credits for prepaid credits: I'd like 10% bonus on purchases over USD 50k and 15%
+          over USD 150k. Every competitor deck we see has a bonus tier. It closes deals.
+          (CANARY-CREDITS-B8V2)
+      - by: theo.vandermeer
+        at: "-11d 15:40"
+        text: |
+          15% on top of contract discounts takes some enterprise deals below the floor. I can live
+          with a flat 5% over USD 100k, and nothing that stacks with a discount above 10%.
+      - by: nora.castellanos
+        at: "-11d 16:05"
+        text: |
+          From the customer side, the bonus matters less than expiry and visibility. I'd start
+          small and see what Sales actually needs.
+      - by: rosa.lindqvist
+        at: "-11d 16:30"
+        text: |
+          What would make this boring? A single tier we never have to explain. Decision: 5% bonus
+          on purchases over USD 100k, not combined with discounts over 10%. We revisit after a
+          quarter.

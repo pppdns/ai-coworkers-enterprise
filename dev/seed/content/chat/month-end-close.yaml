@@ -1,0 +1,49 @@
+# The month-end close (storylines/month-end-close.yaml): last month's close day by day in the
+# private finance-close channel, and the wrong answer in #ask-finance. Times are UTC.
+version: 1
+storyline: month-end-close
+threads:
+  - key: close-status-thread
+    channel: finance-close
+    posts:
+      - by: naomi.fischer
+        at: "-28d 14:10"
+        text: |
+          **Close, business day 1.** Checklist: {ref:close-checklist}
+          - Invoice cut-off: @ben.okonkwo, in progress, 136 of 141 invoices synced.
+          - Reminder: expense reports are due on **business day 3** (Wednesday).
+      - by: ben.okonkwo
+        at: "-28d 19:40"
+        text: |
+          Cut-off done: 141 of 141 invoices finalized and synced to Corvid Pay. Three had the
+          rounding cents issue on EUR lines, noted on each for Billing.
+      - by: naomi.fischer
+        at: "-26d 21:30"
+        text: |
+          **Close, business day 3.** Expense reports are in except two from Sales; those roll
+          into next month per the checklist. Payout reconciliation done (Ben, day 2).
+      - by: naomi.fischer
+        at: "-24d 20:15"
+        text: |
+          **Close, business day 5: complete.** Accruals booked yesterday, revenue schedule
+          updated. Numbers are with @theo.vandermeer for review.
+      - by: theo.vandermeer
+        at: "-24d 20:50"
+        text: Thanks Naomi and Ben. Reviewing Monday.
+
+  - key: expense-deadline-thread
+    channel: ask-finance
+    posts:
+      - by: paul.nakamura
+        at: "-3d 17:00"
+        text: |
+          Quick one: when are expense reports due for this month? I have the Quarry demo travel
+          to submit and I'm out next week.
+      - by: marcus.bell
+        at: "-3d 17:12"
+        text: By the 10th, as always. You've got time.
+      - by: paul.nakamura
+        at: "-3d 17:15"
+        text: Perfect, thanks.
+        reactions:
+          - {by: marcus.bell, emoji: "+1"}

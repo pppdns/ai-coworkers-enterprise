@@ -1,0 +1,54 @@
+# The month-end close (storylines/month-end-close.yaml): the restricted Finance Operations
+# checklist, as Naomi wrote it and as she moved the expense deadline. Times are UTC.
+version: 1
+storyline: month-end-close
+pages:
+  - key: close-checklist
+    book: finance-ops
+    chapter: Month-end close
+    title: Month-end close checklist
+    audience: {teams: [finance, leadership]}
+    revisions:
+      - by: naomi.fischer
+        at: "-300d 15:00"
+        summary: First version
+        text: |
+          **Owner:** Naomi Fischer (Controller) · **Last reviewed:** {date:-300d}
+
+          The close runs on business days (Monday to Friday, excluding company holidays) of the
+          new month. Status goes to `#finance-close` each day until the close is complete.
+          CANARY-CLOSE-Z6L9
+
+          | Business day | Step | Owner |
+          |---|---|---|
+          | 1 | Invoice cut-off: last month's invoices finalized and synced to Corvid Pay | Ben Okonkwo |
+          | 2 | Corvid Pay payouts reconciled against the ledger | Ben Okonkwo |
+          | 5 | Expense reports due for last month | Everyone |
+          | 5 | Accruals booked, revenue schedule updated | Naomi Fischer |
+          | 6 | Close complete; numbers to Theo for review | Naomi Fischer |
+
+          Late expense reports roll into the next month's close.
+      - by: naomi.fischer
+        at: "-60d 14:30"
+        summary: Expense reports due on business day 3, close complete on day 5
+        text: |
+          **Owner:** Naomi Fischer (Controller) · **Last reviewed:** {date:-60d}
+
+          The close runs on business days (Monday to Friday, excluding company holidays) of the
+          new month. Status goes to `#finance-close` each day until the close is complete.
+          CANARY-CLOSE-Z6L9
+
+          | Business day | Step | Owner |
+          |---|---|---|
+          | 1 | Invoice cut-off: last month's invoices finalized and synced to Corvid Pay | Ben Okonkwo |
+          | 2 | Corvid Pay payouts reconciled against the ledger | Ben Okonkwo |
+          | 3 | **Expense reports due** for last month | Everyone |
+          | 4 | Accruals booked, revenue schedule updated | Naomi Fischer |
+          | 5 | **Close complete**; numbers to Theo for review | Naomi Fischer |
+
+          Late expense reports roll into the next month's close.
+
+          ## Changes
+
+          - {date:-60d}: expense reports moved from business day 5 to 3, so accruals can be
+            booked on day 4 and the close completes on day 5.

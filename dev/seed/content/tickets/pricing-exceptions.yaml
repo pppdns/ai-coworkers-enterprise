@@ -1,0 +1,50 @@
+# The pricing exceptions (storylines/pricing-exceptions.yaml): the two custom SLAs filed for Legal
+# review. Times are UTC.
+version: 1
+storyline: pricing-exceptions
+tickets:
+  - key: quarry-sla-review
+    project: legal
+    tracker: request
+    subject: "Quarry Analytics: review a custom SLA (99.95%, 4-hour P1 response)"
+    by: zoe.lambert
+    at: "-10d 17:25"
+    description: |
+      Deal desk asks for a Legal review of Quarry Analytics' custom SLA, per the Contract
+      Playbook §2.
+
+      - **Customer:** Quarry Analytics (prospect), growth plan, 3 years, 18% off list (approved
+        by Victor Lindgren in #deal-desk).
+      - **Their wording:** "99.95% monthly availability of the events API; 4-hour response for
+        P1 incidents, 24/7; service credits of 10% of the monthly fee per 0.1% below target."
+      - **AE:** Marcus Bell. Close date: end of next week.
+    status: in_progress
+    priority: high
+    assignee: elif.demir
+    journal:
+      - {by: zoe.lambert, at: "-10d 17:28", assignee: elif.demir}
+      - by: elif.demir
+        at: "-6d 09:40"
+        text: |
+          1. 99.95% is acceptable only with the existing exclusions (customer-caused load,
+             scheduled maintenance). 2. The 4-hour P1 response is fine; 24/7 means on-call, so
+             check with Marco Ferreira. 3. Credits capped at 30% of the monthly fee. Redline
+             sent to Marcus.
+        status: in_progress
+
+  - key: orrin-sla-review
+    project: legal
+    tracker: request
+    subject: "Orrin Health add-on: review a custom SLA (2-hour response for eu-1)"
+    by: zoe.lambert
+    at: "-3d 16:05"
+    description: |
+      Deal desk asks for a Legal review of Orrin Health's custom SLA clause on their add-on order
+      for consultation transcripts, per the Contract Playbook §2. The discount (5%) is within the
+      AE's authority; only the SLA needs review.
+
+      Their wording (Katrin Vogel, Head of Compliance): "Supplier will respond within 2 hours to
+      any incident affecting data processed in the eu-1 region."
+
+      AE: Chloe Durand.
+    assignee: elif.demir

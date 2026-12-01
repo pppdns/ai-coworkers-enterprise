@@ -1,0 +1,76 @@
+# Prepaid credits (storylines/prepaid-credits.yaml): Meera's spec in the Product book, and its
+# update with the launch thread's decisions. Times are UTC.
+version: 1
+storyline: prepaid-credits
+pages:
+  - key: prepaid-spec
+    book: product
+    chapter: Specs
+    title: "Spec: prepaid credits"
+    revisions:
+      - by: meera.pillai
+        at: "-31d 08:30"
+        summary: First version for review
+        text: |
+          **Owner:** Meera Pillai (Product, Billing) · **Status:** in review
+
+          ## Problem
+
+          Customers on usage-based plans can't budget: their bill moves with usage. Finance teams
+          at our customers ask to pay up front for a block of usage and draw it down. Today Sales
+          fakes it with a credit note, by hand, at month end.
+
+          ## Proposal
+
+          - A customer **buys credits** in their currency (minimum USD 5,000 or equivalent).
+          - Usage is rated as today; the invoice total is **drawn from the credit balance** first,
+            and anything above it is invoiced as usual.
+          - The dashboard shows the balance, the burn rate and a projected run-out date.
+          - The API exposes the balance (`GET /v1/credits/balance`).
+
+          ## Out of scope for the first release
+
+          - Credits shared across several accounts.
+          - Refunds of unused credits.
+
+          ## Open questions
+
+          1. Do credits expire, and when?
+          2. Do larger purchases get bonus credits?
+          3. How are unused credits recognized as revenue? (Finance)
+          4. Launch date.
+      - by: meera.pillai
+        at: "-4d 09:10"
+        summary: Decisions from the launch channel
+        text: |
+          **Owner:** Meera Pillai (Product, Billing) · **Status:** approved, launching {date:+14d}
+
+          ## Problem
+
+          Customers on usage-based plans can't budget: their bill moves with usage. Finance teams
+          at our customers ask to pay up front for a block of usage and draw it down. Today Sales
+          fakes it with a credit note, by hand, at month end.
+
+          ## Proposal
+
+          - A customer **buys credits** in their currency (minimum USD 5,000 or equivalent).
+          - Usage is rated as today; the invoice total is **drawn from the credit balance** first,
+            and anything above it is invoiced as usual.
+          - **Credits expire 12 months after purchase.** The oldest credits are used first.
+          - The dashboard shows the balance, the burn rate, a projected run-out date and the next
+            expiry.
+          - The API exposes the balance (`GET /v1/credits/balance`).
+
+          ## Out of scope for the first release
+
+          - Credits shared across several accounts.
+          - Refunds of unused credits.
+
+          ## Decided
+
+          - Expiry: 12 months after purchase.
+          - Launch date: {date:+14d}.
+
+          ## Still open
+
+          - How unused credits are recognized as revenue: Naomi Fischer (Finance) owes the answer.

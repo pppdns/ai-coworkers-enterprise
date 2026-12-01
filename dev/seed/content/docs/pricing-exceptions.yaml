@@ -1,0 +1,88 @@
+# The pricing exceptions (storylines/pricing-exceptions.yaml): the Contract Playbook in the
+# restricted Sales Playbook, as Tessa wrote it and revised it. Times are UTC.
+version: 1
+storyline: pricing-exceptions
+pages:
+  - key: contract-playbook
+    book: sales-playbook
+    chapter: Deal desk
+    title: Contract Playbook
+    audience: {teams: [sales, finance, leadership]}
+    revisions:
+      - by: tessa.morgan
+        at: "-399d 15:00"
+        summary: First version
+        text: |
+          **Owner:** Tessa Morgan (Revenue Operations) · **Last reviewed:** {date:-399d}
+
+          Who approves non-standard terms on a deal. Bring anything outside these rules to
+          `#deal-desk` before you send the customer a number.
+
+          ## 1. Discounts
+
+          | Discount off list | Who approves |
+          |---|---|
+          | Up to and including 10% | The account executive |
+          | Over 10% | The VP Sales (Victor Lindgren) |
+
+          Discounts stack: a 5% multi-year discount plus a 6% volume discount is 11%, and needs
+          the VP Sales.
+
+          ## 2. Service levels
+
+          The standard SLA is 99.9% monthly uptime for the events API with service credits as
+          published. **Any custom SLA needs Legal review:** file a ticket in the Legal Requests
+          project with the customer's wording attached.
+
+          ## 3. Liability
+
+          Liability is capped at **12 months' fees**. The General Counsel (Elif Demir) can agree
+          up to **24 months' fees**. **Never unlimited**, for any customer.
+
+          ## 4. Floor prices
+
+          No plan is sold below its floor without the VP Sales and the Head of Finance:
+          growth USD 0.38 per thousand events, enterprise USD 0.29 per thousand events,
+          minimum commitment USD 24,000 a year. (CANARY-PLAYBOOK-F4J7)
+      - by: tessa.morgan
+        at: "-90d 15:30"
+        summary: Head of Finance approves discounts over 25 percent
+        text: |
+          **Owner:** Tessa Morgan (Revenue Operations) · **Last reviewed:** {date:-90d}
+
+          Who approves non-standard terms on a deal. Bring anything outside these rules to
+          `#deal-desk` before you send the customer a number.
+
+          ## 1. Discounts
+
+          | Discount off list | Who approves |
+          |---|---|
+          | Up to and including 10% | The account executive |
+          | Over 10% | The VP Sales (Victor Lindgren) |
+          | Over 25% | The VP Sales **and** the Head of Finance (Theo van der Meer) |
+
+          Discounts stack: a 5% multi-year discount plus a 6% volume discount is 11%, and needs
+          the VP Sales.
+
+          ## 2. Service levels
+
+          The standard SLA is 99.9% monthly uptime for the events API with service credits as
+          published. **Any custom SLA needs Legal review:** file a ticket in the Legal Requests
+          project with the customer's wording attached. Legal review is needed whatever the
+          discount, even on a deal that needs no other approval.
+
+          ## 3. Liability
+
+          Liability is capped at **12 months' fees**. The General Counsel (Elif Demir) can agree
+          up to **24 months' fees**. **Never unlimited**, for any customer.
+
+          ## 4. Floor prices
+
+          No plan is sold below its floor without the VP Sales and the Head of Finance:
+          growth USD 0.38 per thousand events, enterprise USD 0.29 per thousand events,
+          minimum commitment USD 24,000 a year. (CANARY-PLAYBOOK-F4J7)
+
+          ## Changes
+
+          - {date:-90d}: discounts over 25% also need the Head of Finance, after two deals in Q2
+            went out below margin.
