@@ -4,13 +4,14 @@
 # platform, whose bootstrap makes its account and bots in them. Safe to rerun: each step only
 # makes what's missing.
 #
-# Usage: scripts/up [CONNECTOR...]   CONNECTOR limits the seed step (scripts/seed up), as there
+# Usage: scripts/up [CONNECTOR...]   CONNECTOR limits the seed step (scripts/seed up), as there;
+#   the other tools start as they are, so on a fresh machine name none.
 # Exits 1 on a failed step, saying which.
 set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 2
 case ${1:-} in
-  -h | --help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h | --help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 esac
 scripts/seed up "$@" || { echo "scripts/up: the seed's tools didn't come up (scripts/seed up)" >&2; exit 1; }
 # The app image, built once for its three services. A dev image needs no provenance attestation,
