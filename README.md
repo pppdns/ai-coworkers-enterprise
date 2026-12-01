@@ -6,7 +6,7 @@ The agents and connectors are a fixed set maintained in this repo. A company ena
 
 ## Status
 
-**Early, and changing fast.** Next: our own development seed. Its company is designed ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)) and its people, teams and places are written into a second set of tools ([R6](docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure)); their content comes next ([R7](docs/MILESTONES.md#r7-seed-content-engines-per-connector-then-storylines)). The platform's core works end to end on four self-hosted open source tools: Mattermost (chat), Gitea (git), Redmine (tickets) and BookStack (docs). The project started as a take-home exercise for a fictional company, Foo Corp, and is being turned into a general platform; the roadmap is [docs/MILESTONES.md](docs/MILESTONES.md).
+**Early, and changing fast.** Next: our own development seed. Its company is designed ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)) and its people, teams, places and whole history (15 storylines and the background life) are written into a second set of tools ([R6](docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure), [R7](docs/MILESTONES.md#r7-seed-content-engines-per-connector-then-storylines)); the agents, tests and evals move onto it next ([R8](docs/MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed)). The platform's core works end to end on four self-hosted open source tools: Mattermost (chat), Gitea (git), Redmine (tickets) and BookStack (docs). The project started as a take-home exercise for a fictional company, Foo Corp, and is being turned into a general platform; the roadmap is [docs/MILESTONES.md](docs/MILESTONES.md).
 
 | Part | State |
 |---|---|

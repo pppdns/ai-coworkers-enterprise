@@ -48,7 +48,7 @@ flowchart LR
 | R4 | Connector registry and agent resolution | Done |
 | R5 | Seed design: the company and the format | Done |
 | R6 | CI, and the seed engine: from empty tools to the company's structure | Done |
-| R7 | Seed content: engines per connector, then storylines | In progress |
+| R7 | Seed content: engines per connector, then storylines | Done (on its branch) |
 | R8 | Move agents, tests and evals to the new seed | Not started |
 | R9 | Remove the old seed | Not started |
 | R10 | Chat as a connector type | Not started |
@@ -190,7 +190,7 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 
 ### R7. Seed content: engines per connector, then storylines
 
-- **Status:** in progress since 2026-12-01.
+- **Status:** done on 2026-12-01, on its branch (see the last item).
   - **Decided with the user on 2026-12-01,** replacing the split by connector type, since storylines cross tools and their facts and links have to agree:
     - **Engines first, then content by storyline.** R7a builds the content stage and chat. R7b–R7d build git, tickets and docs. R7e–R7g write the storylines across all four types, and R7h the background life.
     - **Rebuilt, never reconciled.** When a tool's content inputs change, its structure snapshot is restored and all of its content written again. A content snapshot is keyed by what the writer puts in, the structure and the code, which includes the seed Monday through every timestamp.
@@ -211,6 +211,19 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
   - **R7b done on 2026-12-01.** The git writer builds each repo's history locally: commits on the main branch merged by time across files, each PR's branch cut from the main branch at its first commit, and a merge commit for each merged PR, all dated in the author's time zone. It writes that in Gitea's own dump format and runs `gitea restore-repo` over the structure's empty repo. The restore keeps PR, review and comment times, and their authors too, since the dump's `original_url` is the tool's own. The structure seeder then gives the new repo back its privacy, teams and collaborators, and one SQL update sets each merger (the restore records the admin) and the repo's creation time. `verify` builds the history again and compares branch tips, PRs, reviews and comments.
   - **R7c done on 2026-12-01.** The tickets writer copies every ticket, numbered in creation order, into the tracker's container and runs `redmine_content.rb` through `rails runner`. The script makes each ticket, journal (comments and status or assignee changes as details) and relation as records with explicit times, with mail off, and stops if a ticket doesn't get its planned number. Redmine's update path stamps the current time, and a relation's callbacks journal and re-save both tickets, so the script sets each ticket's final state and times with `update_all` and inserts relations as rows. The tracker's text format is now Markdown (CommonMark). `verify` reads every ticket back with its journal and relations, and probes a private ticket as its author and an outsider.
   - **R7d done on 2026-12-01.** The docs writer makes chapters and pages through the API in the order they were first written: the first revision creates a page, and each later one is an update, which the wiki stores as a revision. A page narrower than its book gets only its `audience-page-<key>` role, with no fallback. One SQL update in the wiki's database (`entities`, `page_revisions` since BookStack 26) then sets every page's, revision's and chapter's authors and times, the revision summaries, and the books' times from their pages. It also drops the activity the writing logged as the admin today. The planned slugs matched the wiki's own. `verify` reads every page back with its revisions, and probes narrower pages.
+  - **R7e–R7g done on 2026-12-01.** All 15 storylines have content in every type they name, every fact has its `sources`, and every restricted part its `source`. Twenty-odd beats moved off weekends, and the facts that named their days followed (each commit lists them). Written by authoring subagents in one worktree, one batch each; the business batch was finished in the main session after its agent stalled on a write permission.
+  - **R7h done on 2026-12-01.** Background life, hand-written:
+    - about 330 background threads with 1,150 posts and DMs;
+    - 138 tickets with 343 journal entries;
+    - 50 pages with 128 revisions;
+    - baselines for every repo, plus 23 background PRs.
+    In total the seed holds 389 threads and 1,376 posts, 155 commits and 34 PRs in 10 repos, 155 tickets and 68 pages. Readers caught contradictions between background files written in parallel (a Python SDK 3.0 nobody shipped, postmortems no page held), which were fixed.
+  - **Measured:** from snapshots of the structure, `scripts/seed up` writes all four tools' content in about 4 minutes (Mattermost's import and BookStack's API are the slow parts); `verify` takes about a minute and finds no difference, with 77 probes passing.
+  - **Found at full volume:** Gitea's API names review states differently from its dump format, and lists code-only commenters as requested reviewers. The checker's bare-domain rule read `logging.INFO` as a domain. Both are fixed.
+  - **Left for R8:**
+    - The platform's MCP servers don't show a PR's merger or merge time, ticket relations, or page revisions. A reader couldn't answer "who merged it" through them.
+    - The Mattermost server reads as one person, so checks of restricted channels need a reader per audience.
+  - **Not merged to `main`:** the push to `main` was refused by the coding agent's permission check while the user was away. Everything is on branch `claude/r7-milestone-planning-8f5830`, ready to fast-forward.
 - **Goal:** the storylines and the background life exist in every tool and read like a real company's history.
 - **Scope:** steps that each merge on their own:
   - **R7a content stage and chat:** threads with replies, mentions, reactions and DMs, backdated.
