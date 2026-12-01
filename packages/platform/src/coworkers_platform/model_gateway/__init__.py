@@ -81,7 +81,7 @@ def anthropic_builder(route: Route, api_key: str | None) -> Callable[[str], Mode
 
 
 MISSING_KEY = {
-    "vercel": "set AI_GATEWAY_API_KEY in the root .env (COWORKERS_AI_GATEWAY_API_KEY in the app)",
+    "vercel": "set COWORKERS_AI_GATEWAY_API_KEY (in development, AI_GATEWAY_API_KEY in the root .env)",
     "anthropic": "set COWORKERS_ANTHROPIC_API_KEY, or COWORKERS_LLM_ROUTE=vercel with a Vercel key",
 }
 

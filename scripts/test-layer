@@ -24,7 +24,6 @@
 #                             BookStack, with its admin's fixed token: the role "Platform
 #                             testers" with tobias.brandt in it, and the book "Platform tests"
 #                             only that role may read; writes pages and comments only there.
-#                             Lets the Editor role comment, as the platform's bootstrap does.
 #   scripts/test-layer mcp-mattermost
 #                             the Mattermost read server's contract tests against the seed's
 #                             Mattermost, as its admin's session: a private and a public
@@ -43,6 +42,17 @@
 #                             account, and reads through the real Redmine and Gitea servers as
 #                             each. Writes nothing but a Gitea admin token and a Mattermost
 #                             admin session.
+#   scripts/test-layer deploy
+#                             the deployment (R12): deploy/compose.yaml as its own project,
+#                             coworkers-deploy-check, with its own Postgres and Phoenix (ports
+#                             18091 and 16007) and an image built from this checkout, configured
+#                             only by connector settings and credentials (dev/deploy-check/)
+#                             against the seed's tools at their host URLs. It starts, its agents
+#                             are on, and a DM from tobias.brandt to help-bot gets its own answer:
+#                             with no LLM key, a failure naming a run in its own database. Then
+#                             it's removed with its volumes. Leaves new tokens for the shared
+#                             accounts and bots in the tools (none revoked), and the shared
+#                             stack's help-bot answers the same DM with the real model (cents).
 #   scripts/test-layer model
 #                             the model gateway against the real upstreams (paid, cents): a
 #                             multi-turn run with tools through Vercel (AI_GATEWAY_API_KEY in the
@@ -251,18 +261,6 @@ bookstack_test_book() {
     fail "couldn't limit the Platform tests book"
   BOOKSTACK_BOOK=$book
   ok "the book Platform tests is readable only by the Platform testers role, with $MEMBER in it"
-  # Editors may comment once the platform's bootstrap has run against the tool; a restored
-  # snapshot hasn't had it, so grant the same permissions here (connectors/bookstack.py).
-  local editor perms
-  editor=$(curl "${api[@]}" "$url/api/roles" | jq '[.data[] | select(.display_name == "Editor")][0].id // empty') ||
-    fail "couldn't read BookStack's roles"
-  [ -n "$editor" ] || fail "BookStack has no Editor role"
-  perms=$(curl "${api[@]}" "$url/api/roles/$editor" |
-    jq -c '.permissions + ["comment-create-all", "comment-update-own", "comment-delete-own"] | unique') ||
-    fail "couldn't read the Editor role"
-  curl "${api[@]}" -o /dev/null -X PUT "$url/api/roles/$editor" -d "{\"permissions\": $perms}" ||
-    fail "couldn't let Editors comment"
-  ok "Editors may comment"
 }
 
 layer_mcp_bookstack() {
@@ -317,6 +315,57 @@ layer_identity() {
   ok "accounts, teams and calls as each person's own account"
 }
 
+layer_deploy() {
+  # Globals, not locals: the EXIT trap runs after this function returns. The check's own
+  # settings only; a key or route in the shell would otherwise win over its file.
+  DEPLOY=(env -u COWORKERS_AI_GATEWAY_API_KEY -u COWORKERS_ANTHROPIC_API_KEY -u COWORKERS_LLM_ROUTE
+    docker compose -p coworkers-deploy-check -f deploy/compose.yaml --env-file dev/deploy-check/compose.env)
+  local api=http://127.0.0.1:18091 mm=$SEED_MATTERMOST token me bot channel post deadline reply run
+  cleanup() { "${DEPLOY[@]}" down -v --remove-orphans >/dev/null 2>&1 || true; }
+  trap cleanup EXIT
+  curl -sf -o /dev/null "$mm/api/v4/system/ping" || fail "the seed's Mattermost isn't answering at $mm (scripts/up)"
+  cleanup  # a run that was killed before its trap
+  BUILDX_NO_DEFAULT_ATTESTATIONS=1 "${DEPLOY[@]}" build -q platform-api >/dev/null 2>&1 || fail "the image didn't build"
+  if ! "${DEPLOY[@]}" up -d --wait --no-build >/dev/null 2>&1; then
+    "${DEPLOY[@]}" logs --no-log-prefix platform-bootstrap 2>&1 | tail -n 20
+    fail "the deployment didn't come up"
+  fi
+  curl -sf -o /dev/null "$api/healthz" || fail "the api doesn't answer at $api"
+  ok "the deployment is up against the seed's tools, with its own database and Phoenix"
+
+  local agents
+  agents=$("${DEPLOY[@]}" run --rm --no-deps -T platform-worker agents 2>/dev/null) || fail "couldn't list the agents"
+  for a in it/help-bot eng-billing/triage-bot sales/deal-bot; do
+    grep -q "^on   $a:" <<<"$agents" || fail "$a isn't on: $agents"
+  done
+  ok "help-bot, triage-bot and deal-bot are on by its settings"
+
+  # A DM to help-bot as a seeded person; the check's own worker answers it.
+  token=$(curl -sf -D - -o /dev/null -H 'Content-Type: application/json' -X POST "$mm/api/v4/users/login" \
+    -d "{\"login_id\": \"$MEMBER\", \"password\": \"Seed-User-2026!\"}" | awk -F': ' 'tolower($1) == "token" {print $2}' | tr -d '\r')
+  [ -n "$token" ] || fail "couldn't sign $MEMBER in to Mattermost"
+  local as=(-sf -H "Authorization: Bearer $token" -H 'Content-Type: application/json')
+  me=$(curl "${as[@]}" "$mm/api/v4/users/me" | jq -r .id) || fail "couldn't read $MEMBER"
+  bot=$(curl "${as[@]}" "$mm/api/v4/users/username/help-bot" | jq -r .id) || fail "help-bot has no Mattermost account"
+  channel=$(curl "${as[@]}" -X POST "$mm/api/v4/channels/direct" -d "[\"$me\", \"$bot\"]" | jq -r .id) ||
+    fail "couldn't open a DM with help-bot"
+  post=$(curl "${as[@]}" -X POST "$mm/api/v4/posts" \
+    -d "{\"channel_id\": \"$channel\", \"message\": \"Deployment check (scripts/test-layer deploy): just reply OK.\"}" |
+    jq -r .id) || fail "couldn't post to help-bot"
+  deadline=$((SECONDS + 120)) reply=""
+  while [ -z "$reply" ] && [ $SECONDS -lt $deadline ]; do
+    sleep 3
+    reply=$(curl "${as[@]}" "$mm/api/v4/posts/$post/thread" | jq -r --arg bot "$bot" \
+      '[.posts[] | select(.user_id == $bot and (.message | contains("no model provider")))][0].props.coworkers_run // empty')
+  done
+  [ -n "$reply" ] || fail "no answer from the deployment's help-bot in 2 minutes (keep the stack: comment out the trap, then docker compose -p coworkers-deploy-check logs)"
+  run=$("${DEPLOY[@]}" exec -T postgres psql -U postgres -d coworkers_platform -Atc \
+    "SELECT count(*) FROM runs WHERE id = '$reply' AND agent = 'help-bot' AND requester = '$MEMBER'") ||
+    fail "couldn't read the deployment's database"
+  [ "$run" = 1 ] || fail "the answer's run $reply isn't in the deployment's database"
+  ok "a DM to help-bot got the deployment's own answer, run $reply in its database"
+}
+
 layer_model() {
   # The root .env holds personal keys (D20); a key already in the environment wins.
   if [ -f .env ]; then
@@ -339,6 +388,7 @@ case "${1:-}" in
   model) shift; layer_model "$@"; set -- model ;;
   mattermost) shift; layer_mattermost "$@"; set -- mattermost ;;
   identity) shift; layer_identity "$@"; set -- identity ;;
+  deploy) layer_deploy ;;
   *) sed -n '2,50p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
 echo "layer check passed: $1"
