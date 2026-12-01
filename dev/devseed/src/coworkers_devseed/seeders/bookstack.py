@@ -20,6 +20,9 @@ from coworkers_devseed.stack import TOOLS, USER_PASSWORD, StackError
 from coworkers_devseed.structure import Structure
 
 EDITOR = "Editor"
+# BookStack's own default Editor role may comment; this install's doesn't, so the seed adds them.
+# The platform comments for someone only if their own role may (D4).
+COMMENT_PERMISSIONS = ("comment-create-all", "comment-update-own", "comment-delete-own")
 ROLE_PREFIX = "audience-"  # the roles this seeder owns (structure.Role)
 FULL = {"view": True, "create": True, "update": True, "delete": True}
 NONE = {"inheriting": False, "view": False, "create": False, "update": False, "delete": False}
@@ -54,6 +57,7 @@ def _roles(http: httpx.Client, s: Structure, changes: Changes) -> dict[str, int]
     have = {r["display_name"]: r["id"] for r in _all(http, "/roles")}
     if EDITOR not in have:
         raise StackError("bookstack has no Editor role")
+    _editors_may_comment(http, have[EDITOR], changes)
     wanted = {r.name for r in s.roles}
     for name in sorted(n for n in have if n.startswith(ROLE_PREFIX) and n not in wanted):
         # a book or page that's no longer restricted; its permissions are reconciled below
@@ -67,6 +71,17 @@ def _roles(http: httpx.Client, s: Structure, changes: Changes) -> dict[str, int]
                     "permissions": [], "mfa_enforced": False}  # fmt: skip
             have[role.name] = check(http.post("/roles", json=body), role.name).json()["id"]
     return have
+
+
+def _editors_may_comment(http: httpx.Client, editor: int, changes: Changes) -> None:
+    """BookStack replaces a role's whole list on update, so its own permissions go back too."""
+    path = f"/roles/{editor}"
+    have = set(check(http.get(path), EDITOR).json()["permissions"])
+    missing = [p for p in COMMENT_PERMISSIONS if p not in have]
+    if not missing:
+        changes.ok("role")
+    elif changes.change("role", f"{EDITOR}: may comment ({', '.join(missing)})"):
+        check(http.put(path, json={"permissions": sorted(have | {*missing})}), EDITOR)
 
 
 def _people(http: httpx.Client, s: Structure, changes: Changes, roles: dict[str, int]) -> None:

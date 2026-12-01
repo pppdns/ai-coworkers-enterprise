@@ -1,6 +1,6 @@
 """The BookStack connector (D30, type ``docs``): its settings, its MCP server, and its part of
-the bootstrap (MS4; M12, M41), the shared BookStack agent account and its API token, and comment
-permissions for Editors, every employee's role.
+the bootstrap (MS4; M12, M41), the shared BookStack agent account and its API token. It changes
+no role in a company's BookStack (R12); ``PUBLIC_ROLE`` names the role everyone has.
 
 The shared account, known to BookStack by its email (``account_email``), is the one BookStack
 calls come through (S12). It has the Admin role, because the server must see every object to
@@ -39,9 +39,6 @@ from coworkers_platform.secrets import SecretsError, SecretsStore
 log = logging.getLogger(__name__)
 
 TOKEN_NAME = "coworkers-platform"  # noqa: S105 - the token's label, not a secret
-EDITOR_ROLE = "Editor"  # every employee's role in the seed
-# BookStack's own default Editor role has these; the seed's doesn't.
-COMMENT_PERMISSIONS = ("comment-create-all", "comment-update-own", "comment-delete-own")
 _CSRF_INPUT = re.compile(r'name="_token" value="([^"]+)"')
 _READONLY = re.compile(r'<input[^>]*readonly="readonly"[^>]*value="([^"]*)"', re.DOTALL)
 SECRET_NAME = "bookstack.token"  # noqa: S105 - the name; the value is <id>:<secret>
@@ -49,6 +46,13 @@ SECRET_NAME = "bookstack.token"  # noqa: S105 - the name; the value is <id>:<sec
 
 class BookStackSettings(ConnectorSettings):
     model_config = SettingsConfigDict(env_prefix="COWORKERS_BOOKSTACK__")
+
+    # The role every employee has: what it may view counts as public, and an answer citing
+    # anything else carries the restricted-source note (S22, D27).
+    public_role: str = "Editor"
+
+    def server_options(self) -> dict[str, Any]:
+        return {"public_role": self.public_role}
 
 
 class BookStackSetupError(ConnectorSetupError):
@@ -201,32 +205,6 @@ async def ensure_bookstack_account(
                 raise BookStackSetupError("couldn't get a working token for the agent account")
             await store.put(conn, SECRET_NAME, token, kind="api_key")
             log.info("stored the BookStack credential", extra={"email": cfg.account_email})
-        try:
-            await editors_may_comment(client, token)
-        except BookStackSetupError, httpx.HTTPError:
-            # The credential works, so BookStack's tools do; only comments are refused.
-            log.exception("couldn't let Editors comment; agents can't comment for employees")
-
-
-async def editors_may_comment(client: httpx.AsyncClient, token: str) -> None:
-    """Add BookStack's default comment permissions to the Editor role, every employee's; the
-    seed gives them to Admin alone. The BookStack server comments for someone only if their own
-    role may (D4), so without them no employee could ask an agent for a comment. BookStack
-    replaces a role's whole list on update, so the role's own permissions are sent back too."""
-    client.cookies.clear()  # BookStack prefers a session cookie to the token
-    auth = {"Authorization": f"Token {token}"}
-    roles = (await client.get("/api/roles", headers=auth)).raise_for_status().json()
-    editor = [r["id"] for r in roles.get("data") or [] if r.get("display_name") == EDITOR_ROLE]
-    if not editor:
-        raise BookStackSetupError(f"BookStack has no {EDITOR_ROLE} role")
-    path = f"/api/roles/{editor[0]}"
-    have = set((await client.get(path, headers=auth)).raise_for_status().json()["permissions"])
-    missing = [p for p in COMMENT_PERMISSIONS if p not in have]
-    if not missing:
-        return
-    resp = await client.put(path, headers=auth, json={"permissions": sorted(have | {*missing})})
-    resp.raise_for_status()
-    log.info("let Editors comment", extra={"permissions": missing})
 
 
 async def find_account(client: httpx.AsyncClient, email: str) -> str | None:

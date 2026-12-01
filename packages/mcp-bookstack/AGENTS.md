@@ -12,7 +12,7 @@ Instructions for coding agents working on the platform's BookStack MCP server. T
   - the requester may act if any of their roles may. Search results they may not see are left out, unnamed.
 - **A comment needs the requester's own role permission** (`comment-create-all`); BookStack has none per page. The seed gives it only to Admin; the bootstrap adds it to Editor, every employee's role, so a requester whose roles still lack it is refused.
 - **Writes go through the shared account** and name the requester and agent: the revision's changelog (`… (for @tobias.brandt via the agent help-bot)`), or a line at the end of a comment. A created page is then owned by the requester.
-- **Audience:** `public` when the Editor role, which every employee has, may view the page; else `restricted`.
+- **Audience:** `public` when the role every employee has (`public_role`, `COWORKERS_BOOKSTACK__PUBLIC_ROLE`, default `Editor`) may view the page; else `restricted`.
 - **Stdio entry point:** `coworkers-mcp-bookstack`, read-only, as the token's own account (`BOOKSTACK_URL`, `BOOKSTACK_TOKEN`).
 
 ## Rules for this package
@@ -28,7 +28,7 @@ The Redmine server's rules apply. Also: **never return something before its perm
 
 - **The layer check** runs on the development seed's BookStack (`localhost:16875`, `scripts/up` first; R8c) with its admin's fixed dev token (dev/devseed, `admins.py`). It makes the role `Platform testers` and gives it to `tobias.brandt`, and makes the book `Platform tests` that only that role may see.
 - **The contract tests:** Tobias creates, reads and edits a page there, and owns it, and comments on it (Editors may: the layer check grants the comment permissions the platform's bootstrap would, since a restored seed hasn't had one); `julia.becker` can't read, comment on or add to it; Julia reads the public page "VPN setup and troubleshooting" in `it-help`; Julia is refused a page of the People Ops – Confidential book (only the refusal is checked, nothing is read); an unknown login has no account.
-- **What it leaves behind:** pages and comments in the `Platform tests` book, the `Platform testers` role on Tobias, and comment permissions on the Editor role; `scripts/seed verify` checks none of them.
+- **What it leaves behind:** pages and comments in the `Platform tests` book, the `Platform testers` role on Tobias; `scripts/seed verify` checks none of them.
 
 **Pitfalls**
 - **BookStack prefers a session cookie to an API token,** even a guest's from `/login`: a client that has fetched a web page must drop its cookies before a token call.
