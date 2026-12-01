@@ -127,8 +127,9 @@ def state(tool: Tool) -> str | None:
     if not path.exists():
         return None
     value, _, made = path.read_text().strip().partition(" ")
-    # volumes removed and made again by hand hold nothing the marker says
-    return value or None if made == stack.created(tool) else None
+    # volumes removed (or made again by hand) hold nothing the marker says
+    now = stack.created(tool)
+    return value or None if now and made == now else None
 
 
 def mark(tool: Tool, value: str | None) -> None:

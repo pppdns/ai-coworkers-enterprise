@@ -251,11 +251,13 @@ def _direct_channels(
 ) -> dict[str, str]:
     """``dm:<logins>`` → channel ID, for every direct conversation in the files."""
     found: dict[str, str] = {}
-    for place in (p for p in want if p.startswith("dm:")):
-        login = place[3:].split(",")[0]
+    seen: set[str] = set()
+    firsts = sorted({p[3:].split(",")[0] for p in want if p.startswith("dm:")})
+    for login in firsts:  # each conversation is among its first member's channels
         for ch in _pages(http, f"/users/{users[login]}/channels"):
-            if ch["type"] not in ("D", "G"):
+            if ch["type"] not in ("D", "G") or ch["id"] in seen:
                 continue
+            seen.add(ch["id"])
             members = sorted(
                 names.get(m["user_id"], m["user_id"])
                 for m in _pages(http, f"/channels/{ch['id']}/members")

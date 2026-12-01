@@ -100,9 +100,9 @@ def _all(http: httpx.Client, path: str) -> Iterator[dict[str, Any]]:
 def _sql(statements: str) -> str:
     """Run SQL in the wiki's database. Every value in it is a number, a time, or text as a hex
     literal (``_q``)."""
-    return exec_in(
+    return exec_in(  # on standard input: a long write would pass the argument limit
         "wiki-db", "mariadb", "-ubookstack", "-pbookstackpass", "bookstack", "-N", "-B",
-        "-e", statements,
+        input=statements,
     )  # fmt: skip
 
 
@@ -120,7 +120,14 @@ def write(c: Content, s: Structure) -> str:
     with _client() as http:
         users = {u["email"]: u["id"] for u in _all(http, "/users")}
         ids = {p.login: users[p.email] for p in s.accounts("docs") if p.email in users}
-        books = {b["name"]: b["id"] for b in _all(http, "/books")}
+        found = list(_all(http, "/books"))
+        books = {b["name"]: b["id"] for b in found}
+        slugs = {b["name"]: b["slug"] for b in found}
+        for book, planned in sorted({(pg["book"], pg["book_slug"]) for pg in data}):
+            if slugs[book] != planned:  # every link to its pages would break
+                raise StackError(
+                    f"bookstack: book {book!r} has slug {slugs[book]!r}, planned {planned!r}"
+                )
         roles = {r["display_name"]: r["id"] for r in _all(http, "/roles")}
         chapters: dict[tuple[str, str], int] = {}
         first_in: dict[int, dict[str, Any]] = {}

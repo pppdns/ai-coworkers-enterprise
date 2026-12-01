@@ -377,9 +377,9 @@ def _tar(path: Path) -> bytes:
 def _sql(statement: str) -> str:
     """Run SQL in the tool's database. Every value in it comes from the seed's own files and
     the tool's IDs, checked by the seed check (keys and logins are lowercase words)."""
-    return exec_in(
+    return exec_in(  # on standard input: a long write would pass the argument limit
         "gitea-db", "psql", "-U", "gitea", "-d", "gitea", "-v", "ON_ERROR_STOP=1", "-qAt",
-        "-c", statement,
+        input=statement,
     )  # fmt: skip
 
 

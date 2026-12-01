@@ -213,18 +213,25 @@ def _restore(tools: list[Tool]) -> int:
     p = _plan(tools, CONTENT)
     found = []
     for t in tools:
-        snap = None
+        snap, stage = None, STRUCTURE
         if t.connector in p.content_digest:
             snap = snapshot.find(t, CONTENT, p.content_digest[t.connector])
+            stage = CONTENT if snap is not None else STRUCTURE
         if snap is None:
             snap = snapshot.find(t, STRUCTURE, p.structure_digest[t.connector])
-        found.append((t, snap))
-    if missing := [t.connector for t, snap in found if snap is None]:
+        found.append((t, snap, stage))
+    if missing := [t.connector for t, snap, _ in found if snap is None]:
         raise stack.StackError(f"no snapshot for the current inputs of: {', '.join(missing)}")
-    for tool, snap in found:
+    for tool, snap, _ in found:
         if snap is not None:
             snapshot.load(tool, snap)
     stack.up([x for t in tools for x in t.services])
+    for tool, _, stage in found:
+        if stage == STRUCTURE and tool.connector in p.content_digest:
+            say(f"{tool.connector}: no content snapshot for the current inputs, so it holds the "
+                f"structure only; `scripts/seed up {tool.connector}` writes its content")  # fmt: skip
+        else:
+            say(f"{tool.connector}: restored its {stage} snapshot")
     say(f"restored {', '.join(t.connector for t in tools)} in {time.monotonic() - started:.0f} s")
     return 0
 
