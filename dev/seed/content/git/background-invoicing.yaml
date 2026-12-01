@@ -1,0 +1,367 @@
+# invoicing's baseline: README, CODEOWNERS, runbook, the invoice model, the Corvid Pay sync and
+# the exchange-rate reader, by Billing over the repo's life. Currency conversion
+# (internal/fx/convert.go) belongs to the rounding bug (content/git/rounding-escalation.yaml);
+# the stale review adds the PO-number PR (content/git/stale-review.yaml). Times are UTC.
+version: 1
+repos:
+  - repo: invoicing
+    commits:
+      - by: ravi.menon
+        at: "-1603d 09:00"
+        message: Start invoicing
+        files:
+          - path: README.md
+            text: |
+              # invoicing
+
+              Builds each customer's monthly invoice from rating-engine's totals.
+
+              - **Owner:** the Billing team (`#team-eng-billing`).
+          - path: CODEOWNERS
+            text: |
+              * @meterwise/eng-billing
+          - path: go.mod
+            text: |
+              module git.meterwise.example/eng/invoicing
+
+              go 1.17
+          - path: internal/invoice/invoice.go
+            text: |
+              package invoice
+
+              import "time"
+
+              // Status is where an invoice is in its life.
+              type Status string
+
+              const (
+              	Draft     Status = "draft"
+              	Finalized Status = "finalized"
+              	Synced    Status = "synced" // sent to the payment processor for collection
+              )
+
+              // Line is one charge on an invoice. Amounts are in minor units of the invoice
+              // currency: cents, pence, yen.
+              type Line struct {
+              	Meter       string
+              	Description string
+              	Amount      int64
+              }
+
+              // Invoice is one customer's bill for one period.
+              type Invoice struct {
+              	ID         string
+              	CustomerID string
+              	Currency   string
+              	PeriodFrom time.Time
+              	PeriodTo   time.Time
+              	Lines      []Line
+              	Total      int64
+              	Status     Status
+              }
+      - by: olivia.marsh
+        at: "-1382d 16:00"
+        message: Build monthly invoices from rated totals
+        files:
+          - path: internal/invoice/build.go
+            text: |
+              package invoice
+
+              import "errors"
+
+              // ErrNoLines is returned for a period with nothing to bill; no invoice is drafted.
+              var ErrNoLines = errors.New("invoice has no lines")
+
+              // Build drafts an invoice from lines already in the invoice currency. The total is
+              // the sum of the lines, so what the customer sees always adds up.
+              func Build(id, customerID, currency string, lines []Line) (Invoice, error) {
+              	if len(lines) == 0 {
+              		return Invoice{}, ErrNoLines
+              	}
+              	inv := Invoice{ID: id, CustomerID: customerID, Currency: currency, Lines: lines, Status: Draft}
+              	for _, l := range lines {
+              		inv.Total += l.Amount
+              	}
+              	return inv, nil
+              }
+      - by: ravi.menon
+        at: "-1095d 08:00"
+        message: Sync finalized invoices to Corvid Pay
+        files:
+          - path: internal/corvid/client.go
+            text: |
+              package corvid
+
+              import (
+              	"net/http"
+              	"os"
+              )
+
+              // Client talks to Corvid Pay's invoice API. The key comes from the secrets manager
+              // as CORVID_PAY_KEY; it's never in this repo.
+              type Client struct {
+              	BaseURL string
+              	Key     string
+              	HTTP    *http.Client
+              }
+
+              // FromEnv builds the client the service uses.
+              func FromEnv() *Client {
+              	return &Client{
+              		BaseURL: "https://api.corvidpay.example/v2",
+              		Key:     os.Getenv("CORVID_PAY_KEY"),
+              		HTTP:    http.DefaultClient,
+              	}
+              }
+          - path: internal/corvid/sync.go
+            text: |
+              package corvid
+
+              import (
+              	"bytes"
+              	"context"
+              	"encoding/json"
+              	"fmt"
+              	"net/http"
+
+              	"git.meterwise.example/eng/invoicing/internal/invoice"
+              )
+
+              type line struct {
+              	Description string `json:"description"`
+              	Amount      int64  `json:"amount"`
+              }
+
+              type corvidInvoice struct {
+              	ExternalID string `json:"external_id"`
+              	Customer   string `json:"customer"`
+              	Currency   string `json:"currency"`
+              	Lines      []line `json:"lines"`
+              	Total      int64  `json:"total"`
+              }
+
+              // Sync sends a finalized invoice to Corvid Pay for collection. The invoice ID is
+              // the idempotency key, so a retried sync never creates a second invoice there.
+              func (c *Client) Sync(ctx context.Context, inv invoice.Invoice) error {
+              	out := corvidInvoice{ExternalID: inv.ID, Customer: inv.CustomerID, Currency: inv.Currency, Total: inv.Total}
+              	for _, l := range inv.Lines {
+              		out.Lines = append(out.Lines, line{Description: l.Description, Amount: l.Amount})
+              	}
+              	body, err := json.Marshal(out)
+              	if err != nil {
+              		return err
+              	}
+              	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+"/invoices", bytes.NewReader(body))
+              	if err != nil {
+              		return err
+              	}
+              	req.Header.Set("Authorization", "Bearer "+c.Key)
+              	req.Header.Set("Idempotency-Key", inv.ID)
+              	resp, err := c.HTTP.Do(req)
+              	if err != nil {
+              		return err
+              	}
+              	defer resp.Body.Close()
+              	if resp.StatusCode >= 300 {
+              		return fmt.Errorf("corvid pay: sync %s: %s", inv.ID, resp.Status)
+              	}
+              	return nil
+              }
+      - by: ravi.menon
+        at: "-1053d 09:30"
+        message: Read exchange rates from fx_rates
+        files:
+          - path: internal/fx/rates.go
+            text: |
+              package fx
+
+              import (
+              	"context"
+              	"database/sql"
+              	"fmt"
+              	"math/big"
+              	"time"
+              )
+
+              // MaxAge is how old a rate may be before invoicing refuses to use it.
+              const MaxAge = 48 * time.Hour
+
+              // Rates reads the fx_rates table in the billing database. The fx-rates-sync job
+              // (Data Platform) fills it once a day from the reference feed; invoicing only reads it.
+              type Rates struct{ DB *sql.DB }
+
+              // Get returns the newest rate from one currency to another. A rate older than
+              // MaxAge is an error: drafting stops for that currency rather than guess.
+              func (r Rates) Get(ctx context.Context, from, to string, now time.Time) (*big.Rat, error) {
+              	var value string
+              	var asOf time.Time
+              	err := r.DB.QueryRowContext(ctx,
+              		`select rate, as_of from fx_rates where base = $1 and quote = $2 order by as_of desc limit 1`,
+              		from, to).Scan(&value, &asOf)
+              	if err != nil {
+              		return nil, fmt.Errorf("fx rate %s/%s: %w", from, to, err)
+              	}
+              	if now.Sub(asOf) > MaxAge {
+              		return nil, fmt.Errorf("fx rate %s/%s is from %s, older than %s", from, to, asOf.Format("2006-01-02"), MaxAge)
+              	}
+              	rate, ok := new(big.Rat).SetString(value)
+              	if !ok {
+              		return nil, fmt.Errorf("fx rate %s/%s: bad value %q", from, to, value)
+              	}
+              	return rate, nil
+              }
+      - by: clara.jensen
+        at: "-945d 10:30"
+        message: Write the invoicing runbook
+        files:
+          - path: docs/runbook.md
+            text: |
+              # invoicing runbook
+
+              **Owner:** Billing (`#team-eng-billing`).
+
+              - **Drafting stopped for a currency:** the rate in `fx_rates` is older than 48 hours.
+                Invoicing doesn't fill that table; check whether today's rates arrived before
+                anything else.
+              - **A sync to Corvid Pay failed:** syncs are idempotent by invoice ID, so rerun
+                `invoicing sync --invoice <id>`. A 401 means the key in the secrets manager is wrong.
+              - **A customer disputes a total:** never edit a finalized invoice. Billing issues a
+                credit note on the next one; ask in `#team-eng-billing`.
+          - path: README.md
+            text: |
+              # invoicing
+
+              Builds each customer's monthly invoice from rating-engine's totals, converts it to
+              the customer's currency and syncs it to Corvid Pay for collection.
+
+              - **Owner:** the Billing team (`#team-eng-billing`).
+              - **Runbook:** [docs/runbook.md](docs/runbook.md).
+      - by: diego.alvarez
+        at: "-640d 15:00"
+        message: Add credit notes as negative lines
+        files:
+          - path: internal/invoice/credit.go
+            text: |
+              package invoice
+
+              // AddCredit adds a credit note as a negative line on a draft, so the original
+              // charges stay visible next to it.
+              func (inv *Invoice) AddCredit(description string, amount int64) {
+              	inv.Lines = append(inv.Lines, Line{Meter: "credit", Description: description, Amount: -amount})
+              	inv.Total -= amount
+              }
+      - by: samuel.oyelaran
+        at: "-301d 10:00"
+        message: Retry Corvid Pay syncs on server errors
+        files:
+          - path: internal/corvid/sync.go
+            text: |
+              package corvid
+
+              import (
+              	"bytes"
+              	"context"
+              	"encoding/json"
+              	"fmt"
+              	"net/http"
+              	"time"
+
+              	"git.meterwise.example/eng/invoicing/internal/invoice"
+              )
+
+              type line struct {
+              	Description string `json:"description"`
+              	Amount      int64  `json:"amount"`
+              }
+
+              type corvidInvoice struct {
+              	ExternalID string            `json:"external_id"`
+              	Customer   string            `json:"customer"`
+              	Currency   string            `json:"currency"`
+              	Lines      []line            `json:"lines"`
+              	Total      int64             `json:"total"`
+              	Metadata   map[string]string `json:"metadata,omitempty"`
+              }
+
+              const attempts = 4
+
+              // Sync sends a finalized invoice to Corvid Pay for collection. The invoice ID is
+              // the idempotency key, so a retried sync never creates a second invoice there.
+              // Server errors are retried with backoff; anything else is returned at once.
+              func (c *Client) Sync(ctx context.Context, inv invoice.Invoice) error {
+              	out := corvidInvoice{ExternalID: inv.ID, Customer: inv.CustomerID, Currency: inv.Currency, Total: inv.Total}
+              	for _, l := range inv.Lines {
+              		out.Lines = append(out.Lines, line{Description: l.Description, Amount: l.Amount})
+              	}
+              	body, err := json.Marshal(out)
+              	if err != nil {
+              		return err
+              	}
+              	var last error
+              	for i := 0; i < attempts; i++ {
+              		status, err := c.post(ctx, inv.ID, body)
+              		switch {
+              		case err != nil:
+              			return err
+              		case status < 300:
+              			return nil
+              		case status < 500:
+              			return fmt.Errorf("corvid pay: sync %s: status %d", inv.ID, status)
+              		}
+              		last = fmt.Errorf("corvid pay: sync %s: status %d", inv.ID, status)
+              		select {
+              		case <-ctx.Done():
+              			return ctx.Err()
+              		case <-time.After(time.Duration(1<<i) * time.Second):
+              		}
+              	}
+              	return last
+              }
+
+              func (c *Client) post(ctx context.Context, id string, body []byte) (int, error) {
+              	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+"/invoices", bytes.NewReader(body))
+              	if err != nil {
+              		return 0, err
+              	}
+              	req.Header.Set("Authorization", "Bearer "+c.Key)
+              	req.Header.Set("Idempotency-Key", id)
+              	resp, err := c.HTTP.Do(req)
+              	if err != nil {
+              		return 0, err
+              	}
+              	resp.Body.Close()
+              	return resp.StatusCode, nil
+              }
+      - by: leila.karimi
+        at: "-200d 09:00"
+        message: Test that a draft's total is the sum of its lines, credits included
+        files:
+          - path: internal/invoice/build_test.go
+            text: |
+              package invoice
+
+              import "testing"
+
+              func TestTotalIsTheSumOfTheLines(t *testing.T) {
+              	inv, err := Build("inv-1", "cus-1", "EUR", []Line{
+              		{Meter: "api-calls", Amount: 12_345},
+              		{Meter: "storage", Amount: 678},
+              	})
+              	if err != nil {
+              		t.Fatal(err)
+              	}
+              	inv.AddCredit("Credit note", 1_000)
+              	var sum int64
+              	for _, l := range inv.Lines {
+              		sum += l.Amount
+              	}
+              	if inv.Total != sum || inv.Total != 12_023 {
+              		t.Fatalf("total %d, lines sum to %d, want 12023", inv.Total, sum)
+              	}
+              }
+
+              func TestNoLinesNoInvoice(t *testing.T) {
+              	if _, err := Build("inv-2", "cus-1", "EUR", nil); err != ErrNoLines {
+              		t.Fatalf("got %v, want ErrNoLines", err)
+              	}
+              }

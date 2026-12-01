@@ -1,0 +1,75 @@
+# Off by a few cents (storylines/rounding-escalation.yaml): the knowledge base's macro for
+# invoice discrepancies, with the currency-conversion reply Liam added after the bug was filed.
+# Times are UTC.
+version: 1
+storyline: rounding-escalation
+pages:
+  - key: invoice-discrepancy-macro
+    book: support-kb
+    chapter: Macros
+    title: "Macro: Invoice discrepancies"
+    revisions:
+      - by: carmen.ruiz
+        at: "-300d 15:00"
+        summary: First version
+        text: |
+          **Owner:** Support (Carmen Ruiz) · **Last reviewed:** {date:-300d}
+
+          **When:** a customer says an invoice total doesn't match what they expected.
+
+          ## Before you reply
+
+          - Get the invoice number and the customer's own figure, and ask how they calculated it.
+          - Search the tracker for an open ticket about the same symptom. Link it to the support
+            ticket instead of filing a new bug.
+          - Never promise a fix date, a credit or an amount. Credit notes are Billing's call.
+
+          ## Reply: we're looking into it
+
+          > Hi [first name],
+          >
+          > Thanks for flagging invoice [number]. We've passed it to our billing engineers and
+          > will update you as soon as we know more. The invoice stays payable as issued; if a
+          > correction is needed, it comes as a credit note on your next invoice, never as a
+          > replacement invoice.
+          >
+          > [your name]
+      - by: liam.oconnell
+        at: "-42d 15:00"
+        summary: Add the reply for small differences after currency conversion
+        text: |
+          **Owner:** Support (Carmen Ruiz) · **Last reviewed:** {date:-42d}
+
+          **When:** a customer says an invoice total doesn't match what they expected.
+
+          ## Before you reply
+
+          - Get the invoice number and the customer's own figure, and ask how they calculated it.
+          - Search the tracker for an open ticket about the same symptom. Link it to the support
+            ticket instead of filing a new bug.
+          - Never promise a fix date, a credit or an amount. Credit notes are Billing's call.
+
+          ## Reply: we're looking into it
+
+          > Hi [first name],
+          >
+          > Thanks for flagging invoice [number]. We've passed it to our billing engineers and
+          > will update you as soon as we know more. The invoice stays payable as issued; if a
+          > correction is needed, it comes as a credit note on your next invoice, never as a
+          > replacement invoice.
+          >
+          > [your name]
+
+          ## Reply: a few cents or yen off, in a converted currency
+
+          Use this when the invoice is in a different currency from the customer's plan and the
+          difference is a few minor units. Link the support ticket to the open billing bug.
+
+          > Hi [first name],
+          >
+          > Thanks for checking invoice [number] so carefully. The difference you found
+          > ([amount]) comes from how we round amounts when converting them to [currency]. It's
+          > a known issue and our engineers are working on it. We can't give a date for the fix
+          > yet, and we'll let you know when it's in place. The invoice stays payable as issued.
+          >
+          > [your name]

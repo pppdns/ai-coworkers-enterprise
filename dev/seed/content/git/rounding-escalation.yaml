@@ -1,0 +1,127 @@
+# Off by a few cents (storylines/rounding-escalation.yaml): invoicing's currency conversion,
+# which converted the total once until Clara's PR converted each line instead. Times are UTC.
+version: 1
+storyline: rounding-escalation
+repos:
+  - repo: invoicing
+    commits:
+      - by: ravi.menon
+        at: "-1050d 09:00"
+        message: Convert invoice totals to the customer's currency
+        files:
+          - path: internal/fx/convert.go
+            text: |
+              package fx
+
+              import "math/big"
+
+              // Decimals is how many minor-unit digits each invoice currency has.
+              var Decimals = map[string]int{"USD": 2, "EUR": 2, "GBP": 2, "JPY": 0}
+
+              // ConvertTotal converts an invoice total, in micros of the plan currency, to minor
+              // units of the invoice currency. It rounds once, on the total, half away from zero.
+              func ConvertTotal(micros int64, rate *big.Rat, to string) int64 {
+              	return toMinor(new(big.Rat).SetFrac64(micros, 1_000_000), rate, to)
+              }
+
+              func toMinor(major, rate *big.Rat, to string) int64 {
+              	exact := new(big.Rat).Mul(major, rate)
+              	exact.Mul(exact, new(big.Rat).SetInt64(pow10(Decimals[to])))
+              	return roundHalfAway(exact)
+              }
+
+              func pow10(n int) int64 {
+              	p := int64(1)
+              	for i := 0; i < n; i++ {
+              		p *= 10
+              	}
+              	return p
+              }
+
+              // roundHalfAway rounds to the nearest integer, halves away from zero.
+              func roundHalfAway(r *big.Rat) int64 {
+              	num := new(big.Int).Abs(r.Num())
+              	q, m := new(big.Int).QuoRem(num, r.Denom(), new(big.Int))
+              	if new(big.Int).Mul(m, big.NewInt(2)).Cmp(r.Denom()) >= 0 {
+              		q.Add(q, big.NewInt(1))
+              	}
+              	if r.Sign() < 0 {
+              		q.Neg(q)
+              	}
+              	return q.Int64()
+              }
+
+pull_requests:
+  - key: convert-lines
+    repo: invoicing
+    by: clara.jensen
+    at: "-122d 10:00"
+    title: Convert each line to the invoice currency
+    body: |
+      Corvid Pay now rejects invoices whose lines are in the plan currency while the total is in
+      the invoice currency. This converts each line to the invoice currency, and the total is
+      the sum of the converted lines, so what we send always adds up.
+
+      - `ConvertLines` replaces `ConvertTotal`; the drafting job calls it per invoice.
+    branch: convert-lines
+    commits:
+      - by: clara.jensen
+        at: "-122d 09:40"
+        message: Convert each line, and sum the converted lines for the total
+        files:
+          - path: internal/fx/convert.go
+            text: |
+              package fx
+
+              import "math/big"
+
+              // Decimals is how many minor-unit digits each invoice currency has.
+              var Decimals = map[string]int{"USD": 2, "EUR": 2, "GBP": 2, "JPY": 0}
+
+              // ConvertLines converts each line, in micros of the plan currency, to minor units of
+              // the invoice currency, rounding each line half away from zero. The total is the sum
+              // of the converted lines: Corvid Pay checks that the lines add up to it.
+              func ConvertLines(lines []int64, rate *big.Rat, to string) (converted []int64, total int64) {
+              	converted = make([]int64, len(lines))
+              	for i, micros := range lines {
+              		converted[i] = toMinor(new(big.Rat).SetFrac64(micros, 1_000_000), rate, to)
+              		total += converted[i]
+              	}
+              	return converted, total
+              }
+
+              func toMinor(major, rate *big.Rat, to string) int64 {
+              	exact := new(big.Rat).Mul(major, rate)
+              	exact.Mul(exact, new(big.Rat).SetInt64(pow10(Decimals[to])))
+              	return roundHalfAway(exact)
+              }
+
+              func pow10(n int) int64 {
+              	p := int64(1)
+              	for i := 0; i < n; i++ {
+              		p *= 10
+              	}
+              	return p
+              }
+
+              // roundHalfAway rounds to the nearest integer, halves away from zero.
+              func roundHalfAway(r *big.Rat) int64 {
+              	num := new(big.Int).Abs(r.Num())
+              	q, m := new(big.Int).QuoRem(num, r.Denom(), new(big.Int))
+              	if new(big.Int).Mul(m, big.NewInt(2)).Cmp(r.Denom()) >= 0 {
+              		q.Add(q, big.NewInt(1))
+              	}
+              	if r.Sign() < 0 {
+              		q.Neg(q)
+              	}
+              	return q.Int64()
+              }
+    reviewers: [diego.alvarez]
+    reviews:
+      - by: diego.alvarez
+        at: "-122d 16:00"
+        state: approved
+        body: LGTM. Corvid Pay will be happy.
+    state: merged
+    closed_at: "-119d 09:00"
+    merged_by: clara.jensen

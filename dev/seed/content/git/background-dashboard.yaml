@@ -1,0 +1,351 @@
+# dashboard's baseline: README, CODEOWNERS, runbook, the pages, the server and the design
+# tokens, by Billing (and Product for src/design/) over the repo's life. The leaked key's PR
+# (content/git/leaked-key.yaml) adds the payment-status files. Times are UTC.
+version: 1
+repos:
+  - repo: dashboard
+    commits:
+      - by: olivia.marsh
+        at: "-1378d 16:00"
+        message: Start the customer dashboard
+        files:
+          - path: README.md
+            text: |
+              # dashboard
+
+              The customer dashboard: usage, invoices and plans for customers and their finance
+              teams. TypeScript and React, built with Vite.
+
+              - **Owner:** the Billing team (`#team-eng-billing`).
+              - **Run it:** `npm install && npm run dev`, with `BILLING_API_URL` pointing at a
+                billing API.
+          - path: CODEOWNERS
+            text: |
+              * @meterwise/eng-billing
+          - path: package.json
+            text: |
+              {
+                "name": "@meterwise/dashboard",
+                "private": true,
+                "type": "module",
+                "scripts": {
+                  "dev": "vite",
+                  "build": "tsc && vite build",
+                  "test": "vitest run"
+                },
+                "dependencies": {
+                  "react": "17.0.2",
+                  "react-dom": "17.0.2"
+                },
+                "devDependencies": {
+                  "typescript": "4.4.4",
+                  "vite": "2.6.14",
+                  "vitest": "0.0.141"
+                }
+              }
+          - path: tsconfig.json
+            text: |
+              {
+                "compilerOptions": {
+                  "target": "ES2020",
+                  "module": "ESNext",
+                  "moduleResolution": "Node",
+                  "jsx": "react-jsx",
+                  "strict": true,
+                  "noEmit": true
+                },
+                "include": ["src"]
+              }
+          - path: src/main.tsx
+            text: |
+              import React from "react";
+              import ReactDOM from "react-dom";
+
+              function App() {
+                return <h1>Meterwise</h1>;
+              }
+
+              ReactDOM.render(<App />, document.getElementById("root"));
+          - path: src/api/client.ts
+            text: |
+              // Calls the dashboard's own server, which forwards to the billing API with the
+              // customer's session. The browser never holds an API key.
+              export async function get<T>(path: string): Promise<T> {
+                const res = await fetch(`/api${path}`, { credentials: "include" });
+                if (!res.ok) {
+                  throw new Error(`GET ${path}: ${res.status}`);
+                }
+                return (await res.json()) as T;
+              }
+      - by: olivia.marsh
+        at: "-1204d 15:00"
+        message: Add the invoices page
+        files:
+          - path: src/pages/Invoices.tsx
+            text: |
+              import { useEffect, useState } from "react";
+              import { get } from "../api/client";
+
+              type Invoice = { id: string; period: string; currency: string; total: number; status: string };
+
+              // Totals arrive in minor units; JPY has none.
+              function money(minor: number, currency: string): string {
+                const digits = currency === "JPY" ? 0 : 2;
+                return new Intl.NumberFormat("en", { style: "currency", currency }).format(minor / 10 ** digits);
+              }
+
+              export function Invoices() {
+                const [invoices, setInvoices] = useState<Invoice[]>([]);
+                useEffect(() => {
+                  get<Invoice[]>("/invoices").then(setInvoices);
+                }, []);
+                return (
+                  <table>
+                    <thead>
+                      <tr><th>Period</th><th>Total</th><th>Status</th></tr>
+                    </thead>
+                    <tbody>
+                      {invoices.map((inv) => (
+                        <tr key={inv.id}>
+                          <td>{inv.period}</td>
+                          <td>{money(inv.total, inv.currency)}</td>
+                          <td>{inv.status}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                );
+              }
+      - by: clara.jensen
+        at: "-951d 10:00"
+        message: Show usage per meter
+        files:
+          - path: src/pages/Usage.tsx
+            text: |
+              import { useEffect, useState } from "react";
+              import { get } from "../api/client";
+
+              type Meter = { meter: string; unit: string; quantity: number };
+
+              export function Usage() {
+                const [meters, setMeters] = useState<Meter[]>([]);
+                useEffect(() => {
+                  get<Meter[]>("/usage/current").then(setMeters);
+                }, []);
+                return (
+                  <ul>
+                    {meters.map((m) => (
+                      <li key={m.meter}>
+                        {m.meter}: {m.quantity.toLocaleString("en")} {m.unit}
+                      </li>
+                    ))}
+                  </ul>
+                );
+              }
+      - by: diego.alvarez
+        at: "-780d 16:00"
+        message: Serve the dashboard from a small server that proxies the billing API
+        files:
+          - path: src/server/config.ts
+            text: |
+              // Everything the server needs comes from the environment, which the deploy pipeline
+              // fills from the secrets manager. Nothing secret lives in this repo.
+              function required(name: string): string {
+                const value = process.env[name];
+                if (!value) {
+                  throw new Error(`${name} is not set`);
+                }
+                return value;
+              }
+
+              export const config = {
+                billingApiUrl: required("BILLING_API_URL"),
+                sessionSecret: required("SESSION_SECRET"),
+                port: Number(process.env.PORT ?? 8080),
+              };
+          - path: src/server/index.ts
+            text: |
+              import { createServer } from "node:http";
+              import { config } from "./config";
+
+              // Forwards /api/* to the billing API with the customer's session, and serves the
+              // built pages for everything else.
+              createServer(async (req, res) => {
+                if (!req.url?.startsWith("/api/")) {
+                  res.writeHead(404).end();
+                  return;
+                }
+                const upstream = await fetch(config.billingApiUrl + req.url.slice(4), {
+                  headers: { cookie: req.headers.cookie ?? "" },
+                });
+                res.writeHead(upstream.status, { "content-type": "application/json" });
+                res.end(await upstream.text());
+              }).listen(config.port);
+      - by: jonas.weiss
+        at: "-581d 10:00"
+        message: Add the design tokens
+        files:
+          - path: src/design/tokens.ts
+            text: |
+              // The dashboard's colours, spacing and type. Product owns these; change them with a
+              // mockup in the PR.
+              export const tokens = {
+                color: {
+                  ink: "#1d2330",
+                  muted: "#5b6475",
+                  accent: "#2f6fde",
+                  danger: "#c4362b",
+                  surface: "#ffffff",
+                  tableHeader: "#f2f4f8",
+                },
+                space: [0, 4, 8, 12, 16, 24, 32],
+                font: { body: "14px/1.5 system-ui, sans-serif", mono: "13px ui-monospace, monospace" },
+              };
+      - by: amina.yusuf
+        at: "-497d 11:00"
+        message: Make Product the code owner of the design tokens
+        files:
+          - path: CODEOWNERS
+            text: |
+              * @meterwise/eng-billing
+              src/design/ @meterwise/product
+      - by: amina.yusuf
+        at: "-472d 10:00"
+        message: Use the design tokens on the invoices and usage pages
+        files:
+          - path: src/pages/Invoices.tsx
+            text: |
+              import { useEffect, useState } from "react";
+              import { get } from "../api/client";
+              import { tokens } from "../design/tokens";
+
+              type Invoice = { id: string; period: string; currency: string; total: number; status: string };
+
+              // Totals arrive in minor units; JPY has none.
+              function money(minor: number, currency: string): string {
+                const digits = currency === "JPY" ? 0 : 2;
+                return new Intl.NumberFormat("en", { style: "currency", currency }).format(minor / 10 ** digits);
+              }
+
+              export function Invoices() {
+                const [invoices, setInvoices] = useState<Invoice[]>([]);
+                useEffect(() => {
+                  get<Invoice[]>("/invoices").then(setInvoices);
+                }, []);
+                return (
+                  <table style={{ font: tokens.font.body, color: tokens.color.ink }}>
+                    <thead style={{ background: tokens.color.tableHeader }}>
+                      <tr><th>Period</th><th>Total</th><th>Status</th></tr>
+                    </thead>
+                    <tbody>
+                      {invoices.map((inv) => (
+                        <tr key={inv.id}>
+                          <td>{inv.period}</td>
+                          <td style={{ font: tokens.font.mono }}>{money(inv.total, inv.currency)}</td>
+                          <td>{inv.status}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                );
+              }
+          - path: src/pages/Usage.tsx
+            text: |
+              import { useEffect, useState } from "react";
+              import { get } from "../api/client";
+              import { tokens } from "../design/tokens";
+
+              type Meter = { meter: string; unit: string; quantity: number };
+
+              export function Usage() {
+                const [meters, setMeters] = useState<Meter[]>([]);
+                useEffect(() => {
+                  get<Meter[]>("/usage/current").then(setMeters);
+                }, []);
+                return (
+                  <ul style={{ font: tokens.font.body, color: tokens.color.ink }}>
+                    {meters.map((m) => (
+                      <li key={m.meter}>
+                        {m.meter}: {m.quantity.toLocaleString("en")} {m.unit}
+                      </li>
+                    ))}
+                  </ul>
+                );
+              }
+      - by: amina.yusuf
+        at: "-301d 14:00"
+        message: Write the dashboard runbook
+        files:
+          - path: docs/runbook.md
+            text: |
+              # dashboard runbook
+
+              **Owner:** Billing (`#team-eng-billing`).
+
+              - **Pages load but show no data:** the server can't reach the billing API. Check
+                `BILLING_API_URL` in the deploy and the billing API's health first.
+              - **Customers logged out in a loop:** `SESSION_SECRET` changed between instances;
+                redeploy so every instance has the same one.
+              - **A total looks wrong:** the dashboard only formats what invoicing sends. Take it
+                to `#team-eng-billing` with the invoice ID, not to a dashboard fix.
+              - **Secrets:** the server reads everything from the environment
+                (`src/server/config.ts`); never put a key in the code.
+          - path: README.md
+            text: |
+              # dashboard
+
+              The customer dashboard: usage, invoices and plans for customers and their finance
+              teams. TypeScript and React, built with Vite.
+
+              - **Owner:** the Billing team (`#team-eng-billing`). Product owns `src/design/`.
+              - **Runbook:** [docs/runbook.md](docs/runbook.md).
+              - **Run it:** `npm install && npm run dev`, with `BILLING_API_URL` pointing at a
+                billing API.
+      - by: noah.whitfield
+        at: "-192d 15:00"
+        message: Show the plan minimum on the usage page
+        files:
+          - path: src/pages/Usage.tsx
+            text: |
+              import { useEffect, useState } from "react";
+              import { get } from "../api/client";
+              import { tokens } from "../design/tokens";
+
+              type Meter = { meter: string; unit: string; quantity: number; minimum?: string };
+
+              export function Usage() {
+                const [meters, setMeters] = useState<Meter[]>([]);
+                useEffect(() => {
+                  get<Meter[]>("/usage/current").then(setMeters);
+                }, []);
+                return (
+                  <ul style={{ font: tokens.font.body, color: tokens.color.ink }}>
+                    {meters.map((m) => (
+                      <li key={m.meter}>
+                        {m.meter}: {m.quantity.toLocaleString("en")} {m.unit}
+                        {m.minimum && <span style={{ color: tokens.color.muted }}> (plan minimum {m.minimum})</span>}
+                      </li>
+                    ))}
+                  </ul>
+                );
+              }
+      - by: amina.yusuf
+        at: "-24d 10:30"
+        message: Darken the table header so it passes contrast checks
+        files:
+          - path: src/design/tokens.ts
+            text: |
+              // The dashboard's colours, spacing and type. Product owns these; change them with a
+              // mockup in the PR.
+              export const tokens = {
+                color: {
+                  ink: "#1d2330",
+                  muted: "#4f5869",
+                  accent: "#2f6fde",
+                  danger: "#c4362b",
+                  surface: "#ffffff",
+                  tableHeader: "#e4e8ef",
+                },
+                space: [0, 4, 8, 12, 16, 24, 32],
+                font: { body: "14px/1.5 system-ui, sans-serif", mono: "13px ui-monospace, monospace" },
+              };

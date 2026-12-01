@@ -17,13 +17,17 @@ timeline:
   - {at: "-10d 11:30", what: "Leila asks for the test plan on the PR; nobody answers."}
   - {at: "-5d 09:00", what: "Samuel opens the invoicing PR."}
   - {at: "-4d 14:10", what: "Ravi approves it."}
-  - {at: "-2d 16:45", what: "Noah says in the team channel the PR has waited 12 days."}
+  - {at: "-3d 16:45", what: "Noah says in the team channel the PR has waited 12 days."}
 facts:
   - id: age
-    text: "The tier-remainder PR was opened on {date:-19d}, 17 days before Noah said \"12 days\" on {date:-2d}; it has no review."
+    text: "The tier-remainder PR was opened on {date:-19d}, 16 days before Noah said \"12 days\" on {date:-3d}; it has no review."
+    sources: [tier-remainders, review-ping-thread]
   - id: reviewer
     text: "Clara Jensen is the requested reviewer; the code owners are the eng-billing team."
+    sources: [tier-remainders, review-ping-thread]
   - id: defect
     text: "The PR's retry loop in the tier calculation catches every error and continues, returning a zero amount when all attempts fail."
+    sources: [tier-remainders]
   - id: reviewed
     text: "The invoicing PR already has Ravi Menon's approval; it needs a merge, not a review."
+    sources: [invoice-po-number, review-ping-thread]

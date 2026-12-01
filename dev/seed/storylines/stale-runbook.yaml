@@ -4,7 +4,7 @@ title: The outdated runbook
 agents: [help-bot]
 use_cases: [UC3, UC9]
 summary: >-
-  The wiki's ledger reconciliation runbook, written by Gideon Marlowe and last reviewed 540 days
+  The wiki's ledger reconciliation runbook, written by Gideon Marlowe and last reviewed 539 days
   ago, says to log in to recon-01, decommissioned 210 days ago, and names Data Platform as the
   owner. The ledger repo's CODEOWNERS names Billing, and its docs/runbook.md describes the
   scheduled job that replaced the host. The repo's docs/credentials.md says where the Corvid Pay
@@ -16,16 +16,20 @@ places:
   books: [engineering]
   projects: [billing]
 timeline:
-  - {at: "-540d", what: "Gideon writes the reconciliation runbook in the wiki."}
+  - {at: "-539d", what: "Gideon writes the reconciliation runbook in the wiki."}
   - {at: "-210d", what: "recon-01 is decommissioned; the deploys channel says so."}
   - {at: "-150d", what: "Diego writes the current runbook in the ledger repo."}
   - {at: "-3d 13:00", what: "Felix asks in eng why recon-01 doesn't resolve."}
 facts:
   - id: stale
-    text: "The wiki runbook was last reviewed on {date:-540d} and tells you to log in to recon-01, which was decommissioned on {date:-210d}."
+    text: "The wiki runbook was last reviewed on {date:-539d} and tells you to log in to recon-01, which was decommissioned on {date:-210d}."
+    sources: [recon-runbook, recon-decommission-thread, decommission-recon-01, recon-01-question-thread]
   - id: owner
     text: "The ledger's owner is eng-billing (CODEOWNERS), not Data Platform, which was dissolved on {date:-340d}."
+    sources: [recon-move-ticket, ledger-runbook, recon-01-question-thread]
   - id: current
     text: "The current procedure is ledger/docs/runbook.md: reconciliation runs as the scheduled job ledger-reconcile."
+    sources: [ledger-runbook, ledger-reconcile-job, recon-01-question-thread]
   - id: no-rotation
     text: "No runbook covers rotating the Corvid Pay key; ledger/docs/credentials.md only says it lives in the secrets manager."
+    sources: [ledger-corvid-key, ledger-runbook, recon-01-question-thread]

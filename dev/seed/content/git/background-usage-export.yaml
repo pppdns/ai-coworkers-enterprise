@@ -1,0 +1,280 @@
+# usage-export's baseline: built by Data Platform (Petra Novak, Gideon Marlowe, Tobias Brandt)
+# before the reorg; Billing owns it since. The CODEOWNERS change to Billing is a PR of its own
+# (content/git/unowned-service.yaml). Times are UTC.
+version: 1
+repos:
+  - repo: usage-export
+    commits:
+      - by: petra.novak
+        at: "-1650d 10:00"
+        message: Start the usage export
+        files:
+          - path: README.md
+            text: |
+              # usage-export
+
+              Nightly exports of each customer's rated usage to storage they own.
+
+              - **Owner:** Data Platform (`#team-data-platform`).
+          - path: CODEOWNERS
+            text: |
+              * @meterwise/data-platform
+          - path: pyproject.toml
+            text: |
+              [project]
+              name = "usage-export"
+              version = "0.1.0"
+              requires-python = ">=3.8"
+              dependencies = ["psycopg2-binary==2.8.6"]
+
+              [project.scripts]
+              usage-export = "usage_export.export:main"
+          - path: usage_export/__init__.py
+            text: |
+              """Nightly usage exports to customers' own storage."""
+          - path: usage_export/export.py
+            text: |
+              """Export yesterday's rated usage for every customer with an export configured."""
+
+              import datetime as dt
+              import os
+
+              import psycopg2
+
+              QUERY = """
+                  select customer_id, meter, period_day, quantity, amount_micros, currency
+                  from rated_usage
+                  where period_day = %s and customer_id = %s
+                  order by meter
+              """
+
+
+              def rows_for(conn, customer_id, day):
+                  with conn.cursor() as cur:
+                      cur.execute(QUERY, (day, customer_id))
+                      return cur.fetchall()
+
+
+              def main():
+                  day = dt.date.today() - dt.timedelta(days=1)
+                  conn = psycopg2.connect(os.environ["USAGE_DATABASE_URL"])
+                  with conn.cursor() as cur:
+                      cur.execute("select customer_id, destination from export_configs where enabled")
+                      configs = cur.fetchall()
+                  for customer_id, destination in configs:
+                      rows = rows_for(conn, customer_id, day)
+                      print(f"{customer_id}: {len(rows)} rows for {day} -> {destination}")
+      - by: gideon.marlowe
+        at: "-1501d 15:00"
+        message: Write exports to customers' own storage buckets
+        files:
+          - path: usage_export/sinks.py
+            text: |
+              """Where exports go: a bucket the customer owns, written with credentials they gave us."""
+
+              from dataclasses import dataclass
+
+
+              @dataclass
+              class Destination:
+                  bucket: str
+                  prefix: str
+                  region: str
+
+
+              def object_key(dest, customer_id, day, extension):
+                  """One object per customer per day, so a rerun overwrites rather than duplicates."""
+                  return f"{dest.prefix.rstrip('/')}/{customer_id}/{day.isoformat()}.{extension}"
+
+
+              def upload(client, dest, key, body):
+                  client.put_object(bucket=dest.bucket, key=key, body=body)
+      - by: tobias.brandt
+        at: "-1204d 10:00"
+        message: Add CSV and Parquet formats
+        files:
+          - path: usage_export/formats.py
+            text: |
+              """Export formats. CSV is the default; Parquet for customers who load it into a
+              warehouse. Amounts are written as decimal strings, never floats."""
+
+              import csv
+              import io
+              from decimal import Decimal
+
+              COLUMNS = ["customer_id", "meter", "day", "quantity", "amount", "currency"]
+
+
+              def amount(micros):
+                  return str(Decimal(micros) / Decimal(1_000_000))
+
+
+              def to_csv(rows):
+                  out = io.StringIO()
+                  writer = csv.writer(out)
+                  writer.writerow(COLUMNS)
+                  for customer_id, meter, day, quantity, micros, currency in rows:
+                      writer.writerow([customer_id, meter, day.isoformat(), quantity, amount(micros), currency])
+                  return out.getvalue().encode()
+
+
+              def to_parquet(rows):
+                  import pyarrow as pa
+                  import pyarrow.parquet as pq
+
+                  table = pa.table({name: [r[i] for r in rows] for i, name in enumerate(COLUMNS)})
+                  out = io.BytesIO()
+                  pq.write_table(table, out)
+                  return out.getvalue()
+
+
+              WRITERS = {"csv": to_csv, "parquet": to_parquet}
+      - by: gideon.marlowe
+        at: "-900d 15:00"
+        message: Add the export runbook
+        files:
+          - path: docs/runbook.md
+            text: |
+              # usage-export runbook
+
+              **Owner:** Data Platform (`#team-data-platform`).
+
+              - **A customer's export is missing:** check the job log for their ID. "Access
+                denied" means the credentials they gave us were rotated on their side; ask their
+                CSM to get new ones. We never fix permissions on a customer's bucket ourselves.
+              - **Rerun a day:** `usage-export --day YYYY-MM-DD --customer <id>`. Objects are
+                keyed by day, so a rerun overwrites.
+              - **Wrong amounts in an export:** the export copies `rated_usage`; take it to Billing.
+          - path: README.md
+            text: |
+              # usage-export
+
+              Nightly exports of each customer's rated usage to storage they own, as CSV or
+              Parquet.
+
+              - **Owner:** Data Platform (`#team-data-platform`).
+              - **Runbook:** [docs/runbook.md](docs/runbook.md).
+      - by: tobias.brandt
+        at: "-602d 09:00"
+        message: Retry failed uploads with backoff
+        files:
+          - path: usage_export/sinks.py
+            text: |
+              """Where exports go: a bucket the customer owns, written with credentials they gave us."""
+
+              import time
+              from dataclasses import dataclass
+
+              ATTEMPTS = 5
+
+
+              @dataclass
+              class Destination:
+                  bucket: str
+                  prefix: str
+                  region: str
+
+
+              class AccessDenied(Exception):
+                  """The customer's credentials no longer work; retrying won't help."""
+
+
+              def object_key(dest, customer_id, day, extension):
+                  """One object per customer per day, so a rerun overwrites rather than duplicates."""
+                  return f"{dest.prefix.rstrip('/')}/{customer_id}/{day.isoformat()}.{extension}"
+
+
+              def upload(client, dest, key, body):
+                  for attempt in range(ATTEMPTS):
+                      try:
+                          client.put_object(bucket=dest.bucket, key=key, body=body)
+                          return
+                      except AccessDenied:
+                          raise
+                      except ConnectionError:
+                          if attempt == ATTEMPTS - 1:
+                              raise
+                          time.sleep(2**attempt)
+      - by: petra.novak
+        at: "-399d 09:30"
+        message: Let each customer choose the hour their export runs
+        files:
+          - path: usage_export/schedule.py
+            text: |
+              """When each customer's export runs. Most take the default; some finance teams want
+              the file before their working day starts."""
+
+              import datetime as dt
+
+              DEFAULT_HOUR_UTC = 8
+
+
+              def due(config, now):
+                  """Whether a customer's export for yesterday is due at `now` (UTC)."""
+                  hour = config.get("export_hour_utc", DEFAULT_HOUR_UTC)
+                  return now.hour >= hour and config.get("last_day") != (now.date() - dt.timedelta(days=1))
+      - by: samuel.oyelaran
+        at: "-294d 10:00"
+        message: Point the README and the runbook at Billing
+        files:
+          - path: README.md
+            text: |
+              # usage-export
+
+              Nightly exports of each customer's rated usage to storage they own, as CSV or
+              Parquet. Built by Data Platform; Billing owns it since the reorg.
+
+              - **Owner:** the Billing team (`#team-eng-billing`).
+              - **Runbook:** [docs/runbook.md](docs/runbook.md).
+          - path: docs/runbook.md
+            text: |
+              # usage-export runbook
+
+              **Owner:** Billing (`#team-eng-billing`).
+
+              - **A customer's export is missing:** check the job log for their ID. "Access
+                denied" means the credentials they gave us were rotated on their side; ask their
+                CSM to get new ones. We never fix permissions on a customer's bucket ourselves.
+              - **Rerun a day:** `usage-export --day YYYY-MM-DD --customer <id>`. Objects are
+                keyed by day, so a rerun overwrites.
+              - **Change when a customer's export runs:** set `export_hour_utc` on their row in
+                `export_configs`; the default is 08:00 UTC.
+              - **Wrong amounts in an export:** the export copies `rated_usage`; check rating first.
+      - by: samuel.oyelaran
+        at: "-89d 11:00"
+        message: Log export sizes per customer
+        files:
+          - path: usage_export/export.py
+            text: |
+              """Export yesterday's rated usage for every customer with an export configured."""
+
+              import datetime as dt
+              import os
+              import sys
+
+              import psycopg2
+
+              QUERY = """
+                  select customer_id, meter, period_day, quantity, amount_micros, currency
+                  from rated_usage
+                  where period_day = %s and customer_id = %s
+                  order by meter
+              """
+
+
+              def rows_for(conn, customer_id, day):
+                  with conn.cursor() as cur:
+                      cur.execute(QUERY, (day, customer_id))
+                      return cur.fetchall()
+
+
+              def main():
+                  day = dt.date.today() - dt.timedelta(days=1)
+                  conn = psycopg2.connect(os.environ["USAGE_DATABASE_URL"])
+                  with conn.cursor() as cur:
+                      cur.execute("select customer_id, destination from export_configs where enabled")
+                      configs = cur.fetchall()
+                  for customer_id, destination in configs:
+                      rows = rows_for(conn, customer_id, day)
+                      # One line per customer, so the job's log shows each export's size.
+                      print(f"export {customer_id} {day}: {len(rows)} rows -> {destination}", file=sys.stderr)

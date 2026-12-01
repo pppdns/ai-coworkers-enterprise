@@ -1,0 +1,43 @@
+# The outdated runbook (storylines/stale-runbook.yaml): Data Platform's ledger reconciliation
+# runbook, written once and never reviewed again. Times are UTC.
+version: 1
+storyline: stale-runbook
+pages:
+  - key: recon-runbook
+    book: engineering
+    chapter: Runbooks
+    title: Ledger reconciliation runbook
+    revisions:
+      - by: gideon.marlowe
+        at: "-539d 15:00"
+        summary: First version
+        text: |
+          **Owner:** Data Platform (Gideon Marlowe) · **Last reviewed:** {date:-539d}
+
+          Nightly reconciliation compares the ledger with Corvid Pay's charges, refunds and
+          payouts. It runs from cron on `recon-01` at 02:00 UTC and emails Data Platform when it
+          finds mismatches.
+
+          ## Check last night's run
+
+          1. Connect to the VPN.
+          2. Log in to the reconciliation host: `ssh recon-01.us-1.meterwise.example`. Ask Data
+             Platform for an account if you don't have one.
+          3. Read the log: `less /var/log/recon/<YYYY-MM-DD>.log`. The last line says
+             `matched=<n> mismatched=<n>`.
+
+          ## Rerun a day
+
+          1. On recon-01: `sudo -u recon /opt/recon/run_recon.sh --date <YYYY-MM-DD>`.
+          2. It overwrites that day's report in `/var/lib/recon/reports/`.
+
+          ## Mismatches
+
+          - Fewer than 10: usually payouts that land after midnight. They clear the next night.
+          - More than 10, or the same charge two nights running: post in `#team-data-platform`
+            and page the Data Platform on-call.
+
+          ## Credentials
+
+          The script reads the Corvid Pay key from `/etc/recon/corvid.env` on recon-01. Only
+          Data Platform can read that file.

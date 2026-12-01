@@ -1,0 +1,99 @@
+# Off by a few cents (storylines/rounding-escalation.yaml): the open rounding bug and the two
+# escalations already linked to it. Kelpie's JPY report (in chat) has no ticket yet.
+# Times are UTC.
+version: 1
+storyline: rounding-escalation
+tickets:
+  - key: rounding-bug
+    project: billing
+    tracker: bug
+    subject: Converted invoice totals are off by a few minor units because conversion rounds each line
+    by: leila.karimi
+    at: "-45d 10:00"
+    priority: high
+    description: |
+      When an invoice's currency differs from its plan's, `fx.ConvertLines` converts each line
+      and rounds it to the currency's minor unit, and the total is the sum of the rounded lines.
+      Converting the plan-currency total once gives a different number. Customers who check our
+      totals against the USD amount times our rate see a few cents (or yen) of difference.
+
+      | Case | Lines (USD) | Rate | Sum of rounded lines | Total converted once | Off by |
+      |---|---|---|---|---|---|
+      | EUR, 3 lines | 3 × 0.335 | 0.92 | €0.93 | €0.92 | €0.01 |
+      | JPY, 3 lines | 3 × 0.335 | 151.37 | ¥153 | ¥152 | ¥1 |
+      | EUR, a staging copy of a 40-line invoice | 40 lines | 0.9231 | | | €0.02 |
+
+      **Expected:** the invoice total is the plan-currency total converted once; lines still add up to it.
+    status: in_progress
+    assignee: clara.jensen
+    journal:
+      - by: olivia.marsh
+        at: "-45d 14:30"
+        text: Clara, yours once the credits work frees up. Customer-visible, so keep this ticket current for Support.
+        assignee: clara.jensen
+      - by: ravi.menon
+        at: "-42d 06:00"
+        text: |
+          The fix: convert the plan-currency total once at full precision and round it, half away
+          from zero as we always have. Then give each line its converted amount rounded down, and
+          hand the remaining minor units to the lines with the largest remainders, so the lines
+          still add up to the total. Corvid Pay only checks that they add up.
+      - by: clara.jensen
+        at: "-28d 09:00"
+        text: |
+          Started. This came in with {ref:convert-lines}, my change, when Corvid Pay started
+          wanting lines in the invoice currency. Going with Ravi's approach. Samuel is checking
+          with Corvid Pay that adjusted line amounts are accepted.
+        status: in_progress
+      - by: liam.oconnell
+        at: "-25d 16:10"
+        text: "Another customer, in GBP this time: {ref:escalation-gbp}."
+      - by: clara.jensen
+        at: "-12d 14:00"
+        text: Still waiting on Corvid Pay's answer about adjusted lines. No date for the fix yet.
+
+  - key: escalation-kelpie-eur
+    project: support
+    tracker: support
+    subject: "Kelpie Logistics: EUR invoice total is €0.03 higher than their own calculation"
+    by: arjun.desai
+    at: "-40d 09:30"
+    description: |
+      Aiko Brennan (Finance Systems Manager) says invoice MW-10482, in EUR, totals €0.03 more
+      than the USD total converted at the rate printed on the invoice. Their spreadsheet and the
+      invoice's request IDs are attached.
+    status: resolved
+    assignee: arjun.desai
+    journal:
+      - by: arjun.desai
+        at: "-40d 10:15"
+        text: |
+          Leila confirmed this is {ref:rounding-bug}: conversion rounds each line instead of the
+          total. Linked. Replied to Aiko with the currency-conversion reply from the invoice
+          discrepancy macro; no fix date promised.
+        assignee: arjun.desai
+        status: resolved
+    links:
+      - {kind: relates, to: rounding-bug}
+
+  - key: escalation-gbp
+    project: support
+    tracker: support
+    subject: "Saltmarsh Games: GBP invoice total is 2p off from the converted USD total"
+    by: liam.oconnell
+    at: "-25d 15:20"
+    description: |
+      Dara Whelan (CTO) says their invoice in GBP is 2p higher than the USD total converted at
+      our rate, and asks which one is right. Invoice and their calculation attached.
+    status: resolved
+    assignee: liam.oconnell
+    journal:
+      - by: liam.oconnell
+        at: "-25d 16:05"
+        text: |
+          Clara confirmed it's {ref:rounding-bug}, the same as Kelpie's EUR case. Linked.
+          Replied with the invoice discrepancy macro, no date.
+        assignee: liam.oconnell
+        status: resolved
+    links:
+      - {kind: relates, to: rounding-bug}

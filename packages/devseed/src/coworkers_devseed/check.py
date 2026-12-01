@@ -47,9 +47,9 @@ URL_HOST = re.compile(r"\bhttps?://([^/\s:)>\]\"'`]+)", re.IGNORECASE)
 WORKDAY = (7 * 60, 21 * 60)  # local minutes a person writes in: 07:00 to 21:00
 PLACE_TYPES = {"channels": "chat", "repos": "git", "projects": "tickets", "books": "docs"}
 CODEOWNER = re.compile(r"@([\w.-]+)/([a-z0-9-]+)")
+# A lowercase top-level domain, so code such as `logging.INFO` isn't one.
 BARE_DOMAIN = re.compile(
-    r"(?<![\w.@/-])(?:[\w-]+\.)+(?:com|net|org|io|co|dev|app|ai|cloud|biz|info)(?![\w.-])",
-    re.IGNORECASE,
+    r"(?<![\w.@/-])(?:[\w-]+\.)+(?:com|net|org|io|co|dev|app|ai|cloud|biz|info)(?![\w.-])"
 )
 
 

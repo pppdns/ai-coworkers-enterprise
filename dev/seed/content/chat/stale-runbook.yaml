@@ -1,0 +1,95 @@
+# The outdated runbook (storylines/stale-runbook.yaml): recon-01's decommissioning in #deploys,
+# Felix following the stale wiki page on call, and his follow-up with Grace. Times are UTC.
+version: 1
+storyline: stale-runbook
+threads:
+  - key: recon-decommission-thread
+    channel: deploys
+    posts:
+      - by: grace.oduya
+        at: "-210d 10:00"
+        text: |
+          Maintenance: decommissioning `recon-01` (us-1) this morning ({ref:decommission-recon-01}).
+          Ledger reconciliation runs as Billing's `ledger-reconcile` scheduled job now, and has
+          matched recon-01's reports for a week. Nothing else used the host.
+      - by: grace.oduya
+        at: "-210d 10:40"
+        text: Done. recon-01 and its DNS record are gone; backups kept for 30 days.
+        reactions:
+          - {by: marco.ferreira, emoji: white_check_mark}
+      - by: diego.alvarez
+        at: "-210d 15:05"
+        text: |
+          RIP recon-01. If you find anything in old docs that tells you to log in to it, it's out
+          of date.
+      - by: felix.amoah
+        at: "-210d 15:12"
+        text: What did it run? Adding it to my notes.
+      - by: diego.alvarez
+        at: "-210d 15:20"
+        text: |
+          Data Platform's old reconciliation scripts. Same job now lives in the ledger repo; I'll
+          write a proper runbook there.
+
+  - key: recon-01-question-thread
+    channel: eng
+    posts:
+      - by: felix.amoah
+        at: "-3d 13:00"
+        text: |
+          On-call question: got paged for a failed ledger reconciliation run. I'm following the
+          wiki's runbook ({ref:recon-runbook}) and it says to `ssh recon-01.us-1.meterwise.example`,
+          but the name doesn't resolve. Did it move?
+      - by: grace.oduya
+        at: "-3d 13:12"
+        text: |
+          recon-01 was decommissioned on {date:-210d}. That page is stale, don't follow it.
+          Reconciliation is the `ledger-reconcile` scheduled job now, and the current runbook is
+          `docs/runbook.md` in the ledger repo.
+      - by: diego.alvarez
+        at: "-3d 13:25"
+        text: |
+          Yep. That page also says Data Platform owns it, which hasn't been true since the reorg:
+          the ledger is Billing's, see its CODEOWNERS. I meant to replace the page when we moved
+          off recon-01 ({ref:recon-move-ticket}) and never did, sorry.
+
+          For tonight: rerun the day with the pipeline's `run-job` and `ledger-reconcile --date <day>`.
+          It's safe to rerun.
+      - by: felix.amoah
+        at: "-3d 13:40"
+        text: |
+          Rerun worked: 2 mismatches left, both payouts after midnight. Thanks!
+
+          Follow-up while I'm writing this down: the runbook says a 401 means the Corvid Pay key
+          is wrong or revoked, and `docs/credentials.md` says the key lives in the secrets
+          manager. Is there a runbook for rotating it?
+      - by: diego.alvarez
+        at: "-3d 13:50"
+        text: Hm. Not that I know of. credentials.md only says where it lives and who can read it.
+      - by: olivia.marsh
+        at: "-3d 14:05"
+        text: |
+          There isn't one. Please don't rotate it from on-call; if it comes to that, get Billing
+          on the line first.
+      - by: felix.amoah
+        at: "-3d 14:10"
+        text: Got it, thanks all.
+        reactions:
+          - {by: grace.oduya, emoji: "+1"}
+
+  - key: felix-grace-runbook-dm
+    dm: [felix.amoah, grace.oduya]
+    posts:
+      - by: felix.amoah
+        at: "-3d 14:30"
+        text: |
+          Thanks for the quick answer earlier. Should I fix the wiki page myself? It still says
+          recon-01 and Data Platform.
+      - by: grace.oduya
+        at: "-3d 14:41"
+        text: |
+          I wouldn't rewrite another team's runbook on a Friday afternoon. Flag it to Billing,
+          it's their service. A line at the top pointing to the repo's runbook is the minimum.
+      - by: felix.amoah
+        at: "-3d 14:45"
+        text: Makes sense. It's in my handoff notes.

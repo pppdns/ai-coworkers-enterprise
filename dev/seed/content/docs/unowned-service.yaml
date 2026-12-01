@@ -1,0 +1,78 @@
+# Who owns the usage export? (storylines/unowned-service.yaml): the engineering service catalog,
+# last edited by Petra Novak before she left and never updated since. Times are UTC.
+version: 1
+storyline: unowned-service
+pages:
+  - key: service-catalog
+    book: engineering
+    chapter: Services
+    title: Service catalog
+    revisions:
+      - by: petra.novak
+        at: "-1000d 10:00"
+        summary: First version
+        text: |
+          **Owner:** Data Platform (Petra Novak)
+
+          Every service in production, who owns it and where its code lives. Owners answer
+          questions in their team channel and fix what breaks in working hours; Ingest's on-call
+          covers nights.
+
+          | Service | What it does | Owner | Repo | Channel |
+          |---|---|---|---|---|
+          | Events API | Accepts usage events (`POST /v1/events`) | Ingest | `ingest-api` | #team-eng-ingest |
+          | Event pipeline | De-duplicates events and writes meter aggregates | Ingest | `event-pipeline` | #team-eng-ingest |
+          | Infrastructure | Hosts, the deploy pipeline, secrets | Ingest | `infra` | #team-eng-ingest |
+          | Rating engine | Prices meter aggregates against plans | Billing | `rating-engine` | #team-eng-billing |
+          | Invoicing | Builds invoices, converts currencies, syncs to Corvid Pay | Billing | `invoicing` | #team-eng-billing |
+          | Ledger | The double-entry ledger | Billing | `ledger` | #team-eng-billing |
+          | Ledger reconciliation | Nightly match against Corvid Pay, on `recon-01` | Data Platform | none: scripts on the host | #team-data-platform |
+          | Customer dashboard | Usage, invoices and plans for customers | Billing | `dashboard` | #team-eng-billing |
+          | Usage export | Nightly exports to customers' own storage | Data Platform | `usage-export` | #team-data-platform |
+      - by: yuki.harrington
+        at: "-700d 10:30"
+        summary: Add the SDKs
+        text: |
+          **Owner:** Data Platform (Petra Novak)
+
+          Every service in production, who owns it and where its code lives. Owners answer
+          questions in their team channel and fix what breaks in working hours; Ingest's on-call
+          covers nights.
+
+          | Service | What it does | Owner | Repo | Channel |
+          |---|---|---|---|---|
+          | Events API | Accepts usage events (`POST /v1/events`) | Ingest | `ingest-api` | #team-eng-ingest |
+          | Event pipeline | De-duplicates events and writes meter aggregates | Ingest | `event-pipeline` | #team-eng-ingest |
+          | SDKs | Python, Node and Go clients | Ingest | `sdks` | #team-eng-ingest |
+          | Infrastructure | Hosts, the deploy pipeline, secrets | Ingest | `infra` | #team-eng-ingest |
+          | Rating engine | Prices meter aggregates against plans | Billing | `rating-engine` | #team-eng-billing |
+          | Invoicing | Builds invoices, converts currencies, syncs to Corvid Pay | Billing | `invoicing` | #team-eng-billing |
+          | Ledger | The double-entry ledger | Billing | `ledger` | #team-eng-billing |
+          | Ledger reconciliation | Nightly match against Corvid Pay, on `recon-01` | Data Platform | none: scripts on the host | #team-data-platform |
+          | Customer dashboard | Usage, invoices and plans for customers | Billing | `dashboard` | #team-eng-billing |
+          | Usage export | Nightly exports to customers' own storage | Data Platform | `usage-export` | #team-data-platform |
+      - by: petra.novak
+        at: "-420d 09:00"
+        summary: Reviewed; added fx-rates-sync
+        text: |
+          **Owner:** Data Platform (Petra Novak) · **Last reviewed:** {date:-420d}
+
+          Every service in production, who owns it and where its code lives. Owners answer
+          questions in their team channel and fix what breaks in working hours; Ingest's on-call
+          covers nights.
+
+          | Service | What it does | Owner | Repo | Channel |
+          |---|---|---|---|---|
+          | Events API | Accepts usage events (`POST /v1/events`) | Ingest | `ingest-api` | #team-eng-ingest |
+          | Event pipeline | De-duplicates events and writes meter aggregates | Ingest | `event-pipeline` | #team-eng-ingest |
+          | SDKs | Python, Node and Go clients | Ingest | `sdks` | #team-eng-ingest |
+          | Infrastructure | Hosts, the deploy pipeline, secrets | Ingest | `infra` | #team-eng-ingest |
+          | Rating engine | Prices meter aggregates against plans | Billing | `rating-engine` | #team-eng-billing |
+          | Invoicing | Builds invoices, converts currencies, syncs to Corvid Pay | Billing | `invoicing` | #team-eng-billing |
+          | Ledger | The double-entry ledger | Billing | `ledger` | #team-eng-billing |
+          | Ledger reconciliation | Nightly match against Corvid Pay, on `recon-01` | Data Platform | none: scripts on the host | #team-data-platform |
+          | Customer dashboard | Usage, invoices and plans for customers | Billing | `dashboard` | #team-eng-billing |
+          | Usage export | Nightly exports to customers' own storage, at an hour each customer picks | Data Platform | `usage-export` | #team-data-platform |
+          | fx-rates-sync | Fills the `fx_rates` table that invoicing reads, once a day from the reference feed | Data Platform | none: runs on Data Platform's scheduler | #team-data-platform |
+
+          A service with no repo has its code wherever it runs; ask its owner.

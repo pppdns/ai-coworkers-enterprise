@@ -1,0 +1,75 @@
+# The stale review (storylines/stale-review.yaml): Olivia's weekly update, Noah's nudge to Clara,
+# and his "12 days" in the team channel, where Olivia points out the invoicing PR only needs a
+# merge. Times are UTC.
+version: 1
+storyline: stale-review
+threads:
+  - key: noah-clara-review-dm
+    dm: [noah.whitfield, clara.jensen]
+    posts:
+      - by: noah.whitfield
+        at: "-11d 14:30"
+        text: |
+          Hi Clara! Any chance you could look at my tier-remainders PR this week? {ref:tier-remainders}
+          Happy to walk you through it on a call if that's faster.
+      - by: clara.jensen
+        at: "-11d 14:48"
+        text: |
+          Hi Noah, sorry, it's been sitting with me for a while. Tomorrow morning, promise :)
+      - by: noah.whitfield
+        at: "-11d 14:50"
+        text: Thank you!!
+
+  - key: billing-weekly-update
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-7d 14:00"
+        text: |
+          **Billing, week of {date:-7d}**
+
+          - **Prepaid credits:** most of our week again. Details in the launch channel.
+          - **Rounding bug** {ref:rounding-bug}: Clara, waiting on Corvid Pay.
+          - **Reviews:** we're slipping on the first review within two working days. Please
+            check your review queue every Monday and Thursday.
+          - **Ingest's on-call handoff:** Diego is our contact this week.
+        reactions:
+          - {by: ravi.menon, emoji: "+1"}
+          - {by: diego.alvarez, emoji: "+1"}
+      - by: diego.alvarez
+        at: "-7d 14:20"
+        text: |
+          Monday and Thursday, got it. Setting a reminder before I forget I set a reminder.
+
+  - key: review-ping-thread
+    channel: team-eng-billing
+    posts:
+      - by: noah.whitfield
+        at: "-3d 16:45"
+        text: |
+          My tier-remainder PR has been waiting 12 days for a review now :( {ref:tier-remainders}
+          @clara.jensen could you take a look? Or anyone, really.
+      - by: clara.jensen
+        at: "-3d 17:05"
+        text: |
+          Sorry Noah! The credits work ate my week. Monday first thing.
+      - by: leila.karimi
+        at: "-3d 17:10"
+        text: |
+          I asked for a test plan on it last Friday, that's still open too. A table is fine.
+      - by: noah.whitfield
+        at: "-3d 17:18"
+        text: Oh, I missed that. Adding one today.
+      - by: olivia.marsh
+        at: "-3d 17:30"
+        text: |
+          Reminder that CODEOWNERS for rating-engine is all of eng-billing, so anyone on the team
+          can review, not only Clara.
+
+          While we're here: Samuel's invoicing PR {ref:invoice-po-number} already has Ravi's
+          approval. It doesn't need another review, only a merge.
+        reactions:
+          - {by: noah.whitfield, emoji: pray}
+      - by: samuel.oyelaran
+        at: "-3d 17:36"
+        text: Ah, I thought it needed two. Will merge Monday.

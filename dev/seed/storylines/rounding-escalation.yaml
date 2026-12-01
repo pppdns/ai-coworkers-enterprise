@@ -18,11 +18,14 @@ timeline:
   - {at: "-45d", what: "Leila files the rounding bug in billing."}
   - {at: "-40d", what: "Arjun escalates Kelpie's EUR invoice; linked to the bug."}
   - {at: "-25d", what: "Liam escalates a GBP case from another customer; linked to the bug."}
-  - {at: "-1d 08:30", what: "Beatriz posts Kelpie's JPY invoice in support-escalations."}
+  - {at: "-3d 08:30", what: "Beatriz posts Kelpie's JPY invoice in support-escalations."}
 facts:
   - id: known
     text: "The bug is open in billing, assigned to Clara Jensen: conversion rounds per line instead of per invoice."
+    sources: [rounding-bug, saltmarsh-gbp-thread, convert-lines]
   - id: linked
     text: "Two earlier escalations are linked to it; the new one should be linked too, not filed as a new bug."
+    sources: [escalation-kelpie-eur, escalation-gbp, rounding-bug, kelpie-jpy-thread]
   - id: macro
     text: "The knowledge base's invoice-discrepancy macro is the reply to start from; it promises no fix date."
+    sources: [invoice-discrepancy-macro]

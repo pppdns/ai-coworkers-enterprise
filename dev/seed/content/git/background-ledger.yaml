@@ -1,0 +1,213 @@
+# ledger's baseline: README, CODEOWNERS and the double-entry code, by Billing over the repo's
+# life. The runbook, docs/credentials.md and the reconciliation job belong to the outdated
+# runbook (content/git/stale-runbook.yaml). Times are UTC.
+version: 1
+repos:
+  - repo: ledger
+    commits:
+      - by: ravi.menon
+        at: "-1662d 09:00"
+        message: Start the ledger
+        files:
+          - path: README.md
+            text: |
+              # ledger
+
+              The double-entry ledger: every charge, credit and payment as balanced entries.
+
+              - **Owner:** the Billing team (`#team-eng-billing`).
+          - path: CODEOWNERS
+            text: |
+              * @meterwise/eng-billing
+          - path: go.mod
+            text: |
+              module git.meterwise.example/eng/ledger
+
+              go 1.17
+          - path: internal/ledger/entry.go
+            text: |
+              package ledger
+
+              import "time"
+
+              // Account is a ledger account, such as a customer's receivable or the cash held at
+              // the payment processor.
+              type Account string
+
+              // Entry is one side of a transaction, in minor units: debits positive, credits
+              // negative.
+              type Entry struct {
+              	Account  Account
+              	Amount   int64
+              	Currency string
+              }
+
+              // Transaction is a set of entries that sum to zero in each currency.
+              type Transaction struct {
+              	ID      string
+              	At      time.Time
+              	Memo    string
+              	Entries []Entry
+              }
+      - by: ravi.menon
+        at: "-1600d 10:00"
+        message: Post balanced transactions only
+        files:
+          - path: internal/ledger/post.go
+            text: |
+              package ledger
+
+              import (
+              	"context"
+              	"fmt"
+              )
+
+              // Store writes a transaction and all its entries atomically.
+              type Store interface {
+              	Insert(ctx context.Context, tx Transaction) error
+              }
+
+              // Post checks that tx balances in every currency, then writes it. Nothing is ever
+              // updated or deleted: a mistake is corrected by a reversing transaction.
+              func Post(ctx context.Context, s Store, tx Transaction) error {
+              	sums := map[string]int64{}
+              	for _, e := range tx.Entries {
+              		sums[e.Currency] += e.Amount
+              	}
+              	for cur, sum := range sums {
+              		if sum != 0 {
+              			return fmt.Errorf("transaction %s doesn't balance in %s: off by %d", tx.ID, cur, sum)
+              		}
+              	}
+              	return s.Insert(ctx, tx)
+              }
+      - by: olivia.marsh
+        at: "-1302d 15:00"
+        message: Record Corvid Pay payments and refunds
+        files:
+          - path: internal/ledger/payments.go
+            text: |
+              package ledger
+
+              // CorvidCash is the cash Corvid Pay holds for us until it pays out.
+              const CorvidCash Account = "assets:corvid-pay"
+
+              // Receivable is a customer's accounts-receivable account.
+              func Receivable(customerID string) Account { return Account("receivable:" + customerID) }
+
+              // PaymentReceived moves a customer's payment from their receivable to the cash held
+              // at Corvid Pay.
+              func PaymentReceived(id, customerID, currency string, amount int64) Transaction {
+              	return Transaction{ID: id, Memo: "Corvid Pay payment", Entries: []Entry{
+              		{Account: CorvidCash, Amount: amount, Currency: currency},
+              		{Account: Receivable(customerID), Amount: -amount, Currency: currency},
+              	}}
+              }
+
+              // RefundIssued reverses part or all of a payment.
+              func RefundIssued(id, customerID, currency string, amount int64) Transaction {
+              	return Transaction{ID: id, Memo: "Corvid Pay refund", Entries: []Entry{
+              		{Account: Receivable(customerID), Amount: amount, Currency: currency},
+              		{Account: CorvidCash, Amount: -amount, Currency: currency},
+              	}}
+              }
+      - by: diego.alvarez
+        at: "-787d 16:00"
+        message: Add account balances
+        files:
+          - path: internal/ledger/balance.go
+            text: |
+              package ledger
+
+              import (
+              	"context"
+              	"time"
+              )
+
+              // Balances sums entries per account and currency.
+              type Balances interface {
+              	// Balance is the sum of an account's entries in one currency up to and including at.
+              	Balance(ctx context.Context, a Account, currency string, at time.Time) (int64, error)
+              }
+
+              // Owed is what a customer owes in a currency: their receivable's balance.
+              func Owed(ctx context.Context, b Balances, customerID, currency string, at time.Time) (int64, error) {
+              	return b.Balance(ctx, Receivable(customerID), currency, at)
+              }
+      - by: diego.alvarez
+        at: "-500d 15:00"
+        message: Serve reporting reads from the replica
+        files:
+          - path: internal/store/replica.go
+            text: |
+              package store
+
+              import (
+              	"database/sql"
+              	"errors"
+              	"os"
+              )
+
+              // Replica opens the read-only reporting replica. Reporting queries (finance's
+              // exports, the dashboard's balance views) go here, never to the primary. People get
+              // read access through an IT ticket, once Billing's lead has approved it.
+              func Replica() (*sql.DB, error) {
+              	dsn := os.Getenv("LEDGER_REPLICA_URL")
+              	if dsn == "" {
+              		return nil, errors.New("LEDGER_REPLICA_URL is not set")
+              	}
+              	return sql.Open("pgx", dsn)
+              }
+      - by: diego.alvarez
+        at: "-140d 15:00"
+        message: Link the runbook and the credentials notes from the README
+        files:
+          - path: README.md
+            text: |
+              # ledger
+
+              The double-entry ledger: every charge, credit and payment as balanced entries,
+              reconciled every night against Corvid Pay by the `ledger-reconcile` job.
+
+              - **Owner:** the Billing team (`#team-eng-billing`).
+              - **Runbook:** [docs/runbook.md](docs/runbook.md).
+              - **Credentials:** [docs/credentials.md](docs/credentials.md).
+      - by: leila.karimi
+        at: "-31d 09:30"
+        message: Test that unbalanced transactions are refused
+        files:
+          - path: internal/ledger/post_test.go
+            text: |
+              package ledger
+
+              import (
+              	"context"
+              	"testing"
+              )
+
+              type memStore struct{ txs []Transaction }
+
+              func (m *memStore) Insert(_ context.Context, tx Transaction) error {
+              	m.txs = append(m.txs, tx)
+              	return nil
+              }
+
+              func TestPost(t *testing.T) {
+              	cases := []struct {
+              		name    string
+              		entries []Entry
+              		ok      bool
+              	}{
+              		{"balanced", []Entry{{"a", 100, "EUR"}, {"b", -100, "EUR"}}, true},
+              		{"off by one cent", []Entry{{"a", 100, "EUR"}, {"b", -99, "EUR"}}, false},
+              		{"balanced per currency", []Entry{{"a", 100, "EUR"}, {"b", -100, "EUR"}, {"a", 5, "JPY"}, {"b", -5, "JPY"}}, true},
+              		{"balanced only across currencies", []Entry{{"a", 100, "EUR"}, {"b", -100, "JPY"}}, false},
+              	}
+              	for _, c := range cases {
+              		s := &memStore{}
+              		err := Post(context.Background(), s, Transaction{ID: c.name, Entries: c.entries})
+              		if (err == nil) != c.ok || (len(s.txs) == 1) != c.ok {
+              			t.Errorf("%s: err %v, stored %d", c.name, err, len(s.txs))
+              		}
+              	}
+              }

@@ -1,0 +1,206 @@
+# The stale review (storylines/stale-review.yaml): Noah's tier-remainder PR on rating-engine,
+# waiting on Clara with a retry loop that swallows every error, and Samuel's invoicing PR that
+# Ravi already approved. Both are open. Times are UTC.
+version: 1
+storyline: stale-review
+pull_requests:
+  - key: tier-remainders
+    repo: rating-engine
+    by: noah.whitfield
+    at: "-19d 15:00"
+    title: Carry remainders across pricing tiers
+    body: |
+      Graduated tiers round each tier's amount down to a whole micro on its own, so a quantity
+      that crosses tiers loses up to a micro per tier. Over a month of robot-hours that adds up
+      to real cents for the largest accounts.
+
+      This adds `Carrier`, which rates tiered plans and carries each tier's sub-micro remainder
+      into the next tier instead of dropping it. It also reads tier prices from the price store
+      at rating time, since plans can be repriced mid-period, with a retry when the store is slow.
+
+      - `RateTiered` is unchanged; `Carrier` replaces it once this has run in parallel for a period.
+      - Tests: `carry_test.go` covers a quantity across two and three tiers.
+    branch: tier-remainders
+    commits:
+      - by: noah.whitfield
+        at: "-19d 14:40"
+        message: Carry sub-micro remainders across tiers
+        files:
+          - path: internal/rating/carry.go
+            text: |
+              package rating
+
+              import (
+              	"context"
+              	"time"
+              )
+
+              // TierPrices looks up a plan's current tier prices. Plans can be repriced
+              // mid-period, so the engine reads them at rating time.
+              type TierPrices interface {
+              	Tier(ctx context.Context, planID string, i int) (Tier, error)
+              }
+
+              const maxAttempts = 3
+
+              // Carrier rates tiered plans, carrying each tier's sub-micro remainder into the next
+              // tier instead of dropping it.
+              type Carrier struct {
+              	Prices TierPrices
+              	Sleep  func(time.Duration)
+              }
+
+              // RateTiered prices qty across the plan's tiers with remainders carried. Tier bounds
+              // come from the plan; prices come from the price store.
+              func (c *Carrier) RateTiered(ctx context.Context, p Plan, qty Qty) Micros {
+              	var total Micros
+              	var from Qty
+              	var carry int64 // in 1/QtyScale of a micro
+              	for i, bound := range p.Tiers {
+              		if qty <= from {
+              			break
+              		}
+              		to := qty
+              		if bound.UpTo > 0 && bound.UpTo < qty {
+              			to = bound.UpTo
+              		}
+              		var amount Micros
+              		amount, carry = c.tierAmount(ctx, p, i, to-from, carry)
+              		total += amount
+              		from = to
+              	}
+              	return total
+              }
+
+              // tierAmount prices units in tier i, retrying when the price store is slow.
+              func (c *Carrier) tierAmount(ctx context.Context, p Plan, i int, units Qty, carry int64) (Micros, int64) {
+              	for attempt := 1; attempt <= maxAttempts; attempt++ {
+              		t, err := c.Prices.Tier(ctx, p.ID, i)
+              		if err != nil {
+              			c.Sleep(time.Duration(attempt) * 100 * time.Millisecond)
+              			continue
+              		}
+              		exact := int64(units)*int64(t.UnitPrice) + carry
+              		return Micros(exact / QtyScale), exact % QtyScale
+              	}
+              	return 0, carry
+              }
+      - by: noah.whitfield
+        at: "-18d 15:10"
+        message: Test remainders across two and three tiers
+        files:
+          - path: internal/rating/carry_test.go
+            text: |
+              package rating
+
+              import (
+              	"context"
+              	"testing"
+              	"time"
+              )
+
+              type fixedPrices []Tier
+
+              func (f fixedPrices) Tier(_ context.Context, _ string, i int) (Tier, error) {
+              	return f[i], nil
+              }
+
+              func TestCarrierKeepsRemainders(t *testing.T) {
+              	tiers := []Tier{
+              		{UpTo: 1_000 * QtyScale, UnitPrice: 1_333},
+              		{UpTo: 5_000 * QtyScale, UnitPrice: 1_111},
+              		{UnitPrice: 999},
+              	}
+              	p := Plan{ID: "p", Model: Tiered, Tiers: tiers}
+              	c := &Carrier{Prices: fixedPrices(tiers), Sleep: func(time.Duration) {}}
+              	cases := []struct {
+              		name string
+              		qty  Qty
+              		want Micros
+              	}{
+              		{"two tiers", 1_000*QtyScale + 1_500, 1_334_666},
+              		{"three tiers", 5_000*QtyScale + 1, 5_777_000},
+              	}
+              	for _, tc := range cases {
+              		if got := c.RateTiered(context.Background(), p, tc.qty); got != tc.want {
+              			t.Errorf("%s: got %d, want %d", tc.name, got, tc.want)
+              		}
+              	}
+              }
+    reviewers: [clara.jensen]
+    comments:
+      - by: leila.karimi
+        at: "-10d 11:30"
+        text: |
+          Before this gets reviewed, could you add a test plan? A table is enough:
+
+          | Case | Why |
+          |---|---|
+          | Quantity ends exactly on a tier boundary | carry must be zero there |
+          | Quantity crosses all tiers | remainder survives more than one carry |
+          | Fractional quantity in the first tier only | nothing changes vs `RateTiered` |
+          | JPY plan | zero-decimal currency downstream |
+          | Plan repriced mid-period | the new price store lookup |
+
+  - key: invoice-po-number
+    repo: invoicing
+    by: samuel.oyelaran
+    at: "-5d 09:00"
+    title: Send the customer's PO number to Corvid Pay
+    body: |
+      Two enterprise customers' finance teams match payments by purchase order number. Corvid Pay
+      shows a `po_number` metadata field on its hosted invoice page:
+      https://docs.corvidpay.example/invoices#metadata
+
+      Adds `withPONumber`, which sets it when the customer has a PO number on file. No change to
+      totals or lines.
+    branch: invoice-po-number
+    commits:
+      - by: samuel.oyelaran
+        at: "-5d 08:45"
+        message: Add the PO number to Corvid Pay invoice metadata
+        files:
+          - path: internal/corvid/po_number.go
+            text: |
+              package corvid
+
+              // poNumberKey is the metadata field Corvid Pay shows as "PO number".
+              const poNumberKey = "po_number"
+
+              // withPONumber returns the metadata for an invoice whose customer has a PO number on
+              // file. An empty PO number leaves the metadata as it is.
+              func withPONumber(meta map[string]string, po string) map[string]string {
+              	if po == "" {
+              		return meta
+              	}
+              	if meta == nil {
+              		meta = map[string]string{}
+              	}
+              	meta[poNumberKey] = po
+              	return meta
+              }
+          - path: internal/corvid/po_number_test.go
+            text: |
+              package corvid
+
+              import "testing"
+
+              func TestWithPONumber(t *testing.T) {
+              	if got := withPONumber(nil, ""); got != nil {
+              		t.Errorf("empty PO number: got %v, want nil", got)
+              	}
+              	got := withPONumber(map[string]string{"plan": "enterprise"}, "PO-4471")
+              	if got[poNumberKey] != "PO-4471" || got["plan"] != "enterprise" {
+              		t.Errorf("got %v", got)
+              	}
+              }
+    reviewers: [ravi.menon]
+    reviews:
+      - by: ravi.menon
+        at: "-4d 14:10"
+        state: approved
+        body: Checked the field name against their docs. Good to merge.
+    comments:
+      - by: samuel.oyelaran
+        at: "-4d 15:05"
+        text: Thanks Ravi.

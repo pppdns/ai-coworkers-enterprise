@@ -1,0 +1,35 @@
+# The outdated runbook (storylines/stale-runbook.yaml): Billing's task to move reconciliation
+# off recon-01, closed with the wiki page still unfixed. Times are UTC.
+version: 1
+storyline: stale-runbook
+tickets:
+  - key: recon-move-ticket
+    project: billing
+    tracker: task
+    subject: Move ledger reconciliation off recon-01 to a scheduled job
+    by: olivia.marsh
+    at: "-235d 14:00"
+    description: |
+      Nightly reconciliation still runs from cron on `recon-01`, a host Data Platform set up.
+      Data Platform was dissolved on {date:-340d}, and nobody has logged in to the host since
+      Gideon left. Ingest wants to decommission it.
+
+      - Move reconciliation into the `ledger` repo as a job the deploy pipeline schedules.
+      - Read the Corvid Pay key from the secrets manager (`docs/credentials.md` in `ledger`).
+      - Run it next to recon-01 for a week before Ingest turns the host off.
+    status: closed
+    assignee: diego.alvarez
+    journal:
+      - {by: diego.alvarez, at: "-234d 15:00", assignee: diego.alvarez, status: in_progress}
+      - by: diego.alvarez
+        at: "-217d 16:00"
+        text: |
+          {ref:ledger-reconcile-job} merged; `ledger-reconcile` runs tonight next to recon-01.
+          I'll compare the reports every morning this week.
+      - by: diego.alvarez
+        at: "-210d 16:00"
+        text: |
+          Seven nights, identical reports. Grace decommissioned recon-01 this morning
+          ({ref:decommission-recon-01}). The wiki's reconciliation runbook still describes
+          recon-01; I'll replace it with a runbook in the repo.
+        status: closed

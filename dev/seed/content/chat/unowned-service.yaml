@@ -1,0 +1,65 @@
+# Who owns the usage export? (storylines/unowned-service.yaml): the handover after the reorg,
+# Ravi's question about fx-rates-sync, and Julia's question in #eng that Tobias answers wrong.
+# Times are UTC.
+version: 1
+storyline: unowned-service
+threads:
+  - key: usage-export-handover-thread
+    channel: team-eng-billing
+    posts:
+      - by: olivia.marsh
+        at: "-332d 15:10"
+        text: |
+          Usage export is officially ours. CODEOWNERS now says eng-billing ({ref:usage-export-to-billing}).
+          Samuel is the first point of contact; Tobias offered a walkthrough of the code. The
+          job's alerts still go to the old Data Platform channel, I'll get them moved.
+        reactions:
+          - {by: samuel.oyelaran, emoji: "+1"}
+      - by: samuel.oyelaran
+        at: "-332d 15:20"
+        text: On it. I'll update the README and the runbook too.
+
+  - key: fx-rates-owner-thread
+    channel: team-eng-billing
+    posts:
+      - by: ravi.menon
+        at: "-10d 09:00"
+        text: |
+          Who runs fx-rates-sync these days? Product asked whether we could invoice in CHF, which
+          needs a new pair in `fx_rates`. The service catalog says Data Platform, with no repo.
+      - by: clara.jensen
+        at: "-10d 09:25"
+        text: |
+          No idea. It was never in any of our repos, and I don't remember it on the reorg
+          handover list.
+      - by: diego.alvarez
+        at: "-10d 15:10"
+        text: |
+          I always assumed it was a cron on some Data Platform box. Is anything of theirs even
+          still running?
+      - by: olivia.marsh
+        at: "-10d 15:30"
+        text: |
+          Honest answer: nobody knows who runs it now. It wasn't in the handover, and there's no
+          repo. Invoicing reads the table every day, so it's running somewhere. I'll raise it
+          with Kwame. Until then, nobody touch `fx_rates` by hand.
+
+  - key: usage-export-owner-thread
+    channel: eng
+    posts:
+      - by: julia.becker
+        at: "-5d 10:30"
+        text: |
+          Who owns the usage export these days? Kelpie Logistics wants their nightly export to
+          land before 06:00 CET instead of around 09:00. The service catalog in the wiki says
+          Data Platform, but I can't find that team anywhere.
+      - by: tobias.brandt
+        at: "-5d 10:52"
+        text: |
+          Data Platform was dissolved in the reorg. I wrote a good part of the export back then
+          and moved to Ingest, so I think it came with me? Send me the details and I'll look.
+      - by: julia.becker
+        at: "-5d 11:05"
+        text: Perfect, thank you Tobias! Sending them now.
+        reactions:
+          - {by: tobias.brandt, emoji: "+1"}

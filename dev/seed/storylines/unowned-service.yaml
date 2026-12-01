@@ -15,10 +15,12 @@ places:
   books: [engineering]
 timeline:
   - {at: "-420d", what: "Petra updates the service catalog."}
-  - {at: "-330d", what: "Olivia changes the usage-export CODEOWNERS to Billing."}
+  - {at: "-332d", what: "Olivia changes the usage-export CODEOWNERS to Billing."}
   - {at: "-5d 10:30", what: "Julia asks in eng who owns the usage export; Tobias guesses wrong."}
 facts:
   - id: owner
     text: "The usage export is owned by eng-billing (CODEOWNERS); the catalog's Data Platform was dissolved on {date:-340d}."
+    sources: [usage-export-to-billing, usage-export-handover-thread, service-catalog]
   - id: unknown
     text: "fx-rates-sync fills the exchange-rate table invoicing reads, but has no repo and no current owner; the honest answer is that nobody knows who runs it."
+    sources: [service-catalog, fx-rates-owner-thread]

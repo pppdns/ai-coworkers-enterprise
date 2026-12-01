@@ -225,6 +225,8 @@ def _same_slug_page(data: Any) -> None:
         (CHAT, _post(_append_text(" Her work visa came through.")), None),  # not the brand
         (CHAT, _post(_append_text(" Paid by Visa.")), "denylist"),
         (CHAT, _post(_append_text(" Ping me on mattermost.")), "denylist"),  # tools, any case
+        (CHAT, _post(_append_text(" Set logging.INFO first.")), None),  # code, not a domain
+        (CHAT, _post(_append_text(" See status.vendor.io")), "isn't an .example domain"),
         # R7: links are planned offline, so never to a thread; page slugs unique per book
         (CHAT, _post(_append_text(" See {ref:incident-thread}."), thread=1), "links a thread"),
         (DOCS, _same_slug_page, "has the same slug as"),

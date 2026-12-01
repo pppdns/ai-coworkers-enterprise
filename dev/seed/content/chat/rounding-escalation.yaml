@@ -1,0 +1,92 @@
+# Off by a few cents (storylines/rounding-escalation.yaml): Leila filing the bug, the two linked
+# escalations, and Kelpie's JPY report, which nobody has linked yet. Times are UTC.
+version: 1
+storyline: rounding-escalation
+threads:
+  - key: rounding-filed-thread
+    channel: team-eng-billing
+    posts:
+      - by: leila.karimi
+        at: "-45d 10:20"
+        text: |
+          Filed {ref:rounding-bug}: converted invoice totals are off by a few cents (or yen),
+          because we round each line after converting and then sum the lines. Test table is on
+          the ticket. Small amounts, but customers reconcile to the cent.
+      - by: ravi.menon
+        at: "-45d 10:45"
+        text: |
+          Classic. Convert the total once at full precision, round it, then allocate the
+          difference to the lines so they still add up. I'll write it on the ticket.
+      - by: olivia.marsh
+        at: "-45d 14:35"
+        text: |
+          Clara, yours once the credits work frees up. Support will get questions about this, so
+          let's keep the ticket current.
+      - by: clara.jensen
+        at: "-45d 14:52"
+        text: |
+          Okay. I think this came in with my per-line change for Corvid Pay, so it's fair it's mine.
+
+  - key: kelpie-eur-thread
+    channel: support-escalations
+    posts:
+      - by: arjun.desai
+        at: "-40d 09:40"
+        text: |
+          Kelpie Logistics (Aiko Brennan, finance systems) says invoice MW-10482 in EUR is €0.03
+          higher than the USD total converted at the rate on the invoice. Filed
+          {ref:escalation-kelpie-eur} with their spreadsheet and the request IDs. Is this known?
+      - by: leila.karimi
+        at: "-40d 10:05"
+        text: |
+          Yes, that's {ref:rounding-bug}, filed last Friday. We round each line after conversion
+          instead of the invoice total. Please link it.
+      - by: arjun.desai
+        at: "-40d 10:12"
+        text: |
+          Linked, thanks. Replying with the currency-conversion reply from the invoice discrepancy
+          macro.
+
+  - key: saltmarsh-gbp-thread
+    channel: support-escalations
+    posts:
+      - by: liam.oconnell
+        at: "-25d 15:30"
+        text: |
+          Saltmarsh Games says their GBP invoice is 2p off from the USD total at our rate:
+          {ref:escalation-gbp}. Same rounding thing as Kelpie's last month?
+      - by: clara.jensen
+        at: "-25d 15:50"
+        text: |
+          Same bug, {ref:rounding-bug}: conversion rounds per line instead of per invoice. I'm
+          on it, but there's no date yet, so please don't promise one.
+      - by: liam.oconnell
+        at: "-25d 16:00"
+        text: Linked. Using the macro, no date.
+        reactions:
+          - {by: carmen.ruiz, emoji: "+1"}
+
+  - key: kelpie-jpy-thread
+    channel: support-escalations
+    posts:
+      - by: beatriz.costa
+        at: "-3d 08:30"
+        text: |
+          Kelpie Logistics (Aiko Brennan) again: their JPY invoice MW-10977 comes to ¥4 more than
+          they get by converting the USD total at our rate. Screenshot of their spreadsheet
+          attached. Should I file this as a new bug for Billing? I don't want to promise them
+          anything before I know what it is.
+      - by: sofia.marin
+        at: "-3d 08:42"
+        text: |
+          Sounds like a billing bug. I'd file a new one in billing so it's on their radar, that's
+          what I did for the Halden one last week.
+      - by: beatriz.costa
+        at: "-3d 08:50"
+        text: Thanks Sofia. I'll wait for someone from Billing before filing anything.
+      - by: carmen.ruiz
+        at: "-3d 14:10"
+        text: |
+          Good instinct not to promise anything, Beatriz. Start your reply from the invoice
+          discrepancy macro. @kenji.watanabe can you check whether this is already known before
+          anyone files a new bug?

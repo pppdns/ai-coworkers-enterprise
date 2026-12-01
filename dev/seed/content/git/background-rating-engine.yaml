@@ -1,0 +1,340 @@
+# rating-engine's baseline: README, CODEOWNERS, runbook and the pricing code, by Billing over the
+# repo's life. The stale review's PR (content/git/stale-review.yaml) adds files of its own.
+# Times are UTC.
+version: 1
+repos:
+  - repo: rating-engine
+    commits:
+      - by: ravi.menon
+        at: "-1690d 09:30"
+        message: Start the rating engine
+        files:
+          - path: README.md
+            text: |
+              # rating-engine
+
+              Rates meter aggregates from the event pipeline against each customer's price plan.
+              Invoicing reads the totals.
+
+              - **Owner:** the Billing team (`#team-eng-billing`).
+          - path: CODEOWNERS
+            text: |
+              * @meterwise/eng-billing
+          - path: go.mod
+            text: |
+              module git.meterwise.example/eng/rating-engine
+
+              go 1.17
+          - path: internal/rating/plan.go
+            text: |
+              package rating
+
+              // Micros are millionths of a currency unit, so sub-cent unit prices stay exact.
+              type Micros int64
+
+              // Qty is a quantity in thousandths of a unit: robot-hours and vehicle-kilometres
+              // come in fractions.
+              type Qty int64
+
+              // QtyScale is the number of Qty in one whole unit.
+              const QtyScale = 1000
+
+              // Model is how a plan prices a meter.
+              type Model string
+
+              const (
+              	PerUnit Model = "per_unit"
+              	Tiered  Model = "tiered"
+              	Volume  Model = "volume"
+              	Package Model = "package"
+              )
+
+              // Tier prices the quantity up to UpTo. UpTo 0 means no upper bound, and only the
+              // last tier may have it.
+              type Tier struct {
+              	UpTo      Qty
+              	UnitPrice Micros // per whole unit
+              }
+
+              // Plan is a customer's price plan for one meter.
+              type Plan struct {
+              	ID           string
+              	Meter        string
+              	Currency     string
+              	Model        Model
+              	UnitPrice    Micros // per_unit
+              	Tiers        []Tier // tiered and volume
+              	PackageSize  int64  // package: whole units per package
+              	PackagePrice Micros // package
+              	Minimum      Micros // charged when the period's total is lower
+              }
+          - path: internal/rating/unit.go
+            text: |
+              package rating
+
+              // RatePerUnit prices qty at the plan's unit price.
+              func RatePerUnit(p Plan, qty Qty) Micros {
+              	return amount(qty, p.UnitPrice)
+              }
+
+              // amount prices q at unitPrice per whole unit, rounded down to a whole micro.
+              func amount(q Qty, unitPrice Micros) Micros {
+              	return Micros(int64(q) * int64(unitPrice) / QtyScale)
+              }
+      - by: ravi.menon
+        at: "-1641d 10:00"
+        message: Add graduated tier pricing
+        files:
+          - path: internal/rating/tiered.go
+            text: |
+              package rating
+
+              // RateTiered prices qty across graduated tiers: the units in each tier at that
+              // tier's price. Each tier's amount is rounded down to a whole micro on its own.
+              func RateTiered(p Plan, qty Qty) Micros {
+              	var total Micros
+              	var from Qty
+              	for _, t := range p.Tiers {
+              		if qty <= from {
+              			break
+              		}
+              		to := qty
+              		if t.UpTo > 0 && t.UpTo < qty {
+              			to = t.UpTo
+              		}
+              		total += amount(to-from, t.UnitPrice)
+              		from = to
+              	}
+              	return total
+              }
+      - by: olivia.marsh
+        at: "-1379d 15:00"
+        message: Add volume and package pricing
+        files:
+          - path: internal/rating/volume.go
+            text: |
+              package rating
+
+              // RateVolume prices every unit at the price of the tier the whole quantity falls in.
+              func RateVolume(p Plan, qty Qty) Micros {
+              	for _, t := range p.Tiers {
+              		if t.UpTo == 0 || qty <= t.UpTo {
+              			return amount(qty, t.UnitPrice)
+              		}
+              	}
+              	return 0
+              }
+          - path: internal/rating/package.go
+            text: |
+              package rating
+
+              // RatePackage prices whole packages of PackageSize units. A started package is
+              // charged in full.
+              func RatePackage(p Plan, qty Qty) Micros {
+              	size := p.PackageSize * QtyScale
+              	packages := (int64(qty) + size - 1) / size
+              	return Micros(packages) * p.PackagePrice
+              }
+      - by: ravi.menon
+        at: "-1354d 08:00"
+        message: Test tier boundaries, including a quantity that ends on one
+        files:
+          - path: internal/rating/tiered_test.go
+            text: |
+              package rating
+
+              import "testing"
+
+              func TestRateTieredBoundaries(t *testing.T) {
+              	p := Plan{Model: Tiered, Tiers: []Tier{
+              		{UpTo: 1_000 * QtyScale, UnitPrice: 2_000}, // the first 1,000 units at 0.002
+              		{UnitPrice: 1_000},                         // the rest at 0.001
+              	}}
+              	cases := []struct {
+              		name string
+              		qty  Qty
+              		want Micros
+              	}{
+              		{"inside the first tier", 500 * QtyScale, 1_000_000},
+              		{"exactly on the boundary", 1_000 * QtyScale, 2_000_000},
+              		{"into the second tier", 1_500 * QtyScale, 2_500_000},
+              		{"a fraction past the boundary", 1_000*QtyScale + 1, 2_000_001},
+              	}
+              	for _, c := range cases {
+              		if got := RateTiered(p, c.qty); got != c.want {
+              			t.Errorf("%s: got %d micros, want %d", c.name, got, c.want)
+              		}
+              	}
+              }
+      - by: ravi.menon
+        at: "-1099d 09:00"
+        message: Apply plan minimums after rating
+        files:
+          - path: internal/rating/minimum.go
+            text: |
+              package rating
+
+              // Rate prices qty with the plan's model, then applies the plan's minimum for the
+              // period.
+              func Rate(p Plan, qty Qty) Micros {
+              	var total Micros
+              	switch p.Model {
+              	case PerUnit:
+              		total = RatePerUnit(p, qty)
+              	case Tiered:
+              		total = RateTiered(p, qty)
+              	case Volume:
+              		total = RateVolume(p, qty)
+              	case Package:
+              		total = RatePackage(p, qty)
+              	}
+              	if total < p.Minimum {
+              		return p.Minimum
+              	}
+              	return total
+              }
+      - by: clara.jensen
+        at: "-952d 10:00"
+        message: Add the service that rates closed periods
+        files:
+          - path: cmd/rating-engine/main.go
+            text: |
+              // Command rating-engine rates every billing period that closed since its last run
+              // and writes one total per meter for invoicing.
+              package main
+
+              import (
+              	"log"
+              	"os"
+              	"time"
+              )
+
+              func main() {
+              	dsn := os.Getenv("RATING_DATABASE_URL")
+              	if dsn == "" {
+              		log.Fatal("RATING_DATABASE_URL is not set")
+              	}
+              	db, err := open(dsn)
+              	if err != nil {
+              		log.Fatal(err)
+              	}
+              	// Periods are claimed one at a time, so two instances never rate the same one.
+              	for {
+              		period, ok, err := db.claimNextPeriod()
+              		if err != nil {
+              			log.Fatal(err)
+              		}
+              		if !ok {
+              			return
+              		}
+              		start := time.Now()
+              		if err := db.ratePeriod(period); err != nil {
+              			log.Printf("period %s: %v (released for the next run)", period, err)
+              			db.release(period)
+              			continue
+              		}
+              		log.Printf("period %s rated in %s", period, time.Since(start))
+              	}
+              }
+      - by: diego.alvarez
+        at: "-699d 15:30"
+        message: Write the rating runbook
+        files:
+          - path: docs/runbook.md
+            text: |
+              # rating-engine runbook
+
+              **Owner:** Billing (`#team-eng-billing`).
+
+              - **A period didn't rate:** look for rows stuck in `claimed` in `rating_periods`.
+                Release one with `rating-engine release --period <id>`; the next run picks it up.
+              - **A total looks wrong:** reproduce it with the plan and quantity in a test next to
+                `tiered_test.go` before changing anything. Amounts are integer micros; never
+                compare floats.
+              - **Invoicing is waiting:** invoicing drafts only from periods marked `rated`. A
+                period released twice in a row needs a person: post in `#team-eng-billing`.
+          - path: README.md
+            text: |
+              # rating-engine
+
+              Rates meter aggregates from the event pipeline against each customer's price plan:
+              per-unit, tiered (graduated), volume and package pricing, with plan minimums.
+              Invoicing reads the totals.
+
+              - **Owner:** the Billing team (`#team-eng-billing`).
+              - **Runbook:** [docs/runbook.md](docs/runbook.md).
+      - by: leila.karimi
+        at: "-423d 09:00"
+        message: Add golden totals for each pricing model
+        files:
+          - path: internal/rating/golden_test.go
+            text: |
+              package rating
+
+              import "testing"
+
+              // One plan per model, rated at the same quantity. The totals were worked out by hand
+              // and checked by Ravi; change one only with a reason in the commit message.
+              func TestGoldenTotals(t *testing.T) {
+              	qty := Qty(2_500 * QtyScale)
+              	tiers := []Tier{{UpTo: 1_000 * QtyScale, UnitPrice: 2_000}, {UnitPrice: 1_000}}
+              	cases := []struct {
+              		plan Plan
+              		want Micros
+              	}{
+              		{Plan{ID: "per-unit", Model: PerUnit, UnitPrice: 1_500}, 3_750_000},
+              		{Plan{ID: "tiered", Model: Tiered, Tiers: tiers}, 3_500_000},
+              		{Plan{ID: "volume", Model: Volume, Tiers: tiers}, 2_500_000},
+              		{Plan{ID: "package", Model: Package, PackageSize: 1_000, PackagePrice: 1_800_000}, 5_400_000},
+              		{Plan{ID: "minimum", Model: PerUnit, UnitPrice: 1_000, Minimum: 5_000_000}, 5_000_000},
+              	}
+              	for _, c := range cases {
+              		if got := Rate(c.plan, qty); got != c.want {
+              			t.Errorf("%s: got %d micros, want %d", c.plan.ID, got, c.want)
+              		}
+              	}
+              }
+      - by: noah.whitfield
+        at: "-186d 14:00"
+        message: Explain amounts and quantities in the README
+        files:
+          - path: README.md
+            text: |
+              # rating-engine
+
+              Rates meter aggregates from the event pipeline against each customer's price plan:
+              per-unit, tiered (graduated), volume and package pricing, with plan minimums.
+              Invoicing reads the totals.
+
+              - **Owner:** the Billing team (`#team-eng-billing`).
+              - **Runbook:** [docs/runbook.md](docs/runbook.md).
+
+              ## Amounts and quantities
+
+              - Amounts are `Micros`: integer millionths of the plan's currency. No floats anywhere.
+              - Quantities are `Qty`: integer thousandths of a unit, so 1.5 robot-hours is 1500.
+              - Each tier's amount is rounded down to a whole micro.
+      - by: ravi.menon
+        at: "-88d 08:30"
+        message: Reject plans whose tiers aren't in ascending order
+        files:
+          - path: internal/rating/validate.go
+            text: |
+              package rating
+
+              import "fmt"
+
+              // Validate rejects plans the engine can't rate safely. The plan service calls it
+              // before saving a plan.
+              func Validate(p Plan) error {
+              	for i := 1; i < len(p.Tiers); i++ {
+              		prev, t := p.Tiers[i-1], p.Tiers[i]
+              		if prev.UpTo == 0 {
+              			return fmt.Errorf("plan %s: tier %d follows an unbounded tier", p.ID, i)
+              		}
+              		if t.UpTo != 0 && t.UpTo <= prev.UpTo {
+              			return fmt.Errorf("plan %s: tier %d ends at %d, not after %d", p.ID, i, t.UpTo, prev.UpTo)
+              		}
+              	}
+              	return nil
+              }

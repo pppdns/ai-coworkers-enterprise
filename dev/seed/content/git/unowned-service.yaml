@@ -1,0 +1,39 @@
+# Who owns the usage export? (storylines/unowned-service.yaml): Olivia's PR that made Billing
+# the usage export's code owner after the reorg. Times are UTC.
+version: 1
+storyline: unowned-service
+pull_requests:
+  - key: usage-export-to-billing
+    repo: usage-export
+    by: olivia.marsh
+    at: "-332d 13:00"
+    title: Make Billing the code owner of the usage export
+    body: |
+      Data Platform was dissolved on {date:-340d}, and the reorg plan moves the usage export to
+      Billing. This changes CODEOWNERS from `@meterwise/data-platform` to
+      `@meterwise/eng-billing`, so reviews come to us.
+
+      Samuel is the first point of contact. Tobias has offered a walkthrough of the code.
+    branch: usage-export-to-billing
+    commits:
+      - by: olivia.marsh
+        at: "-332d 12:50"
+        message: Make eng-billing the code owner
+        files:
+          - path: CODEOWNERS
+            text: |
+              * @meterwise/eng-billing
+    reviewers: [ravi.menon, tobias.brandt]
+    reviews:
+      - by: ravi.menon
+        at: "-332d 14:00"
+        state: approved
+    comments:
+      - by: tobias.brandt
+        at: "-332d 14:20"
+        text: |
+          Fine by me. Two things that still point at the old team: the README and runbook, and
+          the job's failure alerts, which go to the Data Platform channel.
+    state: merged
+    closed_at: "-332d 15:00"
+    merged_by: olivia.marsh

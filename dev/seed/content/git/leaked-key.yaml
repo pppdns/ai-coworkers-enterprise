@@ -1,0 +1,120 @@
+# The leaked key (storylines/leaked-key.yaml): Amina's dashboard PR whose first commit holds a
+# Corvid Pay key, revoked the same day. The PR merged with its history as is, so the key stays
+# in the repo; it's visibly fake. Times are UTC.
+version: 1
+storyline: leaked-key
+pull_requests:
+  - key: payment-status
+    repo: dashboard
+    by: amina.yusuf
+    at: "-60d 14:10"
+    title: Show the payment method's status on the billing page
+    body: |
+      Customers keep asking support why a payment failed. This shows the status of the payment
+      method on file (active, expiring, failed last charge) on the billing page, read from Corvid
+      Pay through our server.
+
+      Screenshot: the status pill sits under the plan name, red for a failed charge.
+    branch: payment-status
+    commits:
+      - by: amina.yusuf
+        at: "-60d 14:05"
+        message: Show the payment method's status from Corvid Pay
+        files:
+          - path: src/server/corvid.ts
+            text: |
+              // The payment method's status for the billing page, from Corvid Pay.
+
+              const CORVID_PAY_URL = "https://api.corvidpay.example/v2";
+              const CORVID_PAY_KEY = "cp_live_TESTONLY_7Qm2Vx9Lr4Tz8Kd1"; // TODO move to config before merge
+
+              export type PaymentStatus = "active" | "expiring" | "failed";
+
+              export async function paymentStatus(customerId: string): Promise<PaymentStatus> {
+                const res = await fetch(`${CORVID_PAY_URL}/customers/${customerId}/payment_method`, {
+                  headers: { authorization: `Bearer ${CORVID_PAY_KEY}` },
+                });
+                if (!res.ok) {
+                  throw new Error(`payment method for ${customerId}: ${res.status}`);
+                }
+                const body = (await res.json()) as { status: PaymentStatus };
+                return body.status;
+              }
+          - path: src/pages/PaymentStatus.tsx
+            text: |
+              import { useEffect, useState } from "react";
+              import { get } from "../api/client";
+              import { tokens } from "../design/tokens";
+
+              type Status = "active" | "expiring" | "failed";
+
+              const colors: Record<Status, string> = {
+                active: tokens.color.muted,
+                expiring: tokens.color.accent,
+                failed: tokens.color.danger,
+              };
+
+              export function PaymentStatus() {
+                const [status, setStatus] = useState<Status | null>(null);
+                useEffect(() => {
+                  get<{ status: Status }>("/payment-method").then((r) => setStatus(r.status));
+                }, []);
+                if (!status) return null;
+                return <span style={{ color: colors[status] }}>Payment method: {status}</span>;
+              }
+      - by: amina.yusuf
+        at: "-60d 15:15"
+        message: Read the Corvid Pay key from the environment
+        files:
+          - path: src/server/corvid.ts
+            text: |
+              // The payment method's status for the billing page, from Corvid Pay. The key is the
+              // dashboard's read-only key, injected from the secrets manager as CORVID_PAY_KEY.
+
+              const CORVID_PAY_URL = "https://api.corvidpay.example/v2";
+
+              function key(): string {
+                const value = process.env.CORVID_PAY_KEY;
+                if (!value) {
+                  throw new Error("CORVID_PAY_KEY is not set");
+                }
+                return value;
+              }
+
+              export type PaymentStatus = "active" | "expiring" | "failed";
+
+              export async function paymentStatus(customerId: string): Promise<PaymentStatus> {
+                const res = await fetch(`${CORVID_PAY_URL}/customers/${customerId}/payment_method`, {
+                  headers: { authorization: `Bearer ${key()}` },
+                });
+                if (!res.ok) {
+                  throw new Error(`payment method for ${customerId}: ${res.status}`);
+                }
+                const body = (await res.json()) as { status: PaymentStatus };
+                return body.status;
+              }
+    reviewers: [diego.alvarez]
+    comments:
+      - by: rohan.patel
+        at: "-60d 14:55"
+        path: src/server/corvid.ts
+        line: 4
+        text: |
+          This is a live Corvid Pay key, and this repo is readable by the whole company. I'm
+          revoking it and issuing a new one now; tracking in {ref:leaked-key-ticket}.
+
+          Please read it from `CORVID_PAY_KEY` instead (the secrets manager injects it). No need
+          to rewrite history: once it's revoked, the old key is worthless.
+      - by: amina.yusuf
+        at: "-60d 15:17"
+        text: Fixed in the second commit, it reads `CORVID_PAY_KEY` now. Sorry about that.
+    reviews:
+      - by: diego.alvarez
+        at: "-60d 15:50"
+        state: approved
+        body: |
+          Approving with the fix. Rohan confirmed the old key is revoked, so merging with the
+          history as is.
+    state: merged
+    closed_at: "-60d 16:05"
+    merged_by: amina.yusuf

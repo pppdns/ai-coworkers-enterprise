@@ -1,0 +1,176 @@
+# infra's baseline (restricted to Ingest, Billing and IT and Security): README, CODEOWNERS,
+# runbook, host inventory, the deploy pipeline and the security baseline. The recon-01 host and
+# its decommissioning belong to the outdated runbook (content/git/stale-runbook.yaml).
+# Times are UTC.
+version: 1
+repos:
+  - repo: infra
+    commits:
+      - by: yuki.harrington
+        at: "-1790d 10:00"
+        message: Start infra
+        files:
+          - path: README.md
+            text: |
+              # infra
+
+              Infrastructure as code for us-1 on Stratoform Cloud: host inventory and deploys.
+
+              - **Owner:** the Ingest team (`#team-eng-ingest`).
+          - path: CODEOWNERS
+            text: |
+              * @meterwise/eng-ingest
+          - path: inventory/us-1/api.yaml
+            text: |
+              # The events API.
+              group: api
+              region: us-1
+              size: medium-4
+              count: 3
+              dns: api.us-1.meterwise.example
+          - path: inventory/us-1/pipeline.yaml
+            text: |
+              # event-pipeline consumers.
+              group: pipeline
+              region: us-1
+              size: medium-4
+              count: 4
+      - by: grace.oduya
+        at: "-1292d 10:00"
+        message: Add the deploy pipeline
+        files:
+          - path: pipelines/deploy.yaml
+            text: |
+              # One pipeline deploys every service. A deploy is: build, test, roll out to one
+              # instance, watch for ten minutes, roll out to the rest.
+              stages: [build, test, canary, rollout]
+              canary:
+                instances: 1
+                watch_minutes: 10
+              jobs:
+                rollback:
+                  description: Redeploy the previous version of a service.
+                  args: [service, version]
+                scale:
+                  description: Change a group's instance count.
+                  args: [group, count]
+      - by: henrik.aalto
+        at: "-1242d 10:00"
+        message: Add the secrets policy; IT and Security own security/
+        files:
+          - path: security/secrets.md
+            text: |
+              # Secrets
+
+              **Owner:** IT and Security.
+
+              - Every secret lives in the secrets manager, under `<team>/<service>/<name>`.
+                Services get them as environment variables at deploy time.
+              - Never commit a secret, paste one in chat or put one in a ticket. If one leaks,
+                tell IT and Security at once; we rotate first and investigate after.
+              - Access to a team's secrets is that team's and the services' accounts', nobody else's.
+          - path: CODEOWNERS
+            text: |
+              * @meterwise/eng-ingest
+              security/ @meterwise/it
+      - by: grace.oduya
+        at: "-1001d 09:00"
+        message: Write the infra runbook
+        files:
+          - path: docs/runbook.md
+            text: |
+              # infra runbook
+
+              **Owner:** Ingest (`#team-eng-ingest`); on-call questions go to `#incidents`.
+
+              - **Roll back a service:** the pipeline's `rollback` job with the previous version.
+                Roll back first, investigate after.
+              - **Scale a group:** the pipeline's `scale` job. Never scale the pipeline consumers
+                to zero.
+              - **Hosts:** every host is in `inventory/<region>/`. A host that isn't there
+                shouldn't exist; tell `#team-eng-ingest`.
+              - **Maintenance:** announce it in `#deploys` before you start and when you're done.
+          - path: README.md
+            text: |
+              # infra
+
+              Infrastructure as code on Stratoform Cloud: host inventory, the deploy pipeline and
+              the security baseline.
+
+              - **Owner:** the Ingest team (`#team-eng-ingest`); IT and Security own `security/`.
+              - **Access:** Ingest, Billing and IT and Security only.
+              - **Runbook:** [docs/runbook.md](docs/runbook.md).
+      - by: marco.ferreira
+        at: "-801d 10:00"
+        message: Run scheduled jobs from the deploy pipeline
+        files:
+          - path: pipelines/jobs.yaml
+            text: |
+              # Scheduled jobs. Each service repo declares its jobs in deploy/*.yaml with a cron
+              # schedule; the pipeline's scheduler runs them in every region and alerts the
+              # channel each job names when a run fails. Jobs outside a repo aren't supported.
+              scheduler:
+                source: "deploy/*.yaml"
+                regions: all
+                timezone: UTC
+                max_runtime_minutes: 120
+              jobs:
+                run-job:
+                  description: Run a scheduled job once, now, with the given arguments.
+                  args: [job, args]
+      - by: grace.oduya
+        at: "-202d 10:00"
+        message: Add eu-1
+        files:
+          - path: inventory/eu-1/api.yaml
+            text: |
+              # The events API in Frankfurt. EU customers' data stays in this region.
+              group: api
+              region: eu-1
+              size: medium-4
+              count: 2
+              dns: api.eu-1.meterwise.example
+          - path: inventory/eu-1/pipeline.yaml
+            text: |
+              # event-pipeline consumers in Frankfurt.
+              group: pipeline
+              region: eu-1
+              size: medium-4
+              count: 2
+      - by: felix.amoah
+        at: "-101d 15:00"
+        message: Document run-job in the runbook
+        files:
+          - path: docs/runbook.md
+            text: |
+              # infra runbook
+
+              **Owner:** Ingest (`#team-eng-ingest`); on-call questions go to `#incidents`.
+
+              - **Roll back a service:** the pipeline's `rollback` job with the previous version.
+                Roll back first, investigate after.
+              - **Scale a group:** the pipeline's `scale` job. Never scale the pipeline consumers
+                to zero.
+              - **Run a scheduled job now:** the pipeline's `run-job` with the job's name and its
+                arguments, for example `run-job ledger-reconcile --date <YYYY-MM-DD>`. Each job's
+                own runbook says whether a rerun is safe.
+              - **Hosts:** every host is in `inventory/<region>/`. A host that isn't there
+                shouldn't exist; tell `#team-eng-ingest`.
+              - **Maintenance:** announce it in `#deploys` before you start and when you're done.
+      - by: rohan.patel
+        at: "-52d 15:00"
+        message: Scan every push for secrets
+        files:
+          - path: security/scanning.yaml
+            text: |
+              # Secret scanning. Every push to every repo is scanned before it's accepted; a push
+              # with a likely secret is refused with the file and line. Before this, scanning ran
+              # only on pull requests, after the commit already existed.
+              scan:
+                on: push
+                block: true
+                patterns:
+                  - name: corvid-pay-live-key
+                    regex: "cp_live_[A-Za-z0-9_]{16,}"
+                  - name: private-key
+                    regex: "-----BEGIN [A-Z ]*PRIVATE KEY-----"

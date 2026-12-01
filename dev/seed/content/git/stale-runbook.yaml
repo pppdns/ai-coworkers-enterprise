@@ -1,0 +1,297 @@
+# The outdated runbook (storylines/stale-runbook.yaml): the recon-01 host in infra and its
+# decommissioning, the ledger's credentials notes, the scheduled job that replaced the host,
+# and the ledger's current runbook. Times are UTC.
+version: 1
+storyline: stale-runbook
+repos:
+  - repo: infra
+    commits:
+      - by: grace.oduya
+        at: "-1151d 10:00"
+        message: Add recon-01 for Data Platform's ledger reconciliation
+        files:
+          - path: inventory/us-1/recon-01.yaml
+            text: |
+              # The ledger reconciliation host. Runs Data Platform's reconciliation scripts from
+              # cron at 02:00 UTC; they own what's on it, we own the host.
+              name: recon-01
+              region: us-1
+              size: small-2
+              owner: data-platform
+              roles: [recon]
+              dns: recon-01.us-1.meterwise.example
+              backups: daily
+
+pull_requests:
+  - key: ledger-corvid-key
+    repo: ledger
+    by: samuel.oyelaran
+    at: "-300d 10:00"
+    title: Read the Corvid Pay key from the secrets manager
+    body: |
+      The reconciliation scripts on recon-01 read the Corvid Pay key from a file on the host.
+      This moves the key to the secrets manager and adds `corvid.Key()`, which reads it from
+      `CORVID_PAY_KEY`, so whatever runs reconciliation next doesn't need a copy on disk.
+
+      `docs/credentials.md` says where it lives and who can read it.
+    branch: ledger-corvid-key
+    commits:
+      - by: samuel.oyelaran
+        at: "-300d 09:40"
+        message: Read the Corvid Pay key from CORVID_PAY_KEY and document where it lives
+        files:
+          - path: internal/corvid/key.go
+            text: |
+              package corvid
+
+              import (
+              	"errors"
+              	"os"
+              )
+
+              // Key returns the Corvid Pay API key, which the secrets manager injects as
+              // CORVID_PAY_KEY. See docs/credentials.md.
+              func Key() (string, error) {
+              	k := os.Getenv("CORVID_PAY_KEY")
+              	if k == "" {
+              		return "", errors.New("CORVID_PAY_KEY is not set; it comes from the secrets manager")
+              	}
+              	return k, nil
+              }
+          - path: docs/credentials.md
+            text: |
+              # Credentials
+
+              **Owner:** Billing (`#team-eng-billing`).
+
+              The ledger uses one secret: the Corvid Pay API key that reconciliation reads charges,
+              refunds and payouts with. It's a read-only key.
+
+              - **Where it lives:** the secrets manager, at `billing/ledger/corvid-pay-key`, in
+                each region. Reconciliation gets it as `CORVID_PAY_KEY`; nobody needs a copy on
+                their laptop or on a host.
+              - **Who can read it:** the Billing team and the reconciliation job's service account.
+                Ask in `#team-eng-billing`.
+              - **Never** commit it, paste it in chat or put it in a ticket. If it leaks, tell IT
+                and Security at once.
+    reviewers: [diego.alvarez]
+    reviews:
+      - by: diego.alvarez
+        at: "-300d 15:00"
+        state: approved
+        body: Love not having keys on recon-01. LGTM.
+    state: merged
+    closed_at: "-300d 15:30"
+    merged_by: samuel.oyelaran
+
+  - key: ledger-reconcile-job
+    repo: ledger
+    by: diego.alvarez
+    at: "-221d 16:40"
+    title: Run reconciliation as the ledger-reconcile scheduled job
+    body: |
+      For {ref:recon-move-ticket}. Reconciliation moves off `recon-01` (Data Platform's host,
+      unowned since the reorg) into this repo, as a job the deploy pipeline's scheduler runs at
+      02:00 UTC in every region.
+
+      - `cmd/ledger-reconcile`: matches a day's ledger entries against Corvid Pay's charges,
+        refunds and payouts by charge ID and writes every mismatch to `recon_reports`. A day's
+        report is replaced on a rerun, never appended.
+      - `deploy/ledger-reconcile.yaml`: the schedule, the secrets and the alert channel.
+
+      Plan: run it next to recon-01 for a week, compare the reports, then Ingest decommissions
+      the host.
+    branch: ledger-reconcile-job
+    commits:
+      - by: diego.alvarez
+        at: "-221d 15:00"
+        message: Add the ledger-reconcile command
+        files:
+          - path: cmd/ledger-reconcile/main.go
+            text: |
+              // Command ledger-reconcile matches a day's ledger entries against Corvid Pay's
+              // charges, refunds and payouts, and writes every mismatch to recon_reports.
+              package main
+
+              import (
+              	"context"
+              	"flag"
+              	"log"
+              	"time"
+              )
+
+              func main() {
+              	date := flag.String("date", "yesterday", "the day to reconcile: YYYY-MM-DD or yesterday (UTC)")
+              	flag.Parse()
+              	day, err := parseDay(*date, time.Now().UTC())
+              	if err != nil {
+              		log.Fatal(err)
+              	}
+              	ctx := context.Background()
+              	src, err := openSources(ctx)
+              	if err != nil {
+              		log.Fatal(err)
+              	}
+              	report := compare(src.ledgerCharges(ctx, day), src.corvidCharges(ctx, day))
+              	if err := src.saveReport(ctx, day, report); err != nil {
+              		log.Fatal(err)
+              	}
+              	log.Printf("reconciled %s: %d matched, %d mismatches", day.Format("2006-01-02"), report.Matched, len(report.Mismatches))
+              }
+
+              func parseDay(s string, now time.Time) (time.Time, error) {
+              	if s == "yesterday" {
+              		return now.Truncate(24*time.Hour).AddDate(0, 0, -1), nil
+              	}
+              	return time.Parse("2006-01-02", s)
+              }
+          - path: cmd/ledger-reconcile/compare.go
+            text: |
+              package main
+
+              // Mismatch is a charge whose amounts differ, or that only one side has.
+              type Mismatch struct {
+              	ChargeID string
+              	Ledger   int64
+              	Corvid   int64
+              }
+
+              // Report is one day's reconciliation.
+              type Report struct {
+              	Matched    int
+              	Mismatches []Mismatch
+              }
+
+              // compare matches amounts by charge ID, in minor units.
+              func compare(ledger, corvid map[string]int64) Report {
+              	var r Report
+              	for id, amount := range ledger {
+              		if theirs, ok := corvid[id]; ok && theirs == amount {
+              			r.Matched++
+              		} else {
+              			r.Mismatches = append(r.Mismatches, Mismatch{ChargeID: id, Ledger: amount, Corvid: theirs})
+              		}
+              	}
+              	for id, amount := range corvid {
+              		if _, ok := ledger[id]; !ok {
+              			r.Mismatches = append(r.Mismatches, Mismatch{ChargeID: id, Corvid: amount})
+              		}
+              	}
+              	return r
+              }
+      - by: diego.alvarez
+        at: "-221d 16:30"
+        message: Schedule ledger-reconcile nightly
+        files:
+          - path: deploy/ledger-reconcile.yaml
+            text: |
+              # The nightly reconciliation against Corvid Pay. The deploy pipeline's scheduler runs
+              # it in every region. It replaces the scripts on recon-01.
+              name: ledger-reconcile
+              schedule: "0 2 * * *"  # 02:00 UTC
+              command: [ledger-reconcile, --date, yesterday]
+              secrets:
+                CORVID_PAY_KEY: billing/ledger/corvid-pay-key
+                LEDGER_DATABASE_URL: billing/ledger/database-url
+              alerts: "#team-eng-billing"
+    reviewers: [ravi.menon]
+    reviews:
+      - by: ravi.menon
+        at: "-220d 08:00"
+        state: approved
+        body: |
+          Compared it with last month's reports from recon-01 on a copy: same mismatches, to the
+          cent. One nit for later: a charge refunded the same day shows up as two lines. Fine for now.
+    comments:
+      - by: diego.alvarez
+        at: "-220d 15:00"
+        text: Thanks. Merging Monday so the parallel week starts clean.
+    state: merged
+    closed_at: "-217d 15:00"
+    merged_by: diego.alvarez
+
+  - key: decommission-recon-01
+    repo: infra
+    by: grace.oduya
+    at: "-213d 10:00"
+    title: Decommission recon-01
+    body: |
+      Ledger reconciliation runs as Billing's `ledger-reconcile` scheduled job since
+      {ref:ledger-reconcile-job}, and its reports have matched recon-01's every
+      night. Nobody else uses the host, and Data Platform, its owner, no longer exists.
+
+      Removes recon-01 from the us-1 inventory; the pipeline deletes the host and its DNS
+      record on merge. Backups are kept for 30 days.
+    branch: decommission-recon-01
+    commits:
+      - by: grace.oduya
+        at: "-213d 09:50"
+        message: Remove recon-01 from the us-1 inventory
+        files:
+          - path: inventory/us-1/recon-01.yaml
+    reviewers: [diego.alvarez]
+    reviews:
+      - by: diego.alvarez
+        at: "-213d 15:00"
+        state: approved
+        body: Confirmed from our side, nothing of Billing's is left on it. Bye recon-01.
+    state: merged
+    closed_at: "-210d 09:30"
+    merged_by: grace.oduya
+
+  - key: ledger-runbook
+    repo: ledger
+    by: diego.alvarez
+    at: "-150d 15:10"
+    title: Write the ledger runbook
+    body: |
+      The only reconciliation runbook was Data Platform's page in the wiki, which still
+      describes recon-01. This one describes the `ledger-reconcile` job.
+    branch: ledger-runbook
+    commits:
+      - by: diego.alvarez
+        at: "-150d 15:00"
+        message: Write the ledger runbook for the scheduled reconciliation job
+        files:
+          - path: docs/runbook.md
+            text: |
+              # ledger runbook
+
+              **Owner:** Billing (`#team-eng-billing`; code owners `@meterwise/eng-billing`) ·
+              **Last reviewed:** {date:-150d}
+
+              The wiki's old reconciliation runbook describes `recon-01`, a host that was
+              decommissioned on {date:-210d}. Use this page instead.
+
+              ## Nightly reconciliation
+
+              Reconciliation runs as the scheduled job `ledger-reconcile`
+              ([deploy/ledger-reconcile.yaml](../deploy/ledger-reconcile.yaml)) at 02:00 UTC in
+              every region. It matches the previous day's ledger entries against Corvid Pay's
+              charges, refunds and payouts and writes each mismatch to the `recon_reports` table.
+              Failed runs alert `#team-eng-billing`.
+
+              - **Check a night's run:** the deploy pipeline's job history for `ledger-reconcile`,
+                or `select * from recon_reports where day = '<YYYY-MM-DD>'` on the reporting replica.
+              - **Rerun a day:** the pipeline's `run-job` with
+                `ledger-reconcile --date <YYYY-MM-DD>`. Safe to rerun: a day's report is replaced,
+                never appended.
+              - **Mismatches:** a few a night are normal (payouts that land after midnight clear
+                the next night). More than 20, or one older than three days: open a `billing`
+                ticket and post in `#team-eng-billing`.
+              - **The job fails:** usually Corvid Pay returning 5xx; the job retries for an hour.
+                A 401 means the key in the secrets manager is wrong or revoked: tell Billing.
+
+              ## Credentials
+
+              The job reads the Corvid Pay key from the secrets manager; where it lives and who
+              can read it is in [credentials.md](credentials.md).
+    reviewers: [olivia.marsh]
+    reviews:
+      - by: olivia.marsh
+        at: "-150d 17:00"
+        state: approved
+        body: Thanks Diego, this was overdue.
+    state: merged
+    closed_at: "-150d 17:30"
+    merged_by: diego.alvarez
