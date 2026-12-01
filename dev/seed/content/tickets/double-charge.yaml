@@ -30,26 +30,37 @@ tickets:
     description: |
       Back to failing every few runs even with the retry from {ref:flaky-dedup-test-1}. I suspect
       the consumers start before partitions are assigned, so the retry only hides it sometimes.
+    assignee: elena.vasquez
+    journal:
+      - by: marco.ferreira
+        at: "-20d 14:06"
+        text: Elena takes this once the incident work is done.
+        assignee: elena.vasquez
     links:
       - {kind: relates, to: flaky-dedup-test-1}
 
   - key: incident-ticket
     project: ingest
     tracker: bug
-    subject: "Incident: duplicate events counted twice in us-1, 08:10-14:25 UTC"
+    subject: "Incident: duplicate events counted twice in us-1"
     by: grace.oduya
     at: "-21d 14:05"
     priority: urgent
     description: |
-      event-pipeline 2.31 ({ref:dedup-shared-store}) kept idempotency keys for 10 minutes instead
-      of 24 hours. SDK retries after 10 minutes were accepted as new events and metered twice.
+      event-pipeline 2.31 ({ref:dedup-shared-store}) keeps idempotency keys for 10 minutes instead
+      of 24 hours, so SDK retries after 10 minutes are accepted as new events and metered twice.
 
-      - **Window:** 08:10 to 14:25 UTC on {date:-21d}, us-1 only.
-      - **Mitigation:** rolled back to 2.30 at 14:25.
+      - **Since:** 08:10 UTC on {date:-21d}, when 2.31 deployed; us-1 only.
+      - **Mitigation:** rolling back to 2.30 now.
     status: resolved
     assignee: grace.oduya
     journal:
       - {by: grace.oduya, at: "-21d 14:06", assignee: grace.oduya, status: in_progress}
+      - by: grace.oduya
+        at: "-21d 14:32"
+        text: |
+          Rolled back to 2.30 at 14:25; new events dedupe correctly again. **Window: 08:10 to 14:25
+          UTC on {date:-21d}, us-1 only.** eu-1 never got 2.31.
       - by: tobias.brandt
         at: "-21d 15:25"
         text: |

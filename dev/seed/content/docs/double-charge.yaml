@@ -25,7 +25,7 @@ pages:
           - **08:10** event-pipeline 2.31 deploys, including {ref:dedup-shared-store}. Idempotency
             keys move from the in-process cache (24-hour window) to the shared store with its
             default 10-minute expiry.
-          - **13:52** Tobias notices doubled meter totals; the incident starts.
+          - **13:52** Tobias notices doubled meter totals; the incident is declared.
           - **14:04** The 10-minute expiry is identified.
           - **14:25** Rolled back to 2.30; duplicates stop.
           - **Next day** {ref:restore-dedup-window} restores the 24-hour window. A flaky test delays the merge by a day.
@@ -60,7 +60,7 @@ pages:
           - **08:10** event-pipeline 2.31 deploys, including {ref:dedup-shared-store}. Idempotency
             keys move from the in-process cache (24-hour window) to the shared store with its
             default 10-minute expiry.
-          - **13:52** Tobias notices doubled meter totals; the incident starts.
+          - **13:52** Tobias notices doubled meter totals; the incident is declared.
           - **14:04** The 10-minute expiry is identified.
           - **14:25** Rolled back to 2.30; duplicates stop.
           - **Next day** {ref:restore-dedup-window} restores the 24-hour window. A flaky test delays the merge by a day.

@@ -66,6 +66,63 @@ repos:
                 through, roll back the last deploy first and investigate after.
               - **Roll back:** run the deploy pipeline's `rollback` job with the previous version.
 
+      - by: tobias.brandt
+        at: "-300d 11:00"
+        message: Test dedup across partitions
+        files:
+          - path: internal/consumer/partitions_test.go
+            text: |
+              package consumer
+
+              import (
+              	"testing"
+              	"time"
+              )
+
+              // TestDedupAcrossPartitions sends the same idempotency key through two partitions and expects
+              // one aggregate.
+              func TestDedupAcrossPartitions(t *testing.T) {
+              	h := newHarness(t, 2)
+              	defer h.Close()
+
+              	h.Send(0, event("key-1"))
+              	h.Send(1, event("key-1"))
+
+              	if got := h.Aggregates(time.Second); got != 1 {
+              		t.Fatalf("expected 1 aggregate, got %d", got)
+              	}
+              }
+      - by: tobias.brandt
+        at: "-87d 12:00"
+        message: Retry the cross-partition aggregate read
+        files:
+          - path: internal/consumer/partitions_test.go
+            text: |
+              package consumer
+
+              import (
+              	"testing"
+              	"time"
+              )
+
+              // TestDedupAcrossPartitions sends the same idempotency key through two partitions and expects
+              // one aggregate.
+              func TestDedupAcrossPartitions(t *testing.T) {
+              	h := newHarness(t, 2)
+              	defer h.Close()
+
+              	h.Send(0, event("key-1"))
+              	h.Send(1, event("key-1"))
+
+              	// Retried: the aggregate sometimes lands after the first read.
+              	for attempt := 0; attempt < 3; attempt++ {
+              		if got := h.Aggregates(time.Second); got == 1 {
+              			return
+              		}
+              	}
+              	t.Fatalf("expected 1 aggregate after 3 reads")
+              }
+
 pull_requests:
   - key: dedup-shared-store
     repo: event-pipeline
