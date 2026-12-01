@@ -59,3 +59,13 @@ The models are in [model.py](../../packages/devseed/src/coworkers_devseed/model.
 - **Make sources disagree on purpose** where the storyline says so (a stale page, a wrong reply), and nowhere else: every other fact must match across tools ([USE_CASES.md](../../docs/USE_CASES.md#what-the-seed-must-exercise)).
 - **Write in each person's voice** from `people.yaml`; replies in threads may be wrong, the tools' data never is by accident.
 - **Run `scripts/seed check` after every edit.** It reads only this folder.
+
+## What the writers need (R7)
+
+The tools take the content as written, so a few rules come from how each one is filled. `scripts/seed check` enforces the ones marked (checked); the rest fail at `scripts/seed up`.
+
+- **Chat:** never `{ref:}` a thread (checked): name it in words. A `dm` has two to eight people (checked).
+- **Git:** a repo's main branch must have a commit before its first PR's first commit. A PR's branch is cut from the main branch at the PR's first commit and merged at `closed_at` with a merge commit, so a merged PR must not change a file that the main branch changes between those times: the merge would conflict. Merged branches are deleted; open and closed ones stay. Keep code small and plausible: a few files, real-looking Go, TypeScript or Python, with no real secrets.
+- **Tickets:** statuses map to the tracker's New, In Progress, Feedback (`waiting`), Resolved, Closed and Rejected. Only Closed and Rejected count as closed. Text is Markdown.
+- **Docs:** a page title is unique per book by its slug (checked). Keep revision summaries to plain letters, digits and basic punctuation, since they're written in SQL. Pages narrower than their book need a role, which the structure makes from the page's `audience`.
+- **Shared files:** a repo's baseline (README, CODEOWNERS, runbook, go.mod) lives in `content/git/background-<repo>.yaml`; a storyline adds only the files its PRs and facts need, at paths no other file writes.
