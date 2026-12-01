@@ -9,6 +9,8 @@
 # saved and restored alone (scripts/seed snapshot / restore). No bind mounts: a relative one
 # would make `up` from another checkout recreate the service.
 # The passwords here are development constants, the same in packages/devseed (stack.py).
+# Every image names an exact version: the seed's snapshots are keyed on these definitions, so a
+# floating tag would let a newer image restore onto an older snapshot.
 
 x-db-health: &db-health
   interval: 5s
@@ -17,7 +19,7 @@ x-db-health: &db-health
 
 services:
   mattermost-db:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: mattermost
@@ -76,7 +78,7 @@ services:
       start_period: 30s
 
   gitea-db:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: gitea
@@ -89,7 +91,7 @@ services:
       <<: *db-health
 
   gitea:
-    image: gitea/gitea:1.24
+    image: gitea/gitea:1.24.7
     restart: unless-stopped
     depends_on:
       gitea-db:
@@ -121,7 +123,7 @@ services:
       retries: 30
 
   wiki-db:
-    image: mariadb:11.4
+    image: mariadb:11.4.14
     restart: unless-stopped
     environment:
       MARIADB_ROOT_PASSWORD: wikiroot
@@ -164,7 +166,7 @@ services:
       retries: 30
 
   redmine-db:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: redmine
@@ -177,7 +179,7 @@ services:
       <<: *db-health
 
   redmine:
-    image: redmine:6.0
+    image: redmine:6.0.12
     restart: unless-stopped
     depends_on:
       redmine-db:

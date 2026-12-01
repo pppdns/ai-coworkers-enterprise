@@ -15,7 +15,7 @@ CLI and scripts/eval warn about, so variables left with the old prefix aren't ig
 The first rename, from the take-home's names, ran in R2 with a few one-off extras (the old
 Compose project, skill and config folder names); see git history (docs/MILESTONES.md, R2).
 
-It skips seed/ and docs/research/ (data and history), docs/MILESTONES.md, which records the
+It skips docs/research/ (history), docs/MILESTONES.md, which records the
 renames themselves (its paths go stale: update them by hand), and this script. A second run
 with the same names changes nothing. It lists any token still starting with the old name.
 Afterwards:
@@ -33,7 +33,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKIP_PREFIXES = ("seed/", "docs/research/")
+SKIP_PREFIXES = ("docs/research/",)
 SKIP_FILES = {"docs/MILESTONES.md", "scripts/rename-project"}
 NAME = re.compile(r"[a-z][a-z0-9]*")
 LEFT = r"(?<![A-Za-z0-9_-])"  # the name starts a token

@@ -46,8 +46,6 @@
       "Bash(docker compose -p coworkers-dev logs *)",
       "Bash(docker compose -p coworkers-dev config*)",
       "Bash(docker compose config*)",
-      "Edit(./seed/**)",
-      "Write(./seed/**)",
       "mcp__mattermost__post_message",
       "mcp__mattermost__update_message",
       "mcp__mattermost__delete_message",

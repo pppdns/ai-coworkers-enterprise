@@ -53,7 +53,7 @@ The development seed's format and its offline check ([R5](../../docs/MILESTONES.
   - Mattermost's import runs as a job: `mmctl --local import process --bypass-upload` on a zip copied into the container's `/tmp`, polled with `import job show`. mmctl's `--json` answers are lists of one.
   - Changing `stack.py`, `admins.py`, `redmine_setup.rb` or a tool's services changes its hash. On empty volumes the next `up` sets the tool up from scratch; on a running tool it reruns the setup (each step only makes what's missing) before saving, so a snapshot reflects its code. A step that changes or removes something already made needs `down` first.
   - `scripts/seed snapshot` saves a tool as it is, hand-made changes included, under its current hash; prefer `up`.
-  - The hash covers the Compose services, which name floating image tags (`gitea/gitea:1.24`, `redmine:6.0`), not digests: a newer patch image pulled later keeps the hash. Same tags as the shared stack.
+  - The hash covers the tools' Compose services, so every image in `dev/compose.yaml` names an exact version (R9): a floating tag would let a newer patch image restore onto a snapshot made under the old one. Upgrading an image changes its tool's hash, and the next `up` seeds it again.
   - The connector names in `stack.TOOLS` are the registry's (`connectors.CONNECTORS`) by convention; nothing checks it, since devseed can't import the platform.
   - Mattermost's image has no shell: its healthcheck is `mmctl --local system status`, which needs local mode on. Its prepackaged plugins, the Agents plugin among them, are off ([D15](../../docs/ASSUMPTIONS.md#decided)).
   - BookStack's `artisan tinker` fails as `abc` unless `HOME` points somewhere writable; `admins.py` passes `HOME=/tmp`.
