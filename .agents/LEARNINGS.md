@@ -37,6 +37,12 @@ Group entries by area. Keep each one to a few lines.
 - **Do:** check `docker ps --format '{{.Names}}'`. Ask the user before touching it; stop it with `docker compose -p takehome stop` from its folder, which keeps its volumes. Never `down -v` it.
 - **Seen:** 2026-11-30, 1x
 
+### Unattended runs stop at permission checks nobody can answer
+
+- **When:** the user leaves a long task to run alone. Claude Code's auto-mode check can refuse `git push origin HEAD:main` even with the user's go-ahead in chat. A background subagent can also sit waiting on a write prompt with nobody there to answer it.
+- **Do:** never work around a refusal. Keep committing and pushing to the branch, and leave the merge for the user. Brief authoring subagents to write in chunks and report early. If one waits for long, stop it and finish its part in the main session.
+- **Seen:** 2026-12-01, 1x
+
 ## Shell
 
 ### zsh expands `*` in unquoted arguments
