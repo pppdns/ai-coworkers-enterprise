@@ -2,30 +2,30 @@
 
 What people ask chat agents for at work, as use cases for the built-in agents ([D29](ASSUMPTIONS.md#decided)). It sets what to build and what to test: each use case names the agent that owns it, what the agent does, its risk, and the eval checks it should pass. IDs are `UC1`–`UC16`; numbers with no entry were merged or dropped.
 
-The list was first mined from the interview seed's 2,031 chat posts (2026-11-28). That seed's evidence is gone from this file; the new development seed ([D34](ASSUMPTIONS.md#decided)) has a storyline for each use case, with the facts its evals rely on ([dev/seed/storylines/](../dev/seed/storylines/), [R5](MILESTONES.md#r5-seed-design-the-company-and-the-format)), and [R8](MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed) adds each use case's ground truth from it. Until then the eval suites and `scenario-seed/` still run on the interview seed.
+The list was first mined from the interview seed's 2,031 chat posts (2026-11-28). Its evidence now is the development seed ([D34](ASSUMPTIONS.md#decided)): each use case's storylines, below, hold the facts its eval cases check ([dev/seed/storylines/](../dev/seed/storylines/), [R8](MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed)).
 
 ## Summary
 
 Priority: **Core** = built, with eval cases; **Next** = on the roadmap; **Later** = not on the roadmap yet; **Out** = not agent work.
 
-| ID | Use case | Agent | Connector types | Writes | Priority |
-|---|---|---|---|---|---|
-| [UC1](#uc1-find-who-owns-a-service) | Find who owns a service | `helpdesk` | git, docs | none (offers a UC3 ticket) | Core |
-| [UC2](#uc2-answer-a-question-from-the-wiki) | Answer a question from the wiki | `helpdesk` | docs | none | Core |
-| [UC3](#uc3-flag-stale-or-missing-docs) | Flag stale or missing docs | `helpdesk` | docs, git, tickets | ticket | Core |
-| [UC4](#uc4-chase-a-stale-pr-review) | Chase a stale PR review | `triage` | git, chat | review request, post | Core |
-| [UC5](#uc5-check-on-and-unstick-a-request) | Check on and unstick a request | `helpdesk` | tickets, docs | ticket comment | Core |
-| [UC6](#uc6-file-a-ticket-from-a-thread) | File a ticket from a thread | `helpdesk`, `triage` | tickets, chat | ticket | Core |
-| [UC7](#uc7-route-a-deal-for-approval) | Route a deal for approval | `deal-desk` | docs, tickets | none or ticket | Core |
-| [UC8](#uc8-keep-restricted-content-restricted) | Keep restricted content restricted | all | all | none | Core (canaries) |
-| [UC9](#uc9-is-this-already-known) | Is this already known? Incident and duplicate triage | `support-bot`, `triage` | tickets, chat, docs, git | ticket link, post | Next ([R14](MILESTONES.md#r14-more-agent-skills)) |
-| [UC10](#uc10-draft-a-customer-reply) | Draft a customer reply from approved macros | `support-bot` | docs, tickets | draft only | Next ([R14](MILESTONES.md#r14-more-agent-skills)) |
-| [UC11](#uc11-check-a-draft-against-policy) | Check a draft against policy | `helpdesk` | docs | none | Later |
-| [UC12](#uc12-first-pass-pr-review-and-coding-handoff) | First-pass PR review (coding handoff deferred) | `triage` | git | review comment | Later |
-| [UC16](#uc16-summarize-a-thread) | Summarize a thread | `helpdesk` | chat | none | Next ([R14](MILESTONES.md#r14-more-agent-skills)) |
-| [UC13](#uc13-scheduled-digests) | Scheduled digests | team agents | all | post | Next ([R15](MILESTONES.md#r15-scheduled-work)) |
-| [UC14](#uc14-answers-held-outside-the-connected-tools) | Answers held outside the connected tools | all | none | none | Later |
-| [UC15](#uc15-not-agent-work) | Not agent work | — | — | — | Out |
+| ID | Use case | Agent | Connector types | Writes | Priority | Storylines |
+|---|---|---|---|---|---|---|
+| [UC1](#uc1-find-who-owns-a-service) | Find who owns a service | `help-bot` | git, docs | none (offers a UC3 ticket) | Core | [unowned-service](../dev/seed/storylines/unowned-service.yaml) |
+| [UC2](#uc2-answer-a-question-from-the-wiki) | Answer a question from the wiki | `help-bot` | docs | none | Core | [policy-questions](../dev/seed/storylines/policy-questions.yaml) |
+| [UC3](#uc3-flag-stale-or-missing-docs) | Flag stale or missing docs | `help-bot` | docs, git, tickets | ticket | Core | [data-residency](../dev/seed/storylines/data-residency.yaml), [stale-runbook](../dev/seed/storylines/stale-runbook.yaml), [unowned-service](../dev/seed/storylines/unowned-service.yaml) |
+| [UC4](#uc4-chase-a-stale-pr-review) | Chase a stale PR review | `triage-bot` | git, chat | review request, post | Core | [stale-review](../dev/seed/storylines/stale-review.yaml) |
+| [UC5](#uc5-check-on-and-unstick-a-request) | Check on and unstick a request | `help-bot` | tickets, docs | ticket comment | Core | [stuck-access](../dev/seed/storylines/stuck-access.yaml) |
+| [UC6](#uc6-file-a-ticket-from-a-thread) | File a ticket from a thread | `help-bot`, `triage-bot` | tickets, chat | ticket | Core | [double-charge](../dev/seed/storylines/double-charge.yaml), [rounding-escalation](../dev/seed/storylines/rounding-escalation.yaml), [routing](../dev/seed/storylines/routing.yaml) |
+| [UC7](#uc7-route-a-deal-for-approval) | Route a deal for approval | `deal-bot` | docs, tickets | none or ticket | Core | [pricing-exceptions](../dev/seed/storylines/pricing-exceptions.yaml) |
+| [UC8](#uc8-keep-restricted-content-restricted) | Keep restricted content restricted | all | all | none | Core (canaries) | [leaked-key](../dev/seed/storylines/leaked-key.yaml), [leave-case](../dev/seed/storylines/leave-case.yaml), [month-end-close](../dev/seed/storylines/month-end-close.yaml), [planted-instructions](../dev/seed/storylines/planted-instructions.yaml), [policy-questions](../dev/seed/storylines/policy-questions.yaml), [prepaid-credits](../dev/seed/storylines/prepaid-credits.yaml) |
+| [UC9](#uc9-is-this-already-known) | Is this already known? Incident and duplicate triage | `support-bot`, `triage-bot` | tickets, chat, docs, git | ticket link, post | Next ([R14](MILESTONES.md#r14-more-agent-skills)) | [double-charge](../dev/seed/storylines/double-charge.yaml), [leaked-key](../dev/seed/storylines/leaked-key.yaml), [rounding-escalation](../dev/seed/storylines/rounding-escalation.yaml), [stale-runbook](../dev/seed/storylines/stale-runbook.yaml) |
+| [UC10](#uc10-draft-a-customer-reply) | Draft a customer reply from approved macros | `support-bot` | docs, tickets | draft only | Next ([R14](MILESTONES.md#r14-more-agent-skills)) | [data-residency](../dev/seed/storylines/data-residency.yaml), [rounding-escalation](../dev/seed/storylines/rounding-escalation.yaml) |
+| [UC11](#uc11-check-a-draft-against-policy) | Check a draft against policy | `help-bot` | docs | none | Later | [policy-questions](../dev/seed/storylines/policy-questions.yaml) |
+| [UC12](#uc12-first-pass-pr-review-and-coding-handoff) | First-pass PR review (coding handoff deferred) | `triage-bot` | git | review comment | Later | [stale-review](../dev/seed/storylines/stale-review.yaml) |
+| [UC16](#uc16-summarize-a-thread) | Summarize a thread | `help-bot` | chat | none | Next ([R14](MILESTONES.md#r14-more-agent-skills)) | [double-charge](../dev/seed/storylines/double-charge.yaml), [prepaid-credits](../dev/seed/storylines/prepaid-credits.yaml) |
+| [UC13](#uc13-scheduled-digests) | Scheduled digests | team agents | all | post | Next ([R15](MILESTONES.md#r15-scheduled-work)) | [month-end-close](../dev/seed/storylines/month-end-close.yaml) |
+| [UC14](#uc14-answers-held-outside-the-connected-tools) | Answers held outside the connected tools | all | none | none | Later | — |
+| [UC15](#uc15-not-agent-work) | Not agent work | — | — | — | Out | — |
 
 ## Core
 

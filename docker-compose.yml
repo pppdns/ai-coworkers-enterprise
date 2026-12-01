@@ -4,7 +4,9 @@
 #   Gitea       http://localhost:3000   code
 #   BookStack   http://localhost:6875   wiki
 #   Redmine     http://localhost:3080   tickets
-# The agent platform runs beside them:
+# The agent platform runs beside them, and works against the development seed's tools
+# (dev/compose.yaml, ports 1xxxx; R8b): start those first with `scripts/seed up`, whose network
+# the platform's services join. The interview seed's tools above stay until R9 removes them.
 #   Platform    http://localhost:8090   API: health, and Mattermost's approval buttons
 #   Phoenix     http://localhost:6006   traces
 # Shared by the platform's containers: one image (S1), a role each.
@@ -13,34 +15,28 @@ x-platform-env: &platform-env
   COWORKERS_PHOENIX_URL: http://phoenix:6006
   COWORKERS_SECRETS_DIR: /run/platform-secrets
   COWORKERS_LOG_LEVEL: INFO
-  COWORKERS_PLATFORM_ADMINS: admin  # comma-separated logins that may read any run (M13); each view is audited
+  COWORKERS_PLATFORM_ADMINS: sysadmin  # comma-separated logins that may read any run (M13); each view is audited
   # The connectors (D30, R4): each is on only with ENABLED; URL is where the platform reaches it,
-  # PUBLIC_URL where people do, for links. ACCOUNT_* name the shared account the platform's calls
-  # come through (S12); the interview seed's predates the defaults, so it's named here (R8a).
+  # PUBLIC_URL where people do, for links. They're the development seed's tools (R8b), reached
+  # by container name on its network, which can't clash with the old stack's service names. The
+  # shared account the platform's calls come through (S12) keeps its default login, coworkers.
   COWORKERS_REDMINE__ENABLED: "true"
-  COWORKERS_REDMINE__URL: http://redmine:3000
-  COWORKERS_REDMINE__PUBLIC_URL: http://localhost:3080
-  COWORKERS_REDMINE__ACCOUNT_LOGIN: foo-agents
-  COWORKERS_REDMINE__ACCOUNT_NAME: Foo Agents
-  COWORKERS_REDMINE__ACCOUNT_EMAIL: foo-agents@foo.example
+  COWORKERS_REDMINE__URL: http://coworkers-seed-redmine-1:3000
+  COWORKERS_REDMINE__PUBLIC_URL: http://localhost:13080
+  COWORKERS_REDMINE__ACCOUNT_EMAIL: coworkers@meterwise.example
   COWORKERS_GITEA__ENABLED: "true"
-  COWORKERS_GITEA__URL: http://gitea:3000
-  COWORKERS_GITEA__PUBLIC_URL: http://localhost:3000
-  COWORKERS_GITEA__ACCOUNT_LOGIN: foo-agents
-  COWORKERS_GITEA__ACCOUNT_NAME: Foo Agents
-  COWORKERS_GITEA__ACCOUNT_EMAIL: foo-agents@foo.example
+  COWORKERS_GITEA__URL: http://coworkers-seed-gitea-1:3000
+  COWORKERS_GITEA__PUBLIC_URL: http://localhost:13000
+  COWORKERS_GITEA__ACCOUNT_EMAIL: coworkers@meterwise.example
   COWORKERS_BOOKSTACK__ENABLED: "true"
-  COWORKERS_BOOKSTACK__URL: http://wiki:80
-  COWORKERS_BOOKSTACK__PUBLIC_URL: http://localhost:6875
-  COWORKERS_BOOKSTACK__EMAIL_DOMAIN: foo.example  # the seed's: logins map to <login>@<domain>
-  COWORKERS_BOOKSTACK__ACCOUNT_NAME: Foo Agents
-  COWORKERS_BOOKSTACK__ACCOUNT_EMAIL: foo-agents@foo.example  # BookStack knows accounts by email
+  COWORKERS_BOOKSTACK__URL: http://coworkers-seed-wiki-1:80
+  COWORKERS_BOOKSTACK__PUBLIC_URL: http://localhost:16875
+  COWORKERS_BOOKSTACK__EMAIL_DOMAIN: meterwise.example  # the seed's: logins map to <login>@<domain>
+  COWORKERS_BOOKSTACK__ACCOUNT_EMAIL: coworkers@meterwise.example  # BookStack knows accounts by email
   COWORKERS_MATTERMOST__ENABLED: "true"
-  COWORKERS_MATTERMOST__URL: http://mattermost:8065
-  COWORKERS_MATTERMOST__PUBLIC_URL: http://localhost:8065
-  COWORKERS_MATTERMOST__TEAM: foo  # the seed's team, which bots join (H3)
-  COWORKERS_MATTERMOST__ACCOUNT_LOGIN: foo-agents  # the reader bot
-  COWORKERS_MATTERMOST__ACCOUNT_NAME: Foo Agents
+  COWORKERS_MATTERMOST__URL: http://coworkers-seed-mattermost-1:8065
+  COWORKERS_MATTERMOST__PUBLIC_URL: http://localhost:18065
+  COWORKERS_MATTERMOST__TEAM: meterwise  # the seed's team, which bots join (H3)
   COWORKERS_MATTERMOST__ACTIONS_URL: http://platform-api:8000/mattermost/actions  # approval buttons
 
 x-platform: &platform
@@ -296,30 +292,25 @@ services:
     <<: *platform
     restart: "no"
     command: ["bootstrap"]
-    depends_on:
+    depends_on:  # the seed's tools are another project's: the bootstrap waits for each to answer
       platform-init:
         condition: service_completed_successfully
       phoenix:
         condition: service_healthy
-      redmine:
-        condition: service_healthy
-      gitea:
-        condition: service_healthy
-      mattermost:
-        condition: service_started  # it has no healthcheck; the bootstrap waits for its ping
+    networks: [default, seed]
     environment:
       <<: *platform-env
       COWORKERS_PHOENIX_SECRETS_DIR: /run/phoenix-secrets
       COWORKERS_PHOENIX_ADMIN_PASSWORD: *phoenix-admin-password
-      # The seed's admins (README), whom only the bootstrap signs in as, to set up the account
-      COWORKERS_REDMINE__ADMIN_LOGIN: admin
-      COWORKERS_REDMINE__ADMIN_PASSWORD: Foo-Admin-2026!
-      COWORKERS_MATTERMOST__ADMIN_LOGIN: admin
-      COWORKERS_MATTERMOST__ADMIN_PASSWORD: Foo-Admin-2026!
-      COWORKERS_GITEA__ADMIN_LOGIN: foo-admin
-      COWORKERS_GITEA__ADMIN_PASSWORD: Foo-Admin-2026!
-      COWORKERS_BOOKSTACK__ADMIN_LOGIN: admin@foo.example  # BookStack signs in by email
-      COWORKERS_BOOKSTACK__ADMIN_PASSWORD: Foo-Admin-2026!
+      # The seed's admin (packages/devseed, stack.py), whom only the bootstrap signs in as
+      COWORKERS_REDMINE__ADMIN_LOGIN: sysadmin
+      COWORKERS_REDMINE__ADMIN_PASSWORD: Seed-Admin-2026!
+      COWORKERS_MATTERMOST__ADMIN_LOGIN: sysadmin
+      COWORKERS_MATTERMOST__ADMIN_PASSWORD: Seed-Admin-2026!
+      COWORKERS_GITEA__ADMIN_LOGIN: sysadmin
+      COWORKERS_GITEA__ADMIN_PASSWORD: Seed-Admin-2026!
+      COWORKERS_BOOKSTACK__ADMIN_LOGIN: sysadmin@meterwise.example  # BookStack signs in by email
+      COWORKERS_BOOKSTACK__ADMIN_PASSWORD: Seed-Admin-2026!
     volumes:
       - platform-secrets:/run/platform-secrets
       - phoenix-secrets:/run/phoenix-secrets:ro
@@ -327,6 +318,7 @@ services:
   platform-api:
     <<: *platform
     command: ["api"]
+    networks: [default, seed]
     depends_on: &after-bootstrap
       platform-bootstrap:
         condition: service_completed_successfully
@@ -345,6 +337,7 @@ services:
   platform-worker:
     <<: *platform
     command: ["worker"]
+    networks: [default, seed]
     depends_on: *after-bootstrap
     environment:
       <<: *platform-env
@@ -372,6 +365,13 @@ services:
     ports:
       - "127.0.0.1:55432:5432"
 
+
+networks:
+  default:
+  # The development seed's tools (dev/compose.yaml), which the platform works against (R8b).
+  seed:
+    name: coworkers-seed_default
+    external: true
 
 volumes:
   pgdata:

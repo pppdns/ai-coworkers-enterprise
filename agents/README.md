@@ -6,6 +6,15 @@ The built-in platform agents, their policies, the team file and the eval suites.
 - `company/agents/<name>.yaml`: a company-wide agent, with `owner: <team>`; it's that team's agent everywhere else, so the owner's `policy.yaml` is its team layer, and the owner grants its tools to `requester: anyone` to serve everyone ([M44](../docs/ASSUMPTIONS.md#composition)).
 - `teams/<team>/policy.yaml`: the team's layer of policy, the tools the platform team granted it ([M9](../docs/ASSUMPTIONS.md#identity-and-policy), [M7](../docs/ASSUMPTIONS.md#composition)). A team without one has no tools.
 - `company/policy.yaml`: the company layer, with the risk-class defaults ([M10](../docs/ASSUMPTIONS.md#identity-and-policy)).
-- `company/teams.yaml`: the team file, who is in which team. Generated once from the seed and frozen ([H4](../docs/ASSUMPTIONS.md#high-confidence)).
+- `company/teams.yaml`: the team file, who is in which team ([H4](../docs/ASSUMPTIONS.md#high-confidence)). Generated from the development seed by `scripts/seed teams`; `scripts/seed check` fails when it's out of date.
+- `company/evals/<name>.yaml`, `teams/<team>/evals/<name>.yaml`: each agent's eval suite ([M27](../docs/ASSUMPTIONS.md#observability-and-quality)). A case may run on one of the development seed's threads (`thread:`, a key in `dev/seed/content/chat/`), and `{ref:<key>}` is a ticket's, PR's or page's link there.
 
-The folder's contents move to our own seed's company in [R8](../docs/MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed).
+The teams, people and suites are the development seed's company's ([dev/seed/](../dev/seed/README.md), R8). The agents' instructions never name that company or its people ([D34](../docs/ASSUMPTIONS.md#decided)).
+
+| Agent | Owning team | Reached |
+|---|---|---|
+| `help-bot` | `it`, company-wide | by DM, or in any channel it's added to |
+| `triage-bot` | `eng-billing` | in `#team-eng-billing`, or by DM |
+| `deal-bot` | `sales` | in `#team-sales`, or by DM |
+
+`teams/support/policy.yaml` is ready for `support-bot` ([R14](../docs/MILESTONES.md#r14-more-agent-skills)).

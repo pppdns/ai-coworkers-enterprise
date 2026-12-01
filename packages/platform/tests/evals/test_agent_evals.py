@@ -1,5 +1,6 @@
 """The platform-agent evals (M27), one test per agent's suite, from ``scripts/eval``: the real
-model, the real MCP servers against the stack and the scenario seed, on a throwaway database.
+model, the real MCP servers against the development seed's tools (``scripts/seed up``), on a
+throwaway database.
 Each suite passes at ``PASS_RATE`` with every canary case passing; the report is printed and
 written as JSON to ``COWORKERS_EVAL_OUT`` (a folder) when it's set, for comparing models.
 
@@ -18,6 +19,9 @@ import pytest
 import pytest_asyncio
 from pydantic import SecretStr
 
+from coworkers_devseed import admins as admins_
+from coworkers_devseed import content, stack, structure
+from coworkers_platform.chat import ThreadPost
 from coworkers_platform.connectors import BY_NAME, MattermostSettings
 from coworkers_platform.evals import EvalEnv, load_suites, run_suite
 from coworkers_platform.settings import Settings
@@ -25,10 +29,28 @@ from coworkers_platform.settings import Settings
 pytestmark = [pytest.mark.evals, pytest.mark.asyncio(loop_scope="session")]
 
 ROOT = Path(__file__).parents[4]
+SEED = structure.load(ROOT / "dev" / "seed")
 SUITES = {
     s.name: s for s in load_suites(ROOT / "agents", os.environ.get("COWORKERS_EVAL_AGENT") or None)
 }
-ADMIN_PASSWORD = SecretStr("Foo-Admin-2026!")  # the seed's (README)
+ADMIN_PASSWORD = SecretStr(stack.ADMIN_PASSWORD)
+
+
+class SeedData:
+    """The development seed's threads and links, as its tools show them: the data the cases
+    run on, from outside the product (D34). The seed's tools must hold this week's content
+    (``scripts/seed up``), or dates and links won't match."""
+
+    def __init__(self) -> None:
+        self.content = content.load(ROOT / "dev" / "seed", SEED.org)
+        self.urls = {name: tool.url for name, tool in stack.TOOLS.items()}
+        self.threads = {t.key: t for f in self.content.chat for t in f.threads}
+
+    def thread(self, key: str) -> list[ThreadPost]:
+        return [ThreadPost(p.by, self.render(p.text), False) for p in self.threads[key].posts]
+
+    def render(self, text: str) -> str:
+        return self.content.render(text, "chat", self.urls)
 
 
 @pytest_asyncio.fixture(loop_scope="session", scope="session")
@@ -37,41 +59,35 @@ async def env(session_db_url: str) -> AsyncIterator[EvalEnv]:
         database_url=SecretStr(session_db_url),
         secrets_key=SecretStr(os.urandom(32).hex()),
         config_dir=ROOT / "agents",
-        scenario_dir=ROOT / "scenario-seed",
     )
-    # Each tool's URL and admin login; the shared account is the interview seed's (compose).
-    tools = {
-        "redmine": ("http://localhost:3080", "admin"),
-        "gitea": ("http://localhost:3000", "foo-admin"),
-        "bookstack": ("http://localhost:6875", "admin@foo.example"),
-    }
-    account = {
-        "account_login": "foo-agents",
-        "account_name": "Foo Agents",
-        "account_email": "foo-agents@foo.example",
+    # The seed's tools and their admin; the shared account as docker-compose.yml names it.
+    account = {"account_email": f"coworkers@{SEED.domain}"}
+    admins = {
+        "redmine": stack.ADMIN_LOGIN,
+        "gitea": stack.ADMIN_LOGIN,
+        "bookstack": admins_.admin_email(SEED.domain),
     }
     enabled = {
         name: BY_NAME[name].settings(
             enabled=True,
-            url=url,
+            url=stack.TOOLS[name].url,
             admin_login=admin,
             admin_password=ADMIN_PASSWORD,
-            email_domain="foo.example",
+            email_domain=SEED.domain,
             **account,
         )
-        for name, (url, admin) in tools.items()
+        for name, admin in admins.items()
     } | {
         "mattermost": MattermostSettings(
             enabled=True,
-            url="http://localhost:8065",
-            team="foo",
-            admin_login="admin",
+            url=stack.TOOLS["mattermost"].url,
+            team=SEED.org,
+            admin_login=stack.ADMIN_LOGIN,
             admin_password=ADMIN_PASSWORD,
-            account_login="foo-agents",
         )
     }
     async with EvalEnv.open(
-        settings, enabled, model=os.environ.get("COWORKERS_EVAL_MODEL") or None
+        settings, enabled, SeedData(), model=os.environ.get("COWORKERS_EVAL_MODEL") or None
     ) as opened:
         yield opened
 

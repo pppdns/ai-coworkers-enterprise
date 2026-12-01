@@ -83,7 +83,7 @@ async def test_only_the_cases_own_comment_is_undone_and_only_once(
             ),
         ),
         pool=cast(Any, _Pool()),
-        refs={},
+        data=cast(Any, None),
         admin=clients,
     )
     run_id = uuid.uuid4()

@@ -14,7 +14,7 @@ from pathlib import Path
 
 import httpx
 
-from coworkers_devseed import admins, content, snapshot, stack, structure
+from coworkers_devseed import admins, content, snapshot, stack, structure, teamfile
 from coworkers_devseed.check import check
 from coworkers_devseed.content import Content
 from coworkers_devseed.seeders import SEEDERS
@@ -38,6 +38,9 @@ def _check(seed_dir: Path) -> int:
         out.write(f"{problem}\n")
     if report.problems:
         out.write(f"{len(report.problems)} problem(s) in {seed_dir}\n")
+        return 1
+    if seed_dir == SEED_DIR and (why := teamfile.stale(seed_dir)):  # the platform's team file
+        out.write(f"{why}\n")
         return 1
     counts = ", ".join(f"{n} {what}" for what, n in report.counts.items())
     out.write(f"seed ok: {counts}\n")
@@ -262,6 +265,7 @@ def main(argv: list[str] | None = None) -> int:
         cmd = commands.add_parser(name, help=text)
         cmd.add_argument("connector", nargs="*", help=f"any of {', '.join(TOOLS)}; all by default")
     commands.add_parser("down", help="remove the seed's tools and their volumes (snapshots stay)")
+    commands.add_parser("teams", help=f"write the platform's team file, {teamfile.TEAM_FILE}")
     args = parser.parse_args(argv)
 
     try:
@@ -276,6 +280,10 @@ def main(argv: list[str] | None = None) -> int:
                 return _snapshot(_tools(args.connector))
             case "restore":
                 return _restore(_tools(args.connector))
+            case "teams":
+                teamfile.TEAM_FILE.write_text(teamfile.render(SEED_DIR))
+                say(f"wrote {teamfile.TEAM_FILE}")
+                return 0
             case "down":
                 stack.compose("down", "--volumes", "--remove-orphans")
                 for tool in TOOLS.values():

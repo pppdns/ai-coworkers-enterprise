@@ -98,11 +98,10 @@ Read a doc when the task needs it, not up front.
 
 ## Environment
 
-The development stack: Mattermost, Gitea, BookStack and Redmine, seeded with the interview's Foo Corp people, teams and history until our own seed replaces it ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)–[R9](docs/MILESTONES.md#r9-remove-the-old-seed)). Details and logins are in [README.md](README.md). The interview seed is presentational; evals use the scenario seed on top of it ([D19](docs/ASSUMPTIONS.md#decided)).
-
-The same stack runs the platform: its database in the shared Postgres, Arize Phoenix, and the app's `api` and `worker` roles, set up on every start by two one-shot services ([packages/platform/AGENTS.md](packages/platform/AGENTS.md)).
+The platform works against the development seed's tools: Mattermost, Gitea, BookStack and Redmine holding the fictional company Meterwise ([D34](docs/ASSUMPTIONS.md#decided), [dev/seed/](dev/seed/README.md)), in their own Compose project, `coworkers-seed` (below). The shared stack, `coworkers-dev`, runs the platform: its database in the shared Postgres, Arize Phoenix, and the app's `api` and `worker` roles, set up on every start by two one-shot services ([packages/platform/AGENTS.md](packages/platform/AGENTS.md)), on the seed's network since R8b. It still runs the interview's old tools until [R9](docs/MILESTONES.md#r9-remove-the-old-seed) removes them; nothing uses them. Details and logins are in [README.md](README.md).
 
 ```sh
+scripts/seed up                                # the seed's tools first: the platform joins their network
 docker compose -p coworkers-dev up -d --wait   # start (first run restores seed/ and builds the app image)
 .agents/mcp/tokens.sh                          # tokens for the coding-agent MCP servers; rerun after every reset
 docker compose -p coworkers-dev down -v        # reset; only when needed, every worktree shares this stack

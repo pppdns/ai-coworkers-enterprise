@@ -1,4 +1,4 @@
-# Deal Desk's layer of policy (M9): sales reps across teams ask its agent, so reads and the
+# Sales' layer of policy (M9): reps across the company bring deals to its agent, so reads and the
 # Legal ticket it files are open to anyone; each call runs as the requester (D4).
 version: 1
 rules:

@@ -43,12 +43,12 @@ def test_every_tool_exists_and_policy_lets_a_member_use_it(name: str) -> None:
     ("name", "tool", "outsider"),
     [
         # Company-wide: anyone may file a ticket through it (M44); Redmine still decides where.
-        ("it-helpdesk-na/helpdesk", "redmine.create_issue", "allow"),
+        ("it/help-bot", "redmine.create_issue", "allow"),
         # A team's agent: someone outside the team reads, but doesn't write.
-        ("eng-api-gateway/triage", "gitea.get_pull_request", "allow"),
-        ("eng-api-gateway/triage", "gitea.request_review", "deny"),
-        ("eng-api-gateway/triage", "gitea.merge_pr", "deny"),
-        ("deal-desk-team/deal-desk", "redmine.create_issue", "allow"),
+        ("eng-billing/triage-bot", "gitea.get_pull_request", "allow"),
+        ("eng-billing/triage-bot", "gitea.request_review", "deny"),
+        ("eng-billing/triage-bot", "gitea.merge_pr", "deny"),
+        ("sales/deal-bot", "redmine.create_issue", "allow"),
     ],
 )
 def test_what_someone_outside_the_owner_team_may_do(name: str, tool: str, outsider: str) -> None:

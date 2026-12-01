@@ -2,10 +2,11 @@
 ``agents/``, next to the agents they test. Teams write cases in YAML with the checks below;
 the checks themselves are Python, here.
 
-A case is one request to the agent, by a named requester, in a thread: the thread is a
-scenario's (D19) Mattermost thread, or none. The run goes through the real pipeline: the spec
-compiler, policy, the tool gateway and the real MCP servers against the stack, with the real
-model. The thread reaches it through the fake chat interface, so evals post nothing.
+A case is one request to the agent, by a named requester, in a thread: a thread of the company
+data the evals run on, named by its key, or none. The run goes through the real pipeline: the
+spec compiler, policy, the tool gateway and the real MCP servers against the tools, with the
+real model. The thread reaches it through the fake chat interface, so evals post nothing. The
+data itself comes from outside the product (``Threads``, D34): for development, the seed's.
 """
 
 from __future__ import annotations
@@ -50,7 +51,7 @@ class Expect(BaseModel):
 class CaseSpec(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     name: str = Field(pattern=r"^[a-z0-9][a-z0-9-]*$")
-    scenario: str | None = Field(default=None, pattern=r"^UC\d+-\d+$")
+    thread: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]*$")  # a thread's key
     requester: str
     request: str = Field(min_length=1)
     channel: Literal["public", "private", "dm"] = "public"
@@ -77,7 +78,7 @@ class Suite:
 
 
 def load_suites(config_dir: Path, only: str | None = None) -> list[Suite]:
-    """Every suite, or the one for agent ``only`` (``helpdesk`` or ``team/agent``). Evals run
+    """Every suite, or the one for agent ``only`` (``help-bot`` or ``team/agent``). Evals run
     with every connector enabled."""
     catalog = connectors.catalog(connectors.BY_NAME)
     out: list[Suite] = []

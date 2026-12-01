@@ -1,4 +1,4 @@
-# The API Gateway team's layer of policy (M9): the tools the platform team granted it (M7).
+# Billing's layer of policy (M9): the tools the platform team granted it (M7).
 version: 1
 rules:
   - {tools: ["redmine.*", "gitea.*", "bookstack.*", "mattermost.*"], requester: member, effect: allow}  # the team's own people

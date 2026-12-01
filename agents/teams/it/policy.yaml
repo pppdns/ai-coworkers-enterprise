@@ -1,0 +1,6 @@
+# IT's layer of policy (M9): the tools the platform team granted it (M7). Its agent `help-bot`
+# is company-wide (M44), so it grants them to anyone; each call still runs with the requester's
+# own permissions (D4), and hard writes still ask (company layer).
+version: 1
+rules:
+  - {tools: ["bookstack.*", "redmine.*", "gitea.*", "mattermost.*"], effect: allow}

@@ -54,5 +54,5 @@ def test_a_bad_team_file_is_refused(tmp_path: Path, teams: dict) -> None:
 
 def test_the_repos_team_file_loads() -> None:
     directory = team_directory(REPO_CONFIG)
-    assert directory.team_of("lena.rossi") == "eng-api-gateway"
+    assert directory.team_of("olivia.marsh") == "eng-billing"  # the seed's (scripts/seed teams)
     assert directory.team_of("admin") is None

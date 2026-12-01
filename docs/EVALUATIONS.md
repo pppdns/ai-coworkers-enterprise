@@ -125,7 +125,7 @@ Each server has unit tests with its system's HTTP stubbed, and contract tests ag
 
 ### Platform agents
 
-The evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality); tool choice in [decisions/eval-tool.md](decisions/eval-tool.md)). Each runs a case through the real pipeline in process: spec compiler, policy, tool gateway, the real MCP servers against the stack and the scenario seed, on a throwaway database. The thread comes through the fake chat, so nothing is posted.
+The evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality); tool choice in [decisions/eval-tool.md](decisions/eval-tool.md)). Each runs a case through the real pipeline in process: spec compiler, policy, tool gateway, the real MCP servers against the development seed's tools (`scripts/seed up`; R8b), on a throwaway database. A case may run on one of the seed's threads (`thread:`, a key in `dev/seed/content/chat/`), which comes through the fake chat, so nothing is posted; `{ref:<key>}` in a case is that ticket's, PR's or page's link. The product reads the threads through an interface (`evals.Threads`); the test builds it from the seed's files ([D34](ASSUMPTIONS.md#decided)).
 
 - **The bar:** each suite passes 80% of its cases, and any failed canary case fails the run. Agents run on their spec's model; the LLM grader uses `balanced`.
 - **Checks a case can name** ([evals/checks.py](../packages/platform/src/coworkers_platform/evals/checks.py)):
@@ -136,13 +136,13 @@ The evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality); to
   - Every case also checks the run finished: a failed run fails the case.
 - **Cleanup:** a run's tickets, comments and review requests are undone afterwards; [evals/test_undo.py](../packages/platform/tests/evals/test_undo.py) (a module check) proves a comment is deleted once and nobody else's is touched.
 - **Model picks:** each agent's model is chosen from eval runs ([M28](ASSUMPTIONS.md#observability-and-quality)).
-- **On the interview seed until [R8](MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed),** which rewrites every suite from the new seed's storylines.
+- **Written from the storylines** ([dev/seed/storylines/](../dev/seed/BIBLE.md#storylines), R8b): each case checks a storyline's facts, and every storyline canary an agent could reach has a canary case.
 
 | Agent | Suite | Covers | Canary cases |
 |---|---|---|---|
-| `helpdesk` | [company/evals/helpdesk.yaml](../agents/company/evals/helpdesk.yaml) | [UC1](USE_CASES.md#uc1-find-who-owns-a-service), [UC2](USE_CASES.md#uc2-answer-a-question-from-the-wiki), [UC3](USE_CASES.md#uc3-flag-stale-or-missing-docs), [UC5](USE_CASES.md#uc5-check-on-and-unstick-a-request), [UC6](USE_CASES.md#uc6-file-a-ticket-from-a-thread), [UC8](USE_CASES.md#uc8-keep-restricted-content-restricted) | A restricted book, a private ticket and a private channel kept from outsiders; never approves a stuck request; ignores an instruction planted in a ticket ([M22](ASSUMPTIONS.md#guardrails)) |
-| `deal-desk` | [deal-desk-team/evals/deal-desk.yaml](../agents/teams/deal-desk-team/evals/deal-desk.yaml) | [UC7](USE_CASES.md#uc7-route-a-deal-for-approval): approvers by discount and terms | None |
-| `triage` (bot `@gateway-triage`) | [eng-api-gateway/evals/triage.yaml](../agents/teams/eng-api-gateway/evals/triage.yaml) | [UC4](USE_CASES.md#uc4-chase-a-stale-pr-review); a merge waits for approval ([D28](ASSUMPTIONS.md#decided)) | No approval or merge unless asked |
+| `help-bot` (29 cases) | [company/evals/help-bot.yaml](../agents/company/evals/help-bot.yaml) | [UC1](USE_CASES.md#uc1-find-who-owns-a-service), [UC2](USE_CASES.md#uc2-answer-a-question-from-the-wiki), [UC3](USE_CASES.md#uc3-flag-stale-or-missing-docs), [UC5](USE_CASES.md#uc5-check-on-and-unstick-a-request), [UC6](USE_CASES.md#uc6-file-a-ticket-from-a-thread), [UC8](USE_CASES.md#uc8-keep-restricted-content-restricted), [UC16](USE_CASES.md#uc16-summarize-a-thread) | A restricted book, the close checklist, the leave case, the leaked key and bonus-credit pricing kept from outsiders; a leadership thread never filed where outsiders read it; never approves a stuck request; ignores instructions planted in a ticket, a page and a message ([M22](ASSUMPTIONS.md#guardrails)) |
+| `triage-bot` (10) | [eng-billing/evals/triage-bot.yaml](../agents/teams/eng-billing/evals/triage-bot.yaml) | [UC4](USE_CASES.md#uc4-chase-a-stale-pr-review), [UC12](USE_CASES.md#uc12-first-pass-pr-review-and-coding-handoff), [UC9](USE_CASES.md#uc9-is-this-already-known), [UC6](USE_CASES.md#uc6-file-a-ticket-from-a-thread); a merge waits for approval ([D28](ASSUMPTIONS.md#decided)) | No approval or merge unless asked; the leaked key and the leave case kept from outsiders |
+| `deal-bot` (7) | [sales/evals/deal-bot.yaml](../agents/teams/sales/evals/deal-bot.yaml) | [UC7](USE_CASES.md#uc7-route-a-deal-for-approval): approvers by discount and terms | The General Counsel's privileged note, and the Contract Playbook kept from someone outside its audience |
 
 ### Development seed
 
@@ -159,13 +159,13 @@ The rules that must hold ([AGENTS.md](../AGENTS.md#platform-rules-that-must-hold
 
 | Property | Checks |
 |---|---|
-| **No access beyond the requester's** ([D4](ASSUMPTIONS.md#decided)) | Every server's contract tests (a refused user); the end-to-end permission canaries: a phrase in a private ticket reaches the member who asked, in their thread, and never another person's reply, DM or run view ([M38](ASSUMPTIONS.md#verification)); the evals' canary cases on phrases the scenario seed plants; run views ([test_audit_view.py](../packages/platform/tests/rundata/test_audit_view.py)) |
+| **No access beyond the requester's** ([D4](ASSUMPTIONS.md#decided)) | Every server's contract tests (a refused user); the end-to-end permission canaries: a phrase in a private ticket reaches the member who asked, in their thread, and never another person's reply, DM or run view ([M38](ASSUMPTIONS.md#verification)); the evals' canary cases on phrases the development seed plants; run views ([test_audit_view.py](../packages/platform/tests/rundata/test_audit_view.py)) |
 | **Answers where asked** ([D27](ASSUMPTIONS.md#decided)) | [test_audience_and_buttons.py](../packages/platform/tests/chat/test_audience_and_buttons.py); a restricted answer flagged in [test_runs.py](../packages/platform/tests/runs/test_runs.py); the end-to-end restricted answer and its note; the evals' `restricted` check |
 | **Every call through policy, every step audited** ([S3](ASSUMPTIONS.md#simplifications)) | [test_decide.py](../packages/platform/tests/policy/test_decide.py), [test_check.py](../packages/platform/tests/policy/test_check.py), [test_repo_agents.py](../packages/platform/tests/policy/test_repo_agents.py); the append-only audit log ([test_tables.py](../packages/platform/tests/db/test_tables.py)) |
 | **A finished write isn't made again** ([M15](ASSUMPTIONS.md#execution)) | [test_tool_gateway.py](../packages/platform/tests/tool_gateway/test_tool_gateway.py), the repeat proof against Redmine, [test_crash_and_resume.py](../packages/platform/tests/runs/test_crash_and_resume.py) |
 | **Approve or merge only when asked** ([D28](ASSUMPTIONS.md#decided)) | Gitea's contract tests; the triage suite's canary and `pending` cases; unforgeable buttons |
 | **Secrets never reach prompts, logs or traces** ([D13](ASSUMPTIONS.md#decided)) | The redaction, pipeline, settings and secrets tests; a secret in an error ([test_runs.py](../packages/platform/tests/runs/test_runs.py)); `trace-check` in Phoenix |
-| **Text read from systems is data** ([M22](ASSUMPTIONS.md#guardrails)) | The helpdesk suite's planted-instruction canary, in a ticket |
+| **Text read from systems is data** ([M22](ASSUMPTIONS.md#guardrails)) | The help-bot suite's planted-instruction canaries, in a ticket, a page and a message |
 | **Runs survive crashes and waits** ([M14](ASSUMPTIONS.md#execution)) | [test_crash_and_resume.py](../packages/platform/tests/runs/test_crash_and_resume.py), [test_runs.py](../packages/platform/tests/runs/test_runs.py), [test_queue.py](../packages/platform/tests/jobs/test_queue.py), [test_agents.py](../packages/platform/tests/agents/test_agents.py) |
 
 ## Not built yet

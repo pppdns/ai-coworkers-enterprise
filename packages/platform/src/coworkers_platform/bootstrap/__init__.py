@@ -3,8 +3,9 @@
 It only creates what's missing, so it runs on every start: apply migrations, give the app a
 Phoenix API key, and let people sign in to Phoenix with the documented password without a
 forced change; then each enabled connector's own setup, its agent account and credential and,
-for Mattermost, the agents' bots (``connectors``, R4); then the scenario seed (``scenarios``,
-D19).
+for Mattermost, the agents' bots (``connectors``, R4). The scenario seed (``scenarios``, D19)
+is no longer written: since R8b the agents and evals run on the development seed's storylines,
+and R9 deletes it.
 """
 
 from __future__ import annotations
@@ -45,11 +46,6 @@ async def run(settings: Settings, enabled: connectors.Enabled) -> None:
     # A connector that fails isn't a reason to keep the platform down: it starts without it.
     setup = connectors.Setup(settings, connectors.catalog(enabled))
     await connectors.ensure_all(setup, enabled)
-    try:
-        await ensure_scenarios(settings, enabled)
-    except ScenarioError, httpx.HTTPError:
-        # The platform works without it; only the demo and evals need it.
-        log.exception("couldn't write the whole scenario seed; the demo and evals need it")
 
 
 def _wait_ready(client: httpx.Client, timeout: float = 120.0) -> None:

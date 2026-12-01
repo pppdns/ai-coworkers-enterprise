@@ -1,8 +1,7 @@
 """Running a suite (M27): each case is one run through the real pipeline, then graded.
 
 ``EvalEnv`` is one platform of the evals' own: a throwaway database (the caller's), the
-bootstrap's parts run against it (they reuse the shared agent accounts and adopt the scenario
-seed), the real MCP servers, the real model gateway, and a worker in this process. Writes a
+connectors' setup run against it (it reuses the shared agent accounts), the real MCP servers, the real model gateway, and a worker in this process. Writes a
 case made are undone after it is graded, so the next case and the next run see the same data:
 tickets and issues it filed are deleted or closed, comments deleted, review requests withdrawn.
 """
@@ -16,18 +15,18 @@ import logging
 import shutil
 import tempfile
 import uuid
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator, Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import httpx
 import yaml
 from psycopg_pool import AsyncConnectionPool
 from pydantic_evals import Case, Dataset
 
-from coworkers_platform import bootstrap, connectors
+from coworkers_platform import connectors
 from coworkers_platform.agents import RunLimits
 from coworkers_platform.audit import AuditRow, for_run
 from coworkers_platform.chat import FakeChat, PendingCall, ThreadPost
@@ -98,6 +97,17 @@ class SuiteResult:
         return "\n".join(lines)
 
 
+class Threads(Protocol):
+    """The company data the cases run on, from outside the product (D34): a thread's posts by
+    its key, and text with its placeholders (links, dates) filled in as people would see them."""
+
+    def thread(self, key: str) -> list[ThreadPost]:
+        """The thread's posts, oldest first; ``KeyError`` when there's no such thread."""
+        ...
+
+    def render(self, text: str) -> str: ...
+
+
 @dataclass
 class EvalEnv:
     settings: Settings
@@ -108,7 +118,7 @@ class EvalEnv:
     models: ModelGateway
     tools: ToolGateway
     config_dir: Path  # a copy of agents/, with a model override when asked
-    refs: dict[tuple[str, str], str]
+    data: Threads
     admin: dict[str, httpx.AsyncClient]  # the shared accounts, to undo a case's writes
     runs: list[uuid.UUID] = field(default_factory=list)  # every case's run, undone again at close
     undone: set[int] = field(default_factory=set)  # audit entries whose write was taken back
@@ -116,10 +126,16 @@ class EvalEnv:
     @classmethod
     @contextlib.asynccontextmanager
     async def open(
-        cls, settings: Settings, enabled: connectors.Enabled, *, model: str | None = None
+        cls,
+        settings: Settings,
+        enabled: connectors.Enabled,
+        data: Threads,
+        *,
+        model: str | None = None,
     ) -> AsyncGenerator[EvalEnv]:
-        """``settings`` names a throwaway database; ``enabled``, the connectors with their admin
-        passwords. ``model`` replaces every spec's model-list entry, to compare models (R17)."""
+        """``settings`` names a throwaway database; ``enabled``, the connectors with their
+        admins; ``data``, the threads the cases run on. ``model`` replaces every spec's
+        model-list entry, to compare models (R17)."""
         await migrate(settings.database_url.get_secret_value())
         catalog = connectors.catalog(enabled)
         with tempfile.TemporaryDirectory() as empty:
@@ -129,7 +145,6 @@ class EvalEnv:
             for c in connectors.CONNECTORS:
                 if (cfg := enabled.get(c.name)) is not None:
                     await c.ensure(connectors.Setup(quiet, catalog), cfg)
-        await bootstrap.ensure_scenarios(settings, enabled)
         with tempfile.TemporaryDirectory() as tmp:
             config = Path(tmp) / "config"
             shutil.copytree(settings.config_dir, config)
@@ -154,7 +169,6 @@ class EvalEnv:
                     # halfway through a suite.
                     if missing := sorted(connectors.BY_NAME.keys() - servers.keys()):
                         raise EvalError(f"evals need every connector; not ready: {missing}")
-                    refs = await bootstrap.ledger(conn)
                     for name in ("redmine", "gitea", "bookstack"):
                         connector = connectors.BY_NAME[name]
                         value = await store.get(conn, connector.secret, kind="api_key")
@@ -175,7 +189,7 @@ class EvalEnv:
                     ),
                     tools=ToolGateway(servers),
                     config_dir=config,
-                    refs=refs,
+                    data=data,
                     admin=admin,
                 )
                 stop = asyncio.Event()
@@ -218,20 +232,12 @@ class EvalEnv:
                 await pool.close()
 
     def thread(self, case: CaseSpec) -> list[ThreadPost]:
-        if case.scenario is None:
+        if case.thread is None:
             return []
-        for scenario in bootstrap.load_scenarios(
-            self.settings.scenario_dir or Path("scenario-seed")
-        ):
-            if scenario.id == case.scenario:
-                for obj in scenario.objects:
-                    if obj.mattermost_thread is not None and obj.key == "thread":
-                        return [
-                            ThreadPost(p.by, bootstrap.render(p.text, self.refs), False)
-                            for p in obj.mattermost_thread.posts
-                        ]
-                return []
-        raise EvalError(f"case {case.name}: no scenario {case.scenario}")
+        try:
+            return self.data.thread(case.thread)
+        except KeyError:
+            raise EvalError(f"case {case.name}: no thread {case.thread}") from None
 
     async def run_case(self, suite: Suite, case: CaseSpec) -> Outcome:
         root = f"eval-{uuid.uuid4().hex}"
@@ -251,7 +257,7 @@ class EvalEnv:
                     "post_id": f"{root}-request",
                     "channel_type": channel_type,
                 },
-                "payload": {"text": bootstrap.render(case.request, self.refs)},
+                "payload": {"text": self.data.render(case.request)},
             }
         )
         await submit(self.pool, event, config_dir=self.config_dir, catalog=self.catalog)
@@ -335,9 +341,10 @@ class EvalEnv:
             result = e.body.get("result")
             try:
                 if e.tool == "redmine.create_issue" and isinstance(result, dict) and "id" in result:
-                    await self.admin["redmine"].delete(f"/issues/{result['id']}.json")
+                    gone = await self.admin["redmine"].delete(f"/issues/{result['id']}.json")
+                    gone.raise_for_status()
                 elif e.tool in COMMENTS and isinstance(result, dict):
-                    # Cases may run on the provided seed's objects. Deleting takes the comment
+                    # Cases run on the company data's objects. Deleting takes the comment
                     # back, but not the object's "updated" time: a case there forbids writes.
                     if not await self._uncomment(e):
                         log.warning(
@@ -349,16 +356,24 @@ class EvalEnv:
                     and isinstance(result, dict)
                     and "number" in result
                 ):
-                    await self.admin["gitea"].patch(
+                    closed = await self.admin["gitea"].patch(
                         f"/api/v1/repos/{args['repo']}/issues/{result['number']}",
                         json={"state": "closed"},
                     )
+                    closed.raise_for_status()
                 elif e.tool == "gitea.request_review":
-                    await self.admin["gitea"].request(
+                    # Gitea lets only whoever asked (or the reviewer, or a repo owner) take a
+                    # request back, so it's withdrawn as the requester, as it was made (S4).
+                    withdrawn = await self.admin["gitea"].request(
                         "DELETE",
                         f"/api/v1/repos/{args['repo']}/pulls/{args['number']}/requested_reviewers",
-                        json={"reviewers": args.get("reviewers") or [], "team_reviewers": []},
+                        headers={"Sudo": e.requester or ""},
+                        json={
+                            "reviewers": args.get("reviewers") or [],
+                            "team_reviewers": args.get("teams") or [],
+                        },
                     )
+                    withdrawn.raise_for_status()
                 self.undone.add(e.id)
             except httpx.HTTPError, KeyError:
                 log.warning(
@@ -423,12 +438,12 @@ class EvalEnv:
         return bool(ids)
 
 
-def _rendered(expect: Expect, refs: dict[tuple[str, str], str]) -> Expect:
-    """``expect`` with scenario refs (``{UC6-01.existing}``) filled in from the ledger."""
+def _rendered(expect: Expect, render: Callable[[str], str]) -> Expect:
+    """``expect`` with its placeholders (``{ref:<key>}``) filled in from the data."""
 
     def walk(value: Any) -> Any:
         if isinstance(value, str):
-            return bootstrap.render(value, refs)
+            return render(value)
         if isinstance(value, list):
             return [walk(v) for v in value]
         if isinstance(value, dict):
@@ -450,8 +465,8 @@ async def run_suite(
         cases=[
             Case(
                 name=c.name,
-                inputs={"case": c.name, "request": bootstrap.render(c.request, env.refs)},
-                evaluators=tuple(evaluators(_rendered(c.expect, env.refs), judge)),
+                inputs={"case": c.name, "request": env.data.render(c.request)},
+                evaluators=tuple(evaluators(_rendered(c.expect, env.data.render), judge)),
             )
             for c in cases.values()
         ],

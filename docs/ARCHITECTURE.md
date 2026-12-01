@@ -153,7 +153,7 @@ rules:
 ```
 
 ```yaml
-# agents/teams/eng-api-gateway/policy.yaml
+# agents/teams/eng-billing/policy.yaml
 version: 1
 rules:
   - {tools: ["redmine.*"], requester: member, effect: allow}                 # the team's own people
@@ -211,13 +211,13 @@ rules:
 - **Decided (R4):** spec schema v2 ([M2](ASSUMPTIONS.md#composition), [D32](ASSUMPTIONS.md#decided)). The folder gives the team and the file name gives the agent's name; unknown fields are rejected. `tools` has a block per connector the agent supports, and `needs` the connector types it can't work without. A spec loads against the enabled connectors: a block for no built-in connector is refused; a disabled connector's block is dropped; an agent a needed type has no enabled connector for is off, with a log line saying why, and gets no bot or runs.
 
 ```yaml
-# agents/teams/eng-api-gateway/agents/triage.yaml
+# agents/teams/eng-billing/agents/triage-bot.yaml
 version: 2
-description: Files and follows up tickets for the API Gateway team.
+description: Files and follows up tickets for the Billing team.
 model: default            # an entry in the platform's model list, not a provider
-bot: gateway-triage       # optional: its Mattermost bot's username, else the file name (MS3)
+bot: triage-bot           # optional: its Mattermost bot's username, else the file name (MS3)
 instructions: |
-  You are the API Gateway team's triage coworker.
+  You are the Billing team's triage coworker.
 needs: [tickets, git]     # connector types it can't work without; else it's off
 tools:                    # a block per connector; resolved, also the agent's policy layer (M9)
   redmine: [search_issues, create_issue]   # the model sees redmine_search_issues (D31)
