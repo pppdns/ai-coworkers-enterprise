@@ -14,11 +14,11 @@ from the database, and probes a narrower page as a member of its audience and so
 who reads the book.
 """
 
-# ruff: noqa: S608 - the SQL here holds only numbers, times and text that _q admits
+# ruff: noqa: S608 - the SQL here holds only numbers, times and hex literals (_q)
 
 from __future__ import annotations
 
-import re
+import hashlib
 from collections.abc import Iterator
 from typing import Any
 
@@ -31,8 +31,6 @@ from coworkers_devseed.seeders.base import Probe, check
 from coworkers_devseed.seeders.bookstack import FULL, NONE, _session
 from coworkers_devseed.stack import TOOLS, StackError, exec_in
 from coworkers_devseed.structure import Structure
-
-SAFE = re.compile(r"^[A-Za-z0-9 .,:;'()&/+_@-]*$")  # what may go into SQL text below
 
 
 def _urls() -> dict[str, str]:
@@ -67,7 +65,7 @@ def _data(c: Content) -> list[dict[str, Any]]:
                     "by": r.by,
                     "at": _stamp(c, r.at),
                     "text": c.render(r.text, "docs", _urls()).strip() + "\n",
-                    "summary": r.summary,
+                    "summary": c.render(r.summary, "docs", _urls()).strip(),
                 }
                 for r in p.revisions
             ],
@@ -100,8 +98,8 @@ def _all(http: httpx.Client, path: str) -> Iterator[dict[str, Any]]:
 
 
 def _sql(statements: str) -> str:
-    """Run SQL in the wiki's database. Every value in it is a number, a time, or text that
-    ``_q`` admits."""
+    """Run SQL in the wiki's database. Every value in it is a number, a time, or text as a hex
+    literal (``_q``)."""
     return exec_in(
         "wiki-db", "mariadb", "-ubookstack", "-pbookstackpass", "bookstack", "-N", "-B",
         "-e", statements,
@@ -109,9 +107,8 @@ def _sql(statements: str) -> str:
 
 
 def _q(text: str) -> str:
-    if not SAFE.match(text):
-        raise StackError(f"bookstack: {text!r} can't go into the wiki's SQL as is")
-    return "'" + text.replace("'", "''") + "'"
+    """Any text as an SQL literal: hex, so nothing in it is SQL."""
+    return f"CONVERT(X'{text.encode().hex()}' USING utf8mb4)" if text else "''"
 
 
 def write(c: Content, s: Structure) -> str:
@@ -119,6 +116,7 @@ def write(c: Content, s: Structure) -> str:
     if not data:
         return "nothing to write"
     sql: list[str] = []
+    since = int(_sql("SELECT COALESCE(MAX(id), 0) FROM activities;").strip() or 0)
     with _client() as http:
         users = {u["email"]: u["id"] for u in _all(http, "/users")}
         ids = {p.login: users[p.email] for p in s.accounts("docs") if p.email in users}
@@ -154,12 +152,17 @@ def write(c: Content, s: Structure) -> str:
                 path = f"/content-permissions/page/{made['id']}"
                 check(http.put(path, json=body), f"permissions of {page['key']}")
             sql += _page_sql(made["id"], page, ids)
-        for chapter, page in first_in.items():
-            first, last = page["revisions"][0], page["revisions"][-1]
+        for chapter, page in first_in.items():  # made by its first page's author
+            who = ids[page["revisions"][0]["by"]]
             sql.append(
-                f"UPDATE entities SET created_at = '{first['at']}', updated_at = '{last['at']}', "
-                f"created_by = {ids[first['by']]}, updated_by = {ids[first['by']]}, "
-                f"owned_by = {ids[first['by']]} WHERE id = {chapter} AND type = 'chapter';"
+                f"UPDATE entities SET created_by = {who}, updated_by = {who}, owned_by = {who} "
+                f"WHERE id = {chapter} AND type = 'chapter';"
+            )
+            sql.append(
+                "UPDATE entities ch JOIN (SELECT chapter_id, MIN(created_at) c, MAX(updated_at) u "
+                f"FROM entities WHERE chapter_id = {chapter} AND type = 'page') p "
+                f"ON p.chapter_id = ch.id SET ch.created_at = p.c, ch.updated_at = p.u "
+                f"WHERE ch.id = {chapter};"
             )
     for book in books.values():  # a book's times follow its pages, when it has any
         sql.append(
@@ -167,8 +170,8 @@ def write(c: Content, s: Structure) -> str:
             f"entities WHERE book_id = {book} AND type = 'page') p ON p.book_id = b.id "
             f"SET b.created_at = LEAST(b.created_at, p.c), b.updated_at = p.u WHERE b.id = {book};"
         )
-    sql.append("DELETE FROM activities WHERE type IN ('page_create', 'page_update', "
-               "'chapter_create', 'permissions_update');")  # fmt: skip
+    # what this write logged, as the admin, today; the structure's own activity stays
+    sql.append(f"DELETE FROM activities WHERE id > {since};")
     _sql("START TRANSACTION; " + " ".join(sql) + " COMMIT;")
     revisions = sum(len(p["revisions"]) for p in data)
     return f"wrote {len(data)} pages, {revisions} revisions, {len(chapters)} chapters"
@@ -207,14 +210,17 @@ def verify(c: Content, s: Structure) -> tuple[list[str], list[Probe]]:
         have = {(books.get(p["book_id"]), p["slug"]): p for p in _all(http, "/pages")}
         rows = _sql(
             "SELECT page_id, revision_number, created_by, "
-            "DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%S'), summary FROM page_revisions "
-            "WHERE type = 'version' ORDER BY page_id, revision_number;"
+            "DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%S'), HEX(COALESCE(summary, '')), "
+            "MD5(markdown) FROM page_revisions WHERE type = 'version' "
+            "ORDER BY page_id, revision_number;"
         )
-        revisions: dict[int, list[tuple[str, str, str]]] = {}
+        revisions: dict[int, list[tuple[str, str, str, str]]] = {}
         for line in rows.splitlines():
-            page_id, _, by, when, summary = line.split("\t")
-            summary = "" if summary == "NULL" else summary
-            revisions.setdefault(int(page_id), []).append((users.get(int(by), by), when, summary))
+            page_id, _, by, when, summary, digest = line.split("\t")
+            text = bytes.fromhex(summary).decode()
+            revisions.setdefault(int(page_id), []).append(
+                (users.get(int(by), by), when, text, digest)
+            )
         for want in data:
             where = f"page {want['book_slug']}/{want['slug']} ({want['key']})"
             got = have.pop((want["book_slug"], want["slug"]), None)
@@ -241,7 +247,16 @@ def verify(c: Content, s: Structure) -> tuple[list[str], list[Probe]]:
                 for k, v in expect.items()
                 if actual[k] != v
             ]
-            want_revisions = [(r["by"], r["at"], r["summary"]) for r in want["revisions"]]
+            # the wiki keeps each revision's markdown trimmed
+            want_revisions = [
+                (
+                    r["by"],
+                    r["at"],
+                    r["summary"],
+                    hashlib.md5(r["text"].strip().encode()).hexdigest(),  # noqa: S324 - a checksum
+                )
+                for r in want["revisions"]
+            ]
             if revisions.get(got["id"], []) != want_revisions:
                 diffs.append(
                     f"~ {where}: revisions {revisions.get(got['id'])}, the files {want_revisions}"

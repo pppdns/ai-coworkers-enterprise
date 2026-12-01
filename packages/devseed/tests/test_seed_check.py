@@ -228,6 +228,21 @@ def _same_slug_page(data: Any) -> None:
         # R7: links are planned offline, so never to a thread; page slugs unique per book
         (CHAT, _post(_append_text(" See {ref:incident-thread}."), thread=1), "links a thread"),
         (DOCS, _same_slug_page, "has the same slug as"),
+        (GIT, _pr(1, branch="dedup-shared-store"), "is also"),
+        (GIT, _pr(0, branch="main"), "can't be main"),
+        (
+            TICKETS,
+            lambda d: d["tickets"][0].update(
+                links=[{"kind": "relates", "to": "flaky-dedup-test-1"}]
+            ),
+            "link to itself",
+        ),
+        (
+            TICKETS,
+            lambda d: d["tickets"][2].update(links=[{"kind": "blocks", "to": "credit-notes"}]),
+            "already linked",
+        ),
+        (DOCS, lambda d: d["pages"][0].update(title="Billing\u2013Ops handoff"), "plain ASCII"),
     ],
 )
 def test_a_broken_seed_fails(

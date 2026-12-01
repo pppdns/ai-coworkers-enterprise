@@ -147,6 +147,20 @@ def _logins(http: httpx.Client, s: Structure) -> dict[int, str]:
     return out
 
 
+def _recorded(want: dict[str, Any]) -> list[tuple[str, str, str]]:
+    """The journal entries the tracker keeps: (author, time, text) of each with a comment or a
+    change; one that changes nothing isn't recorded."""
+    status, assignee, out = want["first_status"], want["first_assignee"], []
+    for e in want["journal"]:
+        changed = (e["status"] and e["status"] != status) or (
+            e["assignee"] and e["assignee"] != assignee
+        )
+        status, assignee = e["status"] or status, e["assignee"] or assignee
+        if e["text"] or changed:
+            out.append((e["by"], e["at"], e["text"]))
+    return out
+
+
 def _verify_ticket(
     http: httpx.Client, logins: dict[int, str], want: dict[str, Any], data: dict[str, Any]
 ) -> list[str]:
@@ -164,8 +178,7 @@ def _verify_ticket(
         "project": want["project"], "tracker": want["tracker"], "subject": want["subject"],
         "description": want["description"], "author": want["by"], "status": want["status"],
         "priority": want["priority"], "assignee": want["assignee"], "private": want["private"],
-        "created_on": want["at"],
-        "updated_on": want["journal"][-1]["at"] if want["journal"] else want["at"],
+        "created_on": want["at"], "updated_on": _recorded(want)[-1][1] if _recorded(want) else want["at"],
     }  # fmt: skip
     project = check(http.get(f"/projects/{got['project']['id']}.json"), where).json()["project"]
     actual = {
@@ -185,14 +198,7 @@ def _verify_ticket(
         (who(j["user"]), _utc(j["created_on"]), _lf(j.get("notes")))
         for j in got.get("journals", [])
     ]
-    status, assignee, expected = want["first_status"], want["first_assignee"], []
-    for e in want["journal"]:
-        changed = (e["status"] and e["status"] != status) or (
-            e["assignee"] and e["assignee"] != assignee
-        )
-        status, assignee = e["status"] or status, e["assignee"] or assignee
-        if e["text"] or changed:
-            expected.append((e["by"], e["at"], e["text"]))
+    expected = _recorded(want)
     if journal != expected:
         diffs.append(f"~ {where}: journal {journal}, the files {expected}")
     planned = sorted(

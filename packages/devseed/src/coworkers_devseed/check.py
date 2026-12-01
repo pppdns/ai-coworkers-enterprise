@@ -98,6 +98,9 @@ class _Checker:
         self.canaries: dict[str, tuple[str, str]] = {}  # canary → where restricted text has it
         self.posted: dict[tuple[str, str, int], str] = {}  # (place, by, at) → the post's path
         self.slugs: dict[tuple[str, str], str] = {}  # (book, page slug) → the page's path
+        self.branches: dict[tuple[str, str], str] = {}  # (repo, PR branch) → the PR's path
+        self.relations: dict[frozenset[str], str] = {}  # the two tickets → the link's path
+        self.order: dict[str, set[str]] = {}  # blocks and precedes: ticket → the ones after it
         self.kind: str | None = None  # the connector type being checked, for `no_access`
 
     # Reading
@@ -258,6 +261,23 @@ class _Checker:
 
     def check_git(self, rel: str, f: GitFile) -> None:
         org = self.org
+        for i, pr in enumerate(f.pull_requests):
+            # Each PR has a branch of its own, cut from main and merged into it (R7b).
+            where = (pr.repo, pr.branch)
+            if pr.branch == "main":
+                self.problem(rel, f"pull_requests[{i}].branch", "a PR's branch can't be main")
+            elif (other := self.branches.get(where)) is not None:
+                self.problem(rel, f"pull_requests[{i}].branch", f"is also {other}'s branch")
+            self.branches[where] = f"{rel}: pull_requests[{i}]"
+            last = None
+            for j, c in enumerate(pr.comments):
+                if last is not None and c.at < last:
+                    self.problem(
+                        rel,
+                        f"pull_requests[{i}].comments[{j}].at",
+                        "is before the comment above it",
+                    )
+                last = c.at
         for i, h in enumerate(f.repos):
             here = f"repos[{i}]"
             repo = org.repos.get(h.repo)
@@ -363,9 +383,35 @@ class _Checker:
             if assignee is not None and assignee != t.assignee:
                 self.problem(rel, f"{here}.assignee", f"the journal last assigns {assignee!r}")
             for j, link in enumerate(t.links):
+                path = f"{here}.links[{j}].to"
                 target = self.content.get(link.to)
                 if target is None or target.kind != "ticket":
-                    self.problem(rel, f"{here}.links[{j}].to", f"no ticket {link.to!r}")
+                    self.problem(rel, path, f"no ticket {link.to!r}")
+                    continue
+                # The tracker keeps one relation per pair of tickets, never to itself, and
+                # refuses a circle of blocks or precedes.
+                pair = frozenset({t.key, link.to})
+                if len(pair) == 1:
+                    self.problem(rel, path, "a ticket can't link to itself")
+                elif (other := self.relations.get(pair)) is not None:
+                    self.problem(rel, path, f"these tickets are already linked ({other})")
+                self.relations[pair] = f"{rel}: {path}"
+                if link.kind in ("blocks", "precedes"):
+                    if self.before(link.to, t.key):
+                        self.problem(rel, path, f"{link.kind} {link.to!r} makes a circle")
+                    self.order.setdefault(t.key, set()).add(link.to)
+
+    def before(self, start: str, goal: str) -> bool:
+        """Whether ``start`` already comes before ``goal`` through blocks and precedes."""
+        seen, todo = set(), [start]
+        while todo:
+            key = todo.pop()
+            if key == goal:
+                return True
+            if key not in seen:
+                seen.add(key)
+                todo += self.order.get(key, ())
+        return False
 
     def check_docs(self, rel: str, f: DocsFile) -> None:
         org = self.org
@@ -375,7 +421,14 @@ class _Checker:
             if book is None:
                 self.problem(rel, f"{here}.book", f"no book {page.book!r}")
                 continue
-            # Links to a page use its title's slug, so two pages of a book can't share one.
+            # Links to a page use its title's slug, so two pages of a book can't share one,
+            # and the title stays plain: the wiki's slugs differ from ours outside ASCII.
+            if not page.title.isascii() or PLACEHOLDER.search(page.title) or not slug(page.title):
+                self.problem(
+                    rel,
+                    f"{here}.title",
+                    "a page title is plain ASCII with letters, and no placeholder",
+                )
             where = (page.book, slug(page.title))
             if (other := self.slugs.get(where)) is not None:
                 self.problem(rel, f"{here}.title", f"has the same slug as {other} in its book")

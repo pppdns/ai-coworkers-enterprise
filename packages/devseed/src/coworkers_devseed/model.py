@@ -301,8 +301,14 @@ class PRComment(Strict):
     by: Login
     at: Offset
     text: str
-    path: str | None = None
+    path: str | None = None  # a code comment on this line of the PR's change
     line: int | None = None
+
+    @model_validator(mode="after")
+    def _line(self) -> Self:
+        if (self.path is None) != (self.line is None):
+            raise ValueError("a code comment has both `path` and `line`")
+        return self
 
 
 class PullRequest(Strict):
@@ -312,8 +318,7 @@ class PullRequest(Strict):
     at: Offset
     title: str
     body: str
-    branch: str
-    base: str = "main"
+    branch: Annotated[str, Field(pattern=r"^[a-z0-9]+([-/][a-z0-9]+)*$")]  # merged into main
     commits: list[Commit] = Field(min_length=1)
     reviewers: list[Login] = []
     reviews: list[Review] = []

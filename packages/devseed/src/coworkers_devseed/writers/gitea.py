@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import subprocess
 import tarfile
 import tempfile
@@ -101,7 +102,7 @@ def _pull(c: Content, s: Structure, n: int, pr: PullRequest) -> dict[str, Any]:
         "at": pr.at,
         "updated": max(activity),
         "branch": pr.branch,
-        "base": pr.base,
+        "base": "main",
         "state": pr.state,
         "closed_at": pr.closed_at,
         "merged_by": pr.merged_by,
@@ -139,8 +140,8 @@ def _plan(c: Content, s: Structure) -> dict[str, Any]:
             if pr.state == "merged" and pr.closed_at is not None and pr.merged_by is not None:
                 p = s.person(pr.merged_by)
                 title = c.render(pr.title.strip(), "git", _urls(), repo=repo.key)
-                message = f"Merge pull request '{title}' (#{n}) from {pr.branch} into {pr.base}"
-                step = {"do": "merge", "branch": pr.branch, "base": pr.base, "pr": n,
+                message = f"Merge pull request '{title}' (#{n}) from {pr.branch} into main"
+                step = {"do": "merge", "branch": pr.branch, "base": "main", "pr": n,
                         "by": pr.merged_by, "name": p.name, "email": p.email, "tz": p.tz,
                         "at": pr.closed_at, "message": message}  # fmt: skip
                 steps.append((pr.closed_at, 2, n, step))
@@ -182,8 +183,9 @@ class _Git:
             cmd, cwd=self.path, env={**self.env, **(env or {})}, capture_output=True, text=True,
             check=False,
         )  # fmt: skip
-        if done.returncode != 0:
-            raise StackError(f"`git {' '.join(args)}` failed: {done.stderr.strip()[-1000:]}")
+        if done.returncode != 0:  # a merge conflict is reported on stdout
+            why = (done.stderr + done.stdout).strip()[-1000:]
+            raise StackError(f"`git {' '.join(args)}` failed in {self.path.name}: {why}")
         return done.stdout.strip()
 
 
@@ -308,8 +310,6 @@ def _dump(
              "official": False, "commit_id": "", "content": "", "created_at": t(pull["at"]),
              "state": "REQUEST_REVIEW"}
             for who in pull["reviewers"]
-            # a review answers the request, so only those who haven't reviewed are still asked
-            if who not in {r["by"] for r in pull["reviews"]}
         ]  # fmt: skip
         for r in pull["reviews"]:
             reviews.append({
@@ -331,7 +331,7 @@ def _dump(
                 "official": False, "commit_id": sha["head"], "content": "",
                 "created_at": t(x["at"]), "state": "COMMENTED",
                 "comments": [{
-                    "content": x["text"], "tree_path": x["path"], "line": x["line"] or 1,
+                    "content": x["text"], "tree_path": x["path"], "line": x["line"],
                     "position": 0, "commit_id": sha["head"], "poster_id": ids[x["by"]],
                     "created_at": t(x["at"]), "updated_at": t(x["at"]),
                 }],
@@ -382,6 +382,8 @@ def write(c: Content, s: Structure) -> str:
     plan = _plan(c, s)
     if not plan:
         return "nothing to write"
+    if not re.fullmatch(r"[a-z0-9-]+", s.org):  # it goes into SQL below
+        raise StackError(f"gitea: the organization {s.org!r} isn't a plain key")
     http = _client()
     try:
         ids = _ids(http, s)
@@ -474,6 +476,14 @@ def _verify_repo(
 ) -> list[str]:
     diffs = []
     base = f"/repos/{s.org}/{key}"
+    info = check(http.get(base), f"repo {key}").json()
+    first = _iso(c, repo["steps"][0]["at"])
+    last = max([step["at"] for step in repo["steps"]] + [p["updated"] for p in repo["pulls"]])
+    times = (_utc(info["created_at"]), _utc(info["updated_at"]))
+    if times != (first, _iso(c, last)):
+        diffs.append(
+            f"~ repo {key}: created and updated {times}, the files {(first, _iso(c, last))}"
+        )
     have = {b["name"]: b["commit"]["id"] for b in _pages(http, f"{base}/branches")}
     if have != built["branches"]:
         diffs.append(f"~ repo {key}: branches {have}, the files build {built['branches']}")
@@ -506,21 +516,31 @@ def _verify_repo(
         for field, value in expect.items():
             if actual[field] != value:
                 diffs.append(f"~ {where}: {field} is {actual[field]!r}, the files {value!r}")
-        reviews = [
-            (r["user"]["login"], r["state"], r["body"], _utc(r["submitted_at"]))
-            for r in _pages(http, f"{base}/pulls/{n}/reviews")
-            if r["state"] != "REQUEST_REVIEW"
+        reviews = []
+        for r in _pages(http, f"{base}/pulls/{n}/reviews"):
+            if r["state"] == "REQUEST_REVIEW":
+                continue
+            code = []
+            if r.get("comments_count"):
+                path = f"{base}/pulls/{n}/reviews/{r['id']}/comments"
+                code = [(x["path"], x["body"]) for x in check(http.get(path), path).json()]
+            reviews.append(
+                (r["user"]["login"], r["state"], r["body"], _utc(r["submitted_at"]), code)
+            )
+        want_reviews = [
+            (r["by"], r["state"], r["body"], _iso(c, r["at"]), []) for r in want["reviews"]
         ]
-        want_reviews = [(r["by"], r["state"], r["body"], _iso(c, r["at"])) for r in want["reviews"]]
         want_reviews += [
-            (x["by"], "COMMENTED", "", _iso(c, x["at"])) for x in want["comments"] if x["path"]
+            (x["by"], "COMMENTED", "", _iso(c, x["at"]), [(x["path"], x["text"])])
+            for x in want["comments"]
+            if x["path"]
         ]
         if sorted(reviews, key=str) != sorted(want_reviews, key=str):
             diffs.append(f"~ {where}: reviews {reviews}, the files {want_reviews}")
         # The tool lists as requested both open requests and whoever approved or asked for
         # changes.
         requested = sorted(u["login"] for u in got.get("requested_reviewers") or [])
-        official = {r["by"] for r in want["reviews"] if r["state"] != "COMMENTED"}
+        official = {r["by"] for r in want["reviews"] if r["state"] != "COMMENTED"}  # their latest
         expect_requested = sorted(set(want["reviewers"]) | official)
         if requested != expect_requested:
             diffs.append(
@@ -533,7 +553,7 @@ def _verify_repo(
         want_comments = [
             (x["by"], x["text"], _iso(c, x["at"])) for x in want["comments"] if x["path"] is None
         ]
-        if comments != want_comments:
+        if sorted(comments, key=str) != sorted(want_comments, key=str):
             diffs.append(f"~ {where}: comments {comments}, the files {want_comments}")
     for n in pulls:
         diffs.append(f"+ PR {key}#{n}: nobody wrote it")
