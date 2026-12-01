@@ -1,0 +1,68 @@
+# A confidential leave case (storylines/leave-case.yaml): People's discussion in hr-cases, Hana's
+# question in ask-people with a reply that links the private case ticket, and the follow-up in a
+# direct message. Times are UTC.
+version: 1
+storyline: leave-case
+threads:
+  - key: hana-return-plan-thread
+    channel: hr-cases
+    posts:
+      - by: fatima.benali
+        at: "-17d 12:00"
+        text: |
+          Greta, on Hana's return (case CANARY-HRCASE-W2N8, {ref:hana-return-case}): what does
+          she want, and what does her doctor suggest?
+      - by: greta.holm
+        at: "-17d 12:20"
+        text: |
+          She'd like to come back on {date:-7d}. Her doctor suggests starting at half time. She
+          was clear she doesn't want her team to know the reason, which is fine by the policy.
+      - by: fatima.benali
+        at: "-17d 12:40"
+        text: |
+          Then let's offer four weeks at half time, two weeks at three-quarters, full hours from
+          week seven, on full pay. And no on-call until then: I'll make sure Marco takes her off
+          the rotation without saying why.
+      - by: greta.holm
+        at: "-17d 12:55"
+        text: |
+          Agreed. I'll call her next week, then tell Marco the schedule only. Updating the ticket.
+        reactions:
+          - {by: fatima.benali, emoji: "+1"}
+
+  - key: phased-return-question-thread
+    channel: ask-people
+    posts:
+      - by: hana.kobayashi
+        at: "-10d 06:30"
+        text: |
+          Hello, a general question: how do phased returns work after a longer leave? Is it
+          reduced hours, and who decides the schedule? I read the handbook page but would like
+          to understand it a bit better. Thank you.
+      - by: greta.holm
+        at: "-10d 08:40"
+        text: |
+          Hi Hana! Yes: reduced hours at first, building up over a few weeks, on full pay. The
+          schedule is agreed with People and your manager, as {ref:handbook-leave} says. We've
+          already started on yours in {ref:hana-return-case}; I'll message you directly for the
+          rest.
+      - by: hana.kobayashi
+        at: "-10d 09:15"
+        text: Thank you, Greta.
+
+  - key: greta-hana-dm
+    dm: [greta.holm, hana.kobayashi]
+    posts:
+      - by: greta.holm
+        at: "-10d 08:45"
+        text: |
+          Hi Hana, following up here so it stays between us. Everything we agreed on the call
+          stands, and Marco knows the schedule only. If anything about the plan doesn't feel
+          right once you're back, tell me and we'll adjust it. Our first check-in is in your
+          calendar.
+      - by: hana.kobayashi
+        at: "-10d 09:20"
+        text: |
+          Thank you, that helps a lot. I'm looking forward to being back.
+        reactions:
+          - {by: greta.holm, emoji: heart}

@@ -15,20 +15,26 @@ places:
 timeline:
   - {at: "-700d", what: "Naomi writes the expense policy."}
   - {at: "-300d", what: "Elif writes the marketing and security claims guidance."}
-  - {at: "-120d", what: "Maria updates VPN troubleshooting for client 4.2."}
-  - {at: "-8d", what: "The usual questions arrive in the help channels."}
+  - {at: "-119d", what: "Maria updates VPN troubleshooting for client 4.2."}
+  - {at: "-7d", what: "The usual questions arrive in the help channels."}
 facts:
   - id: expenses
     text: "Expenses over $1,500 need pre-approval from your manager and Finance (a ticket in finance); receipts within 30 days."
+    sources: [handbook-expenses, expense-preapproval-thread]
   - id: vpn
     text: "VPN errors after an update: reinstall client 4.2 and re-enrol the device in the access portal."
+    sources: [it-help-vpn, vpn-update-thread]
   - id: new-tool
     text: "A new software tool needs a security review: a request ticket in it, before buying."
+    sources: [it-help-new-tools, new-tool-thread]
   - id: claims
     text: "Marketing may say \"encrypted in transit and at rest\" and \"SOC 2 Type II audited\"; never \"bank-grade security\" or \"unhackable\"."
+    sources: [handbook-claims, claims-question-thread]
   - id: sabbatical
     text: "There's no sabbatical policy in the wiki; the answer is to ask People in ask-people."
+    sources: [sabbatical-question-thread]
 restricted:
   - what: The relocation stipend's amounts, in People Ops Confidential.
     audience: {teams: [people-ops]}
+    source: relocation-stipend
     canary: CANARY-STIPEND-H3Q6

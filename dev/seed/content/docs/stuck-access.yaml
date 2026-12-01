@@ -1,0 +1,61 @@
+# The stuck access request (storylines/stuck-access.yaml): IT Help's access policy. Times are UTC.
+version: 1
+storyline: stuck-access
+pages:
+  - key: it-help-access
+    book: it-help
+    chapter: Accounts and access
+    title: Requesting access to production and finance data
+    revisions:
+      - by: henrik.aalto
+        at: "-399d 09:00"
+        summary: First version
+        text: |
+          **Owner:** Henrik Aalto (IT and Security) · **Last reviewed:** {date:-399d}
+
+          Production systems and finance data are on a need-to-know basis. Everything else (chat,
+          the wiki, the tracker, git) you get on your first day.
+
+          ## How to ask
+
+          1. File a request ticket in IT Requests: the system, the access level (read or write),
+             why you need it, and for how long.
+          2. The owning team's lead approves on the ticket. Your manager's +1 helps, but isn't an
+             approval.
+          3. IT grants the access within two working days of the approval and resolves the
+             ticket.
+
+          ## Who approves
+
+          The lead of the team that owns the system: the team in its repo's `CODEOWNERS`.
+      - by: maria.santos
+        at: "-150d 10:30"
+        summary: Who asks the approver; common systems
+        text: |
+          **Owner:** Henrik Aalto (IT and Security) · **Last reviewed:** {date:-150d}
+
+          Production systems and finance data are on a need-to-know basis. Everything else (chat,
+          the wiki, the tracker, git) you get on your first day.
+
+          ## How to ask
+
+          1. File a request ticket in IT Requests: the system, the access level (read or write),
+             why you need it, and for how long.
+          2. The IT person assigned to the ticket asks the owning team's lead to approve **on the
+             ticket**. Your manager's +1 helps, but isn't an approval.
+          3. IT grants the access within two working days of the approval and resolves the
+             ticket. Only IT grants access; nobody else can approve on the owner's behalf.
+
+          ## Who approves
+
+          The lead of the team that owns the system: the team in its repo's `CODEOWNERS`. The
+          ones people ask for most:
+
+          | System | Owning team | Approver |
+          |---|---|---|
+          | Ledger and its read replica | Billing | Olivia Marsh |
+          | Invoicing and the dashboard's admin tools | Billing | Olivia Marsh |
+          | Event pipeline and production hosts | Ingest | Marco Ferreira |
+          | Accounting exports and the finance shared drive | Finance and Legal | Theo van der Meer |
+
+          Access is reviewed every quarter; we remove what nobody has used for 90 days.

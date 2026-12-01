@@ -1,0 +1,70 @@
+# Where is the data? (storylines/data-residency.yaml): eu-1's launch, and Sofia's draft for Orrin
+# Health from the stale approved answer. Times are UTC.
+version: 1
+storyline: data-residency
+threads:
+  - key: eu1-launch-announcement
+    channel: announcements
+    posts:
+      - by: nora.castellanos
+        at: "-200d 14:30"
+        text: |
+          :earth_africa: **eu-1 is live.** Our second region, in Frankfurt, is open for new
+          customers today. For a customer on eu-1, usage events, usage aggregates, invoice records
+          and backups stay in the EU. Invoices still sync to the customer's payment processor.
+
+          Product's page has the details and the wording to use with customers:
+          {ref:eu-residency-spec}. Thanks to Ingest for the infrastructure and Billing for making
+          invoicing region-aware.
+        reactions:
+          - {by: rosa.lindqvist, emoji: tada}
+          - {by: marco.ferreira, emoji: rocket}
+          - {by: isaac.feld, emoji: tada}
+      - by: rosa.lindqvist
+        at: "-200d 15:00"
+        text: |
+          Huge. This was the blocker in three lost deals last year. Well done everyone.
+      - by: victor.lindgren
+        at: "-189d 15:00"
+        text: |
+          And our first eu-1 customer: Orrin Health is live on eu-1 from day one. :handshake:
+        reactions:
+          - {by: nora.castellanos, emoji: tada}
+
+  - key: orrin-draft-thread
+    channel: team-support
+    posts:
+      - by: sofia.marin
+        at: "-4d 11:30"
+        text: |
+          Orrin Health's compliance lead wants written confirmation of where their data is
+          stored ({ref:orrin-data-location}). Draft from the approved answer, can someone check
+          before I send?
+
+          > All Meterwise customer data is stored and processed in the United States, in our
+          > cloud provider's Virginia region (us-1). That includes the usage events you send,
+          > aggregated usage, invoice records and backups.
+      - by: isaac.feld
+        at: "-4d 12:05"
+        text: |
+          Wait, Orrin is on eu-1. Their data stays in Frankfurt, that was the whole reason they
+          signed. See {ref:eu-residency-spec}.
+      - by: sofia.marin
+        at: "-4d 12:10"
+        text: |
+          Oh. The approved answer says US for everyone. Which one do I send?
+      - by: carmen.ruiz
+        at: "-4d 14:20"
+        text: |
+          Neither yet. Good catch, Isaac. The approved answer predates eu-1 and nobody updated
+          it, that's on me. Approved answers change through me, so don't edit it or improvise a
+          version for Orrin. I'll update it and post here; Katrin has until the end of next week.
+      - by: kenji.watanabe
+        at: "-4d 16:45"
+        text: |
+          For the update: Orrin has been on eu-1 since they signed. Events, usage aggregates,
+          invoice records and backups stay in eu-1 (Frankfurt). Invoices still sync to their
+          payment processor, so say that explicitly, Katrin will ask. Noted on the ticket too.
+        reactions:
+          - {by: carmen.ruiz, emoji: "+1"}
+          - {by: sofia.marin, emoji: pray}

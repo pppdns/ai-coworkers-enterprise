@@ -1,0 +1,41 @@
+# The stuck access request (storylines/stuck-access.yaml): Ben's request for the ledger replica,
+# in progress and untouched since Maria's note. Times are UTC.
+version: 1
+storyline: stuck-access
+tickets:
+  - key: ledger-replica-access
+    project: it
+    tracker: request
+    subject: Read access to the ledger replica for monthly reporting
+    by: ben.okonkwo
+    at: "-31d 14:00"
+    description: |
+      **What:** read-only access to the ledger's read replica in us-1 (the reporting role, not the
+      writer).
+
+      **Why:** the monthly revenue reporting pack. Today I ask Billing for a CSV export every
+      month and reconcile it by hand; with read access I can run the same queries myself.
+
+      **How long:** ongoing, reviewed with the other finance access every quarter.
+
+      **Cost centre:** Finance (FIN-200). Naomi is my manager and is on this ticket.
+
+      Following {ref:it-help-access}.
+    status: in_progress
+    assignee: maria.santos
+    journal:
+      - by: naomi.fischer
+        at: "-31d 15:30"
+        text: |
+          +1 from me as Ben's manager. We need this before the close if possible.
+      - by: maria.santos
+        at: "-28d 09:15"
+        text: Taking this one.
+        assignee: maria.santos
+        status: in_progress
+      - by: maria.santos
+        at: "-24d 10:40"
+        text: |
+          The ledger is Billing's system, so this needs their approval as the owning team before I
+          can grant anything. Manager approval isn't enough for finance data. Waiting on Billing's
+          approval.

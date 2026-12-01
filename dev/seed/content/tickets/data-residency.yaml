@@ -1,0 +1,36 @@
+# Where is the data? (storylines/data-residency.yaml): Orrin Health's question. Times are UTC.
+version: 1
+storyline: data-residency
+tickets:
+  - key: orrin-data-location
+    project: support
+    tracker: support
+    subject: "Orrin Health: where is our data stored and processed?"
+    by: sofia.marin
+    at: "-4d 09:00"
+    description: |
+      Katrin Vogel (Head of Compliance) is preparing their annual data protection review and asks:
+
+      > Please confirm in writing where Meterwise stores and processes our data, including
+      > backups, and whether any of it leaves the EU.
+
+      She needs the answer by the end of next week.
+    status: in_progress
+    assignee: sofia.marin
+    journal:
+      - by: sofia.marin
+        at: "-4d 09:05"
+        assignee: sofia.marin
+        status: in_progress
+      - by: sofia.marin
+        at: "-4d 11:35"
+        text: |
+          Drafted a reply from the approved answer ({ref:kb-data-location}) and asked for a check
+          in team-support before sending.
+      - by: kenji.watanabe
+        at: "-4d 16:50"
+        text: |
+          Don't send the approved answer as it stands: Orrin Health has been on eu-1 from the
+          start. Their events, usage aggregates, invoice records and backups stay in Frankfurt;
+          only the invoices sync to their payment processor. Details: {ref:eu-residency-spec}.
+          Carmen is updating the approved answer; wait for her before replying.

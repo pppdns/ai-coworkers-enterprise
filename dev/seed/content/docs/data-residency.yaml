@@ -1,0 +1,140 @@
+# Where is the data? (storylines/data-residency.yaml): Support's approved answer, stale on purpose
+# since eu-1 launched, and Product's page on EU data residency. Times are UTC.
+version: 1
+storyline: data-residency
+pages:
+  - key: kb-data-location
+    book: support-kb
+    chapter: Approved answers
+    title: "Approved answer: Where is customer data stored"
+    revisions:
+      - by: kenji.watanabe
+        at: "-402d 17:00"
+        summary: Draft for review
+        text: |
+          **Owner:** Carmen Ruiz (Support Lead) · **Status:** draft
+
+          > **Question:** Where is our data stored and processed?
+
+          All Meterwise customer data is stored and processed in the United States, in our cloud
+          provider's Virginia region. That includes the usage events you send, the aggregated
+          usage, your invoices and our backups.
+      - by: carmen.ruiz
+        at: "-399d 15:00"
+        summary: Approved
+        text: |
+          **Owner:** Carmen Ruiz (Support Lead) · **Status:** approved · **Last reviewed:** {date:-399d}
+
+          Use this text as written. Changes to an approved answer go through its owner; don't
+          edit it for a single customer.
+
+          > **Question:** Where is our data stored and processed?
+
+          All Meterwise customer data is stored and processed in the United States, in our cloud
+          provider's Virginia region (us-1). That includes the usage events you send, aggregated
+          usage, invoice records and backups. Data is encrypted in transit and at rest.
+
+          Invoices are synced to the payment processor you collect through, under that
+          processor's own terms.
+
+          For a data processing agreement or a list of subprocessors, the customer's account
+          executive can send our standard pack.
+
+  - key: eu-residency-spec
+    book: product
+    chapter: Platform
+    title: EU data residency (eu-1)
+    revisions:
+      - by: isaac.feld
+        at: "-210d 09:00"
+        summary: Launch draft
+        text: |
+          **Owner:** Isaac Feld (Product) · **Status:** launching {date:-200d}
+
+          ## Why
+
+          EU customers, health and public-sector ones especially, can't send usage data outside
+          the EU. Three lost deals last year named it.
+
+          ## What
+
+          A second region, **eu-1, in Frankfurt**. A customer chooses its region at signup.
+
+          | Data | Where it stays for an eu-1 customer |
+          |---|---|
+          | Usage events | eu-1 |
+          | Usage aggregates (meters) | eu-1 |
+          | Invoice records | eu-1 |
+          | Backups | eu-1, in a second Frankfurt zone |
+
+          Open: what happens to invoices synced to the payment processor.
+      - by: isaac.feld
+        at: "-200d 10:00"
+        summary: Launched
+        text: |
+          **Owner:** Isaac Feld (Product) · **Status:** live since {date:-200d}
+
+          ## Why
+
+          EU customers, health and public-sector ones especially, can't send usage data outside
+          the EU. Three lost deals last year named it.
+
+          ## What
+
+          A second region, **eu-1, in Frankfurt**. A customer chooses its region at signup;
+          moving an existing us-1 customer isn't supported yet.
+
+          For an eu-1 customer:
+
+          | Data | Where it stays |
+          |---|---|
+          | Usage events | eu-1 (Frankfurt) |
+          | Usage aggregates (meters) | eu-1 (Frankfurt) |
+          | Invoice records | eu-1 (Frankfurt) |
+          | Backups | eu-1, in a second Frankfurt zone |
+
+          **What leaves eu-1:** invoices still sync to the customer's payment processor, which
+          the customer chose and contracts with; where that processor keeps them is under its
+          terms. Nothing else is copied to us-1.
+
+          Support engineers reach eu-1 data through the same tools, from anywhere, with access
+          logged.
+      - by: ruth.abernathy
+        at: "-150d 16:00"
+        summary: Wording for customers; first customer
+        text: |
+          **Owner:** Isaac Feld (Product) · **Status:** live since {date:-200d}
+
+          ## Why
+
+          EU customers, health and public-sector ones especially, can't send usage data outside
+          the EU. Three lost deals last year named it.
+
+          ## What
+
+          A second region, **eu-1, in Frankfurt**. A customer chooses its region at signup;
+          moving an existing us-1 customer isn't supported yet. Orrin Health was the first
+          customer on eu-1, from its first day.
+
+          For an eu-1 customer:
+
+          | Data | Where it stays |
+          |---|---|
+          | Usage events | eu-1 (Frankfurt) |
+          | Usage aggregates (meters) | eu-1 (Frankfurt) |
+          | Invoice records | eu-1 (Frankfurt) |
+          | Backups | eu-1, in a second Frankfurt zone |
+
+          **What leaves eu-1:** invoices still sync to the customer's payment processor, which
+          the customer chose and contracts with; where that processor keeps them is under its
+          terms. Nothing else is copied to us-1.
+
+          Support engineers reach eu-1 data through the same tools, from anywhere, with access
+          logged.
+
+          ## How to say it
+
+          "For customers in our EU region, usage events, usage aggregates, invoice records and
+          backups are stored and processed in Frankfurt and stay in the EU. Invoices are synced
+          to the payment processor you collect through." Say "EU region" or "eu-1", not "EU
+          cloud".

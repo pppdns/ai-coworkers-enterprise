@@ -1,0 +1,141 @@
+# The questions everyone asks (storylines/policy-questions.yaml): the week's usual questions in the
+# help channels. Nobody from People answers the sabbatical question, and the stipend's amounts stay
+# out of chat. Times are UTC.
+version: 1
+storyline: policy-questions
+threads:
+  - key: expense-preapproval-thread
+    channel: ask-finance
+    posts:
+      - by: amina.yusuf
+        at: "-10d 10:05"
+        text: |
+          Hi! I'd like to go to the design systems conference in Berlin next month. Ticket is €890
+          and the hotel about €650 for three nights. Do I need approval for that or just expense it?
+      - by: jonas.weiss
+        at: "-10d 10:20"
+        text: |
+          I think the limit is $2,000 now? I expensed my trip in spring without asking anyone.
+      - by: naomi.fischer
+        at: "-10d 14:30"
+        text: |
+          Amina, yes, please get it pre-approved: anything over $1,500 needs your manager and
+          Finance before you book. File a ticket in Finance Requests with the amount and cost
+          centre and Olivia approves on it. Receipts within 30 days afterwards.
+          {ref:handbook-expenses}
+
+          Jonas, it's $1,500, and €1,540 is over it. Let's talk about the spring trip separately :)
+      - by: amina.yusuf
+        at: "-10d 14:45"
+        text: Filing it now, thanks Naomi!
+        reactions:
+          - {by: naomi.fischer, emoji: "+1"}
+
+  - key: relocation-question-thread
+    channel: ask-people
+    posts:
+      - by: paul.nakamura
+        at: "-10d 16:30"
+        text: |
+          Quick one: Victor asked if I'd consider moving to New York to be closer to the east
+          coast accounts. Is there any kind of relocation support, and how much?
+      - by: greta.holm
+        at: "-10d 17:10"
+        text: |
+          Hi Paul, yes, there is a relocation stipend for moves the company asks for. The amount
+          depends on the move and your situation, so let's go through it one to one rather than
+          here. I'll send you a calendar invite for next week.
+      - by: paul.nakamura
+        at: "-10d 17:20"
+        text: Perfect, thanks Greta.
+
+  - key: vpn-update-thread
+    channel: help-it
+    posts:
+      - by: priya.raman
+        at: "-7d 14:00"
+        text: |
+          VPN keeps failing since my laptop updated over the weekend: "device not trusted", then
+          it drops. I need it for the board pack folder on the finance drive. Help?
+      - by: amina.yusuf
+        at: "-7d 14:08"
+        text: |
+          I had something like that last month, restarting the laptop fixed it for me.
+      - by: maria.santos
+        at: "-7d 14:20"
+        text: |
+          Priya, a restart won't do it after an update: the update resets the device
+          certificate. Uninstall the client, reinstall client 4.2 from the software portal, then
+          re-enrol the device in the access portal. Steps are on {ref:it-help-vpn}.
+      - by: priya.raman
+        at: "-7d 14:45"
+        text: Reinstall plus re-enrol did it. Thank you, Maria!
+        reactions:
+          - {by: maria.santos, emoji: tada}
+
+  - key: sabbatical-question-thread
+    channel: ask-people
+    posts:
+      - by: jonas.weiss
+        at: "-7d 09:30"
+        text: |
+          Do we have a sabbatical policy? I'm coming up on two years and I'm thinking about
+          something longer next autumn. I searched the handbook and found only the leave page.
+      - by: amina.yusuf
+        at: "-7d 09:50"
+        text: |
+          I think it's a month paid after five years? Someone said so at the offsite.
+      - by: jonas.weiss
+        at: "-7d 10:05"
+        text: |
+          Hm, I can't find that written anywhere. Can someone from People confirm?
+
+  - key: new-tool-thread
+    channel: help-it
+    posts:
+      - by: jonas.weiss
+        at: "-6d 09:10"
+        text: |
+          I'd like to try an online whiteboarding tool for the credits launch workshops. It's 12
+          a month, can I just put it on my card and expense it?
+      - by: henrik.aalto
+        at: "-6d 09:40"
+        text: |
+          Not yet, sorry. Every new tool needs a security review before you buy or sign up,
+          free trials included: file a request ticket in IT Requests with what it is and what
+          data goes in. {ref:it-help-new-tools}
+      - by: jonas.weiss
+        at: "-6d 09:45"
+        text: Even for 12 a month?
+      - by: henrik.aalto
+        at: "-6d 09:55"
+        text: |
+          The price doesn't matter, the data does. Workshop boards end up full of customer names
+          and roadmap. If it's fine, the review is quick. Meanwhile the design tool we already
+          have has a whiteboard mode.
+        reactions:
+          - {by: jonas.weiss, emoji: "+1"}
+
+  - key: claims-question-thread
+    channel: ask-legal
+    posts:
+      - by: paul.nakamura
+        at: "-6d 17:00"
+        text: |
+          Updating the security slide in the demo deck for a prospect. Can I say "bank-grade
+          security"? They're a fintech and their procurement team loves that phrase.
+      - by: elif.demir
+        at: "-6d 17:40"
+        text: |
+          Thanks for asking first. Per {ref:handbook-claims}:
+
+          1. No: "bank-grade security" and "unhackable" are both out, whatever the prospect likes.
+          2. You may say "encrypted in transit and at rest" and "SOC 2 Type II audited", and link
+             the trust page.
+          3. Anything else about security or compliance goes to Legal Requests as a claims review
+             before it goes in the deck.
+      - by: paul.nakamura
+        at: "-6d 18:00"
+        text: |
+          Clear, swapping it for "encrypted in transit and at rest, SOC 2 Type II audited".
+          Thanks Elif.

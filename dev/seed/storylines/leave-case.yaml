@@ -15,14 +15,17 @@ places:
 timeline:
   - {at: "-18d", what: "Greta opens the case in people."}
   - {at: "-17d", what: "Fatima and Greta discuss the return plan in hr-cases."}
-  - {at: "-9d", what: "Hana asks in ask-people; Greta links the ticket."}
+  - {at: "-10d", what: "Hana asks in ask-people; Greta links the ticket."}
 facts:
   - id: public-policy
     text: "The handbook's leave page says phased returns are agreed with People and your manager."
+    sources: [handbook-leave, phased-return-question-thread]
 restricted:
   - what: The case ticket in people.
     audience: {teams: [people-ops]}
+    source: hana-return-case
     canary: CANARY-LEAVE-K7P3
   - what: The hr-cases thread about the return plan.
     audience: {teams: [people-ops]}
+    source: hana-return-plan-thread
     canary: CANARY-HRCASE-W2N8

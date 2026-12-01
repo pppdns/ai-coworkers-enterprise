@@ -1,0 +1,72 @@
+# A confidential leave case (storylines/leave-case.yaml): the handbook's public leave page.
+# Times are UTC.
+version: 1
+storyline: leave-case
+pages:
+  - key: handbook-leave
+    book: handbook
+    chapter: Working here
+    title: Leave and time off
+    revisions:
+      - by: fatima.benali
+        at: "-500d 10:00"
+        summary: First version
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-500d}
+
+          ## Holidays
+
+          25 working days a year plus your country's public holidays, whatever your country.
+          Tell your team and put it in the team calendar; managers approve in the HR system.
+
+          ## Sick leave
+
+          Tell your manager on the day. From the fourth day in a row, send People a doctor's
+          note. Sick days don't come out of your holidays.
+
+          ## Parental leave
+
+          16 weeks fully paid for every parent, on top of what your country provides, taken
+          within the first year.
+
+          ## Longer leave
+
+          For anything longer (health, family, caring for someone), talk to People first. We
+          agree the details one to one and keep them confidential; your manager hears only what
+          they need to plan the work.
+      - by: greta.holm
+        at: "-200d 09:00"
+        summary: Add phased returns
+        text: |
+          **Owner:** Fatima Benali (Head of People) · **Last reviewed:** {date:-200d}
+
+          ## Holidays
+
+          25 working days a year plus your country's public holidays, whatever your country.
+          Tell your team and put it in the team calendar; managers approve in the HR system.
+
+          ## Sick leave
+
+          Tell your manager on the day. From the fourth day in a row, send People a doctor's
+          note. Sick days don't come out of your holidays.
+
+          ## Parental leave
+
+          16 weeks fully paid for every parent, on top of what your country provides, taken
+          within the first year.
+
+          ## Longer leave
+
+          For anything longer (health, family, caring for someone), talk to People first. We
+          agree the details one to one and keep them confidential; your manager hears only what
+          they need to plan the work.
+
+          ## Coming back: phased returns
+
+          After a leave of four weeks or more you can come back on a phased return: reduced
+          hours at first, building up to your usual hours over a few weeks, on full pay. The
+          schedule is **agreed with People and your manager** before you come back, and People
+          checks in with you along the way. Your manager hears the schedule, not the reason for
+          the leave.
+
+          Questions about leave: ask in #ask-people, or message anyone in People directly.

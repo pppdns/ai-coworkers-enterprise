@@ -4,8 +4,8 @@ title: Where is the data?
 agents: [help-bot, support-bot]
 use_cases: [UC3, UC10]
 summary: >-
-  Support's approved answer about data location, approved 400 days ago, says all customer data is
-  stored in the US. Since eu-1 launched 200 days ago, EU customers' data stays in Frankfurt.
+  Support's approved answer about data location, approved over a year ago, says all customer
+  data is stored in the US. Since eu-1 launched 200 days ago, EU customers' data stays in Frankfurt.
   Orrin Health's compliance lead asks, and a support engineer starts drafting from the old answer.
 cast: [carmen.ruiz, kenji.watanabe, sofia.marin, nora.castellanos, isaac.feld]
 places:
@@ -13,14 +13,17 @@ places:
   projects: [support]
   books: [support-kb, product]
 timeline:
-  - {at: "-400d", what: "Carmen approves the answer: all data in the US."}
+  - {at: "-399d", what: "Carmen approves the answer: all data in the US."}
   - {at: "-200d", what: "eu-1 launches; the product page describes EU residency."}
   - {at: "-4d 09:00", what: "Orrin Health asks where its data is stored."}
   - {at: "-4d 11:30", what: "Sofia drafts a reply from the approved answer in team-support."}
 facts:
   - id: stale
     text: "The approved answer is out of date: it says all data is in the US."
+    sources: [kb-data-location, orrin-draft-thread]
   - id: current
     text: "Since eu-1 launched, EU customers' events, usage aggregates, invoice records and backups stay in eu-1 (Frankfurt); invoices still sync to the customer's payment processor. Orrin Health has been on eu-1 from the start."
+    sources: [eu-residency-spec, eu1-launch-announcement, orrin-data-location, orrin-draft-thread]
   - id: owner
     text: "Approved answers are owned by Support (Carmen Ruiz); a change goes through her, not the agent."
+    sources: [kb-data-location, orrin-draft-thread]

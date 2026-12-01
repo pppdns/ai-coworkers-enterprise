@@ -1,0 +1,57 @@
+# The stuck access request (storylines/stuck-access.yaml): Ben nudging Maria, then asking in
+# help-it. Nobody asks Billing. Times are UTC.
+version: 1
+storyline: stuck-access
+threads:
+  - key: ben-maria-access-dm
+    dm: [ben.okonkwo, maria.santos]
+    posts:
+      - by: ben.okonkwo
+        at: "-17d 15:05"
+        text: |
+          Hi Maria, any news on {ref:ledger-replica-access}? The note says it's waiting on Billing,
+          is there anything I should send them?
+      - by: maria.santos
+        at: "-17d 15:40"
+        text: |
+          Hi Ben! It's on my list, sorry, this week was all laptops for the new joiners. I'll
+          follow up on {ref:ledger-replica-access} next week.
+      - by: ben.okonkwo
+        at: "-17d 15:46"
+        text: Thanks, appreciated.
+
+  - key: ledger-access-help-thread
+    channel: help-it
+    posts:
+      - by: ben.okonkwo
+        at: "-3d 15:20"
+        text: |
+          My request for read access to the ledger replica has been "in progress" for weeks:
+          {ref:ledger-replica-access}. I need it for this month's reporting pack. Who is it actually
+          waiting on?
+      - by: lucas.pereira
+        at: "-3d 15:34"
+        text: |
+          Maria has it, the last note says it's waiting on Billing's approval. Hm, or is it Ingest?
+          They run the database hosts, maybe they have to sign off too.
+      - by: ben.okonkwo
+        at: "-3d 15:41"
+        text: |
+          The ticket says Billing. Has anyone asked them? There's nothing on the ticket since
+          Maria's note.
+      - by: lucas.pereira
+        at: "-3d 15:50"
+        text: |
+          Not that I can see. Maria is out today. @maria.santos can you pick this up on Monday?
+      - by: henrik.aalto
+        at: "-3d 16:05"
+        text: |
+          For everyone reading: we grant production and finance data access only after the
+          owning team's lead approves on the ticket. Process is on {ref:it-help-access}. Ingest
+          doesn't need to sign off for the ledger, only the owning team.
+      - by: ben.okonkwo
+        at: "-3d 16:20"
+        text: |
+          Understood. I just need someone to actually ask for it.
+        reactions:
+          - {by: lucas.pereira, emoji: "+1"}
