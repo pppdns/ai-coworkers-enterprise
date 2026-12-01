@@ -9,8 +9,8 @@ Re-planned with the user on 2026-11-30, when the project stopped being a take-ho
 - **One milestone at a time, each in its own session.** A milestone is one branch, merged to `main` when its checks pass and the user says yes ([AGENTS.md](../AGENTS.md#coding-agent-workflow)). Large ones are split into lettered steps (`R7a`, `R7b`) that each merge on their own.
 - **Start from this file.** Each milestone lists its goal, scope, what to decide first, its fast check and when it's done, plus the facts found while planning, with file paths. Settle the *decide first* items with the user before writing code.
 - **Fast loop first.** Every milestone names a check that runs in seconds; build it before the change if it doesn't exist ([Verification loops](../AGENTS.md#verification-loops)).
-- **Nothing is deleted before its replacement passes.** The interview seed keeps every check green until [R9](#r9-remove-the-old-seed).
-- **New seed work never breaks other sessions:** it runs in a second Compose project with empty volumes, beside the shared stack ([R6](#r6-seed-engine-from-empty-tools-to-the-companys-structure)).
+- **Nothing is deleted before its replacement passes.** The interview seed kept every check green until [R9](#r9-remove-the-old-seed) removed it.
+- **New seed work never broke other sessions:** it ran in a second Compose project with empty volumes, beside the shared stack ([R6](#r6-seed-engine-from-empty-tools-to-the-companys-structure)), until R9 folded the two.
 - **Decide when needed.** Later milestones stay short on purpose and get detail when they're next.
 - **Done means verified and documented:** the checks pass, and the docs say what's true, including this file's status table.
 
@@ -50,7 +50,7 @@ flowchart LR
 | R6 | CI, and the seed engine: from empty tools to the company's structure | Done |
 | R7 | Seed content: engines per connector, then storylines | Done |
 | R8 | Move agents, tests and evals to the new seed | Done |
-| R9 | Remove the old seed | Not started |
+| R9 | Remove the old seed | Done |
 | R10 | Chat as a connector type | Not started |
 | R11 | Identity mapping and the directory | Not started |
 | R12 | Dev stack and deployment split | Not started |
@@ -268,6 +268,12 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 
 ### R9. Remove the old seed
 
+- **Status:** done on 2026-12-01, in one merge of two steps.
+  - **Decided with the user on 2026-12-01:** the one-command start is a new `scripts/up` (`scripts/seed up`, then the platform); the steps merge unattended once their checks and an independent review pass.
+  - **R9a:** `scenario-seed/`, `bootstrap/scenarios.py`, the `/try/<scenario>` links and `Settings.scenario_dir` are gone; migration 0008 drops the `scenario_objects` ledger (0007 stays: the runner refuses an applied migration whose file is gone); D19 keeps its ID as a removal note; the old company's names in unit tests are neutral labels.
+  - **R9b:** `docker-compose.yml` includes `dev/compose.yaml`, so the seed's tools and the platform are one project, `coworkers-dev`, and the tools stay in `dev/` for R12 to leave out. The interview's tools, `seed/`, `postgres-init/`, `wiki-init/`, `restore-files` and the amd64 override are gone. The ports stay 1xxxx (the seed's content renders cross-tool links with them, and the take-home's own stack holds the old ones); the shared Postgres signs in as `postgres` instead of the Mattermost-era `mmuser`; Phoenix's dev password is `Dev-Admin-2026!`. `scripts/seed down` and `restore` act on the tools alone.
+  - **Found:** every `docker compose build` gave the app image a new ID, because of Docker's default provenance attestation, so every rerun recreated the app's containers. `scripts/up` builds once without it (`up --build` ignores the setting). With no relative bind mount left on a long-running service, `up` from another checkout no longer restarts `postgres`.
+  - **Measured:** from deleted volumes, `scripts/up` took about 7 minutes under heavy load (its seed step's output wasn't kept); a rerun takes about 11 s and only reruns the two one-shots, whose bootstrap finds every credential working. `scripts/seed verify` is clean before and after the evals; `scripts/verify` passes; `scripts/eval` passes every suite's bar and canary (`deal-bot` 100%); a live DM to `help-bot` answers with the seed's VPN page.
 - **Goal:** the interview data is gone from the working tree, and the new stack is the only one.
 - **Scope:** delete `seed/`, the restore in `postgres-init/` and `wiki-init/`, the `restore-files` service and the old tools' services, `scenario-seed/` with `bootstrap/scenarios.py`, the `scenario_objects` ledger (a migration that drops it), the `/try/<scenario>` links in `api/`, `Settings.scenario_dir`, and `tokens.sh`'s cleanup of the old Phoenix viewer (`dev-mcp@foo.example`); fold the second Compose project into the main one (the platform already works against it since R8b); remove D19 and the other seed-specific docs.
 - **Fast check:** grep for the old seed's names (`lena.rossi`, `ada.tanaka`, `foo.example`, `Foo Corp`, `Foo-User-2026`, `team-eng-api-gateway`), leaving out `dev/seed/denylist.txt`, which lists them on purpose.
