@@ -38,7 +38,7 @@ docker compose -p coworkers-dev up -d --wait
 - **`.agents/mcp/run.sh <name>`**: starts one server over stdio, with its pinned version and flags. The `seed-<tool>` servers need no tokens: they sign in to the development seed's tools with its dev admin (`scripts/seed up` first). Every coding tool's MCP config calls this script, so a config copy per tool stays one line per server. `run.sh headers phoenix` prints the auth header for Phoenix's HTTP server instead, for tools that read headers from a command.
 - **Configs:** [.mcp.json](../.mcp.json) for Claude Code, the only coding tool configured today. Its `mcpServers` format is the common one; other tools get a copy in their own format when needed ([AGENTS.md](../AGENTS.md#working-on-this-repo)). The `phoenix` entry uses Claude Code's `headersHelper`; a tool without it needs the header from `run.sh headers phoenix` some other way.
 - **Needs:** Docker, `uv`, Node, `jq`, `openssl`.
-- **Claude Code** asks you to approve the project MCP servers on first use, and asks before each Mattermost write ([.claude/settings.json](../.claude/settings.json)). Other tools rely on the shared rule in [AGENTS.md](../AGENTS.md#coding-agent-skills-and-mcp-servers) and `dev-env`: ask before posting.
+- **Claude Code** asks you to approve the project MCP servers on first use. Its Mattermost write tools are allowed in [.claude/settings.json](../.claude/settings.json) and don't prompt, so every coding tool relies on the shared rule in [AGENTS.md](../AGENTS.md#coding-agent-skills-and-mcp-servers) and `dev-env`: ask before posting.
 
 ## Coding-tool setup
 

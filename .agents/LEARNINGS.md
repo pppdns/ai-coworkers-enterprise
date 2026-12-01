@@ -43,6 +43,12 @@ Group entries by area. Keep each one to a few lines.
 - **Do:** never work around a refusal. Keep committing and pushing to the branch, and leave the merge for the user. Brief authoring subagents to write in chunks and report early. If one waits for long, stop it and finish its part in the main session.
 - **Seen:** 2026-12-01, 1x
 
+### A path rule in `.claude/settings.json` matches more than its folder
+
+- **When:** you add an `ask` or `deny` rule for a path. In those lists a bare or `./` path is gitignore-style and matches at any depth: `Edit(./seed/**)` under `ask` caught every edit under `dev/seed/`, about 50 prompts in R7. "Allow all edits" didn't clear it, because `ask` is checked before `allow`. (An `allow` rule with the same path matches only `<cwd>/seed`.)
+- **Do:** before adding an `ask` or `deny` path rule, check what else it matches ([docs](https://code.claude.com/docs/en/permissions)). Moving the rule to `allow` stopped the prompts. Anchoring it with a leading `/` didn't stop them mid-session; that's unconfirmed, since the settings may not have reloaded.
+- **Seen:** 2026-12-01, 1x
+
 ## Shell
 
 ### zsh expands `*` in unquoted arguments
