@@ -659,24 +659,6 @@ threads:
         text: |
           First cut of the credits test plan next week, as a table.
 
-  - key: bg-billing-weekly-7
-    channel: team-eng-billing
-    posts:
-      - by: olivia.marsh
-        at: "-7d 15:15"
-        text: |
-          **Billing this week**
-          - Prepaid credits: balances in rating behind a flag (Ravi); purchase sync in the Corvid
-            Pay sandbox (Samuel).
-          - Dashboard: credits balance card mocked up with Jonas (Amina).
-          - Reviews: several PRs have waited longer than two working days. Clear your queues before
-            starting new work this week, please.
-      - by: amina.yusuf
-        at: "-7d 15:40"
-        text: |
-          Mockup of the balance card with arrows on the bits that change when credits run low: in the team doc, page 3.
-
-  # Small incidents, each resolved in its thread.
   - key: bg-incident-corvid-sync-outage
     channel: incidents
     posts:
@@ -1789,7 +1771,8 @@ threads:
           Two changes to how we review, after reading the duplicate-events postmortem ({ref:postmortem}):
           1. A PR that changes a default (a TTL, a timeout, a limit, a retry count) states the old and the new value in its description, even when the new value comes from a library.
           2. Reviewers ask "what's the default here?" for any new dependency's configuration.
-          3. This isn't anyone's fault. The postmortem shows a gap in how we work, so we change how we work.
+
+          This isn't anyone's fault. The postmortem shows a gap in how we work, so we change how we work.
       - by: marco.ferreira
         at: "-13d 09:50"
         text: |

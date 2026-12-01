@@ -49,11 +49,11 @@ threads:
       - by: yuki.harrington
         at: "-20d 12:40"
         text: |
-          Fix is up: {ref:restore-dedup-window}. Restores the 24h window and adds a test that fails if the TTL drops below it. CI is red on the flaky partition test, not on the fix.
+          Fix is up since this morning and approved: {ref:restore-dedup-window}. Restores the 24h window and adds a test that fails if the TTL drops below it. CI is red on the flaky partition test, not on the fix.
       - by: grace.oduya
         at: "-19d 11:45"
         text: |
-          Fix merged and deployed. Billing will issue credit notes. Closing the incident; postmortem within five working days.
+          Fix merged, deploying now. Billing will issue credit notes. Closing the incident; postmortem within five working days.
       - by: grace.oduya
         at: "-14d 15:10"
         text: |

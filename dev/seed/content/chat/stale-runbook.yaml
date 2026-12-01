@@ -37,7 +37,7 @@ threads:
       - by: felix.amoah
         at: "-3d 13:00"
         text: |
-          On-call question: got paged for a failed ledger reconciliation run. I'm following the
+          Shadowing Tobias on call: we got paged for a failed ledger reconciliation run. I'm following the
           wiki's runbook ({ref:recon-runbook}) and it says to `ssh recon-01.us-1.meterwise.example`,
           but the name doesn't resolve. Did it move?
       - by: grace.oduya

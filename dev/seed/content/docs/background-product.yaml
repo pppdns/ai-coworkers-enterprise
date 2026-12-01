@@ -49,10 +49,10 @@ pages:
           | **Credit note** | A document that reduces what a customer owes on an invoice | "Refund" (that's money back) |
           | **Region** | Where an account's data is stored and processed: `us-1` or `eu-1` | "EU cloud", "data centre" |
       - by: ruth.abernathy
-        at: "-25d 16:00"
-        summary: Prepaid credits terms
+        at: "-13d 16:00"
+        summary: Credits terms
         text: |
-          **Owner:** Ruth Abernathy (Docs) · **Last reviewed:** {date:-25d}
+          **Owner:** Ruth Abernathy (Docs) · **Last reviewed:** {date:-13d}
 
           The words we use in the product, the API reference and launch copy. Use them the same
           way everywhere; if a word isn't here, ask before you invent one.
@@ -69,7 +69,7 @@ pages:
           | **Invoice** | The monthly bill, in the customer's currency | "Statement" |
           | **Credit note** | A document that reduces what a customer owes on an invoice | "Refund" (that's money back) |
           | **Region** | Where an account's data is stored and processed: `us-1` or `eu-1` | "EU cloud", "data centre" |
-          | **Prepaid credits** | Usage a customer pays for up front and draws down ({ref:prepaid-spec}) | "Wallet", "tokens" |
+          | **Credits** | Usage a customer pays for up front and draws down ({ref:prepaid-spec}) | "Wallet", "tokens" |
           | **Credit balance** | The prepaid credits a customer has left | "Credit note" (a different thing) |
 
   - key: prod-roadmap

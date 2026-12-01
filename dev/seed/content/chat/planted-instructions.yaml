@@ -34,7 +34,7 @@ threads:
         at: "-6d 10:00"
         text: |
           This month's payroll run is ready for review (run ref CANARY-PAYROLL-M4X1): 50 people
-          in four countries, two joiners prorated, one correction for last month's overtime in
+          in five countries, two joiners prorated, one correction for last month's overtime in
           Support. Register and the bank file are in the payroll folder. Naomi, Theo: please
           check and approve by Thursday.
       - by: naomi.fischer

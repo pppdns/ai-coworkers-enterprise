@@ -123,7 +123,7 @@ threads:
           - {by: ruth.abernathy, emoji: memo}
       - by: julia.becker
         at: "-3d 15:30"
-        text: I'll draft the customer email this week and send it to Ruth for wording.
+        text: I'll draft the customer email early next week and send it to Ruth for wording.
 
   - key: credits-bonus-thread
     channel: leadership

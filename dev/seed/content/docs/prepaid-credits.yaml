@@ -40,7 +40,7 @@ pages:
           3. How are unused credits recognized as revenue? (Finance)
           4. Launch date.
       - by: meera.pillai
-        at: "-4d 09:10"
+        at: "-3d 15:10"
         summary: Decisions from the launch channel
         text: |
           **Owner:** Meera Pillai (Product, Billing) · **Status:** approved, launching {date:+14d}

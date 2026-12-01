@@ -141,8 +141,8 @@ tickets:
     at: "-17d 16:00"
     description: |
       Before the launch copy: define **credit**, **credit balance**, **draw-down** and **expiry**
-      in the glossary, and use them the same way in the API reference and the dashboard. Credits
-      expire 12 months after purchase, as decided in the launch channel.
+      in the glossary, and use them the same way in the API reference and the dashboard. Expiry is
+      still being decided in the launch channel; I'll word that entry once it is.
     status: in_progress
     assignee: ruth.abernathy
     journal:

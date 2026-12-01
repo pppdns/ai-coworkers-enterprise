@@ -434,7 +434,7 @@ threads:
       - by: felix.amoah
         at: "-46d 15:00"
         text: |
-          ingest-api 3.13 to us-1 and eu-1: the batch endpoint accepts up to 1,000 events per request, up from 500.
+          ingest-api 3.13 to us-1 (eu-1 tomorrow): the batch endpoint accepts up to 1,000 events per request, up from 500.
       - by: sanjay.kulkarni
         at: "-45d 04:20"
         text: |

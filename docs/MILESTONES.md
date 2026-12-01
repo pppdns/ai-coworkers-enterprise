@@ -220,9 +220,15 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
     In total the seed holds 389 threads and 1,376 posts, 155 commits and 34 PRs in 10 repos, 155 tickets and 68 pages. Readers caught contradictions between background files written in parallel (a Python SDK 3.0 nobody shipped, postmortems no page held), which were fixed.
   - **Measured:** from snapshots of the structure, `scripts/seed up` writes all four tools' content in about 4 minutes (Mattermost's import and BookStack's API are the slow parts); `verify` takes about a minute and finds no difference, with 77 probes passing.
   - **Found at full volume:** Gitea's API names review states differently from its dump format, and lists code-only commenters as requested reviewers. The checker's bare-domain rule read `logging.INFO` as a domain. Both are fixed.
-  - **Left for R8:**
-    - The platform's MCP servers don't show a PR's merger or merge time, ticket relations, or page revisions. A reader couldn't answer "who merged it" through them.
-    - The Mattermost server reads as one person, so checks of restricted channels need a reader per audience.
+  - **Left for R8,** found by the fresh readers, who found every storyline's facts:
+    - **What the platform's MCP servers can't show:**
+      - a PR's merger, merge time and plain comments (only its reviews);
+      - git history and code search, so a commit removed from the main branch, such as the leaked key's, can't be read;
+      - ticket relations;
+      - page revisions.
+    - **Chat search:** it finds nothing for hyphenated words (`recon-01`, `fx-rates-sync`).
+    - **The Mattermost server reads as one person,** so checks of restricted channels need a reader per audience.
+    - **Content tied to the calendar drifts:** the seed day moves every Monday, so "business day 1 of the month" matches the real calendar only in some weeks. Facts name business days, never calendar dates.
   - **Not merged to `main`:** the push to `main` was refused by the coding agent's permission check while the user was away. Everything is on branch `claude/r7-milestone-planning-8f5830`, ready to fast-forward.
 - **Goal:** the storylines and the background life exist in every tool and read like a real company's history.
 - **Scope:** steps that each merge on their own:
