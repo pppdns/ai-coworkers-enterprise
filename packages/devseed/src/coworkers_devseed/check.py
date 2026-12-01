@@ -764,9 +764,37 @@ class _Org:
             _tz(c, "company.yaml", f"offices[{i}].tz", office.tz)
 
         _unique(c, "people.yaml", "people", [p.login for p in self._people_list], field="login")
+        domain = company.domain
+        for kind in ("git", "tickets", "docs"):  # each tool's accounts are its own (R11)
+            have = [p for p in self._people_list if kind not in p.no_access]
+            logins = [
+                (p.accounts[kind].login if kind in p.accounts else None) or p.login for p in have
+            ]
+            emails = [
+                (p.accounts[kind].email if kind in p.accounts else None) or f"{p.login}@{domain}"
+                for p in have
+            ]
+            for what, values in (("login", logins), ("email", emails)):
+                if dupes := sorted({v for v in values if values.count(v) > 1}):
+                    c.problem("people.yaml", "people", f"{kind} {what}s used twice: {dupes}")
         for i, p in enumerate(self._people_list):
             here = f"people[{i}]"
             _tz(c, "people.yaml", f"{here}.tz", p.tz)
+            for kind, account in p.accounts.items():
+                # Content names people by their own logins, so a tool login can't be someone
+                # else's own one: in that tool's view it would name two people.
+                if account.login in self.people and account.login != p.login:
+                    c.problem(
+                        "people.yaml",
+                        f"{here}.accounts.{kind}.login",
+                        f"is {account.login}'s login",
+                    )
+                if kind in p.no_access:
+                    c.problem(
+                        "people.yaml", f"{here}.accounts.{kind}", "they have no account there"
+                    )
+                if account.email is not None and not account.email.endswith(".example"):
+                    c.problem("people.yaml", f"{here}.accounts.{kind}.email", "must be .example")
             team = self.teams.get(p.team)
             if team is None:
                 c.problem("people.yaml", f"{here}.team", f"no team {p.team!r}")

@@ -40,7 +40,7 @@ def _stamp(c: Content, offset: int) -> str:
     return at(c.day, offset).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _ticket(c: Content, t: Ticket) -> dict[str, Any]:
+def _ticket(c: Content, s: Structure, t: Ticket) -> dict[str, Any]:
     def text(value: str) -> str:
         return c.render(value.strip(), "tickets", _urls())
 
@@ -53,31 +53,32 @@ def _ticket(c: Content, t: Ticket) -> dict[str, Any]:
         "tracker": TRACKERS[t.tracker],
         "subject": text(t.subject),
         "description": text(t.description),
-        "by": t.by,
+        "by": s.login(t.by),
         "at": _stamp(c, t.at),
         "priority": PRIORITIES[t.priority],
         "private": t.audience == "private",
         "first_status": STATUSES["new" if status_later else t.status],
-        "first_assignee": None if assigned_later else t.assignee,
+        "first_assignee": None if assigned_later or not t.assignee else s.login(t.assignee),
         "status": STATUSES[t.status],
-        "assignee": t.assignee,
+        "assignee": s.login(t.assignee) if t.assignee else None,
         "journal": [
             {
-                "by": e.by,
+                "by": s.login(e.by),
                 "at": _stamp(c, e.at),
                 "text": text(e.text),
                 "status": STATUSES[e.status] if e.status else None,
-                "assignee": e.assignee,
+                "assignee": s.login(e.assignee) if e.assignee else None,
             }
             for e in t.journal
         ],
     }
 
 
-def _data(c: Content) -> dict[str, Any]:
+def _data(c: Content, s: Structure) -> dict[str, Any]:
+    """The tickets with everyone by their Redmine login (``s`` is Redmine's view, R11)."""
     tickets = c.all_tickets()
     return {
-        "tickets": [_ticket(c, t) for t in tickets],
+        "tickets": [_ticket(c, s, t) for t in tickets],
         "relations": [
             {"from": t.key, "to": link.to, "kind": link.kind} for t in tickets for link in t.links
         ],
@@ -85,11 +86,11 @@ def _data(c: Content) -> dict[str, Any]:
 
 
 def build(c: Content, s: Structure) -> bytes:
-    return canonical({"org": s.org, **_data(c)})
+    return canonical({"org": s.org, **_data(c, s)})
 
 
 def write(c: Content, s: Structure) -> str:
-    data = _data(c)
+    data = _data(c, s)
     if not data["tickets"]:
         return "nothing to write"
     pipe_in("redmine", json.dumps(data).encode(), "sh", "-c", f"cat > {INSIDE}")
@@ -124,7 +125,7 @@ def verify(c: Content, s: Structure) -> tuple[list[str], list[Probe]]:
     """Every ticket as the files say: its number, fields, times, journal and relations, and
     no ticket nobody wrote outside the contract tests' project."""
     diffs: list[str] = []
-    data = _data(c)
+    data = _data(c, s)
     with _client() as http:
         logins = _logins(http, s)
         # Every ticket but the contract tests' (scripts/test-layer), in their own project.

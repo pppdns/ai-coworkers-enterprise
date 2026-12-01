@@ -86,7 +86,7 @@ def _plan(tools: list[Tool], stage: str) -> _Plan:
     if c is not None:
         for t in tools:
             if t.connector in WRITERS:
-                built = WRITERS[t.connector].build(c, s)
+                built = WRITERS[t.connector].build(c, s.for_tool(t.kind))
                 cd[t.connector] = snapshot.fingerprint(t, CONTENT, data + b"\0" + built)
     return _Plan(s, data, c, sd, cd)
 
@@ -139,7 +139,7 @@ def _up(tools: list[Tool], stage: str) -> int:
             what.append(_seed_structure(tool, p))
         if step.write and p.content is not None:
             snapshot.mark(tool, None)  # neither bare nor written until the snapshot is saved
-            what.append(WRITERS[name].write(p.content, p.s))
+            what.append(WRITERS[name].write(p.content, p.s.for_tool(tool.kind)))
             snapshot.save(tool, CONTENT, p.content_digest[name])
             what.append("content snapshot saved")
         say(f"{name}: {'; '.join(what)}, {tool.url}")
@@ -152,7 +152,7 @@ def _seed_structure(tool: Tool, p: _Plan) -> str:
     fresh = snapshot.find(tool, STRUCTURE, digest) is None
     admins.ensure(tool, p.s.domain, again=fresh)
     changes = Changes()
-    SEEDERS[tool.connector].seed(p.s, changes)
+    SEEDERS[tool.connector].seed(p.s.for_tool(tool.kind), changes)
     what = "seeded: " + (changes.summary() if changes.any else "nothing to change")
     if fresh:
         snapshot.save(tool, STRUCTURE, digest)
@@ -170,11 +170,11 @@ def _verify(tools: list[Tool]) -> int:
     failed = False
     for tool in tools:
         changes = Changes(dry_run=True)
-        seeder = SEEDERS[tool.connector]
-        seeder.seed(p.s, changes)
-        diff, probes = list(changes.diff), seeder.probe(p.s)
+        seeder, s = SEEDERS[tool.connector], p.s.for_tool(tool.kind)  # as the tool knows people
+        seeder.seed(s, changes)
+        diff, probes = list(changes.diff), seeder.probe(s)
         if tool.connector in WRITERS and p.content is not None:
-            more, content_probes = WRITERS[tool.connector].verify(p.content, p.s)
+            more, content_probes = WRITERS[tool.connector].verify(p.content, s)
             diff += more
             probes += content_probes
         bad = [x for x in probes if not x.passed]

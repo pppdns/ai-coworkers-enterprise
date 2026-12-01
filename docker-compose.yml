@@ -21,6 +21,7 @@ x-platform-env: &platform-env
   COWORKERS_SECRETS_DIR: /run/platform-secrets
   COWORKERS_LOG_LEVEL: INFO
   COWORKERS_PLATFORM_ADMINS: sysadmin  # comma-separated logins that may read any run (M13); each view is audited
+  COWORKERS_DIRECTORY: redmine  # people's teams are their Redmine groups (D33); unset, the team file
   # The connectors (D30, R4): each is on only with ENABLED; URL is where the platform reaches it,
   # PUBLIC_URL where people do, for links. They're the development seed's tools (R8b, R9). The
   # shared account the platform's calls come through (S12) keeps its default login, coworkers.
@@ -28,6 +29,9 @@ x-platform-env: &platform-env
   COWORKERS_REDMINE__URL: http://redmine:3000
   COWORKERS_REDMINE__PUBLIC_URL: http://localhost:13080
   COWORKERS_REDMINE__ACCOUNT_EMAIL: coworkers@meterwise.example
+  # Chat login → Redmine login, for people whose Redmine email isn't their chat one (D38); the
+  # seed's own, as `accounts` in dev/seed/people.yaml (R11).
+  COWORKERS_REDMINE__ACCOUNTS: '{"diego.alvarez": "diego"}'
   COWORKERS_GITEA__ENABLED: "true"
   COWORKERS_GITEA__URL: http://gitea:3000
   COWORKERS_GITEA__PUBLIC_URL: http://localhost:13000

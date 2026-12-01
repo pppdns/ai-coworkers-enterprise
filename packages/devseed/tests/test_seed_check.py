@@ -268,6 +268,34 @@ def _same_slug_page(data: Any) -> None:
             "already linked",
         ),
         (DOCS, lambda d: d["pages"][0].update(title="Billing\u2013Ops handoff"), "plain ASCII"),
+        # A person's own account per tool (R11): unique in that tool, never where they have none.
+        (PEOPLE, _person("tobias.brandt", accounts={"git": {"login": "tbrandt"}}), None),
+        (
+            PEOPLE,
+            _person("julia.becker", accounts={"git": {"login": "jbecker"}}),
+            "they have no account there",
+        ),
+        (
+            PEOPLE,
+            _person("tobias.brandt", accounts={"tickets": {"login": "olivia.marsh"}}),
+            "tickets logins used twice",
+        ),
+        (
+            PEOPLE,
+            _person(
+                "tobias.brandt", accounts={"docs": {"email": "olivia.marsh@meterwise.example"}}
+            ),
+            "docs emails used twice",
+        ),
+        (PEOPLE, _person("tobias.brandt", accounts={"docs": {"email": "t@corp.com"}}), ".example"),
+        (
+            PEOPLE,  # another's own login, though theirs differs there: still ambiguous
+            lambda d: [
+                _person("olivia.marsh", accounts={"git": {"login": "omarsh"}})(d),
+                _person("tobias.brandt", accounts={"git": {"login": "olivia.marsh"}})(d),
+            ],
+            "is olivia.marsh's login",
+        ),
     ],
 )
 def test_a_broken_seed_fails(

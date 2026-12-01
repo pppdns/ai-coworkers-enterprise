@@ -35,6 +35,14 @@ class Tool:
     volumes: tuple[str, ...]  # what a snapshot saves, without the project prefix
     url: str  # from the host
 
+    @property
+    def kind(self) -> str:
+        """Its connector type, as the registry says; people's accounts there are per type."""
+        return KINDS[self.connector]
+
+
+KINDS = {"redmine": "tickets", "gitea": "git", "bookstack": "docs", "mattermost": "chat"}
+
 
 TOOLS: dict[str, Tool] = {
     t.connector: t

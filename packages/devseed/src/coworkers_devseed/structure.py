@@ -17,7 +17,8 @@ membership rules decided with the user on 2026-11-30 (``docs/MILESTONES.md``, R6
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 import yaml
@@ -52,6 +53,15 @@ class Person:
     tz: str
     active: bool  # False: they left; the account exists, deactivated where the tool can
     no_access: frozenset[str]  # connector types they have no account in
+    # Connector type → (login, email) of their account there, where either isn't the person's
+    # own (R11). Keyed as a tuple of pairs so the person stays hashable and stable.
+    accounts: tuple[tuple[str, tuple[str, str]], ...] = ()
+
+    def login_in(self, kind: str) -> str:
+        return dict(self.accounts).get(kind, (self.login, self.email))[0]
+
+    def email_in(self, kind: str) -> str:
+        return dict(self.accounts).get(kind, (self.login, self.email))[1]
 
     @property
     def first(self) -> str:
@@ -127,12 +137,46 @@ class Structure:
     projects: tuple[Project, ...]
     books: tuple[Book, ...]
     roles: tuple[Role, ...]
+    # In a tool's view (``for_tool``): each person's own login → their login in that tool.
+    renames: Mapping[str, str] = field(default_factory=dict)
+
+    def for_tool(self, kind: str) -> Structure:
+        """The structure as a tool of this connector type holds it (R11): everyone by their
+        login and email there, in every membership too. Content still names people by their own
+        logins, so a writer maps those with ``login``."""
+        renames = {p.login: p.login_in(kind) for p in self.people if p.login_in(kind) != p.login}
+
+        def ren(logins: frozenset[str]) -> frozenset[str]:
+            return frozenset(renames.get(x, x) for x in logins)
+
+        return replace(
+            self,
+            people=tuple(
+                replace(p, login=p.login_in(kind), email=p.email_in(kind), accounts=())
+                for p in self.people
+            ),
+            teams=tuple(replace(t, members=ren(t.members)) for t in self.teams),
+            channels=tuple(replace(c, members=ren(c.members)) for c in self.channels),
+            repos=tuple(replace(r, readers=ren(r.readers)) for r in self.repos),
+            projects=tuple(
+                replace(p, reporters=ren(p.reporters), assignees=ren(p.assignees))
+                for p in self.projects
+            ),
+            roles=tuple(replace(r, members=ren(r.members)) for r in self.roles),
+            renames=renames,
+        )
+
+    def login(self, own: str) -> str:
+        """A person's login in this view's tool, from their own login (as content names them)."""
+        return self.renames.get(own, own)
 
     def accounts(self, kind: str) -> tuple[Person, ...]:
         """Everyone with an account in a tool of this connector type, people who left included."""
         return tuple(p for p in self.people if kind not in p.no_access)
 
     def person(self, login: str) -> Person:
+        """A person by their own login, or in a tool's view by their login there too."""
+        login = self.login(login)
         return next(p for p in self.people if p.login == login)
 
     def canonical(self) -> bytes:
@@ -274,6 +318,10 @@ def load(seed_dir: Path) -> Structure:
                 p.tz,
                 p.left is None,
                 frozenset(p.no_access),
+                tuple(
+                    (kind, (a.login or p.login, a.email or f"{p.login}@{company.domain}"))
+                    for kind, a in sorted(p.accounts.items())
+                ),
             )
             for p in people
         ),

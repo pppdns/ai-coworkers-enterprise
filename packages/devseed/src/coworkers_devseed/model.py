@@ -111,6 +111,16 @@ class Company(Strict):
 # people.yaml and teams.yaml
 
 
+# A person's own account in one tool type, where it isn't their login and email (R11): the
+# platform finds it by email, or by its ACCOUNTS override when the email differs too.
+ToolLogin = Annotated[str, Field(pattern=r"^[a-z][a-z0-9._-]{1,38}$")]
+
+
+class Account(Strict):
+    login: ToolLogin | None = None
+    email: str | None = None
+
+
 class Person(Strict):
     login: Login
     name: str
@@ -122,6 +132,9 @@ class Person(Strict):
     left: Offset | None = None
     voice: str
     no_access: list[ConnectorType] = []  # tools they have no account in (R6c)
+    # Tool types where their account has another login or email (R11); never chat, whose login
+    # is the person's own.
+    accounts: dict[Literal["git", "tickets", "docs"], Account] = {}
 
 
 class People(Strict):

@@ -211,7 +211,11 @@ def verify(c: Content, s: Structure) -> tuple[list[str], list[Probe]]:
     diffs: list[str] = []
     data = _data(c)
     with _client() as http:
-        users = {u["id"]: u["email"].split("@")[0] for u in _all(http, "/users")}
+        logins = {p.email.lower(): p.login for p in s.people}  # BookStack knows people by email
+        users = {
+            u["id"]: logins.get(u["email"].lower(), u["email"].split("@")[0])
+            for u in _all(http, "/users")
+        }
         books = {b["id"]: b["slug"] for b in _all(http, "/books")}
         chapters = {ch["id"]: ch["name"] for ch in _all(http, "/chapters")}
         # Every page but the contract tests' (scripts/test-layer), in their own book.

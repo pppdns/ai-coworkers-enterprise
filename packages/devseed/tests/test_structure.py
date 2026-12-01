@@ -71,3 +71,25 @@ def test_who_exists_and_where(s: Structure) -> None:
     assert not s.person("petra.novak").active  # left: an account, no memberships
     assert "julia.becker" not in {p.login for p in s.accounts("git")}  # no_access: [git]
     assert "julia.becker" in {p.login for p in s.accounts("chat")}
+
+
+@pytest.mark.parametrize(
+    ("kind", "login", "email"),
+    [
+        ("git", "dalvarez", "diego.alvarez@meterwise.example"),  # another login only
+        ("tickets", "diego", "diego@ledger.meterwise.example"),  # another login and email
+        ("docs", "diego.alvarez", "diego.alvarez@meterwise.example"),
+        ("chat", "diego.alvarez", "diego.alvarez@meterwise.example"),
+    ],
+)
+def test_a_tool_knows_a_person_by_their_account_there(
+    s: Structure, kind: str, login: str, email: str
+) -> None:
+    """R11: each tool's view names him by his account there, in its memberships too, and
+    content, which names him by his own login, maps to it."""
+    tool = s.for_tool(kind)
+    me = tool.person("diego.alvarez")
+    assert (me.login, me.email) == (login, email)
+    assert tool.login("diego.alvarez") == login
+    assert login in next(t.members for t in tool.teams if t.key == "eng-billing")
+    assert sum(p.login == login for p in tool.people) == 1

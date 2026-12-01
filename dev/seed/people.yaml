@@ -1,5 +1,6 @@
-# Everyone who works or worked at Meterwise. The login is the username in every tool; the email
-# is <login>@meterwise.example. `voice` is how they write, for whoever drafts their posts.
+# Everyone who works or worked at Meterwise. The login is the username in every tool and the email
+# is <login>@meterwise.example, except where `accounts` gives another for a tool type (R11).
+# `voice` is how they write, for whoever drafts their posts.
 version: 1
 people:
   # Leadership
@@ -126,6 +127,11 @@ people:
     tz: America/Chicago
     joined: -800d
     voice: Jokey; impatient with flaky tests.
+    # His accounts differ (R11): the platform finds his Gitea one by its email, and his
+    # Redmine one, made under an old address, by the Redmine connector's ACCOUNTS override.
+    accounts:
+      git: {login: dalvarez}
+      tickets: {login: diego, email: diego@ledger.meterwise.example}
   - login: amina.yusuf
     name: Amina Yusuf
     title: Software Engineer, Dashboard

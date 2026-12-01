@@ -64,7 +64,7 @@ def _urls() -> dict[str, str]:
 def _commit(c: Content, s: Structure, commit: Commit, repo: str) -> dict[str, Any]:
     p = s.person(commit.by)
     return {
-        "by": commit.by,
+        "by": p.login,
         "name": p.name,
         "email": p.email,
         "tz": p.tz,
@@ -104,21 +104,21 @@ def _pull(c: Content, s: Structure, n: int, pr: PullRequest) -> dict[str, Any]:
         "key": pr.key,
         "title": text(pr.title),
         "body": text(pr.body),
-        "by": pr.by,
+        "by": s.login(pr.by),
         "at": pr.at,
         "updated": max(activity),
         "branch": pr.branch,
         "base": "main",
         "state": pr.state,
         "closed_at": pr.closed_at,
-        "merged_by": pr.merged_by,
-        "reviewers": list(pr.reviewers),
+        "merged_by": s.login(pr.merged_by) if pr.merged_by else None,
+        "reviewers": [s.login(r) for r in pr.reviewers],
         "reviews": [
-            {"by": r.by, "at": r.at, "state": REVIEW_STATES[r.state], "body": text(r.body)}
+            {"by": s.login(r.by), "at": r.at, "state": REVIEW_STATES[r.state], "body": text(r.body)}
             for r in pr.reviews
         ],
         "comments": [
-            {"by": x.by, "at": x.at, "text": text(x.text), "path": x.path, "line": x.line}
+            {"by": s.login(x.by), "at": x.at, "text": text(x.text), "path": x.path, "line": x.line}
             for x in pr.comments
         ],
     }
@@ -148,7 +148,7 @@ def _plan(c: Content, s: Structure) -> dict[str, Any]:
                 title = c.render(pr.title.strip(), "git", _urls(), repo=repo.key)
                 message = f"Merge pull request '{title}' (#{n}) from {pr.branch} into main"
                 step = {"do": "merge", "branch": pr.branch, "base": "main", "pr": n,
-                        "by": pr.merged_by, "name": p.name, "email": p.email, "tz": p.tz,
+                        "by": p.login, "name": p.name, "email": p.email, "tz": p.tz,
                         "at": pr.closed_at, "message": message}  # fmt: skip
                 steps.append((pr.closed_at, 2, n, step))
         plan[repo.key] = {

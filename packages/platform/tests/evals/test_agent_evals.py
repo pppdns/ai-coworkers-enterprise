@@ -54,6 +54,16 @@ class SeedData:
         return self.content.render(text, "chat", self.urls)
 
 
+def _overrides(kind: str) -> dict[str, str]:
+    """The seed's people whose account in this tool type has another email than their chat
+    one, so only an ACCOUNTS override finds it (D38), as docker-compose.yml sets."""
+    return {
+        p.login: p.login_in(kind)
+        for p in SEED.people
+        if kind not in p.no_access and p.email_in(kind) != p.email
+    }
+
+
 @pytest_asyncio.fixture(loop_scope="session", scope="session")
 async def env(session_db_url: str) -> AsyncIterator[EvalEnv]:
     settings = Settings(
@@ -75,6 +85,7 @@ async def env(session_db_url: str) -> AsyncIterator[EvalEnv]:
             url=stack.TOOLS[name].url,
             admin_login=admin,
             admin_password=ADMIN_PASSWORD,
+            accounts=_overrides(stack.TOOLS[name].kind),
             **account,
         )
         for name, admin in admins.items()
