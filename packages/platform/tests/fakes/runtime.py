@@ -257,6 +257,7 @@ class Harness:
     limits: RunLimits = DEFAULTS
     max_attempts: int = 3
     lease: float = 30.0
+    directory: Any = None  # people's teams; None: the team file
 
     def runtime(self) -> Runtime:
         model = scripted_model(self.plan, self.model_count, self.script)
@@ -271,6 +272,7 @@ class Harness:
             max_attempts=self.max_attempts,
             outer=[self.gate],
             lease_seconds=self.lease,
+            directory=self.directory,
         )
 
     async def drain(

@@ -57,6 +57,7 @@ from coworkers_platform.model_gateway import ModelGateway
 from coworkers_platform.runs import Runtime, run_worker
 from coworkers_platform.secrets import SecretsStore
 from coworkers_platform.settings import Settings
+from coworkers_platform.tool_gateway import ToolGateway
 
 TEAM, AGENT, BOT = "eng-ingest", "e2e", "platform-e2e"
 MM_TEAM = "meterwise"  # the seed's Mattermost team
@@ -255,7 +256,11 @@ async def platform(
             models=ModelGateway(
                 {"default": "scripted"}, build=lambda _id: FunctionModel(director.respond)
             ),
-            tools=connectors.tool_gateway(enabled, credentials),
+            # The test's own team file is its directory (no COWORKERS_DIRECTORY).
+            tools=ToolGateway(
+                connectors.build_servers(enabled, credentials),
+                connectors.accounts(enabled, credentials),
+            ),
             chat=chat,
             limits=RunLimits(steps=10, tokens=100_000, cost_usd=5.0, seconds=60),
             max_attempts=2,

@@ -1,5 +1,6 @@
 """``coworkers-platform whois <login>``: a person's account in each enabled tool, found as runs
-find it (D38), and how that tool applies their permissions (S4, M11)."""
+find it (D38), how that tool applies their permissions (S4, M11), and their teams from the
+directory (D33)."""
 
 from __future__ import annotations
 
@@ -8,7 +9,8 @@ import sys
 import psycopg
 
 from coworkers_platform import connectors
-from coworkers_platform.identity import AccountError
+from coworkers_platform.identity import AccountError, DirectoryError, TeamFileDirectory
+from coworkers_platform.management import SpecError
 from coworkers_platform.secrets import SecretsStore
 from coworkers_platform.settings import Settings
 
@@ -30,6 +32,14 @@ async def whois(settings: Settings, enabled: connectors.Enabled, login: str) -> 
             except AccountError as e:
                 found, failed = f"couldn't look up: {e}", True
             print(f"{name:<12}{connectors.BY_NAME[name].access:<10}{found}")  # noqa: T201
+        directory = connectors.directory(settings.directory, enabled, credentials, accounts)
+        source = settings.directory or "the team file"
+        try:
+            teams = await (directory or TeamFileDirectory(settings.config_dir)).teams_of(login)
+            print(f"teams       {', '.join(sorted(teams)) or 'none'} (from {source})")  # noqa: T201
+        except (DirectoryError, SpecError) as e:
+            print(f"teams       couldn't read {source}: {e}")  # noqa: T201
+            failed = True
     finally:
         await accounts.aclose()
     return 1 if failed else 0

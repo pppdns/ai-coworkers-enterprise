@@ -25,6 +25,7 @@ from coworkers_platform.runs import Runtime, run_worker
 from coworkers_platform.secrets import SecretsError, SecretsStore
 from coworkers_platform.settings import Settings
 from coworkers_platform.telemetry import instrumentation
+from coworkers_platform.tool_gateway import ToolGateway
 
 log = logging.getLogger(__name__)
 
@@ -79,6 +80,7 @@ async def main(settings: Settings, enabled: connectors.Enabled) -> None:
     # api does): one enabled but without its credential is off, so an agent that only uses it
     # optionally still runs, and one that needs it gets no run from the api.
     catalog = connectors.catalog(credentials)
+    accounts = connectors.accounts(enabled, credentials)
     log_agents(settings, catalog)
     provider = trace.get_tracer_provider()
     outer = [instrumentation(provider)] if isinstance(provider, TracerProvider) else []
@@ -87,12 +89,13 @@ async def main(settings: Settings, enabled: connectors.Enabled) -> None:
         config_dir=settings.config_dir,
         catalog=catalog,
         models=ModelGateway.for_route(settings.models, settings.llm_route, settings.llm_api_key()),
-        tools=connectors.tool_gateway(enabled, credentials),
+        tools=ToolGateway(connectors.build_servers(enabled, credentials), accounts),
         chat=chat,
         limits=limits(settings),
         max_attempts=settings.job_max_attempts,
         outer=outer,
         lease_seconds=settings.job_lease_seconds,
+        directory=connectors.directory(settings.directory, enabled, credentials, accounts),
     )
     try:
         await run_worker(

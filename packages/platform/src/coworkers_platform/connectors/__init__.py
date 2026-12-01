@@ -28,9 +28,9 @@ from coworkers_platform.connectors.base import (
     ConnectorSetupError,
     Setup,
 )
+from coworkers_platform.identity import Accounts, Directory, DirectoryError
 from coworkers_platform.management import Catalog
 from coworkers_platform.secrets import SecretsStore
-from coworkers_platform.tool_gateway import ToolGateway
 
 log = logging.getLogger(__name__)
 
@@ -162,10 +162,47 @@ def accounts(enabled: Enabled, credentials: Mapping[str, str]) -> ToolAccounts:
     return ToolAccounts(BY_NAME, enabled, clients)
 
 
-def tool_gateway(enabled: Enabled, credentials: Mapping[str, str]) -> ToolGateway:
-    """The tool gateway over the ready connectors' servers, acting for each requester through
-    their own account in each tool (D38)."""
-    return ToolGateway(build_servers(enabled, credentials), accounts(enabled, credentials))
+def check_directory(name: str | None, enabled: Enabled) -> None:
+    """That the connector named as the directory (D33) can be one and is enabled, so a wrong
+    ``COWORKERS_DIRECTORY`` stops the start rather than leave everyone outside every team."""
+    if name is None:
+        return
+    c = BY_NAME.get(name)
+    if c is None or c.directory is None:
+        can = sorted(n for n, c in BY_NAME.items() if c.directory is not None)
+        raise ConnectorConfigError(
+            f"COWORKERS_DIRECTORY: {name} can't be the directory (these can: {', '.join(can)})"
+        )
+    if name not in enabled:
+        raise ConnectorConfigError(f"COWORKERS_DIRECTORY: {name} isn't enabled")
+
+
+class _NotReady:
+    """The directory connector before its setup stored its credential: nobody's teams."""
+
+    def __init__(self, name: str) -> None:
+        self._name = name
+
+    async def teams_of(self, login: str) -> frozenset[str]:
+        raise DirectoryError(f"{self._name} has no credential yet")
+
+
+def directory(
+    name: str | None, enabled: Enabled, credentials: Mapping[str, str], accounts: Accounts
+) -> Directory | None:
+    """The directory connector's view of people's teams (D33), read as its shared account, or
+    ``None`` when no connector is named and the team file is the directory."""
+    check_directory(name, enabled)
+    if name is None:
+        return None
+    c = BY_NAME[name]
+    assert c.directory is not None  # checked
+    if name not in credentials:
+        return _NotReady(name)
+    client = httpx.AsyncClient(
+        base_url=enabled[name].base_url, headers=c.headers(credentials[name]), timeout=20
+    )
+    return c.directory(client, accounts)
 
 
 async def load_chat(
@@ -211,10 +248,11 @@ __all__ = [
     "build_servers",
     "catalog",
     "chat_connector",
+    "check_directory",
+    "directory",
     "ensure_all",
     "load",
     "load_chat",
     "ready",
     "secret_values",
-    "tool_gateway",
 ]

@@ -16,6 +16,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from coworkers_platform.chat import ChatInterface, ChatUnavailable, Incoming
 from coworkers_platform.events import ApprovalPayload, Event, MessagePayload
+from coworkers_platform.identity import Directory
 from coworkers_platform.management import Catalog, LoadedSpec
 from coworkers_platform.runs import IntakeError, submit
 
@@ -40,6 +41,7 @@ class ChatIntake:
     chat: ChatInterface
     agents: Mapping[str, LoadedSpec]  # bot → its agent; only the agents that are on
     submit: Submit = submit  # tests replace it
+    directory: Directory | None = None  # the requester's own team, for the run's record (D33)
     _tasks: list[asyncio.Task[None]] = field(default_factory=list)
 
     def start(self) -> None:
@@ -55,7 +57,13 @@ class ChatIntake:
         await self.chat.aclose()
 
     async def _submit(self, event: Event) -> str:
-        return await self.submit(self.pool, event, config_dir=self.config_dir, catalog=self.catalog)
+        return await self.submit(
+            self.pool,
+            event,
+            config_dir=self.config_dir,
+            catalog=self.catalog,
+            directory=self.directory,
+        )
 
     async def on_message(self, msg: Incoming) -> None:
         loaded = self.agents.get(msg.bot)

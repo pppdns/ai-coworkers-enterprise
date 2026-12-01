@@ -15,6 +15,7 @@ from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from coworkers_platform.chat import ChatInterface
+from coworkers_platform.identity import Accounts, Directory
 from coworkers_platform.management import BotRule, Catalog, ConnectorType
 from coworkers_platform.secrets import SecretsStore
 from coworkers_platform.settings import Settings
@@ -123,6 +124,9 @@ class Connector[S: ConnectorSettings]:
     )
     bot_rule: BotRule | None = None
     email_of: Lookup | None = None  # a chat connector's: a login's email, to find it elsewhere
+    # One that can be the directory (D33): people's teams, read as the shared account, with
+    # each person's account there found as runs find it.
+    directory: Callable[[httpx.AsyncClient, Accounts], Directory] | None = None
 
     def headers(self, credential: str) -> dict[str, str]:
         """The shared account's auth header, for the platform's own calls (lookups, undo)."""

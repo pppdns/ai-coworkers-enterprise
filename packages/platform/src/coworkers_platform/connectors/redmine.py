@@ -27,6 +27,7 @@ from coworkers_platform.connectors.base import (
     ConnectorSetupError,
     Setup,
 )
+from coworkers_platform.identity import AccountError, Accounts, DirectoryError
 from coworkers_platform.secrets import SecretsError, SecretsStore
 
 log = logging.getLogger(__name__)
@@ -149,6 +150,31 @@ async def find_account(client: httpx.AsyncClient, email: str) -> str | None:
     return found.pop() if len(found) == 1 else None
 
 
+class RedmineDirectory:
+    """People's teams from Redmine's groups (D33): a group's name is a team's id. A person with
+    no Redmine account, or a locked one, is in no team."""
+
+    def __init__(self, client: httpx.AsyncClient, accounts: Accounts) -> None:
+        self._client, self._accounts = client, accounts
+
+    async def teams_of(self, login: str) -> frozenset[str]:
+        try:
+            account = await self._accounts.account("redmine", login)
+            if account is None:
+                return frozenset()
+            # Active users only (Redmine's default): a locked one counts as in no team.
+            resp = await self._client.get("/users.json", params={"name": account, "limit": 100})
+            resp.raise_for_status()
+            ids = [u["id"] for u in resp.json()["users"] if u["login"] == account]
+            if not ids:
+                return frozenset()
+            resp = await self._client.get(f"/users/{ids[0]}.json", params={"include": "groups"})
+            resp.raise_for_status()
+        except (AccountError, httpx.HTTPError) as e:
+            raise DirectoryError(f"Redmine didn't answer: {e}") from e
+        return frozenset(g["name"] for g in resp.json()["user"].get("groups") or [])
+
+
 CONNECTOR = Connector(
     name="redmine",
     type="tickets",
@@ -159,4 +185,5 @@ CONNECTOR = Connector(
     auth=("X-Redmine-API-Key", "{}"),
     access="as_user",
     find_account=find_account,
+    directory=RedmineDirectory,
 )

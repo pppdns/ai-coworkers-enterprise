@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     # Comma-separated in the environment: COWORKERS_PLATFORM_ADMINS=admin,ops.lead
     platform_admins: Annotated[list[str], NoDecode] = []
 
+    # The connector people's teams are read from (D33), such as `redmine` (its groups); unset,
+    # the team file in config_dir is the directory.
+    directory: str | None = None
     # The built-in agents, policies and team file (M41). The image copies agents/ to /app.
     config_dir: Path = Path("agents")
     # The model list (M28): a spec names an entry, never a provider. IDs are Anthropic's; the

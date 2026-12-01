@@ -34,7 +34,7 @@ from coworkers_platform import audit, events, jobs
 from coworkers_platform.agents import CompileError, RunLimits, build
 from coworkers_platform.chat import ChatInterface, PendingCall, ThreadPost
 from coworkers_platform.events import MessagePayload
-from coworkers_platform.identity import team_directory
+from coworkers_platform.identity import Directory, DirectoryError, TeamFileDirectory, is_member
 from coworkers_platform.jobs import Job
 from coworkers_platform.management import Catalog, SpecError, load_policies, load_spec
 from coworkers_platform.model_gateway import ModelGateway, ModelGatewayError
@@ -59,6 +59,7 @@ class Runtime:
     max_attempts: int
     outer: Sequence[AbstractCapability[Any]] = ()
     lease_seconds: float = 30.0
+    directory: Directory | None = None  # people's teams (D33); None: the team file
 
 
 class RunFailed(Exception):
@@ -172,9 +173,16 @@ async def _run(rt: Runtime, run: store.RunRow, job: Job, owner: str) -> None:
         # Read on every job, so a changed spec, policy or team file applies from the next one.
         loaded = load_spec(rt.config_dir, run.team, run.agent, rt.catalog)
         policy = load_policies(rt.config_dir, run.team)
-        member = team_directory(rt.config_dir).is_member(principal)
+        member = await is_member(principal, rt.directory or TeamFileDirectory(rt.config_dir))
     except SpecError as e:
         raise RunFailed(str(e)) from e
+    except DirectoryError as e:
+        # Fail closed (D33): unknown membership grants nothing a member-only rule would.
+        log.warning(
+            "the directory can't be read; the requester counts as no member of the team",
+            extra={"run_id": str(run.id), "error": str(e)},
+        )
+        member = False
     if loaded.off is not None:  # turned off since intake, by a changed deployment (D32)
         raise RunFailed(f"the agent is off: it {loaded.off}")
     conversation = run.loaded_conversation()

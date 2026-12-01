@@ -42,7 +42,8 @@ def create_app(settings: Settings, enabled: connectors.Enabled) -> FastAPI:
             store = SecretsStore(settings.secrets_key.get_secret_value())
             async with pool.connection() as conn:
                 # The same connectors the worker builds servers for, so both agree on what's on.
-                catalog = connectors.catalog(await connectors.ready(conn, store, enabled))
+                credentials = await connectors.ready(conn, store, enabled)
+                catalog = connectors.catalog(credentials)
                 agents = {
                     s.bot: s for s in list_specs(settings.config_dir, catalog) if s.off is None
                 }
@@ -53,7 +54,9 @@ def create_app(settings: Settings, enabled: connectors.Enabled) -> FastAPI:
             return None
         if adapter is None:
             return None
-        found = ChatIntake(pool, settings.config_dir, catalog, adapter, agents)
+        accounts = connectors.accounts(enabled, credentials)
+        directory = connectors.directory(settings.directory, enabled, credentials, accounts)
+        found = ChatIntake(pool, settings.config_dir, catalog, adapter, agents, directory=directory)
         found.start()
         return found
 

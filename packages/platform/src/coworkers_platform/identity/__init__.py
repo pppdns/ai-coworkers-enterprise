@@ -2,10 +2,11 @@
 (H4).
 
 A person is known by their chat login everywhere in the platform; ``Accounts`` maps it to their
-account in one connector's tool, which the connectors implement (D38). Team lookup reads the
-frozen team file (S19) and calls no system, so it never goes through the tool gateway (M43). A
-run's team is its agent's owning team; the requester's own team only decides whether policy
-treats them as a member of it (M9).
+account in one connector's tool, which the connectors implement (D38). A person's teams come
+from a ``Directory`` (D33): a connector named as the directory, read as the shared account and
+never through the tool gateway (M43), or else the team file (S19). A run's team is its agent's
+owning team; the requester's own teams only decide whether policy treats them as a member of it
+(M9).
 """
 
 from __future__ import annotations
@@ -47,8 +48,41 @@ class SameLogin:
         return login
 
 
+class DirectoryError(Exception):
+    """The directory couldn't be read just now."""
+
+
+class Directory(Protocol):
+    """Where a person's teams come from (D33, H4)."""
+
+    async def teams_of(self, login: str) -> frozenset[str]:
+        """The teams ``login`` (a chat login) is in, empty for someone in none. Raises
+        ``DirectoryError`` when the directory can't be asked."""
+        ...
+
+
+async def is_member(principal: Principal, directory: Directory) -> bool:
+    """Whether policy treats the requester as a member of the run's team (M9). A run without a
+    requester, such as a scheduled one, counts as a member (M8)."""
+    if principal.requester is None:
+        return True
+    return principal.team in await directory.teams_of(principal.requester)
+
+
+class TeamFileDirectory:
+    """The team file (``agents/company/teams.yaml``) as the directory, when no connector is named
+    as one. A file that doesn't load is a ``SpecError``, as a spec that doesn't is."""
+
+    def __init__(self, config_dir: Path) -> None:
+        self._config_dir = config_dir
+
+    async def teams_of(self, login: str) -> frozenset[str]:
+        team = team_directory(self._config_dir).team_of(login)
+        return frozenset({team} if team else ())
+
+
 class TeamDirectory:
-    """One entry point for a person's team (H4)."""
+    """The team file's people, each in one team at most (H4)."""
 
     def __init__(self, team_file: TeamFile) -> None:
         self._team_of = {
@@ -58,13 +92,6 @@ class TeamDirectory:
     def team_of(self, login: str) -> str | None:
         """The person's team, or ``None`` for someone who isn't in the file."""
         return self._team_of.get(login)
-
-    def is_member(self, principal: Principal) -> bool:
-        """Whether policy treats the requester as a member of the run's team (M9). A run
-        without a requester, such as a scheduled one, counts as a member (M8)."""
-        if principal.requester is None:
-            return True
-        return self.team_of(principal.requester) == principal.team
 
 
 _cache: dict[Path, tuple[int, TeamDirectory]] = {}
@@ -84,8 +111,12 @@ def team_directory(config_dir: Path) -> TeamDirectory:
 __all__ = [
     "AccountError",
     "Accounts",
+    "Directory",
+    "DirectoryError",
     "Principal",
     "SameLogin",
     "TeamDirectory",
+    "TeamFileDirectory",
+    "is_member",
     "team_directory",
 ]

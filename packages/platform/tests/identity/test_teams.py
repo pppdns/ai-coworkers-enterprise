@@ -1,23 +1,29 @@
-"""Team lookup (H4): one team per person, from the frozen team file; the repo's file loads."""
+"""Team lookup (H4, D33): membership of the run's team from any directory, one team per person in
+the team file, and the repo's file loads."""
 
 from pathlib import Path
 
 import pytest
 import yaml
 
-from coworkers_platform.identity import Principal, TeamDirectory, team_directory
-from coworkers_platform.management import SpecError, TeamFile, load_teams
+from coworkers_platform.identity import Principal, TeamFileDirectory, is_member, team_directory
+from coworkers_platform.management import SpecError, load_teams
 
 REPO_CONFIG = Path(__file__).parents[4] / "agents"
-TEAMS = TeamFile.model_validate(
-    {
-        "version": 1,
-        "teams": {
-            "eng-platform": {"name": "A", "department": "E", "members": ["alice"]},
-            "sales": {"name": "S", "department": "S", "members": ["bob"]},
-        },
-    }
-)
+TEAMS = {
+    "version": 1,
+    "teams": {
+        "eng-platform": {"name": "A", "department": "E", "members": ["alice"]},
+        "sales": {"name": "S", "department": "S", "members": ["bob"]},
+    },
+}
+
+
+class InTwo:
+    """A directory where carol is in two teams, as a group-based one allows."""
+
+    async def teams_of(self, login: str) -> frozenset[str]:
+        return frozenset({"sales", "eng-platform"} if login == "carol" else ())
 
 
 @pytest.mark.parametrize(
@@ -29,9 +35,19 @@ TEAMS = TeamFile.model_validate(
         (None, True),  # a scheduled run stands in for its team (M8)
     ],
 )
-def test_membership_of_the_runs_team(requester: str | None, member: bool) -> None:
+async def test_membership_of_the_runs_team(
+    tmp_path: Path, requester: str | None, member: bool
+) -> None:
+    (tmp_path / "company").mkdir()
+    (tmp_path / "company" / "teams.yaml").write_text(yaml.safe_dump(TEAMS))
     principal = Principal(requester, "triage", "eng-platform")
-    assert TeamDirectory(TEAMS).is_member(principal) is member
+    assert await is_member(principal, TeamFileDirectory(tmp_path)) is member
+
+
+async def test_a_member_of_several_teams_is_a_member_of_each() -> None:
+    for team in ("sales", "eng-platform"):
+        assert await is_member(Principal("carol", "a", team), InTwo())
+    assert not await is_member(Principal("carol", "a", "legal"), InTwo())
 
 
 @pytest.mark.parametrize(

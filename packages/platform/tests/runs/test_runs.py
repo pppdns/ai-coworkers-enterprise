@@ -25,6 +25,7 @@ from psycopg_pool import AsyncConnectionPool
 from coworkers_platform import jobs
 from coworkers_platform.audit import for_run
 from coworkers_platform.chat import FakeChat
+from coworkers_platform.identity import DirectoryError
 from coworkers_platform.runs import IntakeError, execute, load_run, run_worker, submit
 from coworkers_platform.telemetry import register_secrets
 
@@ -89,6 +90,47 @@ async def test_a_run_records_the_requesters_own_team(db_url: str, tmp_path: Path
         async with pool.connection() as conn:
             cur = await conn.execute("SELECT team, requester_team FROM runs ORDER BY created_at")
             assert await cur.fetchall() == [(TEAM, TEAM), (TEAM, "sales-na"), (TEAM, None)]
+
+
+class Groups:
+    """A directory like Redmine's groups: the requester is in the agent's team and another,
+    or, ``down``, can't be asked."""
+
+    def __init__(self, *, down: bool) -> None:
+        self.down = down
+
+    async def teams_of(self, login: str) -> frozenset[str]:
+        if self.down:
+            raise DirectoryError("Redmine didn't answer")
+        return frozenset({TEAM, "sales-na"})
+
+
+@pytest.mark.parametrize(("down", "member"), [(False, True), (True, False)])
+async def test_membership_comes_from_the_directory_and_fails_closed(
+    db_url: str, tmp_path: Path, down: bool, member: bool
+) -> None:
+    """D33: the team policy lets only members file tickets. A directory that can't be read
+    makes the requester no member for the job, so the write is denied, not allowed."""
+    write_spec(tmp_path)
+    directory = Groups(down=down)
+    async with AsyncConnectionPool(db_url, open=False) as pool:
+        await submit(pool, message(), config_dir=tmp_path, catalog=CATALOG, directory=directory)
+        h = Harness(pool, tmp_path, "file", directory=directory)
+        await h.drain()
+        run_id = await _single_run(pool)
+        async with pool.connection() as conn:
+            entries = await for_run(conn, run_id)
+            cur = await conn.execute("SELECT requester_team FROM runs")
+            assert await cur.fetchone() == (None,)  # two teams or unknown: none recorded
+        create = [
+            e.body
+            for e in entries
+            if e.kind == "policy_decision" and e.tool == "redmine.create_issue"
+        ]
+        assert [(d["member"], d["effect"]) for d in create] == [
+            (member, "allow" if member else "deny")
+        ]
+        assert ("create_issue" in [c["tool"] for c in h.fake.calls]) is member
 
 
 @pytest.mark.parametrize(

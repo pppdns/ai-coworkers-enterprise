@@ -191,6 +191,7 @@ def main(argv: list[str] | None = None) -> int:
     settings = load_settings()
     try:
         enabled = connectors.load()
+        connectors.check_directory(settings.directory, enabled)
     except connectors.ConnectorConfigError as e:
         print(f"connector settings: {e}", file=sys.stderr)  # noqa: T201
         return 2

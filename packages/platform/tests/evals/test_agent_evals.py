@@ -60,6 +60,7 @@ async def env(session_db_url: str) -> AsyncIterator[EvalEnv]:
         database_url=SecretStr(session_db_url),
         secrets_key=SecretStr(os.urandom(32).hex()),
         config_dir=ROOT / "agents",
+        directory="redmine",  # teams from Redmine's groups, as docker-compose.yml says (D33)
     )
     # The seed's tools and their admin; the shared account as docker-compose.yml names it.
     account = {"account_email": f"coworkers@{SEED.domain}"}
