@@ -1,7 +1,8 @@
 """Builds an agent's toolsets from its resolved tools, one MCP server per connector (M4).
 
 The platform's servers run in the worker process (S21) and get the requester and the run in
-each call's MCP metadata, set here and never by the model.
+each call's MCP metadata, set here and never by the model: ``act_as`` is the requester's account
+in that server's tool, and ``requester`` their chat login, the platform's name for them (D38).
 """
 
 from __future__ import annotations
@@ -11,10 +12,11 @@ from collections.abc import Mapping
 from typing import Any
 
 from pydantic_ai import RunContext
+from pydantic_ai.exceptions import ToolFailed
 from pydantic_ai.mcp import MCPToolset
 from pydantic_ai.toolsets import AbstractToolset
 
-from coworkers_platform.identity import Principal
+from coworkers_platform.identity import AccountError, Accounts, Principal, SameLogin
 
 
 class ToolGatewayError(Exception):
@@ -38,10 +40,12 @@ def model_name(spec_name: str) -> str:
 
 
 class ToolGateway:
-    def __init__(self, servers: Mapping[str, Any]) -> None:
-        """``servers`` maps a server name to what MCPToolset connects to (an in-process
-        FastMCP server object, S21)."""
+    def __init__(self, servers: Mapping[str, Any], accounts: Accounts | None = None) -> None:
+        """``servers`` maps a server name, its connector's, to what MCPToolset connects to (an
+        in-process FastMCP server object, S21). ``accounts`` finds the requester's account in
+        each tool (D38); without it the login is the account everywhere."""
         self._servers = dict(servers)
+        self._accounts = accounts or SameLogin()
 
     def toolsets(
         self,
@@ -57,17 +61,36 @@ class ToolGateway:
                 raise ToolGatewayError(f"no MCP server {server!r} for tool {name!r}")
             by_server.setdefault(server, set()).add(tool)
 
-        async def with_identity(
-            ctx: RunContext[Any], call_tool: Any, name: str, args: dict[str, Any]
-        ) -> Any:
-            meta = {"act_as": principal.requester, "agent": principal.agent, "run_id": str(run_id)}
-            return await call_tool(name, args, metadata=meta)
+        def with_identity(server: str) -> Any:
+            async def call(
+                ctx: RunContext[Any], call_tool: Any, name: str, args: dict[str, Any]
+            ) -> Any:
+                requester, act_as = principal.requester, None
+                if requester is not None:
+                    try:
+                        act_as = await self._accounts.account(server, requester)
+                    except AccountError as e:
+                        raise ToolFailed(f"couldn't look up the requester's account: {e}") from e
+                    # Never the login instead: in this tool it may be someone else's (D38).
+                    if act_as is None:
+                        raise ToolFailed(f"the requester has no account in {server}")
+                meta = {
+                    "act_as": act_as,
+                    "requester": requester,
+                    "agent": principal.agent,
+                    "run_id": str(run_id),
+                }
+                return await call_tool(name, args, metadata=meta)
+
+            return call
 
         out: list[AbstractToolset[Any]] = []
         for server, allowed in sorted(by_server.items()):
             # A server's error (Redmine said no) is a failed call the model sees, not a retry.
             toolset = MCPToolset(
-                self._servers[server], process_tool_call=with_identity, tool_error_behavior="failed"
+                self._servers[server],
+                process_tool_call=with_identity(server),
+                tool_error_behavior="failed",
             )
             out.append(
                 toolset.filtered(lambda _ctx, td, allowed=allowed: td.name in allowed).prefixed(

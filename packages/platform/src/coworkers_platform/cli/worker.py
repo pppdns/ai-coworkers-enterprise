@@ -25,7 +25,6 @@ from coworkers_platform.runs import Runtime, run_worker
 from coworkers_platform.secrets import SecretsError, SecretsStore
 from coworkers_platform.settings import Settings
 from coworkers_platform.telemetry import instrumentation
-from coworkers_platform.tool_gateway import ToolGateway
 
 log = logging.getLogger(__name__)
 
@@ -63,7 +62,7 @@ async def main(settings: Settings, enabled: connectors.Enabled) -> None:
     database_url = settings.database_url.get_secret_value()
     pool = create_pool(database_url, max_size=settings.worker_concurrency * 2 + 2)
     await pool.open(wait=False)
-    servers = {}
+    credentials: dict[str, str] = {}
     chat: ChatInterface = FakeChat()
     if settings.secrets_key is None:
         log.warning("no secrets key; running without MCP servers or a chat connector")
@@ -71,15 +70,15 @@ async def main(settings: Settings, enabled: connectors.Enabled) -> None:
         try:
             async with pool.connection() as conn:
                 store = SecretsStore(settings.secrets_key.get_secret_value())
-                servers = await connectors.build_servers(conn, store, enabled)
-                setup = connectors.Setup(settings, connectors.catalog(servers))
+                credentials = await connectors.ready(conn, store, enabled)
+                setup = connectors.Setup(settings, connectors.catalog(credentials))
                 chat = await connectors.load_chat(conn, store, enabled, setup) or chat
         except SecretsError:
             log.exception("the secrets store can't be read; running without MCP servers")
     # Runs resolve against the connectors whose servers were built (`connectors.ready`, as the
     # api does): one enabled but without its credential is off, so an agent that only uses it
     # optionally still runs, and one that needs it gets no run from the api.
-    catalog = connectors.catalog(servers)
+    catalog = connectors.catalog(credentials)
     log_agents(settings, catalog)
     provider = trace.get_tracer_provider()
     outer = [instrumentation(provider)] if isinstance(provider, TracerProvider) else []
@@ -88,7 +87,7 @@ async def main(settings: Settings, enabled: connectors.Enabled) -> None:
         config_dir=settings.config_dir,
         catalog=catalog,
         models=ModelGateway.for_route(settings.models, settings.llm_route, settings.llm_api_key()),
-        tools=ToolGateway(servers),
+        tools=connectors.tool_gateway(enabled, credentials),
         chat=chat,
         limits=limits(settings),
         max_attempts=settings.job_max_attempts,

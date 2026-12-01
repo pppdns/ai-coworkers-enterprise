@@ -1,0 +1,87 @@
+"""A person's account in each connector's tool (D38).
+
+The platform knows a person by their chat login. Their account in another tool is, in order:
+the connector's ``ACCOUNTS`` entry for them; the same login, where the connector matches by
+login (and always in the chat tool); else the one account there with their chat account's email.
+No match means no account there: never the login instead, which in that tool may be someone
+else's. Lookups go through each tool as the shared account (S12), and their answers are kept a
+short while, so a run doesn't ask again on every call.
+"""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable, Mapping
+from typing import Any
+
+import httpx
+
+from coworkers_platform.connectors.base import Connector, ConnectorSettings, Lookup
+from coworkers_platform.identity import AccountError
+
+TTL = 60.0  # seconds an answer is kept, a found account or none
+
+
+class ToolAccounts:
+    """``identity.Accounts`` over the enabled connectors' tools."""
+
+    def __init__(
+        self,
+        connectors: Mapping[str, Connector[Any]],
+        enabled: Mapping[str, ConnectorSettings],
+        clients: Mapping[str, httpx.AsyncClient],
+        *,
+        ttl: float = TTL,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        """``clients`` holds a client per enabled connector, with its base URL and the shared
+        account's credential; one without a client counts as unreachable."""
+        self._connectors = connectors
+        self._enabled = enabled
+        self._clients = clients
+        self._ttl, self._clock = ttl, clock
+        self._kept: dict[tuple[str, str, str], tuple[float, str | None]] = {}
+        chats = [n for n in enabled if connectors[n].type == "chat"]
+        self._chat = chats[0] if chats else None
+
+    async def account(self, connector: str, login: str) -> str | None:
+        cfg = self._enabled.get(connector)
+        if cfg is None:
+            raise AccountError(f"{connector} isn't enabled")
+        if login in cfg.accounts:
+            return cfg.accounts[login]
+        c = self._connectors[connector]
+        if c.type == "chat" or cfg.match_by == "login":
+            return login
+        email = await self._email(login)
+        if email is None or c.find_account is None:
+            return None
+        return await self._ask(connector, "account", c.find_account, email)
+
+    async def _email(self, login: str) -> str | None:
+        """The email of the person's chat account, which finds them elsewhere."""
+        if self._chat is None:
+            return None  # no chat tool to ask: nobody can be found by email
+        lookup = self._connectors[self._chat].email_of
+        if lookup is None:
+            return None
+        return await self._ask(self._chat, "email", lookup, login)
+
+    async def _ask(self, connector: str, what: str, lookup: Lookup, key: str) -> str | None:
+        now = self._clock()
+        kept = self._kept.get((connector, what, key))
+        if kept is not None and now - kept[0] < self._ttl:
+            return kept[1]
+        client = self._clients.get(connector)
+        if client is None:
+            raise AccountError(f"{connector} has no credential yet")
+        try:
+            found = await lookup(client, key)
+        except httpx.HTTPError as e:  # not kept: the next call asks again
+            raise AccountError(f"{connector} didn't answer: {type(e).__name__}") from e
+        self._kept[(connector, what, key)] = (now, found)
+        return found
+
+    async def aclose(self) -> None:
+        for client in self._clients.values():
+            await client.aclose()

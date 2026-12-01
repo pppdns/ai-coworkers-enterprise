@@ -21,6 +21,7 @@ from pydantic import SecretStr, ValidationError
 
 from coworkers_platform.chat import ChatInterface
 from coworkers_platform.connectors import bookstack, gitea, mattermost, redmine
+from coworkers_platform.connectors.accounts import ToolAccounts
 from coworkers_platform.connectors.base import (
     Connector,
     ConnectorSettings,
@@ -29,6 +30,7 @@ from coworkers_platform.connectors.base import (
 )
 from coworkers_platform.management import Catalog
 from coworkers_platform.secrets import SecretsStore
+from coworkers_platform.tool_gateway import ToolGateway
 
 log = logging.getLogger(__name__)
 
@@ -133,20 +135,37 @@ async def ready(conn: AsyncConnection, store: SecretsStore, enabled: Enabled) ->
     return out
 
 
-async def build_servers(
-    conn: AsyncConnection, store: SecretsStore, enabled: Enabled
-) -> dict[str, Any]:
+def build_servers(enabled: Enabled, credentials: Mapping[str, str]) -> dict[str, Any]:
     """Connector name → its MCP server, built in this process (S21) with its credential from
-    the secrets store (M12), which never travels in a call. One without a credential yet is
-    left out (``ready``)."""
+    the secrets store (M12), which never travels in a call. ``credentials`` are ``ready``'s:
+    one without a credential yet is left out."""
     servers: dict[str, Any] = {}
-    for name, token in (await ready(conn, store, enabled)).items():
+    for name, token in credentials.items():
         c, cfg = BY_NAME[name], enabled[name]
         servers[c.name] = c.server(
             cfg.base_url, token, public_url=cfg.public_url, **cfg.server_options()
         )
     log.info("MCP servers ready", extra={"servers": sorted(servers)})
     return servers
+
+
+def accounts(enabled: Enabled, credentials: Mapping[str, str]) -> ToolAccounts:
+    """People's accounts in the enabled tools (D38), looked up as the shared account with the
+    credentials ``ready`` found."""
+    clients = {
+        name: httpx.AsyncClient(
+            base_url=enabled[name].base_url, headers=BY_NAME[name].headers(token), timeout=20
+        )
+        for name, token in credentials.items()
+        if name in enabled
+    }
+    return ToolAccounts(BY_NAME, enabled, clients)
+
+
+def tool_gateway(enabled: Enabled, credentials: Mapping[str, str]) -> ToolGateway:
+    """The tool gateway over the ready connectors' servers, acting for each requester through
+    their own account in each tool (D38)."""
+    return ToolGateway(build_servers(enabled, credentials), accounts(enabled, credentials))
 
 
 async def load_chat(
@@ -187,6 +206,8 @@ __all__ = [
     "ConnectorSetupError",
     "Enabled",
     "Setup",
+    "ToolAccounts",
+    "accounts",
     "build_servers",
     "catalog",
     "chat_connector",
@@ -195,4 +216,5 @@ __all__ = [
     "load_chat",
     "ready",
     "secret_values",
+    "tool_gateway",
 ]

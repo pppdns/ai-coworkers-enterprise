@@ -35,7 +35,6 @@ x-platform-env: &platform-env
   COWORKERS_BOOKSTACK__ENABLED: "true"
   COWORKERS_BOOKSTACK__URL: http://wiki:80
   COWORKERS_BOOKSTACK__PUBLIC_URL: http://localhost:16875
-  COWORKERS_BOOKSTACK__EMAIL_DOMAIN: meterwise.example  # the seed's: logins map to <login>@<domain>
   COWORKERS_BOOKSTACK__ACCOUNT_EMAIL: coworkers@meterwise.example  # BookStack knows accounts by email
   COWORKERS_MATTERMOST__ENABLED: "true"
   COWORKERS_MATTERMOST__URL: http://mattermost:8065

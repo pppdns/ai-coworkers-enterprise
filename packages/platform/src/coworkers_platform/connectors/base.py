@@ -1,13 +1,15 @@
 """What every connector is made of (D30): its settings, read from ``COWORKERS_<NAME>__*``, and
 the ``Connector`` object that ties its type, credential, MCP server and setup together. A chat
-connector (R10) also builds the chat interface and says what its bots may be named."""
+connector (R10) also builds the chat interface and says what its bots may be named. Each says how
+it acts for a person, and how a person's account there is found (D38)."""
 
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, ClassVar, Self
+from typing import Any, ClassVar, Literal, Self
 
+import httpx
 from psycopg import AsyncConnection
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -41,6 +43,11 @@ class ConnectorSettings(BaseSettings):
     account_login: str = "coworkers"
     account_name: str = "Coworkers"
     account_email: str | None = None  # needed where the tool keys or creates accounts by email
+    # A person's account here (D38): found by their chat account's email, or the same login
+    # (`login`). `ACCOUNTS` maps a chat login to the account here, for anyone neither finds,
+    # as JSON: `{"sam.lee": "slee"}`. A chat connector's accounts are the logins.
+    match_by: Literal["email", "login"] = "email"
+    accounts: dict[str, str] = {}
 
     @model_validator(mode="after")
     def _required_when_enabled(self) -> Self:
@@ -83,6 +90,16 @@ class Setup:
     catalog: Catalog
 
 
+# How a connector's tool applies a person's own permissions (S4, M11): the tool itself, called
+# as them (`as_user`: Redmine's switch-user, Gitea's `Sudo`), or the MCP server, which checks
+# their permissions before it reads or writes as the shared account (`checked`).
+Access = Literal["as_user", "checked"]
+
+# A lookup through the connector's tool as the shared account (its credential and base URL set
+# on the client): a person's account there by their email, or a login's email.
+Lookup = Callable[[httpx.AsyncClient, str], Awaitable[str | None]]
+
+
 @dataclass(frozen=True)
 class Connector[S: ConnectorSettings]:
     """One company tool the platform works with (D30). Its MCP server is built in process with
@@ -95,14 +112,19 @@ class Connector[S: ConnectorSettings]:
     server: Callable[..., Any]  # the MCP package's build_server(url, token, public_url=...)
     ensure: Callable[[Setup, S], Awaitable[None]]  # its part of the bootstrap (M41)
     auth: tuple[str, str]  # the header that carries the credential, and its value's format
+    access: Access
+    # The account a person has here, found by email: exactly one, else None (D38). A chat
+    # connector has none: the person's login there is their account.
+    find_account: Lookup | None = None
     # A chat connector's (R10): the chat interface, with the bots' credentials from the secrets
     # store, and the rule its bot names follow, which agents' specs are checked against.
     chat: Callable[[AsyncConnection, SecretsStore, S, Setup], Awaitable[ChatInterface]] | None = (
         None
     )
     bot_rule: BotRule | None = None
+    email_of: Lookup | None = None  # a chat connector's: a login's email, to find it elsewhere
 
     def headers(self, credential: str) -> dict[str, str]:
-        """The shared account's auth header, for the platform's own calls (seeding, undo)."""
+        """The shared account's auth header, for the platform's own calls (lookups, undo)."""
         name, fmt = self.auth
         return {name: fmt.format(credential)}

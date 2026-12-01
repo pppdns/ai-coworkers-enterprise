@@ -36,8 +36,8 @@ class _BookStack:
         self,
         base_url: str,
         token: str,
-        login: str | None,
-        email_domain: str | None,
+        email: str | None,
+        requester: str | None,
         public_role: str,
         transport: httpx.AsyncBaseTransport | None,
     ) -> None:
@@ -47,10 +47,8 @@ class _BookStack:
             transport=transport,
             timeout=20.0,
         )
-        self.login = login
-        if login and not email_domain:
-            raise ToolError("the server has no email domain to find the requester's account by")
-        self._email = f"{login}@{email_domain}" if login else None
+        self.login = requester  # the person's own name, for credits; their account is the email
+        self._email = email
         self._public_role = public_role
         self.user: dict[str, Any] | None = None  # id and role IDs, once looked up
         self._perms: dict[tuple[str, int], dict[str, Any]] = {}
@@ -93,7 +91,10 @@ class _BookStack:
             found = await self.call(
                 "GET", "/users", params={"filter[email]": self._email}, what="the requester"
             )
-            users = [u for u in (found or {}).get("data") or [] if u.get("email") == self._email]
+            want = self._email.lower()
+            users = [
+                u for u in (found or {}).get("data") or [] if u.get("email", "").lower() == want
+            ]
             if not users:
                 raise ToolError("the requester has no BookStack account")
             full = await self.call("GET", f"/users/{users[0]['id']}", what="the requester")
@@ -203,7 +204,6 @@ def build_server(
     token: str,
     *,
     public_url: str | None = None,
-    email_domain: str | None = None,
     public_role: str = "Editor",
     read_only: bool = False,
     own_account: bool = False,
@@ -213,8 +213,9 @@ def build_server(
 
     - ``token`` is ``<id>:<secret>`` of an admin account, which must see everything so it can
       check the requester's permissions.
-    - A requester's login maps to the BookStack user with email ``<login>@<email_domain>``;
-      without ``email_domain`` the server can only read as its own account (``own_account``).
+    - The requester is the BookStack user whose email is ``_meta.act_as`` (BookStack has no
+      usernames); the platform finds that email for them (D38). ``_meta.requester``, the
+      person's own login, names them in credits.
     - ``public_role``: the role every employee has; content it can view is ``public`` (S22).
     - ``read_only``, ``own_account`` and ``transport`` as in the Redmine server.
     """
@@ -225,12 +226,16 @@ def build_server(
         return dict(ctx.request_context.meta or {}) if ctx.request_context else {}
 
     def bookstack(ctx: Context) -> _BookStack:
-        act_as = meta_of(ctx).get("act_as")
+        meta = meta_of(ctx)
+        act_as = meta.get("act_as")
         if not (isinstance(act_as, str) and act_as.strip()):
             act_as = None
         if act_as is None and not own_account:
             raise ToolError("this server only acts for a named requester")
-        return _BookStack(base_url, token, act_as, email_domain, public_role, transport)
+        requester = meta.get("requester")
+        if not (isinstance(requester, str) and requester.strip()):
+            requester = act_as
+        return _BookStack(base_url, token, act_as, requester, public_role, transport)
 
     def credit(ctx: Context, login: str | None) -> str:
         agent = meta_of(ctx).get("agent") or "an agent"

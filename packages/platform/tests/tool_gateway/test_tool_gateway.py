@@ -7,11 +7,17 @@ import pytest
 from fakes.redmine import FakeRedmine
 from psycopg_pool import AsyncConnectionPool
 from pydantic_ai import Agent
-from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelResponse,
+    TextPart,
+    ToolCallPart,
+    ToolReturnPart,
+)
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from coworkers_platform.audit import for_run
-from coworkers_platform.identity import Principal
+from coworkers_platform.identity import AccountError, Principal
 from coworkers_platform.tool_gateway import RepeatCheck, ToolGateway, write_key
 
 CAROL = Principal("carol.wu", "triage", "eng-platform")
@@ -41,8 +47,10 @@ def _calls(*calls: tuple[str, dict]) -> FunctionModel:
     return FunctionModel(respond)
 
 
-def _agent(fake: FakeRedmine, model: FunctionModel, run_id: uuid.UUID, caps: list) -> Agent:
-    gateway = ToolGateway({"redmine": fake.server})
+def _agent(
+    fake: FakeRedmine, model: FunctionModel, run_id: uuid.UUID, caps: list, accounts=None
+) -> Agent:
+    gateway = ToolGateway({"redmine": fake.server}, accounts)
     toolsets = gateway.toolsets(TOOLS, principal=CAROL, run_id=run_id)
     return Agent(model, toolsets=toolsets, capabilities=caps)
 
@@ -56,9 +64,53 @@ async def test_the_requester_travels_in_the_call_metadata() -> None:
             "tool": "search_issues",
             "args": {"query": "deploy"},
             "act_as": "carol.wu",
+            "requester": "carol.wu",
             "run": str(run_id),
         }
     ]
+
+
+class Mapped:
+    """Carol's Redmine account is ``cwu``; Dan has none; Erin's can't be looked up."""
+
+    async def account(self, connector: str, login: str) -> str | None:
+        assert connector == "redmine"
+        if login == "erin":
+            raise AccountError("Redmine didn't answer")
+        return {"carol.wu": "cwu"}.get(login)
+
+
+@pytest.mark.parametrize(
+    ("requester", "act_as", "failure"),
+    [
+        ("carol.wu", "cwu", None),  # the tool's own account, not the chat login (D38)
+        ("dan", None, "the requester has no account in redmine"),  # never "dan" instead
+        ("erin", None, "couldn't look up the requester's account"),
+    ],
+)
+async def test_each_tool_gets_the_requesters_own_account(
+    requester: str, act_as: str | None, failure: str | None
+) -> None:
+    fake, run_id = FakeRedmine(), uuid.uuid7()
+    seen: list[str] = []
+
+    def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        if sum(isinstance(m, ModelResponse) for m in messages) == 0:
+            return ModelResponse(parts=[ToolCallPart("redmine_search_issues", {"query": "x"})])
+        seen.extend(
+            str(p.content) for m in messages for p in m.parts if isinstance(p, ToolReturnPart)
+        )
+        return ModelResponse(parts=[TextPart("done")])
+
+    principal = Principal(requester, "triage", "eng-platform")
+    gateway = ToolGateway({"redmine": fake.server}, Mapped())
+    toolsets = gateway.toolsets(TOOLS, principal=principal, run_id=run_id)
+    await Agent(FunctionModel(respond), toolsets=toolsets).run("hi")
+    if failure is None:
+        assert [(c["act_as"], c["requester"]) for c in fake.calls] == [(act_as, requester)]
+    else:
+        assert fake.calls == []  # the tool was never called
+        assert any(failure in text for text in seen)
 
 
 @pytest.mark.db

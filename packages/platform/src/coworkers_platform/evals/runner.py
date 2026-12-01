@@ -32,10 +32,12 @@ from coworkers_platform import connectors
 from coworkers_platform.agents import RunLimits
 from coworkers_platform.audit import AuditRow, for_run
 from coworkers_platform.chat import FakeChat, PendingCall, ThreadPost
+from coworkers_platform.connectors import ToolAccounts
 from coworkers_platform.db import migrate
 from coworkers_platform.evals.cases import CaseSpec, EvalError, Expect, Suite
 from coworkers_platform.evals.checks import Outcome, evaluators
 from coworkers_platform.events import Event
+from coworkers_platform.identity import AccountError, Accounts
 from coworkers_platform.management import Catalog
 from coworkers_platform.model_gateway import ModelGateway
 from coworkers_platform.runs import Runtime, load_run, run_worker, submit
@@ -122,6 +124,7 @@ class EvalEnv:
     config_dir: Path  # a copy of agents/, with a model override when asked
     data: Threads
     admin: dict[str, httpx.AsyncClient]  # the shared accounts, to undo a case's writes
+    accounts: Accounts  # each requester's account per tool, as the runs used (D38)
     runs: list[uuid.UUID] = field(default_factory=list)  # every case's run, undone again at close
     undone: set[int] = field(default_factory=set)  # audit entries whose write was taken back
 
@@ -164,22 +167,21 @@ class EvalEnv:
             )
             await pool.open()
             admin: dict[str, httpx.AsyncClient] = {}
+            accounts: ToolAccounts | None = None
             try:
                 async with pool.connection() as conn:
-                    servers = await connectors.build_servers(conn, store, enabled)
+                    credentials = await connectors.ready(conn, store, enabled)
                     # Suites load with every connector on, so a missing one fails here, not
                     # halfway through a suite.
-                    if missing := sorted(connectors.BY_NAME.keys() - servers.keys()):
+                    if missing := sorted(connectors.BY_NAME.keys() - credentials.keys()):
                         raise EvalError(f"evals need every connector; not ready: {missing}")
                     for name in ("redmine", "gitea", "bookstack"):
-                        connector = connectors.BY_NAME[name]
-                        value = await store.get(conn, connector.secret, kind="api_key")
-                        assert value is not None  # its server was built from it
                         admin[name] = httpx.AsyncClient(
                             base_url=enabled[name].base_url,
-                            headers=connector.headers(value),
+                            headers=connectors.BY_NAME[name].headers(credentials[name]),
                             timeout=30,
                         )
+                accounts = connectors.accounts(enabled, credentials)
                 env = cls(
                     settings=settings,
                     enabled=enabled,
@@ -189,10 +191,11 @@ class EvalEnv:
                     models=ModelGateway.for_route(
                         settings.models, settings.llm_route, settings.llm_api_key()
                     ),
-                    tools=ToolGateway(servers),
+                    tools=ToolGateway(connectors.build_servers(enabled, credentials), accounts),
                     config_dir=config,
                     data=data,
                     admin=admin,
+                    accounts=accounts,
                 )
                 stop = asyncio.Event()
                 rt = Runtime(
@@ -231,6 +234,8 @@ class EvalEnv:
             finally:
                 for client in admin.values():
                     await client.aclose()
+                if accounts is not None:
+                    await accounts.aclose()
                 await pool.close()
 
     def thread(self, case: CaseSpec) -> list[ThreadPost]:
@@ -365,10 +370,13 @@ class EvalEnv:
                 elif e.tool == "gitea.request_review" and e.requester:
                     # Gitea lets only whoever asked (or the reviewer, or a repo owner) take a
                     # request back, so it's withdrawn as the requester, as it was made (S4).
+                    who = await self.accounts.account("gitea", e.requester)
+                    if who is None:
+                        raise KeyError(e.requester)  # no Gitea account: nothing they could ask
                     withdrawn = await self.admin["gitea"].request(
                         "DELETE",
                         f"/api/v1/repos/{args['repo']}/pulls/{args['number']}/requested_reviewers",
-                        headers={"Sudo": e.requester},
+                        headers={"Sudo": who},
                         json={
                             "reviewers": args.get("reviewers") or [],
                             "team_reviewers": args.get("teams") or [],
@@ -376,7 +384,7 @@ class EvalEnv:
                     )
                     withdrawn.raise_for_status()
                 self.undone.add(e.id)
-            except httpx.HTTPError, KeyError:
+            except httpx.HTTPError, KeyError, AccountError:
                 log.warning(
                     "couldn't undo an eval write", extra={"tool": e.tool, "run_id": str(run_id)}
                 )
@@ -410,9 +418,10 @@ class EvalEnv:
                 done.raise_for_status()
         elif e.tool == "gitea.comment":
             client, repo = self.admin["gitea"], args["repo"]
+            who = await self.accounts.account("gitea", e.requester) if e.requester else None
             resp = await client.get(f"/api/v1/repos/{repo}/issues/{int(args['number'])}/comments")
             for c in resp.raise_for_status().json():
-                mine = (c.get("user") or {}).get("login") == e.requester
+                mine = who is not None and (c.get("user") or {}).get("login") == who
                 if mine and c.get("body") == f"{text}\n\n{signed}" and near(c.get("created_at")):
                     ids.append(c["id"])
             if ids:

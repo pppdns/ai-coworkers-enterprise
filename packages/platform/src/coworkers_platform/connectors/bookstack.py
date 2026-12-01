@@ -49,13 +49,6 @@ SECRET_NAME = "bookstack.token"  # noqa: S105 - the name; the value is <id>:<sec
 
 class BookStackSettings(ConnectorSettings):
     model_config = SettingsConfigDict(env_prefix="COWORKERS_BOOKSTACK__")
-    REQUIRED = ("url", "email_domain")
-
-    # BookStack users have no username, so a requester's login maps to `<login>@<email_domain>`.
-    email_domain: str | None = None
-
-    def server_options(self) -> dict[str, Any]:
-        return {"email_domain": self.email_domain}
 
 
 class BookStackSetupError(ConnectorSetupError):
@@ -236,6 +229,19 @@ async def editors_may_comment(client: httpx.AsyncClient, token: str) -> None:
     log.info("let Editors comment", extra={"permissions": missing})
 
 
+async def find_account(client: httpx.AsyncClient, email: str) -> str | None:
+    """BookStack has no usernames: a person's account is their user's email, as BookStack has it
+    (D38). The MCP server checks that user's permissions on every call (M11)."""
+    resp = await client.get("/api/users", params={"filter[email]": email})
+    resp.raise_for_status()
+    found = {
+        str(u["email"])
+        for u in resp.json().get("data") or []
+        if str(u.get("email", "")).lower() == email.lower()
+    }
+    return found.pop() if len(found) == 1 else None
+
+
 CONNECTOR = Connector(
     name="bookstack",
     type="docs",
@@ -244,4 +250,6 @@ CONNECTOR = Connector(
     server=build_server,
     ensure=ensure_bookstack_account,
     auth=("Authorization", "Token {}"),
+    access="checked",
+    find_account=find_account,
 )

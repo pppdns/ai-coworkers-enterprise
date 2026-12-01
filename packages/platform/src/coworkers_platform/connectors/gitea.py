@@ -154,6 +154,15 @@ async def ensure_gitea_account(
         log.info("stored the Gitea credential", extra={"login": login})
 
 
+async def find_account(client: httpx.AsyncClient, email: str) -> str | None:
+    """The username of the one Gitea user with this email, primary or not (D38). The admin
+    search matches parts of addresses, so only an exact one counts."""
+    resp = await client.get("/api/v1/admin/emails/search", params={"q": email, "limit": 50})
+    resp.raise_for_status()
+    found = {e["username"] for e in resp.json() if str(e.get("email", "")).lower() == email.lower()}
+    return found.pop() if len(found) == 1 else None
+
+
 CONNECTOR = Connector(
     name="gitea",
     type="git",
@@ -162,4 +171,6 @@ CONNECTOR = Connector(
     server=build_server,
     ensure=ensure_gitea_account,
     auth=("Authorization", "token {}"),
+    access="as_user",
+    find_account=find_account,
 )

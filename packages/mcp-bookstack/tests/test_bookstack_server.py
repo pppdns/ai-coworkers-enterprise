@@ -13,7 +13,8 @@ from coworkers_mcp_bookstack import build_server
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 
-ALICE = {"act_as": "alice", "agent": "help-bot", "run_id": "r1"}
+# The platform sends the person's BookStack email as act_as, and their own login (D38).
+ALICE = {"act_as": "Alice@Example.com", "requester": "alice", "agent": "help-bot", "run_id": "r1"}
 EDITOR, PEOPLE = 2, 5
 OPEN = {"inheriting": True}
 
@@ -81,7 +82,6 @@ def _server(stub: StubBookStack, **kwargs: Any) -> Any:
         "http://wiki",
         "id:secret",
         public_url="http://localhost:6875",
-        email_domain="example.com",
         transport=httpx.MockTransport(stub.handle),
         **kwargs,
     )

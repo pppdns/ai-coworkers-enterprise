@@ -72,6 +72,7 @@ class FakeRedmine:
             "tool": tool,
             "args": args,
             "act_as": meta.get("act_as"),
+            "requester": meta.get("requester"),
             "run": meta.get("run_id"),
         }
         self.calls.append(entry)

@@ -3,7 +3,8 @@
 Roles: ``api``, ``worker``, ``bootstrap`` (one-shot first-start setup), ``migrate``,
 ``trace-check``, which sends one span through the real pipeline to check tracing, ``runs
 show``, which prints a run from the audit log as one reader may see it (M39, M13), and
-``agents``, which lists the agents and whether each is on with the enabled connectors (R4).
+``agents``, which lists the agents and whether each is on with the enabled connectors (R4), and
+``whois``, which shows a person's account in each enabled tool (D38).
 """
 
 from __future__ import annotations
@@ -126,6 +127,12 @@ def _runs_show(settings: Settings, run_id: uuid.UUID, reader: str) -> int:
     return asyncio.run(runs.show(settings, run_id, reader))
 
 
+def _whois(settings: Settings, enabled: connectors.Enabled, login: str) -> int:
+    from coworkers_platform.cli.whois import whois
+
+    return asyncio.run(whois(settings, enabled, login))
+
+
 def _trace_check(settings: Settings, text: str) -> None:
     from opentelemetry import trace
 
@@ -157,6 +164,8 @@ def main(argv: list[str] | None = None) -> int:
         "--as", dest="reader", required=True, help="the login reading it: its requester or an admin"
     )
     sub.add_parser("agents", help="list the agents and whether each is on (R4)")
+    w = sub.add_parser("whois", help="a person's account in each enabled tool (D38)")
+    w.add_argument("login", help="their chat login")
     args = parser.parse_args(argv)
 
     # The project's past names (D36): settings would ignore their variables without a word, or
@@ -185,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     except connectors.ConnectorConfigError as e:
         print(f"connector settings: {e}", file=sys.stderr)  # noqa: T201
         return 2
-    if args.role in ("runs", "agents"):
+    if args.role in ("runs", "agents", "whois"):
         settings.log_level = "WARNING"  # stdout is for the output, not for info logs
     _start(settings, enabled, args.role, tracing=args.role in ("api", "worker", "trace-check"))
     try:
@@ -204,6 +213,8 @@ def main(argv: list[str] | None = None) -> int:
                 _trace_check(settings, args.text)
             case "runs":
                 return _runs_show(settings, args.run_id, args.reader)
+            case "whois":
+                return _whois(settings, enabled, args.login)
     except Exception:
         log.exception("role failed", extra={"role": args.role})
         return 1

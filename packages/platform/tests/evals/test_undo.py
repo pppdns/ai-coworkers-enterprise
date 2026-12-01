@@ -16,6 +16,7 @@ import httpx
 import pytest
 
 from coworkers_platform.evals import runner
+from coworkers_platform.identity import SameLogin
 
 LOGGED = datetime(2026, 11, 29, 12, 0, 30, tzinfo=UTC)  # when the case's call was logged
 
@@ -84,6 +85,7 @@ async def test_only_the_cases_own_comment_is_undone_and_only_once(
         pool=cast(Any, _Pool()),
         data=cast(Any, None),
         admin=clients,
+        accounts=SameLogin(),
     )
     run_id = uuid.uuid4()
     with caplog.at_level(logging.WARNING):

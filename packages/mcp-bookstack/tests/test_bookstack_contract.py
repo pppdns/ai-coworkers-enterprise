@@ -21,19 +21,24 @@ from fastmcp.exceptions import ToolError
 pytestmark = pytest.mark.bookstack
 
 MEMBER, OUTSIDER = "tobias.brandt", "julia.becker"
-DOMAIN = "meterwise.example"  # the seed's: logins map to <login>@<domain>
+DOMAIN = "meterwise.example"  # the seed's: people's emails are <login>@<domain>
 VPN_PAGE = "VPN setup and troubleshooting"  # a public page in the public book it-help
 
 
 def _as(login: str) -> dict[str, Any]:
-    return {"act_as": login, "agent": "contract-test", "run_id": "t"}
+    # The platform finds the person's BookStack email and sends it as act_as (D38).
+    return {
+        "act_as": f"{login}@{DOMAIN}",
+        "requester": login,
+        "agent": "contract-test",
+        "run_id": "t",
+    }
 
 
 async def _call(tool: str, args: dict[str, Any], login: str) -> Any:
     server = build_server(
         os.environ["COWORKERS_TEST_BOOKSTACK_URL"],
         os.environ["COWORKERS_TEST_BOOKSTACK_TOKEN"],
-        email_domain=DOMAIN,
     )
     async with Client(server) as client:
         result = await client.call_tool(tool, args, meta=_as(login))

@@ -74,7 +74,6 @@ async def env(session_db_url: str) -> AsyncIterator[EvalEnv]:
             url=stack.TOOLS[name].url,
             admin_login=admin,
             admin_password=ADMIN_PASSWORD,
-            email_domain=SEED.domain,
             **account,
         )
         for name, admin in admins.items()

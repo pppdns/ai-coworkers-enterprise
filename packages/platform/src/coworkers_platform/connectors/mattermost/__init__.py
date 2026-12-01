@@ -1,8 +1,10 @@
 """The Mattermost connector (D30, type ``chat``): its settings, its MCP server (reads, as the
 requester), the chat interface on Mattermost (``adapter``, intake through ``websocket``), and its
 part of the bootstrap (``setup``): each agent's bot and its token. Only this package and the
-registry's list know Mattermost (R10)."""
+registry's list know Mattermost (R10). A person's Mattermost username is their login on the
+platform, and their Mattermost email finds their accounts in the other tools (D38)."""
 
+import httpx
 from coworkers_mcp_mattermost import build_server
 
 from coworkers_platform.connectors.base import Connector
@@ -20,6 +22,16 @@ from coworkers_platform.connectors.mattermost.setup import (
     ensure_mattermost_bots,
 )
 
+
+async def email_of(client: httpx.AsyncClient, login: str) -> str | None:
+    """The email of the Mattermost user ``login``, as the reader bot, a system admin, sees it."""
+    resp = await client.get(f"/api/v4/users/username/{login}")
+    if resp.status_code == 404:
+        return None
+    resp.raise_for_status()
+    return resp.json().get("email") or None
+
+
 CONNECTOR = Connector(
     name="mattermost",
     type="chat",
@@ -28,8 +40,10 @@ CONNECTOR = Connector(
     server=build_server,
     ensure=ensure_mattermost_bots,
     auth=("Authorization", "Bearer {}"),
+    access="checked",
     chat=load_mattermost,
     bot_rule=BOT_RULE,
+    email_of=email_of,
 )
 
 __all__ = [

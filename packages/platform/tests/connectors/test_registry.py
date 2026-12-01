@@ -92,7 +92,8 @@ async def test_the_platform_builds_the_enabled_connectors_that_have_a_credential
         name: connectors.BY_NAME[name].settings(enabled=True, url=f"http://{name}")
         for name in ("redmine", "gitea")  # bookstack and mattermost are off
     }
-    servers = await connectors.build_servers(cast(Any, None), cast(Any, _Store()), enabled)
+    credentials = await connectors.ready(cast(Any, None), cast(Any, _Store()), enabled)
+    servers = connectors.build_servers(enabled, credentials)
     assert sorted(servers) == ["redmine"]
 
 
@@ -124,9 +125,7 @@ async def test_setup_skips_the_disabled_and_goes_on_past_a_failure(
         ),
     )
     enabled = {
-        name: connectors.BY_NAME[name].settings(
-            enabled=True, url=f"http://{name}", email_domain="x.example"
-        )
+        name: connectors.BY_NAME[name].settings(enabled=True, url=f"http://{name}")
         for name in ("redmine", "gitea", "bookstack")  # mattermost is off
     }
     failed = await connectors.ensure_all(cast(Any, None), enabled)

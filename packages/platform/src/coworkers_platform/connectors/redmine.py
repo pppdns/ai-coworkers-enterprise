@@ -138,6 +138,17 @@ async def ensure_redmine_account(
         log.info("stored the Redmine credential", extra={"login": login})
 
 
+async def find_account(client: httpx.AsyncClient, email: str) -> str | None:
+    """The login of the one active Redmine user with this email (D38). Redmine's ``name``
+    filter also matches logins and names, so only an exact email counts."""
+    resp = await client.get("/users.json", params={"name": email, "limit": 100})
+    resp.raise_for_status()
+    found = {
+        u["login"] for u in resp.json()["users"] if str(u.get("mail", "")).lower() == email.lower()
+    }
+    return found.pop() if len(found) == 1 else None
+
+
 CONNECTOR = Connector(
     name="redmine",
     type="tickets",
@@ -146,4 +157,6 @@ CONNECTOR = Connector(
     server=build_server,
     ensure=ensure_redmine_account,
     auth=("X-Redmine-API-Key", "{}"),
+    access="as_user",
+    find_account=find_account,
 )

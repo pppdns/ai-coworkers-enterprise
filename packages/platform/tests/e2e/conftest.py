@@ -57,7 +57,6 @@ from coworkers_platform.model_gateway import ModelGateway
 from coworkers_platform.runs import Runtime, run_worker
 from coworkers_platform.secrets import SecretsStore
 from coworkers_platform.settings import Settings
-from coworkers_platform.tool_gateway import ToolGateway
 
 TEAM, AGENT, BOT = "eng-ingest", "e2e", "platform-e2e"
 MM_TEAM = "meterwise"  # the seed's Mattermost team
@@ -211,7 +210,7 @@ async def platform(
                 os.environ["COWORKERS_TEST_REDMINE_API_KEY"],
                 kind="api_key",
             )
-            servers = await connectors.build_servers(conn, store, enabled)
+            credentials = await connectors.ready(conn, store, enabled)
             # The registry's pick, as the api and worker make it (R10).
             chat = await connectors.load_chat(conn, store, enabled, setup)
         assert isinstance(chat, MattermostChat)
@@ -256,7 +255,7 @@ async def platform(
             models=ModelGateway(
                 {"default": "scripted"}, build=lambda _id: FunctionModel(director.respond)
             ),
-            tools=ToolGateway(servers),
+            tools=connectors.tool_gateway(enabled, credentials),
             chat=chat,
             limits=RunLimits(steps=10, tokens=100_000, cost_usd=5.0, seconds=60),
             max_attempts=2,
