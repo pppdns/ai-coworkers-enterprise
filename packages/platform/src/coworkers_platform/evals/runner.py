@@ -141,8 +141,8 @@ class EvalEnv:
         await migrate(settings.database_url.get_secret_value())
         catalog = connectors.catalog(enabled)
         with tempfile.TemporaryDirectory() as empty:
-            # The Mattermost part makes the reader bot only: evals post nothing, so agents need
-            # no bot here.
+            # With no agents in this config, the chat connector's part makes only what its MCP
+            # server reads with: evals post to the fake chat, so agents need no bot here.
             quiet = settings.model_copy(update={"config_dir": Path(empty)})
             for c in connectors.CONNECTORS:
                 if (cfg := enabled.get(c.name)) is not None:
@@ -247,7 +247,7 @@ class EvalEnv:
         channel_type = {"public": "O", "private": "P", "dm": "D"}[case.channel]
         event = Event.model_validate(
             {
-                "source": "mattermost",
+                "source": self.chat.name,
                 "kind": "message",
                 "dedup_key": f"eval:{root}",
                 "occurred_at": datetime.now(UTC),

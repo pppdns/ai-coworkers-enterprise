@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from coworkers_platform.chat import incoming
+from coworkers_platform.connectors.mattermost.websocket import incoming
 
 BOT, BOT_ID, LENA = "gateway-triage", "bot1", "lena1"
 
@@ -47,6 +47,10 @@ def test_which_posts_start_a_run(event: dict[str, Any], starts: bool) -> None:
 def test_a_reply_in_a_thread_keeps_its_thread_and_loses_the_mention() -> None:
     found = incoming(_event(mentions=[BOT_ID], root_id="root7"), BOT, BOT_ID)
     assert found is not None
-    assert (found.root_id, found.post_id, found.text) == ("root7", "p1", "any ticket about VPN?")
+    assert (found.reply_to["root_id"], found.message_id, found.text) == (
+        "root7",
+        "p1",
+        "any ticket about VPN?",
+    )
     started = incoming(_event(mentions=[BOT_ID]), BOT, BOT_ID)
-    assert started is not None and started.root_id == "p1"  # a new thread from the post
+    assert started is not None and started.reply_to["root_id"] == "p1"  # a new thread from it

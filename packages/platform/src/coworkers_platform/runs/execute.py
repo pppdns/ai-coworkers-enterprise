@@ -215,7 +215,7 @@ async def _run(rt: Runtime, run: store.RunRow, job: Job, owner: str) -> None:
     first = conversation is None
     if first:
         # Read before the run counts as started, so a retry doesn't log a second start. The
-        # thread is memory, not the request: without Mattermost the run goes on without it.
+        # thread is memory, not the request: without a chat tool the run goes on without it.
         try:
             thread = await rt.chat.thread(run.reply_to)
         except Exception:

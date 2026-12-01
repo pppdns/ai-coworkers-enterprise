@@ -3,7 +3,7 @@
 It only creates what's missing, so it runs on every start: apply migrations, give the app a
 Phoenix API key, and let people sign in to Phoenix with the documented password without a
 forced change; then each enabled connector's own setup, its agent account and credential and,
-for Mattermost, the agents' bots (``connectors``, R4).
+for the chat connector, the agents' bots (``connectors``, R4, R10).
 """
 
 from __future__ import annotations

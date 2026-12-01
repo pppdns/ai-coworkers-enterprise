@@ -46,8 +46,12 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from coworkers_platform import connectors
 from coworkers_platform.agents import RunLimits
 from coworkers_platform.api import create_app
-from coworkers_platform.chat import bot_secret
-from coworkers_platform.connectors.mattermost import MattermostSettings, ensure_mattermost_bots
+from coworkers_platform.connectors.mattermost import (
+    MattermostChat,
+    MattermostSettings,
+    bot_secret,
+    ensure_mattermost_bots,
+)
 from coworkers_platform.connectors.redmine import RedmineSettings
 from coworkers_platform.model_gateway import ModelGateway
 from coworkers_platform.runs import Runtime, run_worker
@@ -208,7 +212,9 @@ async def platform(
                 kind="api_key",
             )
             servers = await connectors.build_servers(conn, store, enabled)
-            chat = await connectors.load_mattermost(conn, store, mattermost, setup)
+            # The registry's pick, as the api and worker make it (R10).
+            chat = await connectors.load_chat(conn, store, enabled, setup)
+        assert isinstance(chat, MattermostChat)
         assert chat.bots == [BOT]
         bot_id = await chat.bot_id(BOT)
 

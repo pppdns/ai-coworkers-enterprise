@@ -12,8 +12,9 @@ which a team's spec can't set. Everywhere else it is that team's agent: a run's 
 owner (H4), and the owner's policy file is its team layer (M9). One team can't have a team
 agent and a company-wide agent of the same name.
 
-``bot`` (MS3, AQ10) is the username of the agent's own Mattermost bot (H3); it defaults to the
-file name, and must be a valid Mattermost username, unique across all specs."""
+``bot`` (MS3, AQ10) is the name of the agent's own bot in chat (H3); it defaults to the file
+name, must be unique across all specs, and must follow the enabled chat connector's rule for
+names (R10)."""
 
 from __future__ import annotations
 
@@ -32,10 +33,6 @@ NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 # A connector's name and its tools' names; a resolved tool is "<connector>.<tool>" (M9, M4).
 _CONNECTOR = re.compile(r"^[a-z][a-z0-9_]*$")
 _TOOL = re.compile(r"^[a-z0-9_]+$")
-# Mattermost's rule for usernames, bots included: a letter, then 2 to 21 of [a-z0-9._-].
-BOT = re.compile(r"^[a-z][a-z0-9._-]{2,21}$")
-
-
 ConnectorType = Literal["chat", "git", "tickets", "docs"]  # D30; more as connectors need them
 
 
@@ -43,12 +40,18 @@ class SpecError(Exception):
     pass
 
 
+# A chat connector's rule for bot names (R10): the pattern, and what it means, for messages.
+type BotRule = tuple[re.Pattern[str], str]
+
+
 @dataclass(frozen=True)
 class Catalog:
-    """The platform's connectors, which ``connectors`` owns: each one's type, and which are on."""
+    """The platform's connectors, which ``connectors`` owns: each one's type, which are on, and
+    the enabled chat connector's rule for bot names, if one is on."""
 
     types: Mapping[str, ConnectorType]
     enabled: frozenset[str]
+    bot_rule: BotRule | None = None
 
 
 class Limits(BaseModel):
@@ -72,7 +75,7 @@ class Spec(BaseModel):
     # connector → its tools; resolved, also the agent's policy layer (M9)
     tools: dict[str, list[str]] = Field(default_factory=dict)
     limits: Limits = Field(default_factory=Limits)
-    bot: str | None = None  # the Mattermost bot's username; the file name when unset
+    bot: str | None = None  # the agent's bot's name in chat; the file name when unset
     owner: str | None = None  # a company-wide agent's owner team (M44); only there
 
     @field_validator("tools")
@@ -150,11 +153,10 @@ def _checked(config_dir: Path, path: Path, loaded: LoadedSpec, catalog: Catalog)
         )
     if loaded.company_wide and not NAME.match(loaded.team):
         raise SpecError(f"{where}: bad owner team {loaded.team!r}")
-    if not BOT.match(loaded.bot):
-        raise SpecError(
-            f"{where}: bot username {loaded.bot!r} isn't a Mattermost username (a letter, "
-            "then 2 to 21 of a-z, 0-9, '.', '_', '-'); set `bot:`"
-        )
+    if catalog.bot_rule is not None:
+        pattern, meaning = catalog.bot_rule
+        if not pattern.match(loaded.bot):
+            raise SpecError(f"{where}: bot name {loaded.bot!r} isn't {meaning}; set `bot:`")
     tools, off = _resolve(where, loaded.spec, catalog)
     return dataclasses.replace(loaded, tools=tools, off=off)
 

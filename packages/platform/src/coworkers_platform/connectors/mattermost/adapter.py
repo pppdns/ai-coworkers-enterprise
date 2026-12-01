@@ -1,5 +1,6 @@
-"""The Mattermost adapter (MS3): posts, reactions, progress and approval cards as each agent's
-own bot (H3, AQ11). Its credentials are in the secrets store, put there by the bootstrap (M12).
+"""The Mattermost adapter (MS3, R10): the chat interface on Mattermost. Intake through each
+bot's WebSocket; posts, reactions, progress and approval cards as each agent's own bot (H3,
+AQ11). Its credentials are in the secrets store, put there by the bootstrap (M12).
 
 ``reply_to``, set at intake, says where a request came from: the bot, the channel and its
 type, the thread's root post, the request's post and the requester's Mattermost user ID.
@@ -10,25 +11,37 @@ everyone in the channel may read (H8, M23).
 from __future__ import annotations
 
 import asyncio
-import hashlib
-import hmac
 import json
 import logging
 import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass
 from typing import Any
 
 import httpx
+from psycopg import AsyncConnection
 
-from coworkers_platform.chat.interface import PendingCall, ReplyTo, ThreadPost
+from coworkers_platform.chat import (
+    SOURCE_NOTE,
+    Action,
+    ChatUnavailable,
+    Click,
+    Handler,
+    PendingCall,
+    ReplyTo,
+    ThreadPost,
+    sign_action,
+    verify_action,
+)
+from coworkers_platform.connectors.base import Setup
+from coworkers_platform.connectors.mattermost.config import MattermostSettings
+from coworkers_platform.connectors.mattermost.websocket import listen
+from coworkers_platform.management import SpecError, list_specs
+from coworkers_platform.secrets import SecretsStore
 
 log = logging.getLogger(__name__)
 
 ACTIONS_KEY_SECRET = "mattermost.actions_key"  # noqa: S105 - the name; the bootstrap makes it
 
-# The line an answer ends with when it drew on a restricted source (D27).
-SOURCE_NOTE = "_This answer uses a source that not everyone here may be able to read._"
 # Post props that mark the platform's own posts; the thread memory keeps only its replies.
 KIND, RUN = "coworkers_kind", "coworkers_run"
 EYES, WAITING, DONE, FAILED = "eyes", "hourglass", "white_check_mark", "x"
@@ -47,49 +60,6 @@ def with_source_note(text: str, channel_type: str | None, restricted: bool) -> s
     return f"{text}\n\n{SOURCE_NOTE}"
 
 
-@dataclass(frozen=True)
-class Action:
-    """What an approval button stands for (M10); signed, so a forged call is refused."""
-
-    bot: str
-    run_id: uuid.UUID
-    tool_call_id: str
-    approved: bool
-
-
-def _mac(key: str, action: Action) -> str:
-    plain = json.dumps(
-        [action.bot, str(action.run_id), action.tool_call_id, action.approved],
-        separators=(",", ":"),
-    )
-    return hmac.new(bytes.fromhex(key), plain.encode(), hashlib.sha256).hexdigest()
-
-
-def sign_action(key: str, action: Action) -> dict[str, Any]:
-    """The button's context, which Mattermost keeps server-side and sends back on a click."""
-    return {
-        "bot": action.bot,
-        "run_id": str(action.run_id),
-        "tool_call_id": action.tool_call_id,
-        "approved": action.approved,
-        "sig": _mac(key, action),
-    }
-
-
-def verify_action(key: str, context: Mapping[str, Any]) -> Action | None:
-    try:
-        action = Action(
-            bot=str(context["bot"]),
-            run_id=uuid.UUID(str(context["run_id"])),
-            tool_call_id=str(context["tool_call_id"]),
-            approved=context["approved"] is True,
-        )
-        sig = str(context["sig"])
-    except KeyError, ValueError, TypeError:
-        return None
-    return action if hmac.compare_digest(sig, _mac(key, action)) else None
-
-
 def _card_text(call: PendingCall) -> str:
     args = json.dumps(call.args, indent=2, ensure_ascii=False)
     return f"**{call.tool}** with:\n```json\n{args}\n```"
@@ -97,6 +67,8 @@ def _card_text(call: PendingCall) -> str:
 
 class MattermostChat:
     """The chat interface on Mattermost's REST API, one client per bot."""
+
+    name = "mattermost"
 
     def __init__(
         self,
@@ -109,6 +81,7 @@ class MattermostChat:
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         """``tokens``: bot username → its access token."""
+        self._url = base_url
         self._base = base_url.rstrip("/") + "/api/v4"
         self._public = (public_url or base_url).rstrip("/")
         self._actions_url, self._actions_key = actions_url, actions_key
@@ -130,9 +103,6 @@ class MattermostChat:
     @property
     def bots(self) -> list[str]:
         return sorted(self._clients)
-
-    def token(self, bot: str) -> str:
-        return self._tokens[bot]
 
     async def aclose(self) -> None:
         for client in self._clients.values():
@@ -157,6 +127,52 @@ class MattermostChat:
 
     async def user(self, bot: str, user_id: str) -> dict[str, Any]:
         return await self._call(self._client({"bot": bot}), "GET", f"/users/{user_id}")
+
+    # Intake.
+
+    async def listen(self, bot: str, handle: Handler) -> None:
+        while True:  # Mattermost may not be up yet: keep trying
+            try:
+                bot_id = await self.bot_id(bot)
+                await listen(self._url, bot, bot_id, self._tokens[bot], handle)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                log.warning(
+                    "can't listen to Mattermost yet; retrying", extra={"bot": bot}, exc_info=True
+                )
+                await asyncio.sleep(5)
+
+    async def requester(self, bot: str, user_id: str) -> str | None:
+        try:
+            user = await self.user(bot, user_id)
+        except httpx.HTTPError as e:
+            raise ChatUnavailable(f"couldn't look the user up: {e}") from e
+        return None if user.get("is_bot") else user["username"]
+
+    async def acknowledge(self, reply_to: ReplyTo) -> None:
+        await self._mark(reply_to, EYES)
+
+    async def notice(self, reply_to: ReplyTo, text: str) -> None:
+        await self.post(reply_to, text)
+
+    def parse_action(self, body: Mapping[str, Any]) -> Click | None:
+        if not self._actions_key:
+            return None
+        action = verify_action(self._actions_key, body.get("context") or {})
+        user_id = body.get("user_id")
+        if action is None or not isinstance(user_id, str) or not user_id:
+            return None
+        post_id = body.get("post_id")
+        return Click(action, user_id, post_id if isinstance(post_id, str) else None)
+
+    async def answered(self, click: Click, verdict: str) -> dict[str, Any]:
+        if click.card is None:
+            return {"ephemeral_text": verdict}
+        return {"update": await self.card_answered(click.action.bot, click.card, verdict)}
+
+    def refused(self, text: str) -> dict[str, Any]:
+        return {"ephemeral_text": text}
 
     def permalink(self, post_id: str) -> str:
         return f"{self._public}/_redirect/pl/{post_id}"
@@ -349,3 +365,33 @@ class MattermostChat:
             for a in props.get("attachments", [])
         ]
         return {"message": post.get("message", ""), "props": props | {"attachments": attachments}}
+
+
+async def load_mattermost(
+    conn: AsyncConnection, store: SecretsStore, cfg: MattermostSettings, setup: Setup
+) -> MattermostChat:
+    """The adapter with every agent's bot token on file, from the secrets store. Agents that
+    are off keep theirs, so a run they still have can post its failure; the api listens only
+    for agents that are on. A bot without a token is left out, so its agent isn't reachable."""
+    tokens: dict[str, str] = {}
+    try:
+        specs = list_specs(setup.settings.config_dir, setup.catalog)
+    except SpecError:
+        log.exception("the agent specs don't load; no bots")
+        specs = []
+    for loaded in specs:
+        token = await store.get(conn, bot_secret(loaded.bot), kind="api_key")
+        if token is None and loaded.off is not None:
+            continue  # an agent that's off never got a bot: nothing to say
+        if token is None:
+            log.warning("no token for a bot; the bootstrap makes it", extra={"bot": loaded.bot})
+        else:
+            tokens[loaded.bot] = token
+    log.info("Mattermost bots ready", extra={"bots": sorted(tokens)})
+    return MattermostChat(
+        cfg.base_url,
+        tokens,
+        actions_url=cfg.actions_url,
+        actions_key=await store.get(conn, ACTIONS_KEY_SECRET, kind="secret"),
+        public_url=cfg.public_url,
+    )

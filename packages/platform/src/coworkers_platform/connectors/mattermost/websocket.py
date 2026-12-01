@@ -1,4 +1,4 @@
-"""Mattermost intake (M19, MS3): each bot's WebSocket, and which posts start a run.
+"""Mattermost intake (M19, MS3): each bot's WebSocket, and which posts are addressed to it.
 
 A post starts a run when a person, not a bot or an integration, mentions the bot in a
 channel it's in, or writes to it in a DM. The bot sees only the channels it was added to
@@ -12,40 +12,15 @@ import asyncio
 import json
 import logging
 import re
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
 import websockets
 from websockets.asyncio.client import connect
 
+from coworkers_platform.chat import Handler, Incoming
+
 log = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class Incoming:
-    """A post addressed to a bot."""
-
-    bot: str
-    post_id: str
-    channel_id: str
-    channel_type: str  # O public, P private, D direct, G group
-    root_id: str  # the thread: the post's root, or the post itself
-    user_id: str
-    text: str
-    occurred_at: datetime
-
-    def reply_to(self) -> dict[str, Any]:
-        """Where the answer goes; only the chat adapter reads it (ARCHITECTURE.md#events)."""
-        return {
-            "bot": self.bot,
-            "channel_id": self.channel_id,
-            "channel_type": self.channel_type,
-            "root_id": self.root_id,
-            "post_id": self.post_id,
-            "user_id": self.user_id,
-        }
 
 
 def incoming(event: dict[str, Any], bot: str, bot_id: str) -> Incoming | None:
@@ -75,19 +50,23 @@ def incoming(event: dict[str, Any], bot: str, bot_id: str) -> Incoming | None:
     text = re.sub(rf"@{re.escape(bot)}\b", "", post.get("message", "")).strip()
     if not text:
         return None
+    # Where the answer goes; only the adapter reads it (ARCHITECTURE.md#events).
+    reply_to = {
+        "bot": bot,
+        "channel_id": post["channel_id"],
+        "channel_type": channel_type,  # O public, P private, D direct, G group
+        "root_id": post.get("root_id") or post["id"],  # the thread: its root, or the post
+        "post_id": post["id"],
+        "user_id": post["user_id"],
+    }
     return Incoming(
         bot=bot,
-        post_id=post["id"],
-        channel_id=post["channel_id"],
-        channel_type=channel_type,
-        root_id=post.get("root_id") or post["id"],
+        message_id=post["id"],
         user_id=post["user_id"],
         text=text,
         occurred_at=datetime.fromtimestamp(post.get("create_at", 0) / 1000, UTC),
+        reply_to=reply_to,
     )
-
-
-Handler = Callable[[Incoming], Awaitable[None]]
 
 
 async def listen(base_url: str, bot: str, bot_id: str, token: str, handle: Handler) -> None:

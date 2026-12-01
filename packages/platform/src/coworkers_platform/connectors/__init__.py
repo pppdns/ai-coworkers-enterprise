@@ -4,6 +4,9 @@ A deployment turns a connector on with ``COWORKERS_<NAME>__ENABLED=true`` and it
 (``COWORKERS_<NAME>__URL`` and so on). Agents resolve against the enabled ones
 (``management.Catalog``, D32). Adding a connector means a module here with its settings,
 credential name, MCP server and setup, and one line in ``CONNECTORS``; no plugin discovery (M3).
+
+A chat connector (R10) also builds the chat interface the api hears people through and runs
+answer through (``load_chat``). At most one is enabled.
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ import httpx
 from psycopg import AsyncConnection
 from pydantic import SecretStr, ValidationError
 
+from coworkers_platform.chat import ChatInterface
 from coworkers_platform.connectors import bookstack, gitea, mattermost, redmine
 from coworkers_platform.connectors.base import (
     Connector,
@@ -23,7 +27,6 @@ from coworkers_platform.connectors.base import (
     ConnectorSetupError,
     Setup,
 )
-from coworkers_platform.connectors.mattermost import MattermostSettings, load_mattermost
 from coworkers_platform.management import Catalog
 from coworkers_platform.secrets import SecretsStore
 
@@ -61,17 +64,34 @@ def load() -> dict[str, ConnectorSettings]:
             continue
         if cfg.enabled:
             out[c.name] = cfg
+    chats = [name for name in out if BY_NAME[name].type == "chat"]
+    if len(chats) > 1:
+        errors.append(f"enable one chat connector at most, not {' and '.join(chats)}")
     if errors:
         raise ConnectorConfigError("; ".join(errors))
     return out
 
 
+def chat_connector(enabled: Iterable[str]) -> Connector[Any] | None:
+    """The enabled chat connector, if one is on (``load`` allows one at most)."""
+    found = [BY_NAME[name] for name in enabled if BY_NAME[name].type == "chat"]
+    if len(found) > 1:
+        raise ConnectorConfigError(f"more than one chat connector: {[c.name for c in found]}")
+    return found[0] if found else None
+
+
 def catalog(enabled: Iterable[str]) -> Catalog:
-    """Every connector's type, and which of them are enabled, for loading specs."""
+    """Every connector's type, which of them are enabled, and the enabled chat connector's rule
+    for bot names, for loading specs."""
     on = frozenset(enabled)
     if unknown := on - BY_NAME.keys():
         raise ConnectorConfigError(f"no such connector: {', '.join(sorted(unknown))}")
-    return Catalog(types={c.name: c.type for c in CONNECTORS}, enabled=on)
+    chat = chat_connector(on)
+    return Catalog(
+        types={c.name: c.type for c in CONNECTORS},
+        enabled=on,
+        bot_rule=chat.bot_rule if chat else None,
+    )
 
 
 def secret_values() -> list[tuple[str, str]]:
@@ -129,6 +149,17 @@ async def build_servers(
     return servers
 
 
+async def load_chat(
+    conn: AsyncConnection, store: SecretsStore, enabled: Enabled, setup: Setup
+) -> ChatInterface | None:
+    """The enabled chat connector's chat interface, with its bots' credentials from the secrets
+    store, or ``None`` when no chat connector is on."""
+    c = chat_connector(enabled)
+    if c is None or c.chat is None:
+        return None
+    return await c.chat(conn, store, enabled[c.name], setup)
+
+
 async def ensure_all(setup: Setup, enabled: Enabled) -> list[str]:
     """Each enabled connector's setup, in list order; returns the ones that failed. A failure
     is logged and the others go on: with no credential stored, the worker treats that
@@ -155,13 +186,13 @@ __all__ = [
     "ConnectorSettings",
     "ConnectorSetupError",
     "Enabled",
-    "MattermostSettings",
     "Setup",
     "build_servers",
     "catalog",
+    "chat_connector",
     "ensure_all",
     "load",
-    "load_mattermost",
+    "load_chat",
     "ready",
     "secret_values",
 ]

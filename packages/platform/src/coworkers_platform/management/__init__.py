@@ -10,6 +10,7 @@ from coworkers_platform.management.policies import (
     load_policies,
 )
 from coworkers_platform.management.specs import (
+    BotRule,
     Catalog,
     ConnectorType,
     Limits,
@@ -22,6 +23,7 @@ from coworkers_platform.management.specs import (
 from coworkers_platform.management.teams import Team, TeamFile, load_teams
 
 __all__ = [
+    "BotRule",
     "Catalog",
     "ConnectorType",
     "Effect",

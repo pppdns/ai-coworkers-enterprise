@@ -33,7 +33,8 @@ class Event(BaseModel):
 
     version: Literal[1] = 1
     id: uuid.UUID = Field(default_factory=uuid.uuid7)
-    source: Literal["mattermost", "schedule"]
+    # The chat connector the event came through (R10), or "schedule" (F41).
+    source: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
     kind: Literal["message", "approval"]
     dedup_key: str = Field(min_length=1)
     occurred_at: AwareDatetime

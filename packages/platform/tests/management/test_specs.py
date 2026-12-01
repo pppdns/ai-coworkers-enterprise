@@ -1,5 +1,6 @@
 """Spec schema v2: a typo or an unexpected value fails loudly (M2), the repo's own specs load,
-and an agent resolves against the enabled connectors (D32)."""
+an agent resolves against the enabled connectors (D32), and its bot's name follows the enabled
+chat connector's rule (R10)."""
 
 import re
 from pathlib import Path
@@ -23,7 +24,7 @@ TYPES: dict[str, ConnectorType] = {
     "bookstack": "docs",
     "mattermost": "chat",
 }
-ALL = Catalog(TYPES, frozenset(TYPES))
+ALL = connectors.catalog(TYPES)  # with the chat connector's rule for bot names (R10)
 GOOD = {
     "version": 2,
     "description": "d",
@@ -89,6 +90,10 @@ def test_the_bot_defaults_to_the_file_name_which_must_then_be_a_username(tmp_pat
     assert load_spec(tmp_path, "t", "triage", ALL).bot == "triage"
     with pytest.raises(SpecError, match="set `bot:`"):
         load_spec(tmp_path, "t", "ab", ALL)
+    # The rule is the chat connector's: with none on, nobody chats with the bot (R10).
+    no_chat = connectors.catalog(["redmine"])
+    assert no_chat.bot_rule is None
+    assert load_spec(tmp_path, "t", "ab", no_chat).bot == "ab"
 
 
 def test_two_agents_cannot_share_a_bot(tmp_path: Path) -> None:

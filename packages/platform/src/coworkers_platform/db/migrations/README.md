@@ -10,3 +10,5 @@ Numbered SQL files, applied in order by [the runner](../migrations.py) and recor
 MS1 added `events`, `runs`, `jobs` and `audit_log`; MS2 added `secrets` ([Data and storage](../../../../../../docs/ARCHITECTURE.md#data-and-storage)).
 
 MS4 added `scenario_objects` (0007), the scenario seed's ledger; R9 dropped it (0008) with the seed.
+
+R10 widened `events.source` from a fixed list to a connector's name (0009).

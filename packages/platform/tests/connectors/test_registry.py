@@ -10,6 +10,7 @@ from typing import Any, cast
 
 import httpx
 import pytest
+from pydantic_settings import SettingsConfigDict
 
 from coworkers_platform import connectors
 
@@ -130,3 +131,22 @@ async def test_setup_skips_the_disabled_and_goes_on_past_a_failure(
     }
     failed = await connectors.ensure_all(cast(Any, None), enabled)
     assert (ran, failed) == (["redmine", "gitea", "bookstack"], ["redmine", "gitea"])
+
+
+def test_a_second_chat_connector_stops_the_start(monkeypatch: pytest.MonkeyPatch) -> None:
+    """R10: at most one chat connector is on, so every message has one place to answer in."""
+    mattermost = connectors.BY_NAME["mattermost"]
+
+    class OtherSettings(mattermost.settings):
+        model_config = SettingsConfigDict(env_prefix="COWORKERS_OTHERCHAT__")
+
+    other = dataclasses.replace(mattermost, name="otherchat", settings=OtherSettings)
+    monkeypatch.setattr(connectors, "CONNECTORS", (*connectors.CONNECTORS, other))
+    monkeypatch.setattr(connectors, "BY_NAME", {**connectors.BY_NAME, "otherchat": other})
+    for prefix in ("COWORKERS_MATTERMOST__", "COWORKERS_OTHERCHAT__"):
+        for name, value in {"ENABLED": "true", "URL": "http://chat", "TEAM": "t"}.items():
+            monkeypatch.setenv(prefix + name, value)
+    with pytest.raises(connectors.ConnectorConfigError, match="mattermost and otherchat"):
+        connectors.load()
+    monkeypatch.setenv("COWORKERS_OTHERCHAT__ENABLED", "false")
+    assert connectors.chat_connector(connectors.load()) is mattermost

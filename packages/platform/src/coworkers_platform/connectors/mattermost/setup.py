@@ -1,6 +1,5 @@
-"""The Mattermost connector (D30, type ``chat``): its settings, its MCP server (reads), the
-adapter runs reach people through (``load_mattermost``), and its part of the bootstrap (AQ10,
-M41): each agent's Mattermost bot and its token. Until R10 it is the only chat adapter.
+"""The Mattermost connector's part of the bootstrap (AQ10, M41): each agent's Mattermost bot
+and its token.
 
 Every agent that's on has its own bot (H3), named by its spec's ``bot`` (M2). On every start, as
 the tool's admin (``admin_login``):
@@ -32,34 +31,16 @@ from urllib.parse import urlsplit
 
 import httpx
 import psycopg
-from coworkers_mcp_mattermost import build_server
-from psycopg import AsyncConnection
-from pydantic_settings import SettingsConfigDict
 
-from coworkers_platform.chat import ACTIONS_KEY_SECRET, MattermostChat, bot_secret
-from coworkers_platform.connectors.base import (
-    Connector,
-    ConnectorSettings,
-    ConnectorSetupError,
-    Setup,
-)
+from coworkers_platform.connectors.base import ConnectorSetupError, Setup
+from coworkers_platform.connectors.mattermost.adapter import ACTIONS_KEY_SECRET, bot_secret
+from coworkers_platform.connectors.mattermost.config import MattermostSettings
 from coworkers_platform.management import LoadedSpec, SpecError, list_specs
 from coworkers_platform.secrets import SecretsError, SecretsStore
 
 log = logging.getLogger(__name__)
 
 MATTERMOST_READER_SECRET = "mattermost.reader"  # noqa: S105 - the name; the value is in the store
-
-
-class MattermostSettings(ConnectorSettings):
-    model_config = SettingsConfigDict(env_prefix="COWORKERS_MATTERMOST__")
-    REQUIRED = ("url", "team")
-
-    team: str | None = None  # the Mattermost team bots join (H3)
-    actions_url: str | None = None  # where Mattermost calls when someone clicks an approval button
-
-    def server_options(self) -> dict[str, Any]:
-        return {"team": self.team}
 
 
 class MattermostSetupError(ConnectorSetupError):
@@ -328,44 +309,3 @@ async def ensure_mattermost_bots(
                 log.info("stored a bot token", extra={"bot": loaded.bot})
         if failed:
             raise MattermostSetupError(f"these bots aren't set up: {', '.join(failed)}")
-
-
-async def load_mattermost(
-    conn: AsyncConnection, store: SecretsStore, cfg: MattermostSettings, setup: Setup
-) -> MattermostChat:
-    """The adapter with every agent's bot token on file, from the secrets store. Agents that
-    are off keep theirs, so a run they still have can post its failure; the api listens only
-    for agents that are on. A bot without a token is left out, so its agent isn't reachable."""
-    tokens: dict[str, str] = {}
-    try:
-        specs = list_specs(setup.settings.config_dir, setup.catalog)
-    except SpecError:
-        log.exception("the agent specs don't load; no bots")
-        specs = []
-    for loaded in specs:
-        token = await store.get(conn, bot_secret(loaded.bot), kind="api_key")
-        if token is None and loaded.off is not None:
-            continue  # an agent that's off never got a bot: nothing to say
-        if token is None:
-            log.warning("no token for a bot; the bootstrap makes it", extra={"bot": loaded.bot})
-        else:
-            tokens[loaded.bot] = token
-    log.info("Mattermost bots ready", extra={"bots": sorted(tokens)})
-    return MattermostChat(
-        cfg.base_url,
-        tokens,
-        actions_url=cfg.actions_url,
-        actions_key=await store.get(conn, ACTIONS_KEY_SECRET, kind="secret"),
-        public_url=cfg.public_url,
-    )
-
-
-CONNECTOR = Connector(
-    name="mattermost",
-    type="chat",
-    settings=MattermostSettings,
-    secret=MATTERMOST_READER_SECRET,
-    server=build_server,
-    ensure=ensure_mattermost_bots,
-    auth=("Authorization", "Bearer {}"),
-)

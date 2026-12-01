@@ -1,5 +1,6 @@
-"""The HTTP API role: health, and Mattermost (MS3): each agent bot's WebSocket intake, and the
-callback Mattermost calls when someone clicks an approval button."""
+"""The HTTP API role: health, and the chat connector's intake (MS3, R10): each agent's bot,
+listened to through the chat interface, and ``POST /<connector>/actions``, which the chat tool
+calls when someone clicks an approval button."""
 
 from __future__ import annotations
 
@@ -11,8 +12,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from coworkers_platform import connectors
-from coworkers_platform.api.mattermost import MattermostIntake
-from coworkers_platform.chat import ACTIONS_KEY_SECRET
+from coworkers_platform.api.intake import ChatIntake
 from coworkers_platform.db import create_pool, ping
 from coworkers_platform.management import SpecError, list_specs
 from coworkers_platform.secrets import SecretsError, SecretsStore
@@ -21,19 +21,22 @@ from coworkers_platform.settings import Settings
 log = logging.getLogger(__name__)
 
 HEALTH_PATH = "/healthz"
-ACTIONS_PATH = "/mattermost/actions"
+
+
+def actions_path(connector: str) -> str:
+    """Where a chat connector's approval buttons call back."""
+    return f"/{connector}/actions"
 
 
 def create_app(settings: Settings, enabled: connectors.Enabled) -> FastAPI:
     """``enabled`` holds the enabled connectors' settings (``connectors.load``)."""
     pool = create_pool(settings.database_url.get_secret_value())
-    intake: MattermostIntake | None = None
-    mattermost = enabled.get("mattermost")
-    assert mattermost is None or isinstance(mattermost, connectors.MattermostSettings)
+    intake: ChatIntake | None = None
+    chat = connectors.chat_connector(enabled)
 
-    async def start_intake() -> MattermostIntake | None:
-        if mattermost is None or settings.secrets_key is None:
-            log.info("no Mattermost or no secrets key; no intake")
+    async def start_intake() -> ChatIntake | None:
+        if chat is None or settings.secrets_key is None:
+            log.info("no chat connector or no secrets key; no intake")
             return None
         try:
             store = SecretsStore(settings.secrets_key.get_secret_value())
@@ -44,12 +47,13 @@ def create_app(settings: Settings, enabled: connectors.Enabled) -> FastAPI:
                     s.bot: s for s in list_specs(settings.config_dir, catalog) if s.off is None
                 }
                 setup = connectors.Setup(settings, catalog)
-                chat = await connectors.load_mattermost(conn, store, mattermost, setup)
-                key = await store.get(conn, ACTIONS_KEY_SECRET, kind="secret")
+                adapter = await connectors.load_chat(conn, store, enabled, setup)
         except SpecError, SecretsError:
-            log.exception("can't start the Mattermost intake")
+            log.exception("can't start the chat intake")
             return None
-        found = MattermostIntake(pool, settings, catalog, mattermost.base_url, chat, agents, key)
+        if adapter is None:
+            return None
+        found = ChatIntake(pool, settings.config_dir, catalog, adapter, agents)
         found.start()
         return found
 
@@ -83,17 +87,19 @@ def create_app(settings: Settings, enabled: connectors.Enabled) -> FastAPI:
             status_code=200 if db_ok else 503,
         )
 
-    @app.post(ACTIONS_PATH)
-    async def mattermost_action(request: Request) -> JSONResponse:
+    async def chat_action(request: Request) -> JSONResponse:
         if intake is None:
-            return JSONResponse({"ephemeral_text": "The platform isn't taking answers yet."})
+            return JSONResponse({"error": {"message": "not taking answers yet"}}, status_code=503)
         try:
             body = await request.json()
         except ValueError:
             return JSONResponse({"error": {"message": "not JSON"}}, status_code=400)
         return JSONResponse(await intake.on_action(body if isinstance(body, dict) else {}))
 
+    if chat is not None:
+        app.add_api_route(actions_path(chat.name), chat_action, methods=["POST"])
+
     return app
 
 
-__all__ = ["ACTIONS_PATH", "HEALTH_PATH", "create_app"]
+__all__ = ["HEALTH_PATH", "actions_path", "create_app"]

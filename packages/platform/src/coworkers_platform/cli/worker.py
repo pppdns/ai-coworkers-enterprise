@@ -1,9 +1,9 @@
 """The worker role: runs jobs from the queue through ``runs`` (M14, M18).
 
 Model calls go through the model gateway on the configured route (D20); without a key, a run
-fails saying what to set. Runs reach people through the Mattermost adapter, as each agent's
-bot; without Mattermost enabled, posts go to the logging fake chat. The enabled connectors'
-MCP servers and the bot tokens are read from the secrets store at start (R4).
+fails saying what to set. Runs reach people through the chat connector's interface, as each
+agent's bot (R10); without a chat connector enabled, posts go to the logging fake chat. The
+enabled connectors' MCP servers and the bot tokens are read from the secrets store at start (R4).
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from opentelemetry.sdk.trace import TracerProvider
 
 from coworkers_platform import connectors
 from coworkers_platform.agents import RunLimits
-from coworkers_platform.chat import ChatInterface, FakeChat, MattermostChat
+from coworkers_platform.chat import ChatInterface, FakeChat
 from coworkers_platform.db import create_pool
 from coworkers_platform.management import Catalog, SpecError, list_specs
 from coworkers_platform.model_gateway import ModelGateway
@@ -66,15 +66,14 @@ async def main(settings: Settings, enabled: connectors.Enabled) -> None:
     servers = {}
     chat: ChatInterface = FakeChat()
     if settings.secrets_key is None:
-        log.warning("no secrets key; running without MCP servers or Mattermost")
+        log.warning("no secrets key; running without MCP servers or a chat connector")
     else:
         try:
             async with pool.connection() as conn:
                 store = SecretsStore(settings.secrets_key.get_secret_value())
                 servers = await connectors.build_servers(conn, store, enabled)
-                if isinstance(mm := enabled.get("mattermost"), connectors.MattermostSettings):
-                    setup = connectors.Setup(settings, connectors.catalog(servers))
-                    chat = await connectors.load_mattermost(conn, store, mm, setup)
+                setup = connectors.Setup(settings, connectors.catalog(servers))
+                chat = await connectors.load_chat(conn, store, enabled, setup) or chat
         except SecretsError:
             log.exception("the secrets store can't be read; running without MCP servers")
     # Runs resolve against the connectors whose servers were built (`connectors.ready`, as the
@@ -107,6 +106,5 @@ async def main(settings: Settings, enabled: connectors.Enabled) -> None:
             heartbeat_file=settings.worker_heartbeat_file,
         )
     finally:
-        if isinstance(chat, MattermostChat):
-            await chat.aclose()
+        await chat.aclose()
         await pool.close()

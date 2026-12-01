@@ -1,5 +1,6 @@
 """What every connector is made of (D30): its settings, read from ``COWORKERS_<NAME>__*``, and
-the ``Connector`` object that ties its type, credential, MCP server and setup together."""
+the ``Connector`` object that ties its type, credential, MCP server and setup together. A chat
+connector (R10) also builds the chat interface and says what its bots may be named."""
 
 from __future__ import annotations
 
@@ -7,10 +8,13 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, ClassVar, Self
 
+from psycopg import AsyncConnection
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from coworkers_platform.management import Catalog, ConnectorType
+from coworkers_platform.chat import ChatInterface
+from coworkers_platform.management import BotRule, Catalog, ConnectorType
+from coworkers_platform.secrets import SecretsStore
 from coworkers_platform.settings import Settings
 
 
@@ -91,6 +95,12 @@ class Connector[S: ConnectorSettings]:
     server: Callable[..., Any]  # the MCP package's build_server(url, token, public_url=...)
     ensure: Callable[[Setup, S], Awaitable[None]]  # its part of the bootstrap (M41)
     auth: tuple[str, str]  # the header that carries the credential, and its value's format
+    # A chat connector's (R10): the chat interface, with the bots' credentials from the secrets
+    # store, and the rule its bot names follow, which agents' specs are checked against.
+    chat: Callable[[AsyncConnection, SecretsStore, S, Setup], Awaitable[ChatInterface]] | None = (
+        None
+    )
+    bot_rule: BotRule | None = None
 
     def headers(self, credential: str) -> dict[str, str]:
         """The shared account's auth header, for the platform's own calls (seeding, undo)."""

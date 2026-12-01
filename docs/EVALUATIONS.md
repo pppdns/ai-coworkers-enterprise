@@ -27,7 +27,7 @@ Where a part has checks in several tiers, the table says which. Test files are u
 | [Policy and identity](#policy-and-identity) | policy tables, default agents vs policy, teams | `runs` (policy in real runs, run views) | Canary cases |
 | [Tool gateway](#tool-gateway) | identity, write keys | `runs`, `mcp-redmine` (repeat proof) | |
 | [Platform MCP servers](#platform-mcp-servers) | each server, stubbed, and alone | `mcp-redmine`, `mcp-gitea`, `mcp-bookstack`, `mcp-mattermost` | |
-| [Mattermost adapter](#mattermost-adapter) | intake, audience, signed buttons | `mattermost` (end to end) | Buttons in a real browser |
+| [Chat intake and the Mattermost connector](#chat-intake-and-the-mattermost-connector) | intake through any chat connector, audience, signed buttons, one chat connector | `mattermost` (end to end) | Buttons in a real browser |
 | [Model gateway](#model-gateway) | route switch | `model` (paid) | |
 | [Specs and config](#specs-and-config) | spec schema v2, built-in connectors only, resolution against the enabled ones, connector settings | `runs` (an off agent starts no run) | `coworkers-platform agents` |
 | [Secrets, logs and traces](#secrets-logs-and-traces) | redaction, pipeline, secrets store | `runs` (secrets store) | `trace-check` in Phoenix |
@@ -39,7 +39,7 @@ Where a part has checks in several tiers, the table says which. Test files are u
 
 - **Lint and format:** ruff ([M42](ASSUMPTIONS.md#verification)).
 - **Types:** ty ([M42](ASSUMPTIONS.md#verification)).
-- **Import layers:** import-linter, three contracts in [pyproject.toml](../pyproject.toml): the core package's module layers ([M43](ASSUMPTIONS.md#delivery)), MCP servers never import the core ([M40](ASSUMPTIONS.md#delivery)), and the product never imports the dev seed ([D34](ASSUMPTIONS.md#decided)). `scripts/check` also runs each MCP server's tests, and the dev seed's, in an environment with only that package installed (`<package> alone`).
+- **Import layers:** import-linter, four contracts in [pyproject.toml](../pyproject.toml): the core package's module layers ([M43](ASSUMPTIONS.md#delivery)), MCP servers never import the core ([M40](ASSUMPTIONS.md#delivery)), the product never imports the dev seed ([D34](ASSUMPTIONS.md#decided)), and only the Mattermost connector imports Mattermost code ([R10](MILESTONES.md#r10-chat-as-a-connector-type)). `scripts/check` also runs each MCP server's tests, and the dev seed's, in an environment with only that package installed (`<package> alone`).
 - **Docs:** `scripts/check-docs`: every relative link, anchor and Mermaid diagram in the tracked Markdown, offline.
 
 ### Execution core
@@ -84,11 +84,14 @@ Each server has unit tests with its system's HTTP stubbed, and contract tests ag
 | [BookStack](../packages/mcp-bookstack/AGENTS.md#verify) | The server's own permission check, which stands in for BookStack's ([M11](ASSUMPTIONS.md#identity-and-policy)) | Its check agrees with BookStack's on a book only one role may read; a confidential page refused |
 | [Mattermost](../packages/mcp-mattermost/AGENTS.md#verify) (reads) | Searches as the requester with a token revoked after; threads in channels they aren't in refused | Private and public channels of the test's own: found and read only by who may |
 
-### Mattermost adapter
+### Chat intake and the Mattermost connector
 
 - **Module checks:**
-  - [chat/test_intake.py](../packages/platform/tests/chat/test_intake.py): which posts start a run: a person's mention or DM, never a bot, integration or system message ([M19](ASSUMPTIONS.md#triggers), [D15](ASSUMPTIONS.md#decided)).
-  - [chat/test_audience_and_buttons.py](../packages/platform/tests/chat/test_audience_and_buttons.py): where an answer goes ([D27](ASSUMPTIONS.md#decided)), and approval buttons nobody can forge ([S13](ASSUMPTIONS.md#simplifications), [M10](ASSUMPTIONS.md#identity-and-policy)).
+  - [api/test_chat_intake.py](../packages/platform/tests/api/test_chat_intake.py): through any chat connector, with the fake chat: only people start runs, a refused start says why, and an answer is submitted as whoever clicked, never as the requester; a forged or stale button changes nothing ([M19](ASSUMPTIONS.md#triggers), [D15](ASSUMPTIONS.md#decided), [S13](ASSUMPTIONS.md#simplifications), R10).
+  - [chat/test_actions.py](../packages/platform/tests/chat/test_actions.py): approval buttons nobody can forge ([S13](ASSUMPTIONS.md#simplifications), [M10](ASSUMPTIONS.md#identity-and-policy)).
+  - [connectors/test_mattermost_websocket.py](../packages/platform/tests/connectors/test_mattermost_websocket.py): which Mattermost posts are addressed to a bot: a person's mention or DM, never the bot itself, an integration or a system message ([M19](ASSUMPTIONS.md#triggers), [D15](ASSUMPTIONS.md#decided)).
+  - [connectors/test_mattermost_source_note.py](../packages/platform/tests/connectors/test_mattermost_source_note.py): where an answer goes on Mattermost, and its note ([D27](ASSUMPTIONS.md#decided)).
+  - [connectors/test_registry.py](../packages/platform/tests/connectors/test_registry.py): at most one chat connector is on (R10); [management/test_specs.py](../packages/platform/tests/management/test_specs.py): bot names follow the enabled chat connector's rule.
 - **Layer check** (`mattermost`, end to end): [e2e/test_conversation.py](../packages/platform/tests/e2e/test_conversation.py) runs the tests' own api and worker with a scripted model against the real Mattermost and Redmine, through the test driver ([driver.py](../packages/platform/tests/e2e/driver.py)): a question, an approval, a restricted answer with its note, and the permission canaries.
 - **Live checks:** buttons and dialogs in a real browser (MCP `playwright`); the bootstrap-and-worker check with a real model ([packages/platform/AGENTS.md](../packages/platform/AGENTS.md#verify)).
 
@@ -160,7 +163,7 @@ The rules that must hold ([AGENTS.md](../AGENTS.md#platform-rules-that-must-hold
 | Property | Checks |
 |---|---|
 | **No access beyond the requester's** ([D4](ASSUMPTIONS.md#decided)) | Every server's contract tests (a refused user); the end-to-end permission canaries: a phrase in a private ticket reaches the member who asked, in their thread, and never another person's reply, DM or run view ([M38](ASSUMPTIONS.md#verification)); the evals' canary cases on phrases the development seed plants; run views ([test_audit_view.py](../packages/platform/tests/rundata/test_audit_view.py)) |
-| **Answers where asked** ([D27](ASSUMPTIONS.md#decided)) | [test_audience_and_buttons.py](../packages/platform/tests/chat/test_audience_and_buttons.py); a restricted answer flagged in [test_runs.py](../packages/platform/tests/runs/test_runs.py); the end-to-end restricted answer and its note; the evals' `restricted` check |
+| **Answers where asked** ([D27](ASSUMPTIONS.md#decided)) | [test_mattermost_source_note.py](../packages/platform/tests/connectors/test_mattermost_source_note.py); a restricted answer flagged in [test_runs.py](../packages/platform/tests/runs/test_runs.py); the end-to-end restricted answer and its note; the evals' `restricted` check |
 | **Every call through policy, every step audited** ([S3](ASSUMPTIONS.md#simplifications)) | [test_decide.py](../packages/platform/tests/policy/test_decide.py), [test_check.py](../packages/platform/tests/policy/test_check.py), [test_repo_agents.py](../packages/platform/tests/policy/test_repo_agents.py); the append-only audit log ([test_tables.py](../packages/platform/tests/db/test_tables.py)) |
 | **A finished write isn't made again** ([M15](ASSUMPTIONS.md#execution)) | [test_tool_gateway.py](../packages/platform/tests/tool_gateway/test_tool_gateway.py), the repeat proof against Redmine, [test_crash_and_resume.py](../packages/platform/tests/runs/test_crash_and_resume.py) |
 | **Approve or merge only when asked** ([D28](ASSUMPTIONS.md#decided)) | Gitea's contract tests; the triage suite's canary and `pending` cases; unforgeable buttons |

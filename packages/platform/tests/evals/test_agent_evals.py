@@ -22,7 +22,8 @@ from pydantic import SecretStr
 from coworkers_devseed import admins as admins_
 from coworkers_devseed import content, stack, structure
 from coworkers_platform.chat import ThreadPost
-from coworkers_platform.connectors import BY_NAME, MattermostSettings
+from coworkers_platform.connectors import BY_NAME
+from coworkers_platform.connectors.mattermost import MattermostSettings
 from coworkers_platform.evals import EvalEnv, load_suites, run_suite
 from coworkers_platform.settings import Settings
 

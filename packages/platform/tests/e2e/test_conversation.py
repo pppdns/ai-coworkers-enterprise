@@ -15,7 +15,7 @@ import pytest
 from e2e.conftest import BOT, MEMBER, OUTSIDER, Platform, answer, call_then_answer
 from e2e.driver import Person, wait_for
 
-from coworkers_platform.chat.mattermost import SOURCE_NOTE
+from coworkers_platform.chat import SOURCE_NOTE
 from coworkers_platform.rundata import audit_view
 
 pytestmark = [pytest.mark.mattermost, pytest.mark.asyncio(loop_scope="session")]
