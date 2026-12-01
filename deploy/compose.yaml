@@ -1,0 +1,175 @@
+# The platform on its own, against a company's own tools (R12): its app roles, Postgres and
+# Arize Phoenix, nothing else. Setup guide: README.md next to this file.
+#   cp env.example .env && cp coworkers.env.example coworkers.env   then fill both in
+#   docker compose up -d --build
+# .env holds the secrets: Compose hands each only to the service that needs it (the LLM key to
+# the worker, the tools' admin logins to the bootstrap). coworkers.env holds the settings every
+# app role reads: which connectors are on, their URLs, shared accounts and the rest.
+# The development stack (../docker-compose.yml) runs this same file with the development
+# seed's tools and settings (../dev/).
+name: coworkers
+
+# Shared by the platform's containers: one image (S1), a role each.
+x-platform-env: &platform-env
+  # The stack's own wiring; the operator's settings come from coworkers.env.
+  COWORKERS_DATABASE_URL: postgresql://coworkers_platform:${PLATFORM_DB_PASSWORD:?set PLATFORM_DB_PASSWORD in .env}@postgres:5432/coworkers_platform
+  COWORKERS_PHOENIX_URL: http://phoenix:6006
+  COWORKERS_SECRETS_DIR: /run/platform-secrets
+
+x-platform: &platform
+  build: ..
+  image: ${COWORKERS_IMAGE:-coworkers-platform:latest}
+  restart: unless-stopped
+  env_file:
+    - path: ${COWORKERS_ENV_FILE:-coworkers.env}
+  environment: *platform-env
+  volumes:
+    - platform-secrets:/run/platform-secrets:ro
+
+services:
+  # The platform's database and Phoenix's (M30).
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # One-shot, every start: generated secrets, the platform's database and role, Phoenix's schema.
+  platform-init:
+    image: postgres:16-alpine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["sh", "/platform-init/init.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      PGDATABASE: postgres
+      PLATFORM_DB_PASSWORD: ${PLATFORM_DB_PASSWORD:?set PLATFORM_DB_PASSWORD in .env}
+      PHOENIX_DB_PASSWORD: ${PHOENIX_DB_PASSWORD:?set PHOENIX_DB_PASSWORD in .env}
+    volumes:
+      - ./platform-init:/platform-init:ro
+      - platform-secrets:/platform-secrets
+      - phoenix-secrets:/phoenix-secrets
+
+  # Traces (M25). Its two secrets come from the phoenix-secrets volume; the image has no
+  # shell, so a Python one-liner loads them into the environment and starts Phoenix.
+  phoenix:
+    image: arizephoenix/phoenix:version-22.0.1-nonroot
+    restart: unless-stopped
+    depends_on:
+      platform-init:
+        condition: service_completed_successfully
+    ports:
+      - "${PHOENIX_BIND:-127.0.0.1:6006}:6006"
+    entrypoint:
+      - /usr/bin/python3.13
+      - -c
+      - |
+        import os, sys
+        for name, var in (("secret", "PHOENIX_SECRET"), ("admin_secret", "PHOENIX_ADMIN_SECRET")):
+            with open(f"/run/phoenix-secrets/{name}") as f:
+                os.environ[var] = f.read().strip()
+        os.execv(sys.executable, [sys.executable, "-m", "phoenix.server.main", "serve"])
+    command: []
+    environment:
+      PHOENIX_SQL_DATABASE_URL: postgresql://phoenix:${PHOENIX_DB_PASSWORD:?set PHOENIX_DB_PASSWORD in .env}@postgres:5432/coworkers_platform
+      PHOENIX_SQL_DATABASE_SCHEMA: phoenix
+      PHOENIX_ENABLE_AUTH: "true"
+      PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD: ${PHOENIX_ADMIN_PASSWORD:?set PHOENIX_ADMIN_PASSWORD in .env}
+      # offline and quiet: no usage telemetry, no assistant, no public-internet requests,
+      # and no code execution in its MCP server (D14)
+      PHOENIX_TELEMETRY_ENABLED: "false"
+      PHOENIX_DISABLE_AGENT_ASSISTANT: "true"
+      PHOENIX_ALLOW_EXTERNAL_RESOURCES: "false"
+      PHOENIX_ENABLE_MCP_CODE_MODE: "false"
+    volumes:
+      - phoenix-secrets:/run/phoenix-secrets:ro
+    healthcheck:
+      test: ["CMD", "/usr/bin/python3.13", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:6006/healthz', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  # One-shot, every start: migrations, the app's Phoenix API key, and each enabled connector's
+  # setup: the shared account and its credential in the secrets store, and each agent's chat
+  # bot with its token (M41, M12). Only it sees the Phoenix admin secret and the tools' admin
+  # logins; once the credentials are stored, the admin logins may be removed from .env
+  # (README.md). It waits for each tool itself.
+  platform-bootstrap:
+    <<: *platform
+    restart: "no"
+    command: ["bootstrap"]
+    depends_on:
+      platform-init:
+        condition: service_completed_successfully
+      phoenix:
+        condition: service_healthy
+    environment:
+      <<: *platform-env
+      COWORKERS_PHOENIX_SECRETS_DIR: /run/phoenix-secrets
+      COWORKERS_PHOENIX_ADMIN_PASSWORD: ${PHOENIX_ADMIN_PASSWORD:?set PHOENIX_ADMIN_PASSWORD in .env}
+      COWORKERS_MATTERMOST__ADMIN_LOGIN: ${COWORKERS_MATTERMOST__ADMIN_LOGIN:-}
+      COWORKERS_MATTERMOST__ADMIN_PASSWORD: ${COWORKERS_MATTERMOST__ADMIN_PASSWORD:-}
+      COWORKERS_GITEA__ADMIN_LOGIN: ${COWORKERS_GITEA__ADMIN_LOGIN:-}
+      COWORKERS_GITEA__ADMIN_PASSWORD: ${COWORKERS_GITEA__ADMIN_PASSWORD:-}
+      COWORKERS_REDMINE__ADMIN_LOGIN: ${COWORKERS_REDMINE__ADMIN_LOGIN:-}
+      COWORKERS_REDMINE__ADMIN_PASSWORD: ${COWORKERS_REDMINE__ADMIN_PASSWORD:-}
+      COWORKERS_BOOKSTACK__ADMIN_LOGIN: ${COWORKERS_BOOKSTACK__ADMIN_LOGIN:-}  # an email: BookStack signs in by email
+      COWORKERS_BOOKSTACK__ADMIN_PASSWORD: ${COWORKERS_BOOKSTACK__ADMIN_PASSWORD:-}
+    volumes:
+      - platform-secrets:/run/platform-secrets
+      - phoenix-secrets:/run/phoenix-secrets:ro
+
+  # Health, the chat intake and the approval buttons' callback (POST /<connector>/actions),
+  # which the chat tool must reach: COWORKERS_MATTERMOST__ACTIONS_URL in coworkers.env.
+  platform-api:
+    <<: *platform
+    command: ["api"]
+    depends_on: &after-bootstrap
+      platform-bootstrap:
+        condition: service_completed_successfully
+    ports:
+      - "${PLATFORM_API_BIND:-127.0.0.1:8090}:8000"
+    environment:
+      <<: *platform-env
+      COWORKERS_API_HOST: 0.0.0.0
+      COWORKERS_API_PORT: "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  platform-worker:
+    <<: *platform
+    command: ["worker"]
+    depends_on: *after-bootstrap
+    environment:
+      <<: *platform-env
+      # The platform's LLM key (S20, D20); empty means none, and runs then fail saying what to
+      # set. COWORKERS_LLM_ROUTE=anthropic reaches Anthropic directly instead of Vercel.
+      COWORKERS_LLM_ROUTE: ${COWORKERS_LLM_ROUTE:-vercel}
+      COWORKERS_AI_GATEWAY_API_KEY: ${COWORKERS_AI_GATEWAY_API_KEY:-}
+      COWORKERS_ANTHROPIC_API_KEY: ${COWORKERS_ANTHROPIC_API_KEY:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/coworkers-platform-worker.heartbeat') > 30)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+volumes:
+  pgdata:
+  platform-secrets:
+  phoenix-secrets:

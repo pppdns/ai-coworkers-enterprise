@@ -20,7 +20,7 @@ Put a file here only if **only coding agents use it**. Anything people or CI als
 | Coding-agent only: `.agents/` | Project-wide: `scripts/`, or the repo root for environment files |
 |---|---|
 | Skills, MCP launchers and their dev tokens, hook scripts | Verification commands for each tier ([M39](../docs/ASSUMPTIONS.md#verification)), used by people, CI and coding agents |
-| Notes and lessons for coding agents | Environment start, reset and seed tooling (`docker-compose.yml`, `dev/compose.yaml`, `platform-init/`) |
+| Notes and lessons for coding agents | Environment start, reset and seed tooling (`docker-compose.yml`, `deploy/`, `dev/`) |
 | Helpers that only make sense inside an agent session | Build, migration and doc-check scripts |
 
 - **Nothing project-wide depends on `.agents/`.** CI, the platform and project scripts never call into it, so the folder can change without breaking them.

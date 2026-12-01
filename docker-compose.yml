@@ -1,5 +1,6 @@
-# The development stack, Compose project coworkers-dev: the development seed's tools (dev/compose.yaml,
-# included below; R6, R9) and the agent platform. Everything binds to localhost only.
+# The development stack, Compose project coworkers-dev (R12): the platform as a deployment runs
+# it (deploy/compose.yaml), configured for the development seed's tools (dev/), and the tools
+# themselves (dev/compose.yaml). Everything binds to localhost only.
 #   Mattermost  http://localhost:18065  chat
 #   Gitea       http://localhost:13000  git
 #   BookStack   http://localhost:16875  docs
@@ -9,202 +10,18 @@
 # Start it with scripts/up: `scripts/seed up` fills the tools (from local snapshots, or seeded),
 # then the platform starts against them. A bare `up` starts empty tools, and the platform's
 # bootstrap then fails to sign in to them.
+# The platform's settings are dev/platform.env (a deployment's coworkers.env) and its secrets
+# dev/compose.env (a deployment's .env); the LLM key comes from this folder's .env.
 name: coworkers-dev
 
 include:
   - dev/compose.yaml
-
-# Shared by the platform's containers: one image (S1), a role each.
-x-platform-env: &platform-env
-  COWORKERS_DATABASE_URL: postgresql://coworkers_platform:platformpass@postgres:5432/coworkers_platform
-  COWORKERS_PHOENIX_URL: http://phoenix:6006
-  COWORKERS_SECRETS_DIR: /run/platform-secrets
-  COWORKERS_LOG_LEVEL: INFO
-  COWORKERS_PLATFORM_ADMINS: sysadmin  # comma-separated logins that may read any run (M13); each view is audited
-  COWORKERS_DIRECTORY: redmine  # people's teams are their Redmine groups (D33); unset, the team file
-  # The connectors (D30, R4): each is on only with ENABLED; URL is where the platform reaches it,
-  # PUBLIC_URL where people do, for links. They're the development seed's tools (R8b, R9). The
-  # shared account the platform's calls come through (S12) keeps its default login, coworkers.
-  COWORKERS_REDMINE__ENABLED: "true"
-  COWORKERS_REDMINE__URL: http://redmine:3000
-  COWORKERS_REDMINE__PUBLIC_URL: http://localhost:13080
-  COWORKERS_REDMINE__ACCOUNT_EMAIL: coworkers@meterwise.example
-  # Chat login → Redmine login, for people whose Redmine email isn't their chat one (D38); the
-  # seed's own, as `accounts` in dev/seed/people.yaml (R11).
-  COWORKERS_REDMINE__ACCOUNTS: '{"diego.alvarez": "diego"}'
-  COWORKERS_GITEA__ENABLED: "true"
-  COWORKERS_GITEA__URL: http://gitea:3000
-  COWORKERS_GITEA__PUBLIC_URL: http://localhost:13000
-  COWORKERS_GITEA__ACCOUNT_EMAIL: coworkers@meterwise.example
-  COWORKERS_BOOKSTACK__ENABLED: "true"
-  COWORKERS_BOOKSTACK__URL: http://wiki:80
-  COWORKERS_BOOKSTACK__PUBLIC_URL: http://localhost:16875
-  COWORKERS_BOOKSTACK__ACCOUNT_EMAIL: coworkers@meterwise.example  # BookStack knows accounts by email
-  COWORKERS_MATTERMOST__ENABLED: "true"
-  COWORKERS_MATTERMOST__URL: http://mattermost:8065
-  COWORKERS_MATTERMOST__PUBLIC_URL: http://localhost:18065
-  COWORKERS_MATTERMOST__TEAM: meterwise  # the seed's team, which bots join (H3)
-  COWORKERS_MATTERMOST__ACTIONS_URL: http://platform-api:8000/mattermost/actions  # approval buttons
-
-x-platform: &platform
-  build: .
-  image: coworkers-platform:dev
-  restart: unless-stopped
-  environment: *platform-env
-  volumes:
-    - platform-secrets:/run/platform-secrets:ro
+  - path:
+      - deploy/compose.yaml
+      - dev/platform.yaml
+    env_file: dev/compose.env
 
 services:
-  # The platform's database and Phoenix's (M30); the seed's tools have their own (dev/compose.yaml).
-  postgres:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-
-  # ---- The agent platform (MS0). Its database lives in the postgres service above (M30). ----
-
-  # One-shot, every start: generated secrets, the platform's database and role, Phoenix's schema.
-  platform-init:
-    image: postgres:16-alpine
-    depends_on:
-      postgres:
-        condition: service_healthy
-    entrypoint: ["sh", "/platform-init/init.sh"]
-    environment:
-      PGHOST: postgres
-      PGUSER: postgres
-      PGPASSWORD: postgres
-      PGDATABASE: postgres
-      PLATFORM_DB_PASSWORD: platformpass
-      PHOENIX_DB_PASSWORD: phoenixpass
-    volumes:
-      - ./platform-init:/platform-init:ro
-      - platform-secrets:/platform-secrets
-      - phoenix-secrets:/phoenix-secrets
-
-  # Traces (M25). Its two secrets come from the phoenix-secrets volume; the image has no
-  # shell, so a Python one-liner loads them into the environment and starts Phoenix.
-  phoenix:
-    image: arizephoenix/phoenix:version-22.0.1-nonroot
-    restart: unless-stopped
-    depends_on:
-      platform-init:
-        condition: service_completed_successfully
-    ports:
-      - "127.0.0.1:6006:6006"
-    entrypoint:
-      - /usr/bin/python3.13
-      - -c
-      - |
-        import os, sys
-        for name, var in (("secret", "PHOENIX_SECRET"), ("admin_secret", "PHOENIX_ADMIN_SECRET")):
-            with open(f"/run/phoenix-secrets/{name}") as f:
-                os.environ[var] = f.read().strip()
-        os.execv(sys.executable, [sys.executable, "-m", "phoenix.server.main", "serve"])
-    command: []
-    environment:
-      PHOENIX_SQL_DATABASE_URL: postgresql://phoenix:phoenixpass@postgres:5432/coworkers_platform
-      PHOENIX_SQL_DATABASE_SCHEMA: phoenix
-      PHOENIX_ENABLE_AUTH: "true"
-      PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD: &phoenix-admin-password Dev-Admin-2026!
-      # offline and quiet: no usage telemetry, no assistant, no public-internet requests,
-      # and no code execution in its MCP server (D14)
-      PHOENIX_TELEMETRY_ENABLED: "false"
-      PHOENIX_DISABLE_AGENT_ASSISTANT: "true"
-      PHOENIX_ALLOW_EXTERNAL_RESOURCES: "false"
-      PHOENIX_ENABLE_MCP_CODE_MODE: "false"
-    volumes:
-      - phoenix-secrets:/run/phoenix-secrets:ro
-    healthcheck:
-      test: ["CMD", "/usr/bin/python3.13", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:6006/healthz', timeout=3)"]
-      interval: 5s
-      timeout: 5s
-      retries: 30
-      start_period: 20s
-
-  # One-shot, every start: migrations, the app's Phoenix API key, the shared Redmine agent
-  # account with its key in the secrets store, and each agent's Mattermost bot with its token
-  # (M41, M12). The only platform container that sees the Phoenix admin secret and the tools'
-  # admin passwords.
-  platform-bootstrap:
-    <<: *platform
-    restart: "no"
-    command: ["bootstrap"]
-    depends_on:
-      platform-init:
-        condition: service_completed_successfully
-      phoenix:
-        condition: service_healthy
-      mattermost:
-        condition: service_healthy
-      gitea:
-        condition: service_healthy
-      wiki:
-        condition: service_healthy
-      redmine:
-        condition: service_healthy
-    environment:
-      <<: *platform-env
-      COWORKERS_PHOENIX_SECRETS_DIR: /run/phoenix-secrets
-      COWORKERS_PHOENIX_ADMIN_PASSWORD: *phoenix-admin-password
-      # The seed's admin (dev/devseed, stack.py), whom only the bootstrap signs in as
-      COWORKERS_REDMINE__ADMIN_LOGIN: sysadmin
-      COWORKERS_REDMINE__ADMIN_PASSWORD: Seed-Admin-2026!
-      COWORKERS_MATTERMOST__ADMIN_LOGIN: sysadmin
-      COWORKERS_MATTERMOST__ADMIN_PASSWORD: Seed-Admin-2026!
-      COWORKERS_GITEA__ADMIN_LOGIN: sysadmin
-      COWORKERS_GITEA__ADMIN_PASSWORD: Seed-Admin-2026!
-      COWORKERS_BOOKSTACK__ADMIN_LOGIN: sysadmin@meterwise.example  # BookStack signs in by email
-      COWORKERS_BOOKSTACK__ADMIN_PASSWORD: Seed-Admin-2026!
-    volumes:
-      - platform-secrets:/run/platform-secrets
-      - phoenix-secrets:/run/phoenix-secrets:ro
-
-  platform-api:
-    <<: *platform
-    command: ["api"]
-    depends_on: &after-bootstrap
-      platform-bootstrap:
-        condition: service_completed_successfully
-    ports:
-      - "127.0.0.1:8090:8000"
-    environment:
-      <<: *platform-env
-      COWORKERS_API_HOST: 0.0.0.0
-      COWORKERS_API_PORT: "8000"
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-
-  platform-worker:
-    <<: *platform
-    command: ["worker"]
-    depends_on: *after-bootstrap
-    environment:
-      <<: *platform-env
-      # The platform's LLM key (S20, D20), from the root .env or the shell; empty means none,
-      # and runs then fail saying what to set. COWORKERS_LLM_ROUTE=anthropic is the per-machine switch.
-      COWORKERS_LLM_ROUTE: ${COWORKERS_LLM_ROUTE:-vercel}
-      COWORKERS_AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-}
-      COWORKERS_ANTHROPIC_API_KEY: ${COWORKERS_ANTHROPIC_API_KEY:-}
-    healthcheck:
-      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/coworkers-platform-worker.heartbeat') > 30)"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-      start_period: 10s
-
   # Dev only (profile "dev"): forwards 127.0.0.1:55432 to postgres, so DB-backed tests run
   # from the host (scripts/test-layer runs). A forwarder rather than a port on postgres, so
   # adding it never recreates the shared database. Start it with --no-deps: an `up` of
@@ -216,9 +33,3 @@ services:
     command: ["TCP-LISTEN:5432,fork,reuseaddr", "TCP:postgres:5432"]
     ports:
       - "127.0.0.1:55432:5432"
-
-
-volumes:
-  pgdata:
-  platform-secrets:
-  phoenix-secrets:

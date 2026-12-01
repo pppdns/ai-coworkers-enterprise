@@ -1,0 +1,18 @@
+# The development stack's additions to the deployment file (../deploy/compose.yaml), merged by
+# the root docker-compose.yml: the bootstrap waits for the seed's tools, and the worker takes the
+# LLM key from the root .env under its short name (README).
+services:
+  platform-bootstrap:
+    depends_on:
+      mattermost:
+        condition: service_healthy
+      gitea:
+        condition: service_healthy
+      wiki:
+        condition: service_healthy
+      redmine:
+        condition: service_healthy
+
+  platform-worker:
+    environment:
+      COWORKERS_AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-}
