@@ -89,3 +89,23 @@ name = "The product never imports the dev seed (D34)"
 type = "forbidden"
 source_modules = ["coworkers_platform", "coworkers_mcp_redmine", "coworkers_mcp_gitea", "coworkers_mcp_bookstack", "coworkers_mcp_mattermost"]
 forbidden_modules = ["coworkers_devseed"]
+
+# R10: chat is a connector type. Only the Mattermost connector (its package and its MCP server)
+# knows Mattermost; the registry's one line listing it is the only way in. A new core module goes
+# in this list too.
+[[tool.importlinter.contracts]]
+name = "Only the Mattermost connector imports Mattermost code (R10)"
+type = "forbidden"
+source_modules = [
+    "coworkers_platform.agents", "coworkers_platform.api", "coworkers_platform.audit",
+    "coworkers_platform.bootstrap", "coworkers_platform.chat", "coworkers_platform.cli",
+    "coworkers_platform.db", "coworkers_platform.evals", "coworkers_platform.events",
+    "coworkers_platform.identity", "coworkers_platform.jobs", "coworkers_platform.management",
+    "coworkers_platform.model_gateway", "coworkers_platform.policy", "coworkers_platform.rundata",
+    "coworkers_platform.runs", "coworkers_platform.secrets", "coworkers_platform.settings",
+    "coworkers_platform.telemetry", "coworkers_platform.tool_gateway",
+    "coworkers_platform.connectors.base", "coworkers_platform.connectors.bookstack",
+    "coworkers_platform.connectors.gitea", "coworkers_platform.connectors.redmine",
+]
+forbidden_modules = ["coworkers_platform.connectors.mattermost", "coworkers_mcp_mattermost"]
+ignore_imports = ["coworkers_platform.connectors -> coworkers_platform.connectors.mattermost"]
