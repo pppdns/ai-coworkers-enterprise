@@ -344,7 +344,7 @@ wheels = [
 [[package]]
 name = "coworkers-devseed"
 version = "0.1.0"
-source = { editable = "packages/devseed" }
+source = { editable = "dev/devseed" }
 dependencies = [
     { name = "httpx" },
     { name = "pydantic" },

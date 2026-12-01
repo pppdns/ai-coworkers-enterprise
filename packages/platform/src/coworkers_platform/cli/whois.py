@@ -9,7 +9,7 @@ import sys
 import psycopg
 
 from coworkers_platform import connectors
-from coworkers_platform.identity import AccountError, DirectoryError, TeamFileDirectory
+from coworkers_platform.identity import AccountError, DirectoryError
 from coworkers_platform.management import SpecError
 from coworkers_platform.secrets import SecretsStore
 from coworkers_platform.settings import Settings
@@ -32,9 +32,10 @@ async def whois(settings: Settings, enabled: connectors.Enabled, login: str) -> 
             except AccountError as e:
                 found, failed = f"couldn't look up: {e}", True
             print(f"{name:<12}{connectors.BY_NAME[name].access:<10}{found}")  # noqa: T201
-        found_in = connectors.directory(settings.directory, enabled, credentials, accounts)
-        directory = found_in or TeamFileDirectory(settings.config_dir)
-        source = settings.directory or "the team file"
+        directory = connectors.directory(
+            settings.directory, enabled, credentials, accounts, settings.team_file
+        )
+        source = settings.directory or settings.team_file or "no directory or team file"
         try:
             teams = await directory.teams_of(login)
             print(f"teams       {', '.join(sorted(teams)) or 'none'} (from {source})")  # noqa: T201

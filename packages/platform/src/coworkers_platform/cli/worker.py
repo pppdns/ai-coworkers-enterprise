@@ -95,7 +95,9 @@ async def main(settings: Settings, enabled: connectors.Enabled) -> None:
         max_attempts=settings.job_max_attempts,
         outer=outer,
         lease_seconds=settings.job_lease_seconds,
-        directory=connectors.directory(settings.directory, enabled, credentials, accounts),
+        directory=connectors.directory(
+            settings.directory, enabled, credentials, accounts, settings.team_file
+        ),
     )
     try:
         await run_worker(

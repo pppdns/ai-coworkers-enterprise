@@ -8,3 +8,5 @@
 **/.pytest_cache
 **/tests/
 !agents/
+# The eval suites run from the repo against the development seed (M27), never in the app (R12).
+agents/**/evals/

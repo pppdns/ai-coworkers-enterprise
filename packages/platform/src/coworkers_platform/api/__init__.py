@@ -55,7 +55,9 @@ def create_app(settings: Settings, enabled: connectors.Enabled) -> FastAPI:
         if adapter is None:
             return None
         accounts = connectors.accounts(enabled, credentials)
-        directory = connectors.directory(settings.directory, enabled, credentials, accounts)
+        directory = connectors.directory(
+            settings.directory, enabled, credentials, accounts, settings.team_file
+        )
         found = ChatIntake(pool, settings.config_dir, catalog, adapter, agents, directory=directory)
         found.start()
         return found

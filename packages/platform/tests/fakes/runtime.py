@@ -34,6 +34,7 @@ from coworkers_platform import connectors, jobs
 from coworkers_platform.agents import RunLimits
 from coworkers_platform.chat import FakeChat
 from coworkers_platform.events import Event
+from coworkers_platform.identity import TeamFileDirectory
 from coworkers_platform.model_gateway import ModelGateway
 from coworkers_platform.runs import Runtime, execute
 from coworkers_platform.runs.execute import give_up_or_retry
@@ -184,6 +185,11 @@ TEAM_FILE = {
 }
 
 
+def team_file(config_dir: Path) -> Path:
+    """Where ``write_spec`` puts the test's team file."""
+    return config_dir / "company" / "teams.yaml"
+
+
 def write_spec(config_dir: Path, limits: dict[str, Any] | None = None) -> None:
     """The agent's spec, with the company and team policy files and the team file."""
     for rel, body in (
@@ -257,7 +263,7 @@ class Harness:
     limits: RunLimits = DEFAULTS
     max_attempts: int = 3
     lease: float = 30.0
-    directory: Any = None  # people's teams; None: the team file
+    directory: Any = None  # people's teams; None: the config's team file (write_spec)
 
     def runtime(self) -> Runtime:
         model = scripted_model(self.plan, self.model_count, self.script)
@@ -272,7 +278,7 @@ class Harness:
             max_attempts=self.max_attempts,
             outer=[self.gate],
             lease_seconds=self.lease,
-            directory=self.directory,
+            directory=self.directory or TeamFileDirectory(team_file(self.config_dir)),
         )
 
     async def drain(

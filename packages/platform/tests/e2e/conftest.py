@@ -53,6 +53,7 @@ from coworkers_platform.connectors.mattermost import (
     ensure_mattermost_bots,
 )
 from coworkers_platform.connectors.redmine import RedmineSettings
+from coworkers_platform.identity import TeamFileDirectory
 from coworkers_platform.model_gateway import ModelGateway
 from coworkers_platform.runs import Runtime, run_worker
 from coworkers_platform.secrets import SecretsStore
@@ -62,7 +63,7 @@ from coworkers_platform.tool_gateway import ToolGateway
 TEAM, AGENT, BOT = "eng-ingest", "e2e", "platform-e2e"
 MM_TEAM = "meterwise"  # the seed's Mattermost team
 MEMBER, OUTSIDER = "tobias.brandt", "julia.becker"  # the seed's people (dev/seed/people.yaml)
-ADMIN_LOGIN, ADMIN_PASSWORD = "sysadmin", "Seed-Admin-2026!"  # the seed's (packages/devseed)
+ADMIN_LOGIN, ADMIN_PASSWORD = "sysadmin", "Seed-Admin-2026!"  # the seed's (dev/devseed)
 REPO_CONFIG = Path(__file__).parents[4] / "agents"
 # The test's own team file and team policy, under the real company layer: a team that lets its
 # own people use every tool and anyone else only read (M9).
@@ -177,6 +178,7 @@ async def platform(
     settings = Settings(
         database_url=SecretStr(session_db_url),
         config_dir=root,
+        team_file=root / "company" / "teams.yaml",
         secrets_key=SecretStr(secrets_key),
     )
     mattermost = MattermostSettings(
@@ -256,7 +258,6 @@ async def platform(
             models=ModelGateway(
                 {"default": "scripted"}, build=lambda _id: FunctionModel(director.respond)
             ),
-            # The test's own team file is its directory (no COWORKERS_DIRECTORY).
             tools=ToolGateway(
                 connectors.build_servers(enabled, credentials),
                 connectors.accounts(enabled, credentials),
@@ -264,6 +265,8 @@ async def platform(
             chat=chat,
             limits=RunLimits(steps=10, tokens=100_000, cost_usd=5.0, seconds=60),
             max_attempts=2,
+            # The test's own team file is its directory (no COWORKERS_DIRECTORY).
+            directory=TeamFileDirectory(settings.team_file),
         )
         stop = asyncio.Event()
         worker = asyncio.create_task(

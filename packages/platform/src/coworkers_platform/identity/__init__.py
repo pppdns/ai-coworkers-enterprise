@@ -4,7 +4,7 @@
 A person is known by their chat login everywhere in the platform; ``Accounts`` maps it to their
 account in one connector's tool, which the connectors implement (D38). A person's teams come
 from a ``Directory`` (D33): a connector named as the directory, read as the shared account and
-never through the tool gateway (M43), or else the team file (S19). A run's team is its agent's
+never through the tool gateway (M43), or else the team file (S19), or else nobody has a team. A run's team is its agent's
 owning team; the requester's own teams only decide whether policy treats them as a member of it
 (M9).
 """
@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import Protocol
 
 from coworkers_platform.management import TeamFile, load_teams
-from coworkers_platform.management.teams import TEAMS_FILE
 
 
 @dataclass(frozen=True)
@@ -74,14 +73,17 @@ async def is_member(principal: Principal, directory: Directory) -> bool:
 
 
 class TeamFileDirectory:
-    """The team file (``agents/company/teams.yaml``) as the directory, when no connector is named
-    as one. A file that doesn't load is a ``SpecError``, as a spec that doesn't is."""
+    """The team file (``COWORKERS_TEAM_FILE``) as the directory, when no connector is named as
+    one; with no file, nobody is in a team, which fails closed (D33). A file that doesn't load is
+    a ``SpecError``, as a spec that doesn't is."""
 
-    def __init__(self, config_dir: Path) -> None:
-        self._config_dir = config_dir
+    def __init__(self, team_file: Path | None) -> None:
+        self._team_file = team_file
 
     async def teams_of(self, login: str) -> frozenset[str]:
-        team = team_directory(self._config_dir).team_of(login)
+        if self._team_file is None:
+            return frozenset()
+        team = team_directory(self._team_file).team_of(login)
         return frozenset({team} if team else ())
 
     async def aclose(self) -> None:
@@ -104,13 +106,12 @@ class TeamDirectory:
 _cache: dict[Path, tuple[int, TeamDirectory]] = {}
 
 
-def team_directory(config_dir: Path) -> TeamDirectory:
+def team_directory(path: Path) -> TeamDirectory:
     """The team file's directory, read again only when the file changed."""
-    path = config_dir / TEAMS_FILE
     mtime = path.stat().st_mtime_ns if path.exists() else -1
     cached = _cache.get(path)
     if cached is None or cached[0] != mtime:
-        cached = (mtime, TeamDirectory(load_teams(config_dir)))
+        cached = (mtime, TeamDirectory(load_teams(path)))
         _cache[path] = cached
     return cached[1]
 

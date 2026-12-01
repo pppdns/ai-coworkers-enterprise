@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable, Mapping
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -28,7 +29,7 @@ from coworkers_platform.connectors.base import (
     ConnectorSetupError,
     Setup,
 )
-from coworkers_platform.identity import Accounts, Directory, DirectoryError
+from coworkers_platform.identity import Accounts, Directory, DirectoryError, TeamFileDirectory
 from coworkers_platform.management import Catalog
 from coworkers_platform.secrets import SecretsStore
 
@@ -191,13 +192,19 @@ class _NotReady:
 
 
 def directory(
-    name: str | None, enabled: Enabled, credentials: Mapping[str, str], accounts: Accounts
-) -> Directory | None:
-    """The directory connector's view of people's teams (D33), read as its shared account, or
-    ``None`` when no connector is named and the team file is the directory."""
+    name: str | None,
+    enabled: Enabled,
+    credentials: Mapping[str, str],
+    accounts: Accounts,
+    team_file: Path | None = None,
+) -> Directory:
+    """People's teams (D33): the directory connector's view, read as its shared account, or the
+    team file when no connector is named (with no file, nobody is in a team)."""
     check_directory(name, enabled)
     if name is None:
-        return None
+        if team_file is None:
+            log.warning("no directory connector or team file: nobody is in a team (D33)")
+        return TeamFileDirectory(team_file)
     c = BY_NAME[name]
     assert c.directory is not None  # checked
     if name not in credentials:

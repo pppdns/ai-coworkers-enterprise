@@ -31,7 +31,7 @@ Check the load first (`uptime`) and run these one at a time.
 | Compose, the Dockerfile, `platform-init/`, the bootstrap, settings, `scripts/up` | `scripts/up`, twice: the second run recreates nothing but the one-shots. Then the live checks in [packages/platform/AGENTS.md](../../../packages/platform/AGENTS.md#verify) |
 | Logging, tracing or redaction (`telemetry`) | `scripts/check telemetry`, then the "Redaction reaches Phoenix" live check |
 | An MCP server | `scripts/test-layer mcp-<system>` (`mcp-redmine`, `mcp-gitea`, `mcp-bookstack`, `mcp-mattermost`): contract tests as test users against the seeded system |
-| The development seed (`dev/seed/`) or its checker (`packages/devseed`) | `scripts/seed check` after every edit (under a second; one line per problem), then `scripts/check devseed`. A new rule gets a case in `packages/devseed/tests/test_seed_check.py` |
+| The development seed (`dev/seed/`) or its checker (`dev/devseed`) | `scripts/seed check` after every edit (under a second; one line per problem), then `scripts/check devseed`. A new rule gets a case in `dev/devseed/tests/test_seed_check.py` |
 | A platform agent's spec, instructions or policy, or anything a run's answer depends on | `scripts/check policy`, then `scripts/eval <agent> --case <name>` (paid, cents), then the agent's whole suite. A failing case's report shows its tools and reply; read the run's trace in Phoenix for more |
 | Chat, the api's intake or callbacks, how runs reply (audience, progress, reactions) | `scripts/test-layer mattermost`: end to end with a scripted model; about 15 s |
 | The model gateway or the route settings | `scripts/test-layer model` (paid, cents: the real model through each route) |

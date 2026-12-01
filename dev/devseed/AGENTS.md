@@ -1,4 +1,4 @@
-# packages/devseed
+# dev/devseed
 
 The development seed's format and its offline check ([R5](../../docs/MILESTONES.md#r5-seed-design-the-company-and-the-format), [D34](../../docs/ASSUMPTIONS.md#decided)). The seed's files are in [dev/seed/](../../dev/seed/README.md), which documents the format. Since R6 it also runs the seed's tools: their services ([dev/compose.yaml](../../dev/compose.yaml), in the shared `coworkers-dev` stack since R9), their first admins, the company's structure in them, and their snapshots. Since R7 it writes the content too, one connector at a time ([R7](../../docs/MILESTONES.md#r7-seed-content-engines-per-connector-then-storylines)).
 
@@ -33,7 +33,7 @@ The development seed's format and its offline check ([R5](../../docs/MILESTONES.
 - **The writers' offline half:** `tests/test_writers.py` builds every writer's payload and every repo's git history from the real seed, so a merge that would conflict fails in `scripts/check devseed`, not in `scripts/seed up`. Building the histories takes about 15 s, the slowest part of the module check.
 - **Fast loop:** `scripts/seed check` (the real seed; prints the counts or one line per problem), and `scripts/check devseed` (lint, types, import contracts, the tests in an environment with only this package, the seed check, docs).
 - **What a pass looks like:** `seed ok: 50 people, 9 teams, …`; `all checks passed`.
-- **The test:** `uv run --no-sync pytest packages/devseed`: the real seed has no problems, and each broken copy fails with its message. Break a rule in `check.py` on purpose to see its case fail.
+- **The test:** `uv run --no-sync pytest dev/devseed`: the real seed has no problems, and each broken copy fails with its message. Break a rule in `check.py` on purpose to see its case fail.
 - **Live loop** (Docker; check `uptime` first: Mattermost runs emulated on Apple silicon):
   - `scripts/seed up`: starts the tools and seeds the structure; each says `restored from its snapshot`, or `seeded:` with what it created or changed and `snapshot saved` when no snapshot matched. A second `up` says `seeded: nothing to change` for each.
   - **Content** (R7), for each tool with a writer: `content up to date` when its volumes already hold it, `restored its content snapshot`, or `imported …; content snapshot saved` after putting the tool back to its bare structure (its snapshot, else empty volumes seeded again). Content is never reconciled, so any change to the content, the structure or the code rewrites all of that tool's content, about a minute. A tool with content is written and seeded only on its bare structure: whatever else its volumes hold (older content, a write cut short) is replaced by the structure snapshot, or the volumes are emptied. `up --stage structure` stops before the content, and so it also takes a tool's content away. The rules are `snapshot.decide`, with a table test in `tests/test_stages.py`.

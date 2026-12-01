@@ -48,9 +48,11 @@ class Settings(BaseSettings):
     platform_admins: Annotated[list[str], NoDecode] = []
 
     # The connector people's teams are read from (D33), such as `redmine` (its groups); unset,
-    # the team file in config_dir is the directory.
+    # the team file is the directory, and without one nobody is in a team.
     directory: str | None = None
-    # The built-in agents, policies and team file (M41). The image copies agents/ to /app.
+    # The team file (H4), when no connector is the directory; none in the image (R12).
+    team_file: Path | None = None
+    # The built-in agents and policies (M41). The image copies agents/ to /app.
     config_dir: Path = Path("agents")
     # The model list (M28): a spec names an entry, never a provider. IDs are Anthropic's; the
     # gateway turns them into each route's own.

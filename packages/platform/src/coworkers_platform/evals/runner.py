@@ -184,7 +184,9 @@ class EvalEnv:
                             timeout=30,
                         )
                 accounts = connectors.accounts(enabled, credentials)
-                directory = connectors.directory(settings.directory, enabled, credentials, accounts)
+                directory = connectors.directory(
+                    settings.directory, enabled, credentials, accounts, settings.team_file
+                )
                 env = cls(
                     settings=settings,
                     enabled=enabled,

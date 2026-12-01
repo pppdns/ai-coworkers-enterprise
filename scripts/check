@@ -5,7 +5,7 @@
 #   scripts/check                  everything
 #   scripts/check telemetry db     only these core modules (packages/platform/src/coworkers_platform/<m>)
 #   scripts/check mcp-redmine      only this MCP server package (packages/mcp-redmine)
-#   scripts/check devseed          only the dev seed's package and the seed (packages/devseed, dev/seed)
+#   scripts/check devseed          only the dev seed's package and the seed (dev/devseed, dev/seed)
 #   scripts/check --staged         only staged files, no tests (the pre-commit hook)
 #
 # Needs uv; the docs check also needs Node. Prints one line per step and the output of
@@ -17,6 +17,9 @@ cd "$ROOT" || exit 2
 SRC=packages/platform/src/coworkers_platform
 TESTS=packages/platform/tests
 
+# pkg_dir PACKAGE: where a package lives; the dev seed's is under dev/, the rest under packages/.
+pkg_dir() { if [ "$1" = devseed ]; then echo dev/devseed; else echo "packages/$1"; fi; }
+
 staged=0
 modules=()
 servers=()
@@ -26,7 +29,7 @@ for arg in "$@"; do
     -h | --help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "unknown option: $arg" >&2; exit 2 ;;
     mcp-* | devseed)
-      [ -d "packages/$arg" ] || { echo "no such package: packages/$arg" >&2; exit 2; }
+      [ -d "$(pkg_dir "$arg")" ] || { echo "no such package: $(pkg_dir "$arg")" >&2; exit 2; }
       servers+=("$arg") ;;
     *)
       if [ ! -d "$SRC/$arg" ]; then
@@ -66,9 +69,9 @@ run_pytest() {
 # the core fails there (M40). Its own environment, so the workspace's .venv stays as it is.
 alone() {
   local env=".venv-$1" name
-  name=$(sed -n 's/^name = "\(.*\)"$/\1/p' "packages/$1/pyproject.toml" | head -1)
+  name=$(sed -n 's/^name = "\(.*\)"$/\1/p' "$(pkg_dir "$1")/pyproject.toml" | head -1)
   UV_PROJECT_ENVIRONMENT=$env uv sync --frozen --package "$name" --group dev --quiet &&
-    UV_PROJECT_ENVIRONMENT=$env run_pytest "packages/$1/tests"
+    UV_PROJECT_ENVIRONMENT=$env run_pytest "$(pkg_dir "$1")/tests"
 }
 
 uv sync --frozen --all-packages --quiet || { echo "uv sync failed" >&2; exit 1; }
@@ -76,7 +79,7 @@ uv sync --frozen --all-packages --quiet || { echo "uv sync failed" >&2; exit 1; 
 if [ $staged -eq 1 ]; then
   py=() md=() seed=0
   while IFS= read -r f; do
-    case $f in dev/seed/* | packages/devseed/*) seed=1 ;; esac  # deletions too: they can break references
+    case $f in dev/seed/* | dev/devseed/*) seed=1 ;; esac  # deletions too: they can break references
     [ -f "$f" ] || continue
     case $f in
       docs/research/* | .agents/skills/*.py) ;;  # spike scripts and copied skills: not ours to lint
@@ -99,7 +102,7 @@ elif [ ${#modules[@]} -gt 0 ] || [ ${#servers[@]} -gt 0 ]; then
     paths+=("$SRC/$m")
     [ -d "$TESTS/$m" ] && { paths+=("$TESTS/$m"); tests+=("$TESTS/$m"); }
   done
-  for pkg in ${servers[@]+"${servers[@]}"}; do paths+=("packages/$pkg"); done
+  for pkg in ${servers[@]+"${servers[@]}"}; do paths+=("$(pkg_dir "$pkg")"); done
   step "ruff check" uv run --no-sync ruff check "${paths[@]}"
   step "ruff format" uv run --no-sync ruff format --check "${paths[@]}"
   step "ty" uv run --no-sync ty check "${paths[@]}"
@@ -115,10 +118,10 @@ elif [ ${#modules[@]} -gt 0 ] || [ ${#servers[@]} -gt 0 ]; then
 else
   step "ruff check" uv run --no-sync ruff check .
   step "ruff format" uv run --no-sync ruff format --check .
-  step "ty" uv run --no-sync ty check packages
+  step "ty" uv run --no-sync ty check packages dev/devseed
   step "import layers" uv run --no-sync lint-imports
-  step "tests" run_pytest packages
-  for dir in packages/mcp-*/ packages/devseed/; do
+  step "tests" run_pytest packages dev/devseed
+  for dir in packages/mcp-*/ dev/devseed/; do
     pkg=$(basename "$dir")
     step "$pkg alone" alone "$pkg"
   done

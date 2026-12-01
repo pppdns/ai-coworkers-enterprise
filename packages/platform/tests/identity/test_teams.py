@@ -1,5 +1,5 @@
 """Team lookup (H4, D33): membership of the run's team from any directory, one team per person in
-the team file, and the repo's file loads."""
+the team file, nobody's a member without one, and the development seed's file loads."""
 
 from pathlib import Path
 
@@ -9,7 +9,7 @@ import yaml
 from coworkers_platform.identity import Principal, TeamFileDirectory, is_member, team_directory
 from coworkers_platform.management import SpecError, load_teams
 
-REPO_CONFIG = Path(__file__).parents[4] / "agents"
+SEED_TEAM_FILE = Path(__file__).parents[4] / "dev" / "team-file.yaml"
 TEAMS = {
     "version": 1,
     "teams": {
@@ -41,10 +41,16 @@ class InTwo:
 async def test_membership_of_the_runs_team(
     tmp_path: Path, requester: str | None, member: bool
 ) -> None:
-    (tmp_path / "company").mkdir()
-    (tmp_path / "company" / "teams.yaml").write_text(yaml.safe_dump(TEAMS))
+    (tmp_path / "teams.yaml").write_text(yaml.safe_dump(TEAMS))
     principal = Principal(requester, "triage", "eng-platform")
-    assert await is_member(principal, TeamFileDirectory(tmp_path)) is member
+    assert await is_member(principal, TeamFileDirectory(tmp_path / "teams.yaml")) is member
+
+
+async def test_without_a_team_file_nobody_is_a_member() -> None:
+    # Fails closed (D33): no directory connector and no team file grants no team's rules.
+    assert not await is_member(
+        Principal("alice", "triage", "eng-platform"), TeamFileDirectory(None)
+    )
 
 
 async def test_a_member_of_several_teams_is_a_member_of_each() -> None:
@@ -65,13 +71,12 @@ async def test_a_member_of_several_teams_is_a_member_of_each() -> None:
     ],
 )
 def test_a_bad_team_file_is_refused(tmp_path: Path, teams: dict) -> None:
-    (tmp_path / "company").mkdir()
-    (tmp_path / "company" / "teams.yaml").write_text(yaml.safe_dump({"version": 1, "teams": teams}))
+    (tmp_path / "teams.yaml").write_text(yaml.safe_dump({"version": 1, "teams": teams}))
     with pytest.raises(SpecError):
-        load_teams(tmp_path)
+        load_teams(tmp_path / "teams.yaml")
 
 
-def test_the_repos_team_file_loads() -> None:
-    directory = team_directory(REPO_CONFIG)
+def test_the_seeds_team_file_loads() -> None:
+    directory = team_directory(SEED_TEAM_FILE)
     assert directory.team_of("olivia.marsh") == "eng-billing"  # the seed's (scripts/seed teams)
     assert directory.team_of("admin") is None

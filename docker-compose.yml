@@ -156,7 +156,7 @@ services:
       <<: *platform-env
       COWORKERS_PHOENIX_SECRETS_DIR: /run/phoenix-secrets
       COWORKERS_PHOENIX_ADMIN_PASSWORD: *phoenix-admin-password
-      # The seed's admin (packages/devseed, stack.py), whom only the bootstrap signs in as
+      # The seed's admin (dev/devseed, stack.py), whom only the bootstrap signs in as
       COWORKERS_REDMINE__ADMIN_LOGIN: sysadmin
       COWORKERS_REDMINE__ADMIN_PASSWORD: Seed-Admin-2026!
       COWORKERS_MATTERMOST__ADMIN_LOGIN: sysadmin

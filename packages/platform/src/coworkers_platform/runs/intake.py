@@ -39,11 +39,11 @@ async def submit(
     """Accept one event. ``refused`` means it was stored but does nothing, such as an answer
     from someone other than the requester (S13) or for a call the run doesn't wait on. A
     message for an agent that's off (D32) is an ``IntakeError`` with the reason. ``directory``
-    gives the requester's own team (D33); None means the team file."""
+    gives the requester's own team (D33); None means nobody is in a team."""
     requester_team = None
     if event.kind == "message" and event.requester:
         # Before the transaction: the directory may be a tool, asked over the network.
-        requester_team = await _team_of(event.requester, directory or TeamFileDirectory(config_dir))
+        requester_team = await _team_of(event.requester, directory or TeamFileDirectory(None))
     async with pool.connection() as conn, conn.transaction():
         if not await events.accept(conn, event):
             return "duplicate"

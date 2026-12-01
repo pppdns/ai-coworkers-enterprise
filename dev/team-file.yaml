@@ -1,0 +1,91 @@
+# The team file (H4): who is in which team, for the development seed's company (dev/seed/).
+# Generated from dev/seed/people.yaml and teams.yaml by `scripts/seed teams`; edit those, not
+# this file. `scripts/seed check` fails when it's out of date. A person is in one team at most.
+version: 1
+teams:
+  leadership:
+    name: Leadership
+    department: leadership
+    members:
+    - kwame.adeyemi
+    - priya.raman
+    - rosa.lindqvist
+  eng-ingest:
+    name: Ingest
+    department: engineering
+    members:
+    - elena.vasquez
+    - felix.amoah
+    - grace.oduya
+    - hana.kobayashi
+    - marco.ferreira
+    - sanjay.kulkarni
+    - tobias.brandt
+    - yuki.harrington
+  eng-billing:
+    name: Billing
+    department: engineering
+    members:
+    - amina.yusuf
+    - clara.jensen
+    - diego.alvarez
+    - leila.karimi
+    - noah.whitfield
+    - olivia.marsh
+    - ravi.menon
+    - samuel.oyelaran
+  product:
+    name: Product
+    department: product
+    members:
+    - isaac.feld
+    - jonas.weiss
+    - meera.pillai
+    - nora.castellanos
+    - ruth.abernathy
+  support:
+    name: Support
+    department: customer
+    members:
+    - arjun.desai
+    - beatriz.costa
+    - carmen.ruiz
+    - kenji.watanabe
+    - liam.oconnell
+    - sofia.marin
+  sales:
+    name: Sales
+    department: go-to-market
+    members:
+    - aisha.rahman
+    - chloe.durand
+    - julia.becker
+    - marcus.bell
+    - omar.saleh
+    - paul.nakamura
+    - tessa.morgan
+    - victor.lindgren
+  it:
+    name: IT and Security
+    department: operations
+    members:
+    - henrik.aalto
+    - lucas.pereira
+    - maria.santos
+    - rohan.patel
+  people-ops:
+    name: People
+    department: operations
+    members:
+    - fatima.benali
+    - greta.holm
+    - miguel.torres
+  finance:
+    name: Finance and Legal
+    department: operations
+    members:
+    - ben.okonkwo
+    - elif.demir
+    - naomi.fischer
+    - theo.vandermeer
+    - zoe.lambert

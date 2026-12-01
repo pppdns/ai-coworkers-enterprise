@@ -59,7 +59,7 @@ class Runtime:
     max_attempts: int
     outer: Sequence[AbstractCapability[Any]] = ()
     lease_seconds: float = 30.0
-    directory: Directory | None = None  # people's teams (D33); None: the team file
+    directory: Directory | None = None  # people's teams (D33); None: nobody is in a team
 
 
 class RunFailed(Exception):
@@ -178,10 +178,10 @@ async def execute(rt: Runtime, job: Job, owner: str) -> None:
 async def _run(rt: Runtime, run: store.RunRow, job: Job, owner: str) -> None:
     principal = run.principal
     try:
-        # Read on every job, so a changed spec, policy or team file applies from the next one.
+        # Read on every job, so a changed spec, policy or team applies from the next one.
         loaded = load_spec(rt.config_dir, run.team, run.agent, rt.catalog)
         policy = load_policies(rt.config_dir, run.team)
-        member = await is_member(principal, rt.directory or TeamFileDirectory(rt.config_dir))
+        member = await is_member(principal, rt.directory or TeamFileDirectory(None))
     except SpecError as e:
         raise RunFailed(str(e)) from e
     except DirectoryError as e:

@@ -1,6 +1,7 @@
-"""The platform's team file (``agents/company/teams.yaml``, H4) for the development seed (R8b).
+"""The platform's team file (``dev/team-file.yaml``, H4) for the development seed (R8b).
 
-The platform reads who is in which team from that file. For the seed's company it's generated
+The platform reads who is in which team from the file ``COWORKERS_TEAM_FILE`` names, when no
+connector is the directory (D33); it's development data, so it isn't in the image (R12). For the seed's company it's generated
 from ``people.yaml`` and ``teams.yaml``: its current people, in the teams that still exist.
 ``scripts/seed teams`` writes it; ``scripts/seed check`` fails when it's out of date.
 """
@@ -14,7 +15,7 @@ import yaml
 from coworkers_devseed import structure
 from coworkers_devseed.model import Teams
 
-TEAM_FILE = Path("agents/company/teams.yaml")
+TEAM_FILE = Path("dev/team-file.yaml")
 HEADER = """\
 # The team file (H4): who is in which team, for the development seed's company (dev/seed/).
 # Generated from dev/seed/people.yaml and teams.yaml by `scripts/seed teams`; edit those, not

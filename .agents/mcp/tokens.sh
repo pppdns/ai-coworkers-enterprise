@@ -11,7 +11,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 ENV_FILE=.env
 NAME=dev-mcp
-# The seed's admin: dev constants, as in packages/devseed (stack.py, admins.py).
+# The seed's admin: dev constants, as in dev/devseed (stack.py, admins.py).
 ADMIN=sysadmin
 PASS='Seed-Admin-2026!'
 GITEA=http://localhost:13000

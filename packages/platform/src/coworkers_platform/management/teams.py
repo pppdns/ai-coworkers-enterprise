@@ -1,5 +1,6 @@
-"""The team file, ``company/teams.yaml`` (H4): each team with its name, department and members'
-logins. Generated once from the seed and frozen (S19); a person is in one team at most."""
+"""The team file (H4): each team with its name, department and members' logins, at the path
+``COWORKERS_TEAM_FILE`` names; a person is in one team at most. The development seed's is
+generated from the seed (S19) and lives under ``dev/``, not in the image (R12)."""
 
 from __future__ import annotations
 
@@ -11,7 +12,6 @@ from pydantic import BaseModel, ConfigDict, ValidationError, field_validator, mo
 
 from coworkers_platform.management.specs import NAME, SpecError
 
-TEAMS_FILE = Path("company") / "teams.yaml"
 _LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)  # the file has 3,000 logins
 
 
@@ -46,11 +46,10 @@ class TeamFile(BaseModel):
         return self
 
 
-def load_teams(config_dir: Path) -> TeamFile:
-    path = config_dir / TEAMS_FILE
+def load_teams(path: Path) -> TeamFile:
     try:
         return TeamFile.model_validate(yaml.load(path.read_bytes(), Loader=_LOADER))  # noqa: S506 - a safe loader
     except FileNotFoundError:
-        raise SpecError(f"no team file at {TEAMS_FILE}") from None
+        raise SpecError(f"no team file at {path}") from None
     except (yaml.YAMLError, ValidationError) as e:
-        raise SpecError(f"{TEAMS_FILE}: {e}") from e
+        raise SpecError(f"{path.name}: {e}") from e

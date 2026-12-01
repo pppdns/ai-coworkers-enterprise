@@ -51,7 +51,7 @@ case "${1:-}" in
   seed-*)
     # The platform's own servers, read-only, against the development seed's tools (R7;
     # `scripts/up`). The seed's admin logins are dev constants
-    # (packages/devseed/src/coworkers_devseed/stack.py), so each launch signs in for itself
+    # (dev/devseed/src/coworkers_devseed/stack.py), so each launch signs in for itself
     # and nothing goes stale after a reset.
     ADMIN=sysadmin ADMIN_PW='Seed-Admin-2026!'
     up() { curl -s -o /dev/null --max-time 5 "$1" || { echo "the seed's $2 isn't up: run scripts/up" >&2; exit 1; }; }

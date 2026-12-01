@@ -18,6 +18,7 @@ from fakes.runtime import (
     approval,
     message,
     pending_call_id,
+    team_file,
     write_spec,
 )
 from psycopg_pool import AsyncConnectionPool
@@ -25,7 +26,7 @@ from psycopg_pool import AsyncConnectionPool
 from coworkers_platform import jobs
 from coworkers_platform.audit import for_run
 from coworkers_platform.chat import FakeChat
-from coworkers_platform.identity import DirectoryError
+from coworkers_platform.identity import DirectoryError, TeamFileDirectory
 from coworkers_platform.runs import IntakeError, execute, load_run, run_worker, submit
 from coworkers_platform.telemetry import register_secrets
 
@@ -83,10 +84,15 @@ async def test_an_agent_whose_needed_connector_is_off_starts_no_run(
 async def test_a_run_records_the_requesters_own_team(db_url: str, tmp_path: Path) -> None:
     """A run's team is the agent's owner; ``requester_team`` is the requester's (M44)."""
     write_spec(tmp_path)
+    teams = {
+        "config_dir": tmp_path,
+        "catalog": CATALOG,
+        "directory": TeamFileDirectory(team_file(tmp_path)),
+    }
     async with AsyncConnectionPool(db_url, open=False) as pool:
-        await submit(pool, message(key="p1"), config_dir=tmp_path, catalog=CATALOG)
-        await submit(pool, message(key="p2", by=OUTSIDER), config_dir=tmp_path, catalog=CATALOG)
-        await submit(pool, message(key="p3", by="no.team"), config_dir=tmp_path, catalog=CATALOG)
+        await submit(pool, message(key="p1"), **teams)
+        await submit(pool, message(key="p2", by=OUTSIDER), **teams)
+        await submit(pool, message(key="p3", by="no.team"), **teams)
         async with pool.connection() as conn:
             cur = await conn.execute("SELECT team, requester_team FROM runs ORDER BY created_at")
             assert await cur.fetchall() == [(TEAM, TEAM), (TEAM, "sales-na"), (TEAM, None)]

@@ -11,7 +11,7 @@ from typing import Any
 
 import httpx
 
-PASSWORD = "Seed-User-2026!"  # every person's in the development seed (packages/devseed)
+PASSWORD = "Seed-User-2026!"  # every person's in the development seed (dev/devseed)
 
 
 async def wait_for[T](

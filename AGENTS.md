@@ -97,7 +97,7 @@ Read a doc when the task needs it, not up front.
 | [packages/mcp-bookstack/AGENTS.md](packages/mcp-bookstack/AGENTS.md) | The BookStack MCP server, which checks the requester's permissions itself. |
 | [packages/mcp-mattermost/AGENTS.md](packages/mcp-mattermost/AGENTS.md) | The Mattermost read server. |
 | [dev/seed/README.md](dev/seed/README.md) | The development seed's format and rules ([D34](docs/ASSUMPTIONS.md#decided)); [BIBLE.md](dev/seed/BIBLE.md) next to it is the company, Meterwise, and its storylines. |
-| [packages/devseed/AGENTS.md](packages/devseed/AGENTS.md) | The seed's models and its offline check, `scripts/seed check`; dev only. |
+| [dev/devseed/AGENTS.md](dev/devseed/AGENTS.md) | The seed's models and its offline check, `scripts/seed check`; dev only. |
 
 ## Environment
 
@@ -111,7 +111,7 @@ docker compose -p coworkers-dev down -v        # reset; only when needed, every 
 
 Old `FOO`-prefixed variables in a `.env` or shell are ignored since R2; give them the `COWORKERS_` prefix (the CLI and `scripts/eval` warn). `scripts/rename-project --from coworkers --to <name>` renames the project when it gets its final name ([D36](docs/ASSUMPTIONS.md#decided)); recreate the stack afterwards.
 
-**The seed's tools** start empty; `scripts/up` fills them with `scripts/seed up`, from local snapshots in seconds or seeded in minutes ([R6](docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure)), before the platform's bootstrap makes its account and bots there. `scripts/seed restore <tool>` and `scripts/seed down` act on the tools alone, for every worktree. Details: [packages/devseed](packages/devseed/AGENTS.md).
+**The seed's tools** start empty; `scripts/up` fills them with `scripts/seed up`, from local snapshots in seconds or seeded in minutes ([R6](docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure)), before the platform's bootstrap makes its account and bots there. `scripts/seed restore <tool>` and `scripts/seed down` act on the tools alone, for every worktree. Details: [dev/devseed](dev/devseed/AGENTS.md).
 
 ## Coding-agent skills and MCP servers
 

@@ -26,7 +26,7 @@ The Redmine server's rules apply. Also: **never return something before its perm
 | Module | `scripts/check mcp-bookstack` | `all checks passed`; the permission rule as a table test against a stubbed BookStack |
 | Layer | `scripts/test-layer mcp-bookstack` | `layer check passed: mcp-bookstack` (about 20 s) |
 
-- **The layer check** runs on the development seed's BookStack (`localhost:16875`, `scripts/up` first; R8c) with its admin's fixed dev token (packages/devseed, `admins.py`). It makes the role `Platform testers` and gives it to `tobias.brandt`, and makes the book `Platform tests` that only that role may see.
+- **The layer check** runs on the development seed's BookStack (`localhost:16875`, `scripts/up` first; R8c) with its admin's fixed dev token (dev/devseed, `admins.py`). It makes the role `Platform testers` and gives it to `tobias.brandt`, and makes the book `Platform tests` that only that role may see.
 - **The contract tests:** Tobias creates, reads and edits a page there, and owns it, and comments on it (Editors may: the layer check grants the comment permissions the platform's bootstrap would, since a restored seed hasn't had one); `julia.becker` can't read, comment on or add to it; Julia reads the public page "VPN setup and troubleshooting" in `it-help`; Julia is refused a page of the People Ops – Confidential book (only the refusal is checked, nothing is read); an unknown login has no account.
 - **What it leaves behind:** pages and comments in the `Platform tests` book, the `Platform testers` role on Tobias, and comment permissions on the Editor role; `scripts/seed verify` checks none of them.
 

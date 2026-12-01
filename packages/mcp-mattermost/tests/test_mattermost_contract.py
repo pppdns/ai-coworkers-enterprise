@@ -23,7 +23,7 @@ URL = os.environ.get("COWORKERS_TEST_MM_URL", "")
 API = URL + "/api/v4"
 TEAM = "meterwise"  # the seed's Mattermost team
 MEMBER, MEMBER_NAME, OUTSIDER = "tobias.brandt", "Tobias Brandt", "julia.becker"
-PASSWORD = "Seed-User-2026!"  # the seed's people's (packages/devseed, stack.py)
+PASSWORD = "Seed-User-2026!"  # the seed's people's (dev/devseed, stack.py)
 
 
 def _sign_in(login: str, password: str) -> httpx.Client:
