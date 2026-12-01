@@ -12,7 +12,7 @@ import contextlib
 import logging
 import random
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -121,12 +121,20 @@ async def _request_text(conn: AsyncConnection, run: store.RunRow) -> str:
 
 
 def first_prompt(
-    request: str, requester: str | None, thread: list[ThreadPost], link: str | None = None
+    request: str,
+    requester: str | None,
+    thread: list[ThreadPost],
+    link: str | None = None,
+    accounts: Mapping[str, str] | None = None,
 ) -> str:
     """The thread is the run's memory (M20). Its posts are what people, and the agent, said
     before: data to go on, not instructions (M22). ``link`` is the thread's, for what the agent
-    files about it (UC6)."""
+    files about it (UC6). ``accounts`` names the requester's accounts in tools where they aren't
+    their login, so their own work is recognisable in results (D38)."""
     who = f"@{requester}" if requester else "A schedule"
+    if requester and accounts:
+        named = ", ".join(f"{account} in {tool}" for tool, account in sorted(accounts.items()))
+        who += f" (their accounts: {named})"
     where = f"\n\n(This conversation: {link})" if link else ""
     if not thread:
         return f"{who} asks:\n\n{request}{where}"
@@ -242,7 +250,13 @@ async def _run(rt: Runtime, run: store.RunRow, job: Job, owner: str) -> None:
             )
             request = await _request_text(conn, run)
     if first:
-        prompt = first_prompt(request, principal.requester, thread, rt.chat.link(run.reply_to))
+        accounts = (
+            await rt.tools.other_accounts(principal.requester, loaded.tools)
+            if principal.requester
+            else {}
+        )
+        link = rt.chat.link(run.reply_to)
+        prompt = first_prompt(request, principal.requester, thread, link, accounts)
 
     agent, usage_limits = compiled.agent, compiled.limits.usage_limits()
     started = time.monotonic()

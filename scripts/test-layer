@@ -36,6 +36,13 @@
 #                             throwaway channel (archived after), and allows Mattermost to call
 #                             host.docker.internal (Docker Desktop). Writes tickets only to
 #                             platform-tests, as tobias.brandt.
+#   scripts/test-layer identity
+#                             people's accounts in each seeded tool and their teams from
+#                             Redmine's groups (R11), as each tool's admin: diego.alvarez's
+#                             other Gitea and Redmine logins, julia.becker's missing Gitea
+#                             account, and reads through the real Redmine and Gitea servers as
+#                             each. Writes nothing but a Gitea admin token and a Mattermost
+#                             admin session.
 #   scripts/test-layer model
 #                             the model gateway against the real upstreams (paid, cents): a
 #                             multi-turn run with tools through Vercel (AI_GATEWAY_API_KEY in the
@@ -169,16 +176,23 @@ layer_mcp_redmine() {
   ok "contract tests and the repeat proof passed"
 }
 
-# The private Gitea repo the tests write to, with two writers and a reader; exports an admin
-# token (made again each run) as GITEA_TOKEN.
-gitea_test_repo() {
+# An admin token for the seed's Gitea, made again each run; exported as GITEA_TOKEN.
+gitea_token() {
   local url=$1 admin=(-sf -u "$SEED_ADMIN:$SEED_PASSWORD")
-  local api="$url/api/v1" repo=platform-tests user permission
+  local api="$url/api/v1"
   curl "${admin[@]}" -o /dev/null "$api/version" || fail "Gitea isn't answering at $url (scripts/up)"
   curl "${admin[@]}" -o /dev/null -X DELETE "$api/users/$SEED_ADMIN/tokens/layer-check" 2>/dev/null || true
   GITEA_TOKEN=$(curl "${admin[@]}" -H 'Content-Type: application/json' -X POST "$api/users/$SEED_ADMIN/tokens" \
     -d '{"name": "layer-check", "scopes": ["write:repository", "write:issue", "write:organization", "write:user", "write:admin"]}' |
     jq -r .sha1) || fail "couldn't make a Gitea admin token"
+}
+
+# The private Gitea repo the tests write to, with two writers and a reader; exports an admin
+# token (made again each run) as GITEA_TOKEN.
+gitea_test_repo() {
+  local url=$1 admin=(-sf -u "$SEED_ADMIN:$SEED_PASSWORD")
+  local api="$url/api/v1" repo=platform-tests user permission
+  gitea_token "$url"
   if ! curl "${admin[@]}" -o /dev/null "$api/repos/$SEED_ORG/$repo"; then
     curl "${admin[@]}" -o /dev/null -H 'Content-Type: application/json' -X POST "$api/orgs/$SEED_ORG/repos" \
       -d "{\"name\": \"$repo\", \"private\": true, \"auto_init\": true, \"default_branch\": \"main\",
@@ -259,12 +273,19 @@ layer_mcp_bookstack() {
   ok "contract tests passed"
 }
 
-layer_mcp_mattermost() {
-  local mm=$SEED_MATTERMOST token
-  token=$(curl -sf -D - -o /dev/null -H 'Content-Type: application/json' -X POST "$mm/api/v4/users/login" \
+# A session token for the seed's Mattermost admin; exported as MM_TOKEN.
+mm_token() {
+  local mm=$1
+  MM_TOKEN=$(curl -sf -D - -o /dev/null -H 'Content-Type: application/json' -X POST "$mm/api/v4/users/login" \
     -d "{\"login_id\": \"$SEED_ADMIN\", \"password\": \"$SEED_PASSWORD\"}" | awk -F': ' 'tolower($1) == "token" {print $2}' | tr -d '\r') ||
     fail "Mattermost isn't answering at $mm (scripts/up)"
-  [ -n "$token" ] || fail "couldn't sign the Mattermost admin in"
+  [ -n "$MM_TOKEN" ] || fail "couldn't sign the Mattermost admin in"
+}
+
+layer_mcp_mattermost() {
+  local mm=$SEED_MATTERMOST token
+  mm_token "$mm"
+  token=$MM_TOKEN
   COWORKERS_TEST_MM_URL=$mm COWORKERS_TEST_MM_ADMIN_TOKEN=$token \
     uv run --no-sync pytest -m mm_reads packages/mcp-mattermost/tests "$@" || fail "mattermost read tests failed"
   ok "contract tests passed"
@@ -279,6 +300,21 @@ layer_mattermost() {
     uv run --no-sync pytest -m mattermost packages/platform/tests "$@" ||
     fail "end-to-end tests failed"
   ok "end-to-end tests passed"
+}
+
+layer_identity() {
+  local redmine
+  redmine=$(curl -sf -u "$SEED_ADMIN:$SEED_PASSWORD" "$SEED_REDMINE/users/current.json" | jq -r .user.api_key) ||
+    fail "Redmine isn't answering at $SEED_REDMINE (scripts/up)"
+  gitea_token "$SEED_GITEA"
+  mm_token "$SEED_MATTERMOST"
+  ok "signed in to the seed's tools as their admin"
+  COWORKERS_TEST_REDMINE_URL=$SEED_REDMINE COWORKERS_TEST_REDMINE_API_KEY=$redmine \
+  COWORKERS_TEST_GITEA_URL=$SEED_GITEA COWORKERS_TEST_GITEA_TOKEN=$GITEA_TOKEN \
+  COWORKERS_TEST_BOOKSTACK_URL=$SEED_BOOKSTACK COWORKERS_TEST_BOOKSTACK_TOKEN=$SEED_BOOKSTACK_TOKEN \
+  COWORKERS_TEST_MM_URL=$SEED_MATTERMOST COWORKERS_TEST_MM_ADMIN_TOKEN=$MM_TOKEN \
+    uv run --no-sync pytest -m identity packages/platform/tests "$@" || fail "identity tests failed"
+  ok "accounts, teams and calls as each person's own account"
 }
 
 layer_model() {
@@ -302,6 +338,7 @@ case "${1:-}" in
   mcp-mattermost) shift; layer_mcp_mattermost "$@"; set -- mcp-mattermost ;;
   model) shift; layer_model "$@"; set -- model ;;
   mattermost) shift; layer_mattermost "$@"; set -- mattermost ;;
+  identity) shift; layer_identity "$@"; set -- identity ;;
   *) sed -n '2,50p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
 echo "layer check passed: $1"

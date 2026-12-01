@@ -51,6 +51,7 @@ markers = [
     "evals: platform-agent evals with a real model against the stack, paid (scripts/eval)",
     "live: calls a real model through each route, paid (scripts/test-layer model)",
     "mattermost: end to end against the real Mattermost and Redmine (scripts/test-layer mattermost)",
+    "identity: accounts and teams against the seeded tools (scripts/test-layer identity)",
 ]
 
 # Module layers of the core package (M43). Imports only go down; ":" allows imports

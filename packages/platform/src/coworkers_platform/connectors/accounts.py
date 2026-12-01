@@ -4,7 +4,8 @@ The platform knows a person by their chat login. Their account in another tool i
 the connector's ``ACCOUNTS`` entry for them; the same login, where the connector matches by
 login (and always in the chat tool); else the one account there with their chat account's email.
 No match means no account there: never the login instead, which in that tool may be someone
-else's. Lookups go through each tool as the shared account (S12), and their answers are kept a
+else's, and never an account an override names for someone. Matching by email trusts the chat
+tool's emails: they must be ones people can't set themselves (D38). Lookups go through each tool as the shared account (S12), and their answers are kept a
 short while, so a run doesn't ask again on every call.
 """
 
@@ -48,15 +49,20 @@ class ToolAccounts:
         cfg = self._enabled.get(connector)
         if cfg is None:
             raise AccountError(f"{connector} isn't enabled")
+        c = self._connectors[connector]
+        if c.type == "chat":
+            return login  # the chat login is the person: no override may change it (D38)
         if login in cfg.accounts:
             return cfg.accounts[login]
-        c = self._connectors[connector]
-        if c.type == "chat" or cfg.match_by == "login":
+        if cfg.match_by == "login":
             return login
         email = await self._email(login)
         if email is None or c.find_account is None:
             return None
-        return await self._ask(connector, "account", c.find_account, email)
+        found = await self._ask(connector, "account", c.find_account, email)
+        if found is not None and found in cfg.accounts.values():
+            return None  # an override's account is only that person's, never found by email
+        return found
 
     async def _email(self, login: str) -> str | None:
         """The email of the person's chat account, which finds them elsewhere."""
@@ -77,7 +83,9 @@ class ToolAccounts:
             raise AccountError(f"{connector} has no credential yet")
         try:
             found = await lookup(client, key)
-        except httpx.HTTPError as e:  # not kept: the next call asks again
+        # Not kept: the next call asks again. A body that isn't the expected JSON is an error
+        # too, never "no account" or a crash in the run.
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as e:
             raise AccountError(f"{connector} didn't answer: {type(e).__name__}") from e
         self._kept[(connector, what, key)] = (now, found)
         return found

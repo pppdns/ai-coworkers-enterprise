@@ -32,14 +32,17 @@ async def whois(settings: Settings, enabled: connectors.Enabled, login: str) -> 
             except AccountError as e:
                 found, failed = f"couldn't look up: {e}", True
             print(f"{name:<12}{connectors.BY_NAME[name].access:<10}{found}")  # noqa: T201
-        directory = connectors.directory(settings.directory, enabled, credentials, accounts)
+        found_in = connectors.directory(settings.directory, enabled, credentials, accounts)
+        directory = found_in or TeamFileDirectory(settings.config_dir)
         source = settings.directory or "the team file"
         try:
-            teams = await (directory or TeamFileDirectory(settings.config_dir)).teams_of(login)
+            teams = await directory.teams_of(login)
             print(f"teams       {', '.join(sorted(teams)) or 'none'} (from {source})")  # noqa: T201
         except (DirectoryError, SpecError) as e:
             print(f"teams       couldn't read {source}: {e}")  # noqa: T201
             failed = True
+        finally:
+            await directory.aclose()
     finally:
         await accounts.aclose()
     return 1 if failed else 0

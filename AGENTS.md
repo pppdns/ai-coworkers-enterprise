@@ -68,7 +68,8 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
   - **[R8](docs/MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed) is done** (2026-12-01): the agents (`help-bot`, `triage-bot`, `deal-bot`), their evals, the tests, the live stack and the coding-agent tooling run on the development seed.
   - **[R9](docs/MILESTONES.md#r9-remove-the-old-seed) is done** (2026-12-01): the interview's seed and tools are gone; one stack, `coworkers-dev`, holds the seed's tools and the platform, started from scratch with `scripts/up`.
   - **[R10](docs/MILESTONES.md#r10-chat-as-a-connector-type) is done** (2026-12-01): chat is a connector type; the core names no chat tool, and Mattermost is one chat connector, with its intake, posting and bots in `connectors/mattermost/`.
-  - **Next: [R11](docs/MILESTONES.md#r11-identity-mapping-and-the-directory),** identity mapping and the directory (Phase D).
+  - **[R11](docs/MILESTONES.md#r11-identity-mapping-and-the-directory) is done** (2026-12-01): a person is their chat login, and the platform acts as their own account in each tool, found by email or a per-connector override ([D38](docs/ASSUMPTIONS.md#decided)); teams come from a directory connector, Redmine's groups in development, with the team file as the fallback ([D33](docs/ASSUMPTIONS.md#decided)).
+  - **Next: [R12](docs/MILESTONES.md#r12-dev-stack-and-deployment-split),** the dev stack and deployment split (Phase D).
   - **Work one milestone per session.** Each milestone in [MILESTONES.md](docs/MILESTONES.md) lists its goal, scope, what to decide first with the user, its fast check and when it's done.
 - **Open questions:** each milestone's *Decide first* list ([MILESTONES.md](docs/MILESTONES.md)).
 - **Not designed yet:** see the section labels and the open design questions in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#open-design-questions).

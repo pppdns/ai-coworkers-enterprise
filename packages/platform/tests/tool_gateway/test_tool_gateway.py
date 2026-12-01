@@ -77,7 +77,7 @@ class Mapped:
         assert connector == "redmine"
         if login == "erin":
             raise AccountError("Redmine didn't answer")
-        return {"carol.wu": "cwu"}.get(login)
+        return {"carol.wu": "cwu", "fay": "fay@corp.example"}.get(login)
 
 
 @pytest.mark.parametrize(
@@ -111,6 +111,21 @@ async def test_each_tool_gets_the_requesters_own_account(
     else:
         assert fake.calls == []  # the tool was never called
         assert any(failure in text for text in seen)
+
+
+@pytest.mark.parametrize(
+    ("requester", "named"),
+    # None, no answer, or an email (BookStack's accounts, for everyone): unnamed.
+    [("carol.wu", {"redmine": "cwu"}), ("dan", {}), ("erin", {}), ("fay", {})],
+)
+async def test_the_first_prompt_names_only_accounts_other_than_the_login(
+    requester: str, named: dict[str, str]
+) -> None:
+    gateway = ToolGateway({"redmine": FakeRedmine().server}, Mapped())
+    assert await gateway.other_accounts(requester, TOOLS) == named
+    assert (
+        await ToolGateway({"redmine": FakeRedmine().server}).other_accounts(requester, TOOLS) == {}
+    )
 
 
 @pytest.mark.db

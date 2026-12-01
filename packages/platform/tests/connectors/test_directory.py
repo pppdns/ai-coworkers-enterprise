@@ -11,7 +11,9 @@ from coworkers_platform.connectors.redmine import RedmineDirectory
 from coworkers_platform.identity import AccountError, DirectoryError
 
 USERS = {"slee": 7, "ana": 8, "sam.lee": 9}  # "sam.lee" in Redmine is someone else
-GROUPS = {7: ["eng-billing", "on-call"], 8: [], 9: ["leadership"]}
+# Others the name filter matches for "ana" (part of their names), ahead of her: she's on page 3.
+CROWD = [{"id": 100 + i, "login": f"hanah{i}"} for i in range(230)]
+GROUPS = {7: ["eng-billing", "on-call"], 8: ["support"], 9: ["leadership"]}
 
 
 class Mapped:
@@ -28,7 +30,11 @@ def _redmine(request: httpx.Request) -> httpx.Response:
         name = request.url.params["name"]
         # The name filter matches parts of logins too; only an exact login counts.
         found = [{"id": i, "login": login} for login, i in USERS.items() if name in login]
-        return httpx.Response(200, json={"users": found})
+        if name == "ana":
+            found = [*CROWD, *found]
+        offset, limit = int(request.url.params["offset"]), int(request.url.params["limit"])
+        page = found[offset : offset + limit]
+        return httpx.Response(200, json={"users": page, "total_count": len(found)})
     user_id = int(request.url.path.removeprefix("/users/").removesuffix(".json"))
     groups = [{"id": 1, "name": g} for g in GROUPS[user_id]]
     return httpx.Response(200, json={"user": {"id": user_id, "groups": groups}})
@@ -43,7 +49,7 @@ def _directory(handler=_redmine) -> RedmineDirectory:
     ("login", "teams"),
     [
         ("sam.lee", {"eng-billing", "on-call"}),  # by his own account, not Redmine's "sam.lee"
-        ("ana", set()),  # in no group
+        ("ana", {"support"}),  # found on the third page of the name filter
         ("bo", set()),  # no Redmine account
     ],
 )
@@ -56,8 +62,12 @@ async def test_a_directory_that_cant_be_read_is_an_error_not_no_teams(login: str
     def down(request: httpx.Request) -> httpx.Response:
         return httpx.Response(503)
 
-    with pytest.raises(DirectoryError):
-        await _directory(down).teams_of(login)
+    def garbled(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="<html>maintenance</html>")
+
+    for handler in (down, garbled):
+        with pytest.raises(DirectoryError):
+            await _directory(handler).teams_of(login)
 
 
 @pytest.mark.parametrize(

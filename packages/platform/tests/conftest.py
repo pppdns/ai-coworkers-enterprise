@@ -9,7 +9,9 @@ by the platform's role, and it's dropped afterwards. Without ``COWORKERS_TEST_AD
 without ``COWORKERS_TEST_LIVE_MODELS=1``, the ``live`` ones, which call a real model and cost money;
 without ``COWORKERS_TEST_MATTERMOST_URL`` (and the database and Redmine), the ``mattermost`` ones,
 the end-to-end tests against the real Mattermost; without ``COWORKERS_TEST_EVALS=1`` (and the
-database), the ``evals``, which call a real model and cost money (``scripts/eval``).
+database), the ``evals``, which call a real model and cost money (``scripts/eval``); without
+``COWORKERS_TEST_GITEA_TOKEN`` and ``COWORKERS_TEST_MM_ADMIN_TOKEN`` (and Redmine), the
+``identity`` ones, against every seeded tool (``scripts/test-layer identity``).
 """
 
 from __future__ import annotations
@@ -30,6 +32,10 @@ REDMINE_KEY = os.environ.get("COWORKERS_TEST_REDMINE_API_KEY")
 LIVE_MODELS = os.environ.get("COWORKERS_TEST_LIVE_MODELS") == "1"
 MATTERMOST_URL = os.environ.get("COWORKERS_TEST_MATTERMOST_URL")
 EVALS = os.environ.get("COWORKERS_TEST_EVALS") == "1"
+SEED_TOOLS = all(
+    os.environ.get(f"COWORKERS_TEST_{name}")
+    for name in ("REDMINE_API_KEY", "GITEA_TOKEN", "BOOKSTACK_TOKEN", "MM_ADMIN_TOKEN")
+)
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
@@ -48,6 +54,10 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         e2e_ready = MATTERMOST_URL and REDMINE_URL and REDMINE_KEY and ADMIN_URL and APP_URL
         if item.get_closest_marker("mattermost") and not e2e_ready:
             item.add_marker(no_mattermost)
+        if item.get_closest_marker("identity") and not SEED_TOOLS:
+            item.add_marker(
+                pytest.mark.skip(reason="needs every tool: scripts/test-layer identity")
+            )
         if item.get_closest_marker("evals") and not (EVALS and ADMIN_URL and APP_URL):
             item.add_marker(pytest.mark.skip(reason="calls a real model, paid: run scripts/eval"))
 

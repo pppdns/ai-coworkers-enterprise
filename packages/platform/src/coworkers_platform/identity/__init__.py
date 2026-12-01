@@ -60,6 +60,10 @@ class Directory(Protocol):
         ``DirectoryError`` when the directory can't be asked."""
         ...
 
+    async def aclose(self) -> None:
+        """Release what it holds open, such as an HTTP client."""
+        ...
+
 
 async def is_member(principal: Principal, directory: Directory) -> bool:
     """Whether policy treats the requester as a member of the run's team (M9). A run without a
@@ -79,6 +83,9 @@ class TeamFileDirectory:
     async def teams_of(self, login: str) -> frozenset[str]:
         team = team_directory(self._config_dir).team_of(login)
         return frozenset({team} if team else ())
+
+    async def aclose(self) -> None:
+        pass
 
 
 class TeamDirectory:

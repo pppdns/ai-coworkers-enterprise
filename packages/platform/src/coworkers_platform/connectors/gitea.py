@@ -155,11 +155,18 @@ async def ensure_gitea_account(
 
 
 async def find_account(client: httpx.AsyncClient, email: str) -> str | None:
-    """The username of the one Gitea user with this email, primary or not (D38). The admin
-    search matches parts of addresses, so only an exact one counts."""
+    """The username of the one Gitea user whose primary, verified email this is (D38). The admin
+    search matches parts of addresses and lists secondary and unverified ones too, which a user
+    can add themselves: matching those would let anyone claim another person's requests."""
     resp = await client.get("/api/v1/admin/emails/search", params={"q": email, "limit": 50})
     resp.raise_for_status()
-    found = {e["username"] for e in resp.json() if str(e.get("email", "")).lower() == email.lower()}
+    found = {
+        e["username"]
+        for e in resp.json()
+        if str(e.get("email", "")).lower() == email.lower()
+        and e.get("primary")
+        and e.get("verified")
+    }
     return found.pop() if len(found) == 1 else None
 
 

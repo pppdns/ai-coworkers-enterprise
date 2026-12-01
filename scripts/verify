@@ -4,7 +4,7 @@
 #
 # Usage:
 #   scripts/verify          the free gates: check, then test-layer db, runs, mcp-redmine, mcp-gitea,
-#                           mcp-bookstack, mcp-mattermost, mattermost
+#                           mcp-bookstack, mcp-mattermost, mattermost, identity
 #   scripts/verify --live   also test-layer model, which calls the real model (paid, cents)
 #
 # Needs the stack up (scripts/up), with the development seed's tools the layer checks run
@@ -26,7 +26,7 @@ esac
 steps=("scripts/check" "scripts/test-layer db" "scripts/test-layer runs"
   "scripts/test-layer mcp-redmine" "scripts/test-layer mcp-gitea"
   "scripts/test-layer mcp-bookstack" "scripts/test-layer mcp-mattermost"
-  "scripts/test-layer mattermost")
+  "scripts/test-layer mattermost" "scripts/test-layer identity")
 [ $live = 1 ] && steps+=("scripts/test-layer model")
 
 log=$(mktemp)

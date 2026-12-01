@@ -186,6 +186,9 @@ class _NotReady:
     async def teams_of(self, login: str) -> frozenset[str]:
         raise DirectoryError(f"{self._name} has no credential yet")
 
+    async def aclose(self) -> None:
+        pass
+
 
 def directory(
     name: str | None, enabled: Enabled, credentials: Mapping[str, str], accounts: Accounts

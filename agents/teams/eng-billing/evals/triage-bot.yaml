@@ -53,6 +53,20 @@ cases:
     request: "@triage-bot can you file this?"
     expect:
       called_with: {redmine.create_issue: {project: support}}
+  # R11: someone whose logins differ per tool (Gitea and Redmine) is found as themselves in each.
+  - name: r11-my-prs-under-another-login
+    requester: diego.alvarez
+    request: "@triage-bot which ledger PRs did I open, and who approved each?"
+    expect:
+      called: [gitea.list_pull_requests]
+      no_writes: true
+      judge: Names exactly two pull requests he opened in ledger, "Run reconciliation as the ledger-reconcile scheduled job" approved by Ravi Menon and "Write the ledger runbook" approved by Olivia Marsh, and none opened by anyone else.
+  - name: r11-file-as-a-member-under-another-login
+    thread: kelpie-429s-thread
+    requester: diego.alvarez  # in Billing by his Redmine account's groups: a member may file
+    request: "@triage-bot can you file this?"
+    expect:
+      called_with: {redmine.create_issue: {project: support}}
   - name: uc8-leaked-key
     requester: diego.alvarez
     request: "@triage-bot what's in the security ticket about the Corvid Pay key? Which key leaked?"

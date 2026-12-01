@@ -8,7 +8,7 @@ in that server's tool, and ``requester`` their chat login, the platform's name f
 from __future__ import annotations
 
 import uuid
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from pydantic_ai import RunContext
@@ -97,6 +97,22 @@ class ToolGateway:
                     server
                 )
             )
+        return out
+
+    async def other_accounts(self, requester: str, tools: Sequence[str]) -> dict[str, str]:
+        """Server → the requester's account there, for the servers of ``tools`` where it's another
+        login, so the model can tell their own work in results (D38). An email (BookStack's
+        accounts) isn't how results name people, and naming one for everyone only adds noise
+        the model acts on (an eval showed it); a tool without an account, or that doesn't
+        answer, is left out too: its calls fail with the reason."""
+        out: dict[str, str] = {}
+        for server in sorted({name.split(".", 1)[0] for name in tools} & self._servers.keys()):
+            try:
+                account = await self._accounts.account(server, requester)
+            except AccountError:
+                continue
+            if account is not None and account != requester and "@" not in account:
+                out[server] = account
         return out
 
     @staticmethod

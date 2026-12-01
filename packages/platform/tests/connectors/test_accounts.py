@@ -37,14 +37,27 @@ def _redmine(request: httpx.Request) -> httpx.Response:
 
 def _gitea(request: httpx.Request) -> httpx.Response:
     q = request.url.params["q"]
+    ok = {"primary": True, "verified": True}
     if q == "ana@corp.example":  # two users claim it: nobody is picked
-        rows = [{"email": q, "username": "ana1"}, {"email": q, "username": "ana2"}]
+        rows = [{"email": q, "username": "ana1"} | ok, {"email": q, "username": "ana2"} | ok]
     else:
-        rows = [{"email": "sam@corp.example", "username": "sam-git"}]
+        rows = [
+            {"email": "sam@corp.example", "username": "sam-git"} | ok,
+            # Others added sam's address to their own accounts, unverified or as a second one.
+            {
+                "email": "sam@corp.example",
+                "username": "mallory",
+                "primary": True,
+                "verified": False,
+            },
+            {"email": "sam@corp.example", "username": "eve", "primary": False, "verified": True},
+        ]
     return httpx.Response(200, json=rows)
 
 
 def _bookstack(request: httpx.Request) -> httpx.Response:
+    if request.url.params.get("filter[email]") == "ana@corp.example":
+        return httpx.Response(200, text="<html>maintenance</html>")  # not the API's JSON
     return httpx.Response(500)  # down
 
 
@@ -83,6 +96,10 @@ def _accounts(**settings: dict[str, Any]) -> tuple[ToolAccounts, list[str]]:
         ("redmine", "nobody", {}, None),  # no chat account, so no email to find them by
         ("redmine", "sam.lee", {"redmine": {"accounts": {"sam.lee": "s.lee"}}}, "s.lee"),
         ("redmine", "sam.lee", {"redmine": {"match_by": "login"}}, "sam.lee"),
+        # The chat login is the person: an override can't make chat read as someone else.
+        ("mattermost", "sam.lee", {"mattermost": {"accounts": {"sam.lee": "ana.ruiz"}}}, "sam.lee"),
+        # slee belongs to whoever the override names: nobody else gets it by email.
+        ("redmine", "sam.lee", {"redmine": {"accounts": {"ana.ruiz": "slee"}}}, None),
         (
             "bookstack",
             "nobody",
@@ -98,10 +115,11 @@ async def test_a_persons_account_in_each_tool(
     assert await accounts.account(connector, login) == account
 
 
-async def test_a_tool_that_doesnt_answer_is_an_error_not_no_account() -> None:
+@pytest.mark.parametrize("login", ["sam.lee", "ana.ruiz"])  # an HTTP error, a page not JSON
+async def test_a_tool_that_doesnt_answer_is_an_error_not_no_account(login: str) -> None:
     accounts, _ = _accounts()
     with pytest.raises(AccountError):
-        await accounts.account("bookstack", "sam.lee")
+        await accounts.account("bookstack", login)
 
 
 async def test_answers_are_kept_for_a_while() -> None:

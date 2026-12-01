@@ -25,6 +25,9 @@ class InTwo:
     async def teams_of(self, login: str) -> frozenset[str]:
         return frozenset({"sales", "eng-platform"} if login == "carol" else ())
 
+    async def aclose(self) -> None:
+        pass
+
 
 @pytest.mark.parametrize(
     ("requester", "member"),

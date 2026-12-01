@@ -162,17 +162,34 @@ class RedmineDirectory:
             account = await self._accounts.account("redmine", login)
             if account is None:
                 return frozenset()
-            # Active users only (Redmine's default): a locked one counts as in no team.
-            resp = await self._client.get("/users.json", params={"name": account, "limit": 100})
-            resp.raise_for_status()
-            ids = [u["id"] for u in resp.json()["users"] if u["login"] == account]
-            if not ids:
+            user_id = await self._user_id(account)
+            if user_id is None:
                 return frozenset()
-            resp = await self._client.get(f"/users/{ids[0]}.json", params={"include": "groups"})
+            resp = await self._client.get(f"/users/{user_id}.json", params={"include": "groups"})
             resp.raise_for_status()
-        except (AccountError, httpx.HTTPError) as e:
-            raise DirectoryError(f"Redmine didn't answer: {e}") from e
-        return frozenset(g["name"] for g in resp.json()["user"].get("groups") or [])
+            return frozenset(g["name"] for g in resp.json()["user"].get("groups") or [])
+        # Anything but a clear answer is an error, never "no teams" by accident (D33).
+        except (AccountError, httpx.HTTPError, ValueError, KeyError, TypeError) as e:
+            raise DirectoryError(f"Redmine didn't answer: {type(e).__name__}") from e
+
+    async def _user_id(self, account: str) -> int | None:
+        """The active user with exactly this login (a locked one counts as in no team). The
+        ``name`` filter also matches parts of logins, names and emails, so every page is read."""
+        offset = 0
+        while True:
+            params = {"name": account, "limit": 100, "offset": offset}
+            resp = await self._client.get("/users.json", params=params)
+            resp.raise_for_status()
+            body = resp.json()
+            for u in body["users"]:
+                if u["login"] == account:
+                    return u["id"]
+            offset += len(body["users"])
+            if not body["users"] or offset >= body.get("total_count", 0):
+                return None
+
+    async def aclose(self) -> None:
+        await self._client.aclose()
 
 
 CONNECTOR = Connector(

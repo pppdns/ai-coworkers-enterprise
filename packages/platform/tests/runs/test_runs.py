@@ -104,6 +104,9 @@ class Groups:
             raise DirectoryError("Redmine didn't answer")
         return frozenset({TEAM, "sales-na"})
 
+    async def aclose(self) -> None:
+        pass
+
 
 @pytest.mark.parametrize(("down", "member"), [(False, True), (True, False)])
 async def test_membership_comes_from_the_directory_and_fails_closed(

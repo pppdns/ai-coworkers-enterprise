@@ -169,6 +169,7 @@ class EvalEnv:
             await pool.open()
             admin: dict[str, httpx.AsyncClient] = {}
             accounts: ToolAccounts | None = None
+            directory: Directory | None = None
             try:
                 async with pool.connection() as conn:
                     credentials = await connectors.ready(conn, store, enabled)
@@ -183,6 +184,7 @@ class EvalEnv:
                             timeout=30,
                         )
                 accounts = connectors.accounts(enabled, credentials)
+                directory = connectors.directory(settings.directory, enabled, credentials, accounts)
                 env = cls(
                     settings=settings,
                     enabled=enabled,
@@ -197,9 +199,7 @@ class EvalEnv:
                     data=data,
                     admin=admin,
                     accounts=accounts,
-                    directory=connectors.directory(
-                        settings.directory, enabled, credentials, accounts
-                    ),
+                    directory=directory,
                 )
                 stop = asyncio.Event()
                 rt = Runtime(
@@ -241,6 +241,8 @@ class EvalEnv:
                     await client.aclose()
                 if accounts is not None:
                     await accounts.aclose()
+                if directory is not None:
+                    await directory.aclose()
                 await pool.close()
 
     def thread(self, case: CaseSpec) -> list[ThreadPost]:
