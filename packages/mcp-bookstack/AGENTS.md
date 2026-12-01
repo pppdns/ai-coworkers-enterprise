@@ -10,7 +10,7 @@ Instructions for coding agents working on the platform's BookStack MCP server. T
   - the requester is the BookStack user whose email is `_meta.act_as` (compared without case; the platform finds that email for them, [D38](../../docs/ASSUMPTIONS.md#decided)), and their roles; `_meta.requester`, their chat login, names them in credits (`for @<login> via the agent …`); without `act_as`, only `own_account` reads work;
   - for each role, the nearest level with an answer decides: the entity's permission for that role, else its "everyone else" permissions when they don't inherit, going page → chapter → book; else the role's own `page-<action>-all` (or `-own` for the owner);
   - the requester may act if any of their roles may. Search results they may not see are left out, unnamed.
-- **A comment needs the requester's own role permission** (`comment-create-all`); BookStack has none per page. The seed gives it only to Admin; the bootstrap adds it to Editor, every employee's role, so a requester whose roles still lack it is refused.
+- **A comment needs the requester's own role permission** (`comment-create-all`); BookStack has none per page. BookStack's default Editor role has it, and the development seed adds it to its Editor role, every employee's (R12; the platform changes no role), so a requester whose roles lack it is refused.
 - **Writes go through the shared account** and name the requester and agent: the revision's changelog (`… (for @tobias.brandt via the agent help-bot)`), or a line at the end of a comment. A created page is then owned by the requester.
 - **Audience:** `public` when the role every employee has (`public_role`, `COWORKERS_BOOKSTACK__PUBLIC_ROLE`, default `Editor`) may view the page; else `restricted`.
 - **Stdio entry point:** `coworkers-mcp-bookstack`, read-only, as the token's own account (`BOOKSTACK_URL`, `BOOKSTACK_TOKEN`).
@@ -27,7 +27,7 @@ The Redmine server's rules apply. Also: **never return something before its perm
 | Layer | `scripts/test-layer mcp-bookstack` | `layer check passed: mcp-bookstack` (about 20 s) |
 
 - **The layer check** runs on the development seed's BookStack (`localhost:16875`, `scripts/up` first; R8c) with its admin's fixed dev token (dev/devseed, `admins.py`). It makes the role `Platform testers` and gives it to `tobias.brandt`, and makes the book `Platform tests` that only that role may see.
-- **The contract tests:** Tobias creates, reads and edits a page there, and owns it, and comments on it (Editors may: the layer check grants the comment permissions the platform's bootstrap would, since a restored seed hasn't had one); `julia.becker` can't read, comment on or add to it; Julia reads the public page "VPN setup and troubleshooting" in `it-help`; Julia is refused a page of the People Ops – Confidential book (only the refusal is checked, nothing is read); an unknown login has no account.
+- **The contract tests:** Tobias creates, reads and edits a page there, and owns it, and comments on it (Editors may: the seed grants them); `julia.becker` can't read, comment on or add to it; Julia reads the public page "VPN setup and troubleshooting" in `it-help`; Julia is refused a page of the People Ops – Confidential book (only the refusal is checked, nothing is read); an unknown login has no account.
 - **What it leaves behind:** pages and comments in the `Platform tests` book, the `Platform testers` role on Tobias; `scripts/seed verify` checks none of them.
 
 **Pitfalls**

@@ -77,7 +77,7 @@ async def test_a_page_in_a_restricted_book_as_a_member_and_as_an_outsider() -> N
         MEMBER,
     )
     assert updated["id"] == page
-    # Editors may comment (scripts/test-layer grants it, as the bootstrap does); the account
+    # Editors may comment (the seed grants it, R12); the account
     # comments for them (D4).
     await _call("comment_on_page", {"page_id": page, "text": f"Checked {token}."}, MEMBER)
     [comment] = _admin(f"/comments?filter[commentable_type]=page&filter[commentable_id]={page}")[

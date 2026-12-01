@@ -26,7 +26,8 @@ FROM python:3.14.10-slim
 # A fixed UID: platform-init gives this user the platform-secrets volume.
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 COPY --link --from=build /app/.venv /app/.venv
-# The built-in agents, policies, team file and eval suites (M41); the loader reads them here.
+# The built-in agents and policies (M41); the loader reads them here. The eval suites stay out
+# (.dockerignore), and the team file is a setting, COWORKERS_TEAM_FILE (R12).
 COPY --link agents/ /app/agents/
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \

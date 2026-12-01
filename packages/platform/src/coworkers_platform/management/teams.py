@@ -51,5 +51,7 @@ def load_teams(path: Path) -> TeamFile:
         return TeamFile.model_validate(yaml.load(path.read_bytes(), Loader=_LOADER))  # noqa: S506 - a safe loader
     except FileNotFoundError:
         raise SpecError(f"no team file at {path}") from None
+    except OSError as e:  # a folder, or a file the app can't read: as bad as a broken one
+        raise SpecError(f"can't read the team file at {path}: {type(e).__name__}") from e
     except (yaml.YAMLError, ValidationError) as e:
         raise SpecError(f"{path.name}: {e}") from e

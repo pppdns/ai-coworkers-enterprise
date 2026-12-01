@@ -94,10 +94,10 @@ class Settings(BaseSettings):
             return [login.strip() for login in value.split(",") if login.strip()]
         return value
 
-    @field_validator("ai_gateway_api_key", "anthropic_api_key", mode="before")
+    @field_validator("ai_gateway_api_key", "anthropic_api_key", "team_file", mode="before")
     @classmethod
     def _empty_is_unset(cls, value: object) -> object:
-        # Compose passes an unset key as "": that means no key, not an empty one.
+        # Compose passes an unset value as "": that means none, not an empty key or the cwd.
         return None if value == "" else value
 
     @model_validator(mode="after")

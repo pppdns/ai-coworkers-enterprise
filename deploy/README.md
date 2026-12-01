@@ -38,7 +38,7 @@ docker compose run --rm --no-deps platform-worker agents   # which agents are on
 
 The built-in agents belong to teams: `help-bot` to `it` (company-wide), `triage-bot` to `eng-billing`, `deal-bot` to `sales` ([agents/](../agents/README.md)). A team's members get its agent's member-only grants.
 - **From a tool** (recommended): `COWORKERS_DIRECTORY=redmine`. A person's teams are their Redmine groups, read on every job; a group's name must be the team's id ([D33](../docs/ASSUMPTIONS.md#decided)).
-- **From a file:** mount a team file in the format of [dev/team-file.yaml](../dev/team-file.yaml) and name it in `COWORKERS_TEAM_FILE`. Add the mount in a `compose.override.yaml` next to `compose.yaml`, which Compose reads too.
+- **From a file:** mount a team file in the format of [dev/team-file.yaml](../dev/team-file.yaml) and name it in `COWORKERS_TEAM_FILE`. Add the mount in a `compose.override.yaml` next to `compose.yaml`, which Compose reads too (git ignores it).
 - **Neither:** nobody is in a team, so only rules for anyone apply. It fails closed, and the api and worker log it.
 
 ## Upgrade, back up, reset

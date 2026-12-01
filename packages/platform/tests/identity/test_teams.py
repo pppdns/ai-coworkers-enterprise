@@ -30,27 +30,21 @@ class InTwo:
 
 
 @pytest.mark.parametrize(
-    ("requester", "member"),
+    ("requester", "has_file", "member"),
     [
-        ("alice", True),  # in the agent's team
-        ("bob", False),  # in another team
-        ("admin", False),  # in no team
-        (None, True),  # a scheduled run stands in for its team (M8)
+        ("alice", True, True),  # in the agent's team
+        ("bob", True, False),  # in another team
+        ("admin", True, False),  # in no team
+        (None, True, True),  # a scheduled run stands in for its team (M8)
+        ("alice", False, False),  # no team file and no directory: nobody's a member (D33)
     ],
 )
 async def test_membership_of_the_runs_team(
-    tmp_path: Path, requester: str | None, member: bool
+    tmp_path: Path, requester: str | None, has_file: bool, member: bool
 ) -> None:
     (tmp_path / "teams.yaml").write_text(yaml.safe_dump(TEAMS))
-    principal = Principal(requester, "triage", "eng-platform")
-    assert await is_member(principal, TeamFileDirectory(tmp_path / "teams.yaml")) is member
-
-
-async def test_without_a_team_file_nobody_is_a_member() -> None:
-    # Fails closed (D33): no directory connector and no team file grants no team's rules.
-    assert not await is_member(
-        Principal("alice", "triage", "eng-platform"), TeamFileDirectory(None)
-    )
+    directory = TeamFileDirectory(tmp_path / "teams.yaml" if has_file else None)
+    assert await is_member(Principal(requester, "triage", "eng-platform"), directory) is member
 
 
 async def test_a_member_of_several_teams_is_a_member_of_each() -> None:
@@ -68,12 +62,17 @@ async def test_a_member_of_several_teams_is_a_member_of_each() -> None:
         },  # one person, two teams
         {"Not A Slug": {"name": "A", "department": "D", "members": []}},
         {"a": {"name": "A", "department": "D", "members": [], "lead": "x"}},  # unknown field
+        None,  # a folder, not a file: unreadable fails like a broken file
     ],
 )
-def test_a_bad_team_file_is_refused(tmp_path: Path, teams: dict) -> None:
-    (tmp_path / "teams.yaml").write_text(yaml.safe_dump({"version": 1, "teams": teams}))
+def test_a_bad_team_file_is_refused(tmp_path: Path, teams: dict | None) -> None:
+    path = tmp_path / "teams.yaml"
+    if teams is None:
+        path.mkdir()
+    else:
+        path.write_text(yaml.safe_dump({"version": 1, "teams": teams}))
     with pytest.raises(SpecError):
-        load_teams(tmp_path / "teams.yaml")
+        load_teams(path)
 
 
 def test_the_seeds_team_file_loads() -> None:

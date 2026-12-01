@@ -21,3 +21,4 @@ __pycache__/
 
 # A deployment's settings (deploy/README.md); its .env is covered above
 deploy/coworkers.env
+deploy/compose.override.yaml

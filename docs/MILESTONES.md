@@ -342,7 +342,8 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
     - `scripts/seed up bookstack` (reseeded; the Editor role changed once) and `scripts/seed verify bookstack`.
     - `scripts/test-layer deploy`: passing, and failing without Mattermost's admin password. After it, the shared stack's bootstrap found every credential working.
     - The image holds no eval suite, team file or devseed.
-    - `scripts/verify --live`, and an independent review.
+    - `scripts/verify --live`, every gate passing; one eval case per agent, passing.
+    - An independent review (the `verifier` agent and `/code-review`) found nothing important; fixed from it: stale BookStack docs and a Dockerfile comment, an empty `COWORKERS_TEAM_FILE` read as the working folder, an unreadable team file not refused as a `SpecError`, `deploy/compose.override.yaml` not ignored.
 - **Goal:** a company can run the platform against its own tools without the development stack.
 - **Scope:** everything seed- and tool-container-related moves under one dev-only folder; a deployment Compose file runs only the app's roles, Postgres and Phoenix; a setup guide per connector (what account, which permissions, which settings, including the shared account and admin logins R8a made settings).
 - **Decide first:** where the operator's settings live (env file, mounted file); whether the bootstrap's account setup runs against a company's real tools or the operator does it by hand from the guide.
