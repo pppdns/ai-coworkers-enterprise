@@ -131,6 +131,23 @@ def _private_people_ticket_for_outsider(data: Any) -> None:
     ticket["journal"] = [{"by": "fatima.benali", "at": "-88d 15:30", "assignee": "olivia.marsh"}]
 
 
+def _circle(data: Any) -> None:
+    t = {x["key"]: x for x in data["tickets"]}
+    t["flaky-dedup-test-1"]["links"] = [{"kind": "blocks", "to": "incident-ticket"}]
+    t["incident-ticket"]["links"] = [{"kind": "precedes", "to": "escalation-halden"}]
+    t["escalation-halden"]["links"] = [{"kind": "blocks", "to": "flaky-dedup-test-1"}]
+
+
+def _comment(**fields: Any) -> Edit:
+    def edit(data: Any) -> None:
+        data["pull_requests"][0]["comments"] = [
+            {"by": "yuki.harrington", "at": "-24d 10:00", "text": "Late one."},
+            {"by": "sanjay.kulkarni", "at": "-25d 16:00", "text": "Early one.", **fields},
+        ]
+
+    return edit
+
+
 def _same_slug_page(data: Any) -> None:
     page = dict(data["pages"][0], key="postmortem-copy")
     page["title"] = page["title"].replace(":", " -")  # another title, the same slug
@@ -239,6 +256,12 @@ def _same_slug_page(data: Any) -> None:
             ),
             "link to itself",
         ),
+        (TICKETS, _circle, "makes a circle"),
+        (GIT, _comment(), "is before the comment above it"),
+        (GIT, _comment(path="internal/dedup/store.go"), "both `path` and `line`"),
+        (GIT, _pr(0, branch="main/hotfix"), "can't be main"),
+        (GIT, _pr(1, branch="dedup-shared-store/fix"), "clashes with"),
+        (DOCS, lambda d: d["pages"][0].update(title="Postmortem {date:-14d}"), "no placeholder"),
         (
             TICKETS,
             lambda d: d["tickets"][2].update(links=[{"kind": "blocks", "to": "credit-notes"}]),

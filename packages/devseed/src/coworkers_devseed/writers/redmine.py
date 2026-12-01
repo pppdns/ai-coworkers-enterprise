@@ -165,6 +165,7 @@ def _verify_ticket(
     http: httpx.Client, logins: dict[int, str], want: dict[str, Any], data: dict[str, Any]
 ) -> list[str]:
     numbers = {t["key"]: t["number"] for t in data["tickets"]}
+    recorded = _recorded(want)
     n, where = want["number"], f"ticket #{want['number']} ({want['key']})"
     resp = http.get(f"/issues/{n}.json", params={"include": "journals,relations"})
     if resp.status_code == 404:
@@ -178,7 +179,7 @@ def _verify_ticket(
         "project": want["project"], "tracker": want["tracker"], "subject": want["subject"],
         "description": want["description"], "author": want["by"], "status": want["status"],
         "priority": want["priority"], "assignee": want["assignee"], "private": want["private"],
-        "created_on": want["at"], "updated_on": _recorded(want)[-1][1] if _recorded(want) else want["at"],
+        "created_on": want["at"], "updated_on": recorded[-1][1] if recorded else want["at"],
     }  # fmt: skip
     project = check(http.get(f"/projects/{got['project']['id']}.json"), where).json()["project"]
     actual = {
@@ -198,7 +199,7 @@ def _verify_ticket(
         (who(j["user"]), _utc(j["created_on"]), _lf(j.get("notes")))
         for j in got.get("journals", [])
     ]
-    expected = _recorded(want)
+    expected = recorded
     if journal != expected:
         diffs.append(f"~ {where}: journal {journal}, the files {expected}")
     planned = sorted(

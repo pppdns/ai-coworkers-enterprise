@@ -302,7 +302,7 @@ class PRComment(Strict):
     at: Offset
     text: str
     path: str | None = None  # a code comment on this line of the PR's change
-    line: int | None = None
+    line: Annotated[int, Field(gt=0)] | None = None
 
     @model_validator(mode="after")
     def _line(self) -> Self:

@@ -263,11 +263,20 @@ class _Checker:
         org = self.org
         for i, pr in enumerate(f.pull_requests):
             # Each PR has a branch of its own, cut from main and merged into it (R7b).
+            # Git can't hold both `a` and `a/b`, so neither main nor another branch may be a
+            # prefix of it, nor it of them.
             where = (pr.repo, pr.branch)
-            if pr.branch == "main":
-                self.problem(rel, f"pull_requests[{i}].branch", "a PR's branch can't be main")
+            here = f"pull_requests[{i}].branch"
+            if pr.branch == "main" or pr.branch.startswith("main/"):
+                self.problem(rel, here, "a PR's branch can't be main or under it")
             elif (other := self.branches.get(where)) is not None:
-                self.problem(rel, f"pull_requests[{i}].branch", f"is also {other}'s branch")
+                self.problem(rel, here, f"is also {other}'s branch")
+            else:
+                for (repo, branch), other in self.branches.items():
+                    if repo == pr.repo and (
+                        branch.startswith(pr.branch + "/") or pr.branch.startswith(branch + "/")
+                    ):
+                        self.problem(rel, here, f"clashes with {other}'s branch {branch!r}")
             self.branches[where] = f"{rel}: pull_requests[{i}]"
             last = None
             for j, c in enumerate(pr.comments):
@@ -396,7 +405,7 @@ class _Checker:
                 elif (other := self.relations.get(pair)) is not None:
                     self.problem(rel, path, f"these tickets are already linked ({other})")
                 self.relations[pair] = f"{rel}: {path}"
-                if link.kind in ("blocks", "precedes"):
+                if link.kind in ("blocks", "precedes") and len(pair) == 2:
                     if self.before(link.to, t.key):
                         self.problem(rel, path, f"{link.kind} {link.to!r} makes a circle")
                     self.order.setdefault(t.key, set()).add(link.to)
@@ -427,7 +436,7 @@ class _Checker:
                 self.problem(
                     rel,
                     f"{here}.title",
-                    "a page title is plain ASCII with letters, and no placeholder",
+                    "a page title is plain ASCII, has a slug, and no placeholder",
                 )
             where = (page.book, slug(page.title))
             if (other := self.slugs.get(where)) is not None:
