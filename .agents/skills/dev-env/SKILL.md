@@ -29,7 +29,7 @@ Load tokens with `set -a; . .agents/mcp/.env; set +a`. Quote URLs that contain `
 | Redmine | `http://localhost:13080` (`.json` suffix) | `X-Redmine-API-Key: $REDMINE_API_KEY`, or basic auth | `X-Redmine-Switch-User: <login>` |
 | Mattermost | `http://localhost:18065/api/v4` | `Authorization: Bearer $MATTERMOST_TOKEN`, or `POST /users/login` and the `Token` response header | none: log in as the user |
 | BookStack | `http://localhost:16875/api` | `Authorization: Token $BOOKSTACK_TOKEN_ID:$BOOKSTACK_TOKEN_SECRET` (the admin's fixed dev token) | none: needs that user's own API token |
-| Wiki.js (R13; `scripts/seed up wikijs` first) | `http://localhost:13030/graphql` | `Authorization: Bearer <jwt>` from `authentication.login` as `sysadmin@meterwise.example` (5 sign-ins a minute per address; send a random `X-Forwarded-For`) | none: sign in as the user; open a page's path with their `jwt` cookie |
+| Wiki.js (R13; the platform's connector is off) | `http://localhost:13030/graphql` | `Authorization: Bearer <jwt>` from `authentication.login` as `sysadmin@meterwise.example` (5 sign-ins a minute per address; send a random `X-Forwarded-For`) | none: sign in as the user; open a page's path with their `jwt` cookie |
 
 All dev tokens belong to the admin, so they see everything, including restricted content.
 

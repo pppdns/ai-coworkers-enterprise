@@ -284,7 +284,7 @@ layer_mcp_bookstack() {
 # full-access API key as WIKIJS_TOKEN, revoking the last run's.
 wikijs_test_place() {
   local url=$1
-  curl -sf -o /dev/null "$url/healthz" || fail "Wiki.js isn't answering at $url (scripts/seed up wikijs)"
+  curl -sf -o /dev/null "$url/healthz" || fail "Wiki.js isn't answering at $url (scripts/up)"
   WIKIJS_TOKEN=$(URL=$url EMAIL="$SEED_ADMIN@$SEED_DOMAIN" PASSWORD=$SEED_PASSWORD MEMBER_EMAIL="$MEMBER@$SEED_DOMAIN" \
     uv run --no-sync python - <<'PY'
 import os, random, sys

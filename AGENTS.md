@@ -225,7 +225,7 @@ Three tiers ([M36](docs/ASSUMPTIONS.md#verification), [M39](docs/ASSUMPTIONS.md#
   - `db`.
   - `runs`, which runs every test marked `db` from the host on throwaway databases (seconds each; the crash tests take about half a minute).
   - `mcp-redmine`, the Redmine server's contract tests against the development seed's Redmine (R8c).
-  - `mcp-gitea`, `mcp-bookstack`, `mcp-wikijs` and `mcp-mattermost`, the other servers', against the seed's other tools (Wiki.js after `scripts/seed up wikijs`).
+  - `mcp-gitea`, `mcp-bookstack`, `mcp-wikijs` and `mcp-mattermost`, the other servers', against the seed's other tools.
   - `mattermost`, end to end: the tests' own api and worker, with a scripted model, against the development seed's Mattermost and Redmine; the permission canaries included.
   - `deploy`, the deployment file on its own against the seed's tools, answering a DM in chat (R12; the shared stack answers it too, with the real model).
   - `model`, the real model through each route (paid, cents; needs no stack).

@@ -37,8 +37,16 @@ PATH = re.compile(r"^[a-z0-9][a-z0-9_-]*(/[a-z0-9][a-z0-9_-]*)*$")
 
 PAGE_FIELDS = (
     "id path locale title description isPublished publishStartDate publishEndDate "
-    "createdAt updatedAt tags{tag}"
+    "createdAt updatedAt tags{tag} scriptCss scriptJs"
 )
+# What Wiki.js's update clears unless it's sent again, with its GraphQL type.
+KEPT_ON_UPDATE = {
+    "description": "String",
+    "publishStartDate": "Date",
+    "publishEndDate": "Date",
+    "scriptCss": "String",
+    "scriptJs": "String",
+}
 GROUP_FIELDS = "id name permissions pageRules{deny match roles path locales}"
 
 
@@ -140,7 +148,7 @@ class _WikiJs:
             found = await self.gql(
                 "query($q:String!){users{search(query:$q){id email}}}",
                 what="the requester",
-                q=self._email,
+                q=self._email.lower(),  # Wiki.js keeps emails in lower case; its search is exact
             )
             want = self._email.lower()
             users = [
@@ -290,9 +298,11 @@ def build_server(
             raise _Hidden(f"page {page_id} wasn't found, or the requester can't see it")
         return page
 
-    async def summary(w: _WikiJs, page: dict[str, Any]) -> dict[str, Any]:
+    async def summary(
+        w: _WikiJs, page: dict[str, Any], audience: Audience | None = None
+    ) -> dict[str, Any]:
         return {
-            "audience": await w.audience(page),
+            "audience": audience or await w.audience(page),
             "id": int(page["id"]),
             "name": page.get("title"),
             "url": f"{links}/{page['path']}",
@@ -368,6 +378,7 @@ def build_server(
             page = await visible_page(w, page_id)
             if not await w.may(["write:comments"], page):
                 raise ToolError("the requester may not comment on this page")
+            audience = await w.audience(page)  # the comment is seen by the page's readers
             await w.gql(
                 "mutation($id:Int!,$c:String!){comments{create(pageId:$id,content:$c)"
                 "{responseResult{succeeded message} id}}}",
@@ -375,7 +386,6 @@ def build_server(
                 id=page_id,
                 c=signed(text, credit(ctx, w.login)),
             )
-            audience = await w.audience(page)  # the comment is seen by the page's readers
         return {
             "audience": audience,
             "id": page_id,
@@ -401,18 +411,19 @@ def build_server(
             where = {"path": path, "locale": "en", "tags": []}
             if not await w.may(["write:pages"], where):
                 raise ToolError("the requester may not add pages there")
+            # Worked out before the write, so a failed read can't fail a write that landed.
+            audience = await w.audience(where | {"isPublished": True})
             made = await w.gql(
                 "mutation($c:String!,$p:String!,$t:String!){pages{create(content:$c,"
                 'description:"",editor:"markdown",isPublished:true,isPrivate:false,'
                 'locale:"en",path:$p,tags:[],title:$t){responseResult{succeeded message} '
-                "page{id}}}}",
+                "page{id path title updatedAt}}}}",
                 what="the new page",
                 c=markdown.rstrip() + "\n\n" + _note(f"Created {credit(ctx, w.login)}"),
                 p=path,
                 t=name,
             )
-            page_id = int(made["pages"]["create"]["page"]["id"])
-            return await summary(w, await w.page(page_id))
+            return await summary(w, made["pages"]["create"]["page"], audience)
 
     @tool("update_page", title="Edit a wiki page")
     async def update_page(
@@ -425,23 +436,31 @@ def build_server(
         """Replace a page's text, as a new version the page's history keeps."""
         async with wikijs(ctx) as w:
             page = await visible_page(w, page_id)
-            if not await w.may(["write:pages"], page):
+            # Wiki.js's own update checks the path and locale, not the page's tags.
+            if not await w.may(["write:pages"], page | {"tags": []}):
                 raise ToolError(f"the requester may not edit page {page_id}")
+            audience = await w.audience(page)
             # Wiki.js keeps no change summary, so it goes in the text, out of sight. An update
             # that doesn't name isPublished unpublishes the page: it keeps its own.
+            # Its tags, publishing window, description and CSS and JS go back as they were too:
+            # Wiki.js clears what an update doesn't send (and fails without tags).
             note = _note(f"{summary_of_change} ({credit(ctx, w.login)})")
+            kept = {k: page[k] for k in KEPT_ON_UPDATE if page.get(k)}
+            params = "".join(f",${k}:{KEPT_ON_UPDATE[k]}" for k in kept)
+            args = "".join(f",{k}:${k}" for k in kept)
             await w.gql(
-                "mutation($id:Int!,$c:String!,$t:String!,$pub:Boolean!,$g:[String]!){pages{update("
-                "id:$id,content:$c,title:$t,tags:$g,isPublished:$pub){responseResult{succeeded "
-                "message}}}}",
+                f"mutation($id:Int!,$c:String!,$t:String!,$pub:Boolean!,$g:[String]!{params})"
+                f"{{pages{{update(id:$id,content:$c,title:$t,tags:$g,isPublished:$pub{args})"
+                "{responseResult{succeeded message}}}}",
                 what=f"page {page_id}",
                 id=page_id,
                 c=markdown.rstrip() + "\n\n" + note,
                 t=name or page.get("title") or "",
                 pub=bool(page.get("isPublished")),
-                g=[t.get("tag") for t in page.get("tags") or []],  # Wiki.js fails without them
+                g=[t.get("tag") for t in page.get("tags") or []],
+                **kept,
             )
-            return await summary(w, await w.page(page_id))
+            return await summary(w, page | {"title": name or page.get("title")}, audience)
 
     return server
 

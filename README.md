@@ -87,7 +87,7 @@ The development seed's tools, which the platform works against ([dev/compose.yam
 | Gitea (git) | http://localhost:13000 | `sysadmin` / `Seed-Admin-2026!` |
 | BookStack (docs) | http://localhost:16875 | `sysadmin@meterwise.example` / `Seed-Admin-2026!` |
 | Redmine (tickets) | http://localhost:13080 | `sysadmin` / `Seed-Admin-2026!` |
-| Wiki.js (docs, off unless `scripts/seed up wikijs`; evals swap it in) | http://localhost:13030 | `sysadmin@meterwise.example` / `Seed-Admin-2026!` |
+| Wiki.js (docs; the platform leaves it off, evals swap it in for BookStack) | http://localhost:13030 | `sysadmin@meterwise.example` / `Seed-Admin-2026!` |
 | Arize Phoenix (the platform's traces) | http://localhost:6006 | `admin@localhost` / `Dev-Admin-2026!` |
 | Platform API | http://localhost:8090/healthz | none; health, and the callback Mattermost's approval buttons use |
 

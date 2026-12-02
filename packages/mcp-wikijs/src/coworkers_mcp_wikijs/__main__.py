@@ -1,5 +1,5 @@
 """``coworkers-mcp-wikijs``: the server over stdio, read-only, for coding agents that explore the
-seed (.agents/mcp/run.sh). It acts as the token's own account: coding-agent clients name no
+seed (not wired into .agents/mcp/run.sh yet). It acts as the token's own account: coding-agent clients name no
 requester.
 
 Environment: ``WIKIJS_URL`` and ``WIKIJS_TOKEN``.

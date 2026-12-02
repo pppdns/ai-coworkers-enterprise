@@ -53,7 +53,10 @@ class StubWikiJs:
         query, var = body["query"], body["variables"]
         if query.startswith("mutation"):
             self.writes.append(body)
-            done = {"responseResult": {"succeeded": True, "message": ""}, "page": {"id": 7}}
+            done = {
+                "responseResult": {"succeeded": True, "message": ""},
+                "page": {"id": 7, "path": "eng/new"},
+            }
             return _data({"pages": {"create": done}, "comments": {"create": done}})
         if "users{search" in query:
             found = [{"id": 917, "email": "alice@example.com"}]
@@ -224,3 +227,14 @@ async def test_an_edit_keeps_the_page_published_as_it_was() -> None:
         _server(stub), "update_page", {"page_id": 9, "markdown": "x", "summary_of_change": "y"}
     )
     assert stub.writes[0]["variables"]["pub"] is False
+
+
+async def test_an_edit_keeps_what_wikijs_would_clear() -> None:
+    stub = StubWikiJs(groups=[WRITER])
+    stub.pages[7] |= {"publishStartDate": "2026-01-01T00:00:00.000Z", "scriptCss": "h1{}"}
+    await _call(
+        _server(stub), "update_page", {"page_id": 7, "markdown": "x", "summary_of_change": "y"}
+    )
+    sent = stub.writes[0]["variables"]
+    assert (sent["publishStartDate"], sent["scriptCss"]) == ("2026-01-01T00:00:00.000Z", "h1{}")
+    assert "publishEndDate" not in sent  # unset stays unset

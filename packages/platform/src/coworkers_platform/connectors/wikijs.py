@@ -68,7 +68,12 @@ async def _credential_works(client: httpx.AsyncClient, key: str) -> bool:
         return False
     if resp.status_code != 200:
         raise WikijsSetupError(f"Wiki.js couldn't check the key: HTTP {resp.status_code}")
-    return not resp.json().get("errors")
+    errors = resp.json().get("errors") or []
+    if not errors:
+        return True
+    if any(e.get("message") == "Forbidden" for e in errors):  # a key without manage:api
+        return False
+    raise WikijsSetupError(f"Wiki.js couldn't check the key: {errors[0].get('message')}")
 
 
 async def _new_credential(client: httpx.AsyncClient, cfg: WikijsSettings) -> str:
@@ -156,7 +161,8 @@ async def find_account(client: httpx.AsyncClient, email: str) -> str | None:
         return body.get("data") or {}
 
     # Its search can't return isActive; the user itself can.
-    found = await query("query($q:String!){users{search(query:$q){id email}}}", q=email)
+    # Wiki.js keeps emails in lower case, and its search is case-sensitive.
+    found = await query("query($q:String!){users{search(query:$q){id email}}}", q=email.lower())
     users = [
         u
         for u in (found.get("users") or {}).get("search") or []

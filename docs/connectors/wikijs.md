@@ -31,7 +31,8 @@ It changes no group, page rule or user ([D39](../ASSUMPTIONS.md#decided)).
 | `COWORKERS_WIKIJS__ENABLED` | `true` to turn it on |
 | `__URL`, `__PUBLIC_URL` | where the platform reaches Wiki.js; where people do |
 | `__PUBLIC_GROUP` | the group every employee is in (no default) |
-| `__ACCOUNTS` | an override from chat login to Wiki.js email |
+| `__ACCOUNTS` | an override from chat login to Wiki.js **email** |
+| `__MATCH_BY` | leave it `email`: Wiki.js has no logins, so `login` finds no one |
 | `__ADMIN_LOGIN`, `__ADMIN_PASSWORD` | in `.env`; the bootstrap's only |
 
 ## Known limits
@@ -39,5 +40,6 @@ It changes no group, page rule or user ([D39](../ASSUMPTIONS.md#decided)).
 - **Authorship:** pages and comments are written by Wiki.js's first admin. Wiki.js keeps no change summary, so `update_page`'s summary and the credit go in an HTML comment at the end of the page's text; a comment's credit is its last line.
 - **Comments are limited to one per 15 seconds** per address by Wiki.js, so the platform's comments can be refused under load ("try again shortly").
 - **Pages live at paths,** not in books: `create_page` takes a `path` (`engineering/new-runbook`) where BookStack's takes a book.
-- **Page rules on locales and tags** are applied as Wiki.js does; the server reads them on every call, so a change in Wiki.js applies at once.
+- **Page rules on locales and tags** are applied as Wiki.js does (an edit, like Wiki.js's own, ignores tag rules); the server reads them on every call, so a change in Wiki.js applies at once.
+- **An edit keeps what Wiki.js would clear:** the page's tags, description, publishing window and custom CSS and JS are sent back as they were.
 - **Unpublished pages,** and pages outside their publishing window, are hidden unless the requester may edit them, as in Wiki.js's page view. Search never finds them.
