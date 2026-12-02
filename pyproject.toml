@@ -47,6 +47,7 @@ markers = [
     "redmine: needs the seeded Redmine (scripts/test-layer mcp-redmine)",
     "gitea: needs the seeded Gitea (scripts/test-layer mcp-gitea)",
     "bookstack: needs the seeded BookStack (scripts/test-layer mcp-bookstack)",
+    "wikijs: needs the seeded Wiki.js (scripts/test-layer mcp-wikijs)",
     "mm_reads: needs the seeded Mattermost (scripts/test-layer mcp-mattermost)",
     "evals: platform-agent evals with a real model against the stack, paid (scripts/eval)",
     "live: calls a real model through each route, paid (scripts/test-layer model)",
@@ -58,7 +59,7 @@ markers = [
 # between modules of one layer. "(x)" marks a module that doesn't exist yet; drop the
 # parentheses when it's created. exhaustive: a new module fails until it's listed here.
 [tool.importlinter]
-root_packages = ["coworkers_platform", "coworkers_mcp_redmine", "coworkers_mcp_gitea", "coworkers_mcp_bookstack", "coworkers_mcp_mattermost", "coworkers_devseed"]
+root_packages = ["coworkers_platform", "coworkers_mcp_redmine", "coworkers_mcp_gitea", "coworkers_mcp_bookstack", "coworkers_mcp_wikijs", "coworkers_mcp_mattermost", "coworkers_devseed"]
 
 [[tool.importlinter.contracts]]
 name = "Core module layers (M43)"
@@ -80,7 +81,7 @@ layers = [
 [[tool.importlinter.contracts]]
 name = "MCP servers never import the core (M40)"
 type = "forbidden"
-source_modules = ["coworkers_mcp_redmine", "coworkers_mcp_gitea", "coworkers_mcp_bookstack", "coworkers_mcp_mattermost"]
+source_modules = ["coworkers_mcp_redmine", "coworkers_mcp_gitea", "coworkers_mcp_bookstack", "coworkers_mcp_wikijs", "coworkers_mcp_mattermost"]
 forbidden_modules = ["coworkers_platform"]
 
 # D34: the development seed is for development only. No product code imports its format or
@@ -88,7 +89,7 @@ forbidden_modules = ["coworkers_platform"]
 [[tool.importlinter.contracts]]
 name = "The product never imports the dev seed (D34)"
 type = "forbidden"
-source_modules = ["coworkers_platform", "coworkers_mcp_redmine", "coworkers_mcp_gitea", "coworkers_mcp_bookstack", "coworkers_mcp_mattermost"]
+source_modules = ["coworkers_platform", "coworkers_mcp_redmine", "coworkers_mcp_gitea", "coworkers_mcp_bookstack", "coworkers_mcp_wikijs", "coworkers_mcp_mattermost"]
 forbidden_modules = ["coworkers_devseed"]
 
 # R10: chat is a connector type. Only the Mattermost connector (its package and its MCP server)
@@ -107,6 +108,7 @@ source_modules = [
     "coworkers_platform.telemetry", "coworkers_platform.tool_gateway",
     "coworkers_platform.connectors.base", "coworkers_platform.connectors.bookstack",
     "coworkers_platform.connectors.gitea", "coworkers_platform.connectors.redmine",
+    "coworkers_platform.connectors.wikijs",
 ]
 forbidden_modules = ["coworkers_platform.connectors.mattermost", "coworkers_mcp_mattermost"]
 ignore_imports = ["coworkers_platform.connectors -> coworkers_platform.connectors.mattermost"]

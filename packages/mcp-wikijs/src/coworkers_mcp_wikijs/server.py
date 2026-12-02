@@ -1,0 +1,444 @@
+"""``build_server``: the FastMCP server with the Wiki.js tools and their risk classes.
+
+Wiki.js's API keys act as its first admin and it can't act as another user, so the server
+checks the requester's own rights before it reads or writes anything (M11), with Wiki.js's own
+rule (``access.may``): their groups' permissions and page rules. Writes then go through the key
+(S12): Wiki.js records them as its first admin, and the text names the requester and the agent.
+
+The tools are named and shaped as BookStack's, the first docs connector's, so the built-in
+agents' prompts work unchanged (D31). Wiki.js has no books: a page lives at a path, so
+``create_page`` takes one instead of a book.
+"""
+
+from __future__ import annotations
+
+import html
+import re
+from datetime import UTC, datetime
+from typing import Annotated, Any, Literal, Self
+
+import httpx
+from fastmcp import Context, FastMCP
+from fastmcp.exceptions import ToolError
+from pydantic import Field
+
+from coworkers_mcp_wikijs.access import Group, Page, Rule, may
+
+RISKS = {
+    "search": "read",
+    "get_page": "read",
+    "comment_on_page": "write",
+    "create_page": "hard_write",
+    "update_page": "hard_write",
+}
+Audience = Literal["public", "restricted"]
+MAX_PAGE_CHARS = 20_000
+PATH = re.compile(r"^[a-z0-9][a-z0-9_-]*(/[a-z0-9][a-z0-9_-]*)*$")
+
+PAGE_FIELDS = (
+    "id path locale title description isPublished publishStartDate publishEndDate "
+    "createdAt updatedAt tags{tag}"
+)
+GROUP_FIELDS = "id name permissions pageRules{deny match roles path locales}"
+
+
+class _Hidden(ToolError):
+    """The requester may not see it: search leaves such a hit out; any other error fails."""
+
+
+def _group(g: dict[str, Any]) -> Group:
+    rules = tuple(
+        Rule(
+            deny=bool(r.get("deny")),
+            match=str(r.get("match")),
+            roles=tuple(r.get("roles") or ()),
+            path=str(r.get("path") or ""),
+            locales=tuple(r.get("locales") or ()),
+        )
+        for r in g.get("pageRules") or []
+    )
+    return Group(frozenset(g.get("permissions") or ()), rules)
+
+
+def _page_ref(page: dict[str, Any]) -> Page:
+    tags = tuple(str(t.get("tag")) for t in page.get("tags") or [])
+    return Page(path=page["path"], locale=page.get("locale") or "en", tags=tags)
+
+
+def _published(page: dict[str, Any]) -> bool:
+    """Wiki.js's view route: published, and inside its publishing window if it has one."""
+    if not page.get("isPublished"):
+        return False
+    now = datetime.now(UTC)
+    start, end = page.get("publishStartDate"), page.get("publishEndDate")
+    if start and datetime.fromisoformat(start) > now:
+        return False
+    return not (end and datetime.fromisoformat(end) < now)
+
+
+class _WikiJs:
+    """One call's view of Wiki.js, through the API key, with the requester's rights."""
+
+    def __init__(
+        self,
+        base_url: str,
+        token: str,
+        email: str | None,
+        requester: str | None,
+        public_group: str | None,
+        transport: httpx.AsyncBaseTransport | None,
+    ) -> None:
+        self._client = httpx.AsyncClient(
+            base_url=base_url.rstrip("/"),
+            headers={"Authorization": f"Bearer {token}"},
+            transport=transport,
+            timeout=20.0,
+        )
+        self.login = requester  # the person's own name, for credits; their account is the email
+        self._email = email
+        self._public_group = public_group
+        self.groups: list[Group] | None = None  # the requester's, once looked up
+        self._public: list[Group] | None = None
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(self, *exc: object) -> None:
+        await self._client.aclose()
+
+    async def gql(self, query: str, *, what: str, **variables: Any) -> dict[str, Any]:
+        try:
+            resp = await self._client.post(
+                "/graphql", json={"query": query, "variables": variables}
+            )
+        except httpx.HTTPError:
+            raise ToolError("Wiki.js didn't answer; try again later") from None
+        if resp.status_code in (401, 403):
+            raise ToolError("Wiki.js refused the platform's credential")
+        if resp.status_code != 200:
+            raise ToolError(f"Wiki.js answered with HTTP {resp.status_code}")
+        body = resp.json()
+        errors = body.get("errors") or []
+        if errors:
+            message = str(errors[0].get("message") or "")
+            if "rate limit" in message.lower() or "too many" in message.lower():
+                raise ToolError("Wiki.js limits how often this can be done; try again shortly")
+            # Forbidden, missing and anything else: one answer, which reveals nothing.
+            raise ToolError(f"{what} wasn't found, or the requester can't see it")
+        data = body.get("data") or {}
+        result = _result(data)
+        if result is not None and not result.get("succeeded"):
+            raise ToolError("Wiki.js refused it: " + str(result.get("message") or "")[:300])
+        return data
+
+    async def requester(self) -> list[Group] | None:
+        """The requester's groups; None in own-account mode, where the key reads as itself."""
+        if self._email is None:
+            return None
+        if self.groups is None:
+            found = await self.gql(
+                "query($q:String!){users{search(query:$q){id email isActive}}}",
+                what="the requester",
+                q=self._email,
+            )
+            want = self._email.lower()
+            users = [
+                u
+                for u in (found.get("users") or {}).get("search") or []
+                if str(u.get("email", "")).lower() == want
+            ]
+            if len(users) != 1 or not users[0].get("isActive"):
+                raise ToolError("the requester has no Wiki.js account")
+            full = await self.gql(
+                f"query($id:Int!){{users{{single(id:$id){{isActive groups{{{GROUP_FIELDS}}}}}}}}}",
+                what="the requester",
+                id=int(users[0]["id"]),
+            )
+            user = (full.get("users") or {}).get("single") or {}
+            if not user.get("isActive"):
+                raise ToolError("the requester has no Wiki.js account")
+            self.groups = [_group(g) for g in user.get("groups") or []]
+        return self.groups
+
+    async def may(self, permissions: list[str], page: dict[str, Any] | None) -> bool:
+        groups = await self.requester()
+        if groups is None:
+            return True
+        return may(groups, permissions, _page_ref(page) if page is not None else None)
+
+    async def page(self, page_id: int) -> dict[str, Any]:
+        data = await self.gql(
+            f"query($id:Int!){{pages{{single(id:$id){{{PAGE_FIELDS} content render}}}}}}",
+            what=f"page {page_id}",
+            id=page_id,
+        )
+        page = (data.get("pages") or {}).get("single")
+        if not page:
+            raise _Hidden(f"page {page_id} wasn't found, or the requester can't see it")
+        return page
+
+    async def audience(self, page: dict[str, Any]) -> Audience:
+        """``public`` when the group every employee is in may read it; else restricted."""
+        if self._public is None:
+            self._public = []
+            if self._public_group:
+                listed = await self.gql("{groups{list{id name}}}", what="the groups")
+                ids = [
+                    g["id"]
+                    for g in (listed.get("groups") or {}).get("list") or []
+                    if g.get("name") == self._public_group
+                ]
+                for group_id in ids[:1]:
+                    one = await self.gql(
+                        f"query($id:Int!){{groups{{single(id:$id){{{GROUP_FIELDS}}}}}}}",
+                        what="the groups",
+                        id=group_id,
+                    )
+                    self._public.append(_group((one.get("groups") or {}).get("single") or {}))
+        if not self._public or not _published(page):
+            return "restricted"
+        return "public" if may(self._public, ["read:pages"], _page_ref(page)) else "restricted"
+
+
+def _result(node: Any) -> dict[str, Any] | None:
+    """The first ``responseResult`` in a mutation's answer."""
+    if isinstance(node, dict):
+        if isinstance(node.get("responseResult"), dict):
+            return node["responseResult"]
+        for value in node.values():
+            found = _result(value)
+            if found is not None:
+                return found
+    return None
+
+
+def build_server(
+    base_url: str,
+    token: str,
+    *,
+    public_url: str | None = None,
+    public_group: str | None = None,
+    read_only: bool = False,
+    own_account: bool = False,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> FastMCP:
+    """The Wiki.js MCP server.
+
+    - ``token`` is a full-access API key, which must see everything so it can check the
+      requester's rights.
+    - The requester is the Wiki.js user whose email is ``_meta.act_as`` (Wiki.js signs people
+      in by email); the platform finds that email for them (D38). ``_meta.requester``, the
+      person's own login, names them in credits.
+    - ``public_group``: the group every employee is in; content it may read is ``public``
+      (S22). Without one, everything is restricted.
+    - ``read_only``, ``own_account`` and ``transport`` as in the Redmine server.
+    """
+    links = (public_url or base_url).rstrip("/")
+    server = FastMCP("wikijs", mask_error_details=True)
+
+    def meta_of(ctx: Context) -> dict[str, Any]:
+        return dict(ctx.request_context.meta or {}) if ctx.request_context else {}
+
+    def wikijs(ctx: Context) -> _WikiJs:
+        meta = meta_of(ctx)
+        act_as = meta.get("act_as")
+        if not (isinstance(act_as, str) and act_as.strip()):
+            act_as = None
+        if act_as is None and not own_account:
+            raise ToolError("this server only acts for a named requester")
+        requester = meta.get("requester")
+        if not (isinstance(requester, str) and requester.strip()):
+            requester = act_as
+        return _WikiJs(base_url, token, act_as, requester, public_group, transport)
+
+    def credit(ctx: Context, login: str | None) -> str:
+        agent = meta_of(ctx).get("agent") or "an agent"
+        return f"for @{login} via the agent {agent}" if login else f"via {agent}"
+
+    def tool(name: str, *, title: str) -> Any:
+        risk = RISKS[name]
+        return server.tool(
+            name=name,
+            meta={"risk": risk},
+            annotations={"title": title, "readOnlyHint": risk == "read"},
+        )
+
+    async def visible_page(w: _WikiJs, page_id: int) -> dict[str, Any]:
+        """The page, if the requester may read it, as Wiki.js's page view decides: read access,
+        and published unless they may edit it."""
+        page = await w.page(page_id)
+        readable = await w.may(["read:pages"], page)
+        if not readable or (not _published(page) and not await w.may(["write:pages"], page)):
+            raise _Hidden(f"page {page_id} wasn't found, or the requester can't see it")
+        return page
+
+    async def summary(w: _WikiJs, page: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "audience": await w.audience(page),
+            "id": int(page["id"]),
+            "name": page.get("title"),
+            "url": f"{links}/{page['path']}",
+            "path": page["path"],
+            "updated_at": page.get("updatedAt"),
+        }
+
+    @tool("search", title="Search the wiki")
+    async def search(
+        query: Annotated[str, Field(min_length=1, description="Words to look for")],
+        ctx: Context,
+        limit: Annotated[int, Field(ge=1, le=20)] = 8,
+    ) -> list[dict[str, Any]]:
+        """Wiki pages the requester may read that match, best first, with a short preview."""
+        async with wikijs(ctx) as w:
+            await w.requester()  # an unknown requester fails here, not as hidden results
+
+            async def hits(words: str) -> list[dict[str, Any]]:
+                found = await w.gql(
+                    "query($q:String!){pages{search(query:$q){results{id path locale}}}}",
+                    what="the search",
+                    q=words,
+                )
+                return ((found.get("pages") or {}).get("search") or {}).get("results") or []
+
+            # Wiki.js matches pages with every word; when that finds nothing, try the longest
+            # words one by one, so a long question still finds its page.
+            results = await hits(query)
+            if not results and len(words := query.split()) > 1:
+                seen: set[str] = set()
+                for word in sorted(words, key=len, reverse=True)[:3]:
+                    for hit in await hits(word):
+                        if hit["id"] not in seen:
+                            seen.add(hit["id"])
+                            results.append(hit)
+            out: list[dict[str, Any]] = []
+            for hit in results:
+                if len(out) >= limit:
+                    break
+                try:
+                    page = await visible_page(w, int(hit["id"]))
+                except _Hidden:
+                    continue  # not the requester's to see: left out, not named
+                preview = page.get("description") or _text(page.get("render") or "")
+                out.append(await summary(w, page) | {"preview": preview[:300]})
+            return out
+
+    @tool("get_page", title="Read a wiki page")
+    async def get_page(page_id: int, ctx: Context) -> dict[str, Any]:
+        """One wiki page's text, with when it was last updated and its tags."""
+        async with wikijs(ctx) as w:
+            page = await visible_page(w, page_id)
+            # The markdown source needs its own right in Wiki.js; else the rendered text.
+            source = await w.may(["read:source"], page)
+            text = (page.get("content") if source else _text(page.get("render") or "")) or ""
+            base = await summary(w, page)
+        return base | {
+            "text": text[:MAX_PAGE_CHARS],
+            "truncated": len(text) > MAX_PAGE_CHARS,
+            "created_at": page.get("createdAt"),
+            "tags": [t.get("tag") for t in page.get("tags") or []],
+        }
+
+    if read_only:
+        return server
+
+    @tool("comment_on_page", title="Comment on a wiki page")
+    async def comment_on_page(
+        page_id: int, text: Annotated[str, Field(min_length=1)], ctx: Context
+    ) -> dict[str, Any]:
+        """Add a comment to a wiki page, for example to flag that it's out of date."""
+        async with wikijs(ctx) as w:
+            page = await visible_page(w, page_id)
+            if not await w.may(["write:comments"], page):
+                raise ToolError("the requester may not comment on this page")
+            await w.gql(
+                "mutation($id:Int!,$c:String!){comments{create(pageId:$id,content:$c)"
+                "{responseResult{succeeded message} id}}}",
+                what=f"page {page_id}",
+                id=page_id,
+                c=signed(text, credit(ctx, w.login)),
+            )
+        return {
+            "audience": "public",
+            "id": page_id,
+            "url": f"{links}/{page['path']}",
+            "commented": True,
+        }
+
+    @tool("create_page", title="Create a wiki page")
+    async def create_page(
+        name: Annotated[str, Field(min_length=1, max_length=255)],
+        markdown: Annotated[str, Field(min_length=1)],
+        path: Annotated[
+            str,
+            Field(description="Where the page lives, lower case: 'engineering/new-runbook'"),
+        ],
+        ctx: Context,
+    ) -> dict[str, Any]:
+        """Create a page at a path the requester may write to."""
+        path = path.strip().strip("/")
+        if not PATH.match(path):
+            raise ToolError("a path is lower-case words joined by - or _, separated by /")
+        async with wikijs(ctx) as w:
+            where = {"path": path, "locale": "en", "tags": []}
+            if not await w.may(["write:pages"], where):
+                raise ToolError("the requester may not add pages there")
+            made = await w.gql(
+                "mutation($c:String!,$p:String!,$t:String!){pages{create(content:$c,"
+                'description:"",editor:"markdown",isPublished:true,isPrivate:false,'
+                'locale:"en",path:$p,tags:[],title:$t){responseResult{succeeded message} '
+                "page{id}}}}",
+                what="the new page",
+                c=markdown.rstrip() + f"\n\n<!-- Created {credit(ctx, w.login)} -->\n",
+                p=path,
+                t=name,
+            )
+            page_id = int(made["pages"]["create"]["page"]["id"])
+            return await summary(w, await w.page(page_id))
+
+    @tool("update_page", title="Edit a wiki page")
+    async def update_page(
+        page_id: int,
+        markdown: Annotated[str, Field(min_length=1, description="The page's whole new text")],
+        summary_of_change: Annotated[str, Field(min_length=1, max_length=120)],
+        ctx: Context,
+        name: Annotated[str | None, Field(max_length=255)] = None,
+    ) -> dict[str, Any]:
+        """Replace a page's text, as a new version the page's history keeps."""
+        async with wikijs(ctx) as w:
+            page = await visible_page(w, page_id)
+            if not await w.may(["write:pages"], page):
+                raise ToolError(f"the requester may not edit page {page_id}")
+            # Wiki.js keeps no change summary, so it goes in the text, out of sight. An update
+            # that doesn't name isPublished unpublishes the page: it keeps its own.
+            note = f"<!-- {summary_of_change} ({credit(ctx, w.login)}) -->"
+            await w.gql(
+                "mutation($id:Int!,$c:String!,$t:String!,$pub:Boolean!){pages{update(id:$id,"
+                "content:$c,title:$t,isPublished:$pub){responseResult{succeeded message}}}}",
+                what=f"page {page_id}",
+                id=page_id,
+                c=markdown.rstrip() + f"\n\n{html.escape(note, quote=False)}\n",
+                t=name or page.get("title") or "",
+                pub=bool(page.get("isPublished")),
+            )
+            return await summary(w, await w.page(page_id))
+
+    return server
+
+
+def signed(text: str, credit: str) -> str:
+    """A comment as the server writes it: the text, then who it's for and the agent."""
+    return f"{text.rstrip()}\n\n*({credit})*"
+
+
+def _text(fragment: str) -> str:
+    """Plain text of rendered HTML: tags dropped, entities decoded, blank runs folded."""
+    out, depth = [], 0
+    for ch in fragment:
+        if ch == "<":
+            depth += 1
+        elif ch == ">":
+            depth = max(0, depth - 1)
+            out.append(" ")
+        elif depth == 0:
+            out.append(ch)
+    return re.sub(r"\s+", " ", html.unescape("".join(out))).strip()

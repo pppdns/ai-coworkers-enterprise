@@ -21,7 +21,7 @@ from psycopg import AsyncConnection
 from pydantic import SecretStr, ValidationError
 
 from coworkers_platform.chat import ChatInterface
-from coworkers_platform.connectors import bookstack, gitea, mattermost, redmine
+from coworkers_platform.connectors import bookstack, gitea, mattermost, redmine, wikijs
 from coworkers_platform.connectors.accounts import ToolAccounts
 from coworkers_platform.connectors.base import (
     Connector,
@@ -39,6 +39,7 @@ CONNECTORS: tuple[Connector[Any], ...] = (
     redmine.CONNECTOR,
     gitea.CONNECTOR,
     bookstack.CONNECTOR,
+    wikijs.CONNECTOR,
     mattermost.CONNECTOR,
 )
 BY_NAME: Mapping[str, Connector[Any]] = {c.name: c for c in CONNECTORS}

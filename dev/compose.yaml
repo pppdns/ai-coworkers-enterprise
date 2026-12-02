@@ -5,6 +5,7 @@
 #   Gitea       http://localhost:13000   git
 #   BookStack   http://localhost:16875   docs
 #   Redmine     http://localhost:13080   tickets
+#   Wiki.js     http://localhost:13030   docs, a second docs tool for the connector kit's evals (R13)
 # Each tool has its own database container and named volumes, so one connector's volumes can be
 # saved and restored alone (scripts/seed snapshot / restore). No bind mounts: a relative one
 # would make `up` from another checkout recreate the service.
@@ -203,6 +204,41 @@ services:
       retries: 30
       start_period: 60s
 
+  wikijs-db:
+    image: postgres:16.16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: wikijs
+      POSTGRES_PASSWORD: wikijspass
+      POSTGRES_DB: wikijs
+    volumes:
+      - wikijs-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wikijs -d wikijs"]
+      <<: *db-health
+
+  wikijs:
+    image: ghcr.io/requarks/wiki:2.5.317
+    restart: unless-stopped
+    depends_on:
+      wikijs-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:13030:3000"
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: wikijs-db
+      DB_PORT: "5432"
+      DB_USER: wikijs
+      DB_PASS: wikijspass
+      DB_NAME: wikijs
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://localhost:3000/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
 volumes:
   mattermost-db:
   mattermost-data:
@@ -213,3 +249,4 @@ volumes:
   wiki-data:
   redmine-db:
   redmine-files:
+  wikijs-db:

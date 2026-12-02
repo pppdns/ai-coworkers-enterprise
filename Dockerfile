@@ -16,6 +16,7 @@ COPY packages/mcp-redmine/pyproject.toml packages/mcp-redmine/
 COPY packages/mcp-gitea/pyproject.toml packages/mcp-gitea/
 COPY packages/mcp-bookstack/pyproject.toml packages/mcp-bookstack/
 COPY packages/mcp-mattermost/pyproject.toml packages/mcp-mattermost/
+COPY packages/mcp-wikijs/pyproject.toml packages/mcp-wikijs/
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --package coworkers-platform --no-install-workspace
 COPY packages/ packages/

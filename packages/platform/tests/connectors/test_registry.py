@@ -110,17 +110,15 @@ async def test_setup_skips_the_disabled_and_goes_on_past_a_failure(
 
         return run
 
-    errors: dict[str, Exception | None] = {
+    errors: dict[str, Exception] = {
         "redmine": connectors.ConnectorSetupError("no admin"),
         "gitea": httpx.ConnectError("refused"),
-        "bookstack": None,
-        "mattermost": None,
     }
     monkeypatch.setattr(
         connectors,
         "CONNECTORS",
         tuple(
-            dataclasses.replace(c, ensure=ensure(c.name, errors[c.name]))
+            dataclasses.replace(c, ensure=ensure(c.name, errors.get(c.name)))
             for c in connectors.CONNECTORS
         ),
     )

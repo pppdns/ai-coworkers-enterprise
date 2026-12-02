@@ -102,6 +102,18 @@ TOOLS: dict[str, Tool] = {
             ("mattermost-db", "mattermost-data", "mattermost-config"),
             "http://localhost:18065",
         ),
+        # A second docs tool (R13), for the connector kit's evals: the platform's shared
+        # stack leaves it off (scripts/eval --swap docs=wikijs).
+        Tool(
+            "wikijs",
+            "docs",
+            "wikijs",
+            ("wikijs-db", "wikijs"),
+            ("wikijs-db",),
+            "http://localhost:13030",
+            Links(page="{base}/{book}/{page}"),
+            admin_by_email=True,
+        ),
     )
 }
 

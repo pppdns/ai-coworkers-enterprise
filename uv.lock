@@ -17,6 +17,7 @@ members = [
     "coworkers-mcp-gitea",
     "coworkers-mcp-mattermost",
     "coworkers-mcp-redmine",
+    "coworkers-mcp-wikijs",
     "coworkers-platform",
 ]
 
@@ -419,6 +420,21 @@ requires-dist = [
 ]
 
 [[package]]
+name = "coworkers-mcp-wikijs"
+version = "0.1.0"
+source = { editable = "packages/mcp-wikijs" }
+dependencies = [
+    { name = "fastmcp-slim", extra = ["server"] },
+    { name = "httpx" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp-slim", extras = ["server"], specifier = "==4.2.4" },
+    { name = "httpx", specifier = "==0.28.1" },
+]
+
+[[package]]
 name = "coworkers-platform"
 version = "0.1.0"
 source = { editable = "packages/platform" }
@@ -427,6 +443,7 @@ dependencies = [
     { name = "coworkers-mcp-gitea" },
     { name = "coworkers-mcp-mattermost" },
     { name = "coworkers-mcp-redmine" },
+    { name = "coworkers-mcp-wikijs" },
     { name = "cryptography" },
     { name = "fastapi" },
     { name = "genai-prices" },
@@ -450,6 +467,7 @@ requires-dist = [
     { name = "coworkers-mcp-gitea", editable = "packages/mcp-gitea" },
     { name = "coworkers-mcp-mattermost", editable = "packages/mcp-mattermost" },
     { name = "coworkers-mcp-redmine", editable = "packages/mcp-redmine" },
+    { name = "coworkers-mcp-wikijs", editable = "packages/mcp-wikijs" },
     { name = "cryptography", specifier = "==50.0.2" },
     { name = "fastapi", specifier = "==0.165.0" },
     { name = "genai-prices", specifier = "==0.2.5" },

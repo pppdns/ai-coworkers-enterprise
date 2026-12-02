@@ -11,6 +11,7 @@ dependencies = [
     "coworkers-mcp-gitea",
     "coworkers-mcp-mattermost",
     "coworkers-mcp-redmine",
+    "coworkers-mcp-wikijs",
     "genai-prices==0.2.5",
     "httpx==0.28.1",
     "openinference-instrumentation-pydantic-ai==0.1.40",
@@ -38,3 +39,4 @@ coworkers-mcp-bookstack = { workspace = true }
 coworkers-mcp-gitea = { workspace = true }
 coworkers-mcp-mattermost = { workspace = true }
 coworkers-mcp-redmine = { workspace = true }
+coworkers-mcp-wikijs = { workspace = true }
