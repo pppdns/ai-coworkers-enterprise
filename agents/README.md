@@ -15,5 +15,6 @@ The teams and suites are the development seed's company's, and its team file, wh
 | `help-bot` | `it`, company-wide | by DM, or in any channel it's added to |
 | `triage-bot` | `eng-billing` | in `#team-eng-billing`, or by DM |
 | `deal-bot` | `sales` | in `#team-sales`, or by DM |
+| `support-bot` | `support` | in `#team-support`, or by DM |
 
-`teams/support/policy.yaml` is ready for `support-bot` ([R14](../docs/MILESTONES.md#r14-more-agent-skills)).
+In development, the chat connector's `BOT_CHANNELS` setting also keeps bots in the seed's channels the bible names, such as `support-bot` in `#support-escalations` ([D30](../docs/ASSUMPTIONS.md#decided), [R14](../docs/MILESTONES.md#r14-more-agent-skills)).
