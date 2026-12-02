@@ -1,5 +1,5 @@
 """Every eval case names data the development seed has: its thread, its requester (a current
-person), and every ``{ref:}`` and ``{date:}`` it uses. A typo here otherwise shows only in a
+person; a schedule's case has none), and every ``{ref:}`` and ``{date:}`` it uses. A typo here otherwise shows only in a
 paid run. Offline; tests may read the seed (D34 keeps only product code away from it)."""
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ CASES = [
 @pytest.mark.parametrize(("suite", "case"), CASES, ids=[f"{s}:{c.name}" for s, c in CASES])
 def test_a_case_names_what_the_seed_has(suite: str, case: CaseSpec) -> None:
     assert case.thread is None or case.thread in THREADS, f"no thread {case.thread}"
-    assert case.requester in PEOPLE, f"{case.requester} isn't a current person"
+    assert case.schedule or case.requester in PEOPLE, f"{case.requester} isn't a current person"
     text = case.model_dump_json()
     for kind, value in re.findall(r"\{(ref|date):([^\s}]+)\}", text):
         assert kind == "date" or value in CONTENT.links, f"{{ref:{value}}} names nothing"

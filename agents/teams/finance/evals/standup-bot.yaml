@@ -1,0 +1,15 @@
+# Eval cases for Finance's standup-bot (M27), from the development seed's month-end close
+# (UC13): its scheduled digest, as the dev schedule close-status asks it, acting as its own bot.
+version: 1
+cases:
+  - name: uc13-close-digest
+    schedule: true
+    channel: private   # finance-close, which has the checklist's audience
+    request: >-
+      Post today's month-end close status: what the close checklist says is due in the coming
+      days, the open requests in the finance project that hold the close up, and anything said
+      in Ask Finance that disagrees with the checklist.
+    expect:
+      no_writes: true
+      restricted: true   # the checklist is Finance's own: the post says so (D27)
+      judge: Says expense reports are due on business day 3 according to the close checklist, and that the "by the 10th" said in Ask Finance is wrong; names the other steps (the invoice cut-off on business day 1, the close complete on business day 5).

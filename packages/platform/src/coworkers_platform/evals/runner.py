@@ -32,11 +32,12 @@ from coworkers_platform.agents import RunLimits
 from coworkers_platform.audit import for_run
 from coworkers_platform.chat import FakeChat, PendingCall, ThreadPost
 from coworkers_platform.connectors import ToolAccounts
+from coworkers_platform.connectors.accounts import MadeBots
 from coworkers_platform.db import migrate
 from coworkers_platform.evals import hooks
 from coworkers_platform.evals.cases import CaseSpec, EvalError, Expect, Suite
 from coworkers_platform.evals.checks import Outcome, evaluators
-from coworkers_platform.events import Event
+from coworkers_platform.events import Event, scheduled
 from coworkers_platform.identity import AccountError, Accounts, Directory
 from coworkers_platform.management import Catalog
 from coworkers_platform.model_gateway import ModelGateway
@@ -136,12 +137,15 @@ class EvalEnv:
         *,
         model: str | None = None,
         undo: Mapping[str, hooks.Undoer] | None = None,
+        made: MadeBots | None = None,
     ) -> AsyncGenerator[EvalEnv]:
         """``settings`` names a throwaway database; ``enabled``, the connectors with their
         admins; ``data``, the threads the cases run on. ``model`` replaces every spec's
         model-list entry, to compare models (R17). ``undo`` replaces ``hooks.UNDO``'s undo for
         a ``<connector>.<tool>``, where the company data's own tooling can take a write back more
-        exactly than the tool's API (R14)."""
+        exactly than the tool's API (R14). ``made`` reads the bots' accounts a schedule's case
+        acts as (D40): the ones the platform that made them recorded, as this database has
+        none; without it, no bot has an account outside chat."""
         await migrate(settings.database_url.get_secret_value())
         catalog = connectors.catalog(enabled)
         with tempfile.TemporaryDirectory() as empty:
@@ -183,9 +187,7 @@ class EvalEnv:
                             headers=connectors.BY_NAME[name].headers(credentials[name]),
                             timeout=30,
                         )
-                accounts = connectors.accounts(
-                    enabled, credentials, made=connectors.made_bots(pool)
-                )
+                accounts = connectors.accounts(enabled, credentials, made=made)
                 directory = connectors.directory(
                     settings.directory, enabled, credentials, accounts, settings.team_file
                 )
@@ -260,24 +262,35 @@ class EvalEnv:
 
     async def run_case(self, suite: Suite, case: CaseSpec) -> Outcome:
         root = f"eval-{uuid.uuid4().hex}"
-        self.chat.threads[root] = self.thread(case)
-        event = Event.model_validate(
-            {
-                "source": self.chat.name,
-                "kind": "message",
-                "dedup_key": f"eval:{root}",
-                "occurred_at": datetime.now(UTC),
-                "agent": suite.agent.agent,
-                "team": suite.agent.team,
-                "requester": case.requester,
-                "reply_to": {
-                    "root_id": root,
-                    "post_id": f"{root}-request",
-                    "channel": case.channel,  # the fake chat's own record; nothing reads it
-                },
-                "payload": {"text": self.data.render(case.request)},
-            }
-        )
+        if case.schedule:
+            # The scheduler's own event for a slot now (F41), answered in a fake channel.
+            event = scheduled(
+                root,
+                datetime.now(UTC),
+                self.data.render(case.request),
+                agent=suite.agent.agent,
+                team=suite.agent.team,
+                reply_to=await self.chat.channel(suite.agent.bot, case.channel),
+            )
+        else:
+            self.chat.threads[root] = self.thread(case)
+            event = Event.model_validate(
+                {
+                    "source": self.chat.name,
+                    "kind": "message",
+                    "dedup_key": f"eval:{root}",
+                    "occurred_at": datetime.now(UTC),
+                    "agent": suite.agent.agent,
+                    "team": suite.agent.team,
+                    "requester": case.requester,
+                    "reply_to": {
+                        "root_id": root,
+                        "post_id": f"{root}-request",
+                        "channel": case.channel,  # the fake chat's own record; nothing reads it
+                    },
+                    "payload": {"text": self.data.render(case.request)},
+                }
+            )
         await submit(
             self.pool,
             event,

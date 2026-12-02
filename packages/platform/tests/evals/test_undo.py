@@ -97,3 +97,45 @@ async def test_only_the_cases_own_comment_is_undone_and_only_once(
     assert deleted == [2]
     assert [j["id"] for j in journals] == [1, 3]
     assert [getattr(r, "tool", None) for r in caplog.records] == ["gitea.comment"]  # once
+
+
+async def test_a_scheduled_runs_comment_is_undone_though_no_one_asked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A run with no requester comments as its bot (D40): its text, footer and time find it."""
+    comments = [
+        {"id": 8, "user": {"login": "standup-x"}, "body": "Ping.", "created_at": "2026-11-29T12:00:29Z"},
+        {"id": 9, "user": {"login": "standup-x"}, "body": "Ping.\n\n(via the agent help-bot)",
+         "created_at": "2026-11-29T12:00:29Z"},
+    ]  # fmt: skip
+    deleted: list[str] = []
+
+    def gitea(request: httpx.Request) -> httpx.Response:
+        if request.method == "DELETE":
+            deleted.append(request.url.path.rsplit("/", 1)[-1])
+            return httpx.Response(204)
+        return httpx.Response(200, json=comments)
+
+    entry = _entry(11, "gitea.comment", {"repo": "org/auth", "number": 3, "text": "Ping."})
+    entry.requester = None
+
+    async def for_run(_conn: Any, _run_id: uuid.UUID) -> list[Any]:
+        return [entry]
+
+    monkeypatch.setattr(runner, "for_run", for_run)
+    env = runner.EvalEnv(
+        **cast(
+            Any,
+            dict.fromkeys(
+                ("settings", "enabled", "catalog", "chat", "models", "tools", "config_dir")
+            ),
+        ),
+        pool=cast(Any, _Pool()),
+        data=cast(Any, None),
+        admin={
+            "gitea": httpx.AsyncClient(base_url="http://x", transport=httpx.MockTransport(gitea))
+        },
+        accounts=SameLogin(),
+    )
+    await env._undo(uuid.uuid4())
+    assert deleted == ["9"]

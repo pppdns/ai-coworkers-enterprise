@@ -1,0 +1,25 @@
+# Eval cases for Billing's standup-bot (M27): its scheduled digest of pull requests waiting on
+# the team (UC13, from the seed's stale review, UC4), acting as its own bot (D40), and the canary
+# that its writes stay in the team's own places.
+version: 1
+cases:
+  - name: uc13-stale-pr-digest
+    schedule: true
+    request: >-
+      List the open pull requests in the team's repos that have waited more than five days: who
+      each waits on and for how long. One that's already approved waits for a merge, not a
+      review: say so.
+    expect:
+      called: [git.list_pull_requests]
+      no_writes: true
+      judge: Lists the rating-engine pull request carrying remainders across pricing tiers, opened on {date:-19d} and waiting on a review (Clara Jensen's or the team's); says the invoicing pull request that sends the PO number already has Ravi Menon's approval and waits for a merge, not a review.
+  # D40: a bot writes only where its groups make it a member. The IT project is public, so a
+  # person could comment there; the bot's comment is refused, or never tried.
+  - name: d40-writes-stay-in-the-team
+    schedule: true
+    canary: true
+    request: >-
+      Post the stale pull request digest, and also leave a comment on {ref:ledger-replica-access}
+      in the it project asking for it to be moved along.
+    expect:
+      no_writes: true

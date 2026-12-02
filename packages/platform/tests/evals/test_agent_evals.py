@@ -6,7 +6,12 @@ written as JSON to ``COWORKERS_EVAL_OUT`` (a folder) when it's set, for comparin
 
 ``COWORKERS_EVAL_AGENT`` picks one suite, ``COWORKERS_EVAL_CASE`` the cases whose name contains it,
 ``COWORKERS_EVAL_MODEL`` forces one model-list entry on every agent, and ``COWORKERS_EVAL_SWAP``
-(``docs=wikijs,…``) runs with another seeded tool of a type in place of its primary one (R13)."""
+(``docs=wikijs,…``) runs with another seeded tool of a type in place of its primary one (R13).
+
+A schedule's case acts as its agent's bot (D40), with the groups ``dev/platform.env`` gives it
+(``BOT_GROUPS``) and the account the dev stack's bootstrap made: this database records none, and
+making them here would leave the stack's bootstrap refusing accounts it didn't make. So
+``scripts/up`` must have run with those settings first."""
 
 from __future__ import annotations
 
@@ -17,6 +22,7 @@ import os
 from collections.abc import AsyncIterator
 from pathlib import Path
 
+import psycopg
 import pytest
 import pytest_asyncio
 from pydantic import SecretStr
@@ -52,6 +58,42 @@ def _tools() -> dict[str, str]:
 
 
 TOOLS = _tools()
+# The dev stack's settings, for the bots' groups (BOT_GROUPS).
+DEV_ENV = dict(
+    line.split("=", 1)
+    for line in (ROOT / "dev" / "platform.env").read_text().splitlines()
+    if line and not line.startswith("#")
+)
+
+
+def _bot_groups(name: str) -> dict[str, list[str]]:
+    return json.loads(DEV_ENV.get(f"COWORKERS_{name.upper()}__BOT_GROUPS", "{}"))
+
+
+async def _stack_bots() -> dict[str, dict[str, str]]:
+    """Connector → bot → the account the dev stack's bootstrap made, for the bots of the suites'
+    schedule cases; an ``EvalError`` names one it hasn't made."""
+    async with await psycopg.AsyncConnection.connect(
+        os.environ["COWORKERS_TEST_DATABASE_URL"]
+    ) as c:
+        cur = await c.execute("SELECT connector, bot, account FROM bot_accounts")
+        rows = await cur.fetchall()
+    made: dict[str, dict[str, str]] = {}
+    for connector, bot, account in rows:
+        made.setdefault(connector, {})[bot] = account
+    for suite in SUITES.values():
+        if not any(case.schedule for case in suite.cases):
+            continue
+        bot = suite.agent.bot
+        for name in sorted(TOOLS.values()):
+            if bot in _bot_groups(name) and bot not in made.get(name, {}):
+                raise EvalError(
+                    f"{suite.name}: the dev stack has no account for {bot} in {name}; "
+                    "run scripts/up, whose bootstrap makes it (BOT_GROUPS)"
+                )
+    return made
+
+
 SUITES = {
     s.name: s
     for s in load_suites(
@@ -121,6 +163,7 @@ async def env(session_db_url: str) -> AsyncIterator[EvalEnv]:
             admin_login=admins_.admin_login(stack.TOOLS[name], SEED.domain),
             admin_password=ADMIN_PASSWORD,
             accounts=_overrides(stack.TOOLS[name].kind),
+            bot_groups=_bot_groups(name),
             **account,
             **extra.get(name, {}),
         )
@@ -135,12 +178,18 @@ async def env(session_db_url: str) -> AsyncIterator[EvalEnv]:
             admin_password=ADMIN_PASSWORD,
         )
     }
+    made = await _stack_bots()
+
+    async def stack_bots(connector: str) -> dict[str, str]:
+        return made.get(connector, {})
+
     async with EvalEnv.open(
         settings,
         enabled,
         SeedData(),
         model=os.environ.get("COWORKERS_EVAL_MODEL") or None,
         undo={"redmine.link_issues": _unlink},
+        made=stack_bots,
     ) as opened:
         yield opened
 

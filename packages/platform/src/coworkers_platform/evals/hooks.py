@@ -127,13 +127,15 @@ async def _gitea_review_request(u: Undo) -> bool:
 
 async def _gitea_comment(u: Undo) -> bool:
     repo = u.args["repo"]
+    # A scheduled run's comment is its bot's (D40): its text, footer and time find it.
     who = await u.accounts.account("gitea", u.entry.requester) if u.entry.requester else None
+    if u.entry.requester and who is None:
+        return False
     resp = await u.client.get(f"/api/v1/repos/{repo}/issues/{int(u.args['number'])}/comments")
     ids = [
         c["id"]
         for c in resp.raise_for_status().json()
-        if who is not None
-        and (c.get("user") or {}).get("login") == who
+        if (who is None or (c.get("user") or {}).get("login") == who)
         and c.get("body") == u.signed()
         and u.near(c.get("created_at"))
     ]

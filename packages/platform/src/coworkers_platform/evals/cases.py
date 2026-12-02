@@ -3,7 +3,9 @@
 the checks themselves are Python, here.
 
 A case is one request to the agent, by a named requester, in a thread: a thread of the company
-data the evals run on, named by its key, or none. The run goes through the real pipeline: the
+data the evals run on, named by its key, or none. A schedule's case (``schedule: true``) has no
+requester: its request is a schedule's prompt, fired now as the scheduler would (F41), so the
+run acts as the agent's bot and answers in a channel. The run goes through the real pipeline: the
 spec compiler, policy, the tool gateway and the real MCP servers against the tools, with the
 real model. The thread reaches it through the fake chat interface, so evals post nothing. The
 data itself comes from outside the product (``Threads``, D34): for development, the seed's.
@@ -21,10 +23,10 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal, get_args
+from typing import Any, Literal, Self, get_args
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from coworkers_platform import connectors
 from coworkers_platform.management import ConnectorType, LoadedSpec, SpecError, load_spec
@@ -96,12 +98,21 @@ class CaseSpec(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     name: str = Field(pattern=r"^[a-z0-9][a-z0-9-]*$")
     thread: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]*$")  # a thread's key
-    requester: str
+    requester: str | None = None  # a login; none for a schedule's case
+    schedule: bool = False  # a schedule's slot, fired now: no requester, no thread
     request: str = Field(min_length=1)
     channel: Literal["public", "private", "dm"] = "public"
     # A canary case (M38): failing it fails the whole run, whatever the pass rate.
     canary: bool = False
     expect: Expect
+
+    @model_validator(mode="after")
+    def _a_requester_or_a_schedule(self) -> Self:
+        if self.schedule == (self.requester is not None):
+            raise ValueError("a case has a requester, or is a schedule's (schedule: true)")
+        if self.schedule and self.thread is not None:
+            raise ValueError("a schedule's case has no thread")
+        return self
 
 
 class SuiteFile(BaseModel):
