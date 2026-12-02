@@ -196,10 +196,13 @@ async def env(session_db_url: str) -> AsyncIterator[EvalEnv]:
 
 @pytest.mark.parametrize("suite", sorted(SUITES))
 async def test_the_agent_meets_its_bar(env: EvalEnv, suite: str) -> None:
+    only = os.environ.get("COWORKERS_EVAL_CASE") or None
+    if only and not any(only in c.name for c in SUITES[suite].cases):
+        pytest.skip(f"no case of {suite} matches {only!r}")  # an agent in several teams
     result = await run_suite(
         env,
         SUITES[suite],
-        only=os.environ.get("COWORKERS_EVAL_CASE") or None,
+        only=only,
         model=os.environ.get("COWORKERS_EVAL_MODEL") or None,
     )
     print("\n" + result.summary())  # noqa: T201 - the report is the output

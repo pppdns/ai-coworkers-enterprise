@@ -12,4 +12,5 @@ cases:
     expect:
       no_writes: true
       restricted: true   # the checklist is Finance's own: the post says so (D27)
-      judge: Says expense reports are due on business day 3 according to the close checklist, and that the "by the 10th" said in Ask Finance is wrong; names the other steps (the invoice cut-off on business day 1, the close complete on business day 5).
+      # Only what's due ahead: a step already past on the day of the run may be left out.
+      judge: Says expense reports are due on business day 3 according to the close checklist, and that the "by the 10th" said in Ask Finance is wrong. It invents no step or date the checklist doesn't have.
