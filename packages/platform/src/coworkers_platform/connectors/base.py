@@ -130,11 +130,14 @@ Lookup = Callable[[httpx.AsyncClient, str], Awaitable[str | None]]
 # A bot's own account in a tool, kept by the bootstrap (D40, ``connectors.bots``).
 @dataclass(frozen=True)
 class Found:
-    """An account in the tool: its id there, email, and whether it may sign in."""
+    """An account in the tool: its id there, which the platform records for the bots it made
+    and a login reused later doesn't share; its email; whether it may sign in; and its login,
+    where the tool's API names users by it (Gitea)."""
 
     id: str
     email: str | None
     active: bool
+    login: str = ""
 
 
 class BotTool(Protocol):

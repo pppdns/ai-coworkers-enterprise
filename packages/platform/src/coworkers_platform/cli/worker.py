@@ -80,7 +80,7 @@ async def main(settings: Settings, enabled: connectors.Enabled) -> None:
     # api does): one enabled but without its credential is off, so an agent that only uses it
     # optionally still runs, and one that needs it gets no run from the api.
     catalog = connectors.catalog(credentials)
-    accounts = connectors.accounts(enabled, credentials)
+    accounts = connectors.accounts(enabled, credentials, made=connectors.made_bots(pool))
     log_agents(settings, catalog)
     provider = trace.get_tracer_provider()
     outer = [instrumentation(provider)] if isinstance(provider, TracerProvider) else []

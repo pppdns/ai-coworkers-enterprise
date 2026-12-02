@@ -159,11 +159,11 @@ class Bots:
     ("connector", "settings", "found", "account"),
     [
         ("mattermost", {}, None, "standup-it"),  # the chat bot itself
-        ("redmine", GROUPS, Found("7", BOT_EMAIL, True), "standup-it"),
+        ("redmine", GROUPS, Found("7", BOT_EMAIL, True), "standup-it"),  # the one it made
         ("redmine", {}, Found("7", BOT_EMAIL, True), None),  # BOT_GROUPS doesn't name it
-        # Not made yet, or a person's with the same login: never acted as (D38).
+        # Not made yet, or with its login now someone else's, even with the bot's email (D38).
         ("redmine", GROUPS, None, None),
-        ("redmine", GROUPS, Found("7", "sam@corp.example", True), None),
+        ("redmine", GROUPS, Found("8", BOT_EMAIL, True), None),
         ("redmine", GROUPS, Found("7", BOT_EMAIL, False), None),  # disabled
         (
             "redmine",
@@ -172,7 +172,7 @@ class Bots:
             "svc-it",
         ),
         # BookStack and Wiki.js know accounts by email: the shared account's domain.
-        ("bookstack", GROUPS, Found("7", BOT_EMAIL.upper(), True), BOT_EMAIL),
+        ("bookstack", GROUPS, Found("7", BOT_EMAIL, True), BOT_EMAIL),
     ],
 )
 async def test_a_bots_own_account_in_each_tool(
@@ -183,6 +183,11 @@ async def test_a_bots_own_account_in_each_tool(
     accounts._connectors = {
         n: replace(c, bots=bots if c.bots else None) for n, c in connectors.BY_NAME.items()
     }
+
+    async def made(connector: str) -> dict[str, str]:
+        return {"standup-it": "7"}  # the account the bootstrap made, by its id in the tool
+
+    accounts._made = made
     assert await accounts.bot_account(connector, "standup-it") == account
     assert await accounts.bot_account(connector, "standup-it") == account
     assert len(bots.asked) <= 1  # kept a while, like people's

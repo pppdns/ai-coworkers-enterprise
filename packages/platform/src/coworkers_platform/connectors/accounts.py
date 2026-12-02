@@ -12,7 +12,7 @@ short while, so a run doesn't ask again on every call.
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
 import httpx
@@ -21,6 +21,9 @@ from coworkers_platform.connectors.base import Connector, ConnectorSettings, Loo
 from coworkers_platform.identity import AccountError
 
 TTL = 60.0  # seconds an answer is kept, a found account or none
+
+# A connector's bots → the id of the account the bootstrap made for each there (D40).
+MadeBots = Callable[[str], Awaitable[Mapping[str, str]]]
 
 
 class ToolAccounts:
@@ -34,9 +37,12 @@ class ToolAccounts:
         *,
         ttl: float = TTL,
         clock: Callable[[], float] = time.monotonic,
+        made: MadeBots | None = None,
     ) -> None:
         """``clients`` holds a client per enabled connector, with its base URL and the shared
-        account's credential; one without a client counts as unreachable."""
+        account's credential; one without a client counts as unreachable. ``made`` reads the
+        accounts the bootstrap made for bots; without it, no bot has an account outside chat."""
+        self._made = made
         self._connectors = connectors
         self._enabled = enabled
         self._clients = clients
@@ -66,9 +72,9 @@ class ToolAccounts:
 
     async def bot_account(self, connector: str, bot: str) -> str | None:
         """A bot's own account (D40): the chat tool's bot itself, or the account ``BOT_GROUPS``
-        gives it, only once the tool shows it as the bootstrap keeps it: active, with the bot's
-        email. Never the setting alone: until the bootstrap makes it, or when it refused to take
-        over an account it didn't make, the login may be someone else's (as in D38)."""
+        gives it, only while the tool's account with its login is the one the bootstrap made
+        (``made``) and active. Never the setting alone: until the bootstrap makes it, or when it
+        refused an account it didn't make, the login may be someone else's (as in D38)."""
         cfg = self._enabled.get(connector)
         if cfg is None:
             raise AccountError(f"{connector} isn't enabled")
@@ -76,16 +82,21 @@ class ToolAccounts:
         if c.type == "chat":
             return bot
         account, email = cfg.bot_account(bot), cfg.bot_email(bot)
-        if account is None or email is None or c.bots is None:
+        if account is None or email is None or c.bots is None or self._made is None:
+            return None
+        try:
+            made = (await self._made(connector)).get(bot)
+        except Exception as e:  # the database, not the tool: the call fails, it isn't "none"
+            raise AccountError(f"couldn't read the bots' accounts: {type(e).__name__}") from e
+        if made is None:
             return None
         make = c.bots
 
         async def kept(client: httpx.AsyncClient, login: str) -> str | None:
             found = await make(client).find(login, email)
-            mine = found is not None and (found.email or "").lower() == email.lower()
-            return account if mine and found.active else None
+            return account if found is not None and found.id == made and found.active else None
 
-        return await self._ask(connector, "bot", kept, cfg.bot_login(bot))
+        return await self._ask(connector, f"bot:{made}", kept, cfg.bot_login(bot))
 
     async def _email(self, login: str) -> str | None:
         """The email of the person's chat account, which finds them elsewhere."""

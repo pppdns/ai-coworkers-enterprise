@@ -19,11 +19,12 @@ from typing import Any
 import httpx
 import psycopg
 from psycopg import AsyncConnection
+from psycopg_pool import AsyncConnectionPool
 from pydantic import SecretStr, ValidationError
 
 from coworkers_platform.chat import ChatInterface
 from coworkers_platform.connectors import bookstack, bots, gitea, mattermost, redmine, wikijs
-from coworkers_platform.connectors.accounts import ToolAccounts
+from coworkers_platform.connectors.accounts import MadeBots, ToolAccounts
 from coworkers_platform.connectors.base import (
     Connector,
     ConnectorSettings,
@@ -154,9 +155,11 @@ def build_servers(enabled: Enabled, credentials: Mapping[str, str]) -> dict[str,
     return servers
 
 
-def accounts(enabled: Enabled, credentials: Mapping[str, str]) -> ToolAccounts:
+def accounts(
+    enabled: Enabled, credentials: Mapping[str, str], *, made: MadeBots | None = None
+) -> ToolAccounts:
     """People's accounts in the enabled tools (D38), looked up as the shared account with the
-    credentials ``ready`` found."""
+    credentials ``ready`` found; with ``made`` (``made_bots``), bots' own accounts too (D40)."""
     clients = {
         name: httpx.AsyncClient(
             base_url=enabled[name].base_url, headers=BY_NAME[name].headers(token), timeout=20
@@ -164,7 +167,7 @@ def accounts(enabled: Enabled, credentials: Mapping[str, str]) -> ToolAccounts:
         for name, token in credentials.items()
         if name in enabled
     }
-    return ToolAccounts(BY_NAME, enabled, clients)
+    return ToolAccounts(BY_NAME, enabled, clients, made=made)
 
 
 def check_directory(name: str | None, enabled: Enabled) -> None:
@@ -256,6 +259,16 @@ async def ensure_all(setup: Setup, enabled: Enabled) -> list[str]:
     return failed
 
 
+def made_bots(pool: AsyncConnectionPool) -> MadeBots:
+    """``ToolAccounts``'s reader of the accounts the bootstrap made for bots, from ``pool``."""
+
+    async def read(connector: str) -> dict[str, str]:
+        async with pool.connection() as conn:
+            return await bots.made(conn, connector)
+
+    return read
+
+
 async def ensure_bots(setup: Setup, c: Connector[Any], cfg: ConnectorSettings) -> list[str]:
     """Each bot's own account in ``c``'s tool, kept to its ``BOT_GROUPS`` (D40), as the shared
     account with the credential its setup just stored. Returns what changed."""
@@ -298,6 +311,7 @@ __all__ = [
     "ensure_bots",
     "load",
     "load_chat",
+    "made_bots",
     "ready",
     "secret_values",
 ]

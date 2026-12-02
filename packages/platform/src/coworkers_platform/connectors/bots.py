@@ -6,10 +6,11 @@ tool's own groups (Redmine groups, Gitea teams, BookStack roles, Wiki.js groups)
 keeps no permissions of its own (M11), so a level such as read-only is a group the tool grants
 that way. The work goes through the tool as the shared account (S12), an admin there.
 
-Only accounts the platform made are touched: ``bot_accounts`` records them, and an account with
-the bot's login or email that the platform didn't make is never taken over, even with the email
-the platform gives bots: whoever made it could still sign in, or hold a token, and would get
-the bot's groups. A bot dropped from the setting loses its groups and is disabled.
+Only accounts the platform made are touched: ``bot_accounts`` records each one's id in the tool,
+and an account with the bot's login or email that the platform didn't make is never taken over,
+even with the email the platform gives bots: whoever made it could still sign in, or hold a
+token, and would get the bot's groups. Runs act only as the recorded account too. A bot
+dropped from the setting loses its groups and is disabled.
 """
 
 from __future__ import annotations
@@ -24,9 +25,12 @@ from coworkers_platform.connectors.base import BotTool, ConnectorSettings, Conne
 log = logging.getLogger(__name__)
 
 
-async def made(conn: AsyncConnection, connector: str) -> set[str]:
-    cur = await conn.execute("SELECT bot FROM bot_accounts WHERE connector = %s", (connector,))
-    return {row[0] for row in await cur.fetchall()}
+async def made(conn: AsyncConnection, connector: str) -> dict[str, str]:
+    """Bot → the id of the account the platform made for it in ``connector``'s tool."""
+    cur = await conn.execute(
+        "SELECT bot, account FROM bot_accounts WHERE connector = %s", (connector,)
+    )
+    return {bot: account for bot, account in await cur.fetchall()}
 
 
 async def sync(
@@ -45,15 +49,17 @@ async def sync(
         if found is None:
             found = await tool.create(login, email, bot, want)
             changes.append(f"{bot}: created in {sorted(want)}")
-        elif bot not in before:
+            # Made now: a row left from an account since removed in the tool points here.
+            await conn.execute(
+                "INSERT INTO bot_accounts (connector, bot, account) VALUES (%s, %s, %s) "
+                "ON CONFLICT (connector, bot) DO UPDATE SET account = EXCLUDED.account",
+                (connector, bot, found.id),
+            )
+        elif before.get(bot) != found.id:
             raise ConnectorSetupError(
                 f"{connector} already has an account {login} ({email}) the platform didn't make; "
                 f"remove it, or name another account for the bot {bot} in ACCOUNTS"
             )
-        await conn.execute(
-            "INSERT INTO bot_accounts (connector, bot) VALUES (%s, %s) ON CONFLICT DO NOTHING",
-            (connector, bot),
-        )
         if not found.active:
             await tool.set_active(found, True)
             changes.append(f"{bot}: enabled")
@@ -61,10 +67,10 @@ async def sync(
         if have != want:
             await tool.set_groups(found, want)
             changes.append(f"{bot}: groups {sorted(have)} → {sorted(want)}")
-    for bot in sorted(before - cfg.bot_groups.keys()):
+    for bot in sorted(before.keys() - cfg.bot_groups.keys()):
         found = await tool.find(cfg.bot_login(bot), cfg.bot_email(bot) or "")
-        # One already disabled lost its groups first; Gitea won't act as it to list them.
-        if found is not None and found.active:
+        # Only the account it made; one already disabled lost its groups first.
+        if found is not None and found.id == before[bot] and found.active:
             await tool.set_groups(found, set())
             await tool.set_active(found, False)
             changes.append(f"{bot}: dropped from BOT_GROUPS, so disabled with no groups")

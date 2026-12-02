@@ -75,6 +75,14 @@ async def test_a_bot_is_made_kept_and_dropped(db_url: str) -> None:
         await bots.sync(tool, _cfg({"standup-it": ["it"]}), "redmine", conn)  # back again
         assert (tool.member["standup-it"], tool.accounts["standup-it"].active) == ({"it"}, True)
 
+        # Removed in the tool, and the login taken by someone else: never the bot's.
+        tool.accounts["standup-it"] = Found("other", "standup-it@corp.example", True)
+        with pytest.raises(ConnectorSetupError, match="didn't make"):
+            await bots.sync(tool, _cfg({"standup-it": ["it"]}), "redmine", conn)
+        before = list(tool.writes)
+        await bots.sync(tool, _cfg({}), "redmine", conn)  # nor disabled as the bot's
+        assert tool.writes == before
+
 
 @pytest.mark.parametrize(
     "email",

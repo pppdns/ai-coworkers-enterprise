@@ -2,9 +2,10 @@
 the bootstrap's adapters make a throwaway bot in one team's groups, and a run nobody asked for
 then reads what that team can, nothing else, and writes nowhere outside it.
 
-The bot, ``platform-test-bot``, is left disabled with no groups afterwards; the seed doesn't
-count it as a difference (``scripts/seed verify``). Nothing is written to the seed: every
-write here is one the servers refuse before it reaches the tool."""
+The bot, ``platform-test-bot``, is put in eng-billing's groups and left disabled with no
+groups afterwards (deleted in BookStack); the seed doesn't count it as a difference (``scripts/seed
+verify``). No ticket, comment or issue is written: every write here is one the servers refuse
+before it reaches the tool."""
 
 from __future__ import annotations
 
@@ -93,7 +94,11 @@ async def accounts() -> AsyncIterator[ToolAccounts]:
             await tool.set_groups(found, set(GROUPS[name]))
             assert await tool.groups(found) == set(GROUPS[name])  # exactly what was asked
             made.append((name, found))
-    found_accounts = connectors.accounts(_settings(), _credentials())
+
+    async def ids(connector: str) -> dict[str, str]:  # as the bootstrap records them
+        return {BOT: dict(made)[connector].id} if connector in dict(made) else {}
+
+    found_accounts = connectors.accounts(_settings(), _credentials(), made=ids)
     yield found_accounts
     await found_accounts.aclose()
     for name, found in made:

@@ -183,7 +183,9 @@ class EvalEnv:
                             headers=connectors.BY_NAME[name].headers(credentials[name]),
                             timeout=30,
                         )
-                accounts = connectors.accounts(enabled, credentials)
+                accounts = connectors.accounts(
+                    enabled, credentials, made=connectors.made_bots(pool)
+                )
                 directory = connectors.directory(
                     settings.directory, enabled, credentials, accounts, settings.team_file
                 )

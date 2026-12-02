@@ -197,7 +197,7 @@ class GiteaBots:
             return None
         resp.raise_for_status()
         user = resp.json()
-        return Found(login, user.get("email"), not user.get("prohibit_login"))
+        return Found(str(user["id"]), user.get("email"), not user.get("prohibit_login"), login)
 
     async def create(self, login: str, email: str, name: str, groups: set[str]) -> Found:
         body = {
@@ -211,7 +211,7 @@ class GiteaBots:
         resp = await self._c.post("/api/v1/admin/users", json=body)
         if resp.status_code != 201:
             raise GiteaSetupError(f"Gitea refused to create {login}: {resp.text[:300]}")
-        found = Found(login, email, True)
+        found = Found(str(resp.json()["id"]), email, True, login)
         await self.set_groups(found, groups)
         return found
 
@@ -229,7 +229,7 @@ class GiteaBots:
         return rows
 
     async def groups(self, account: Found) -> set[str]:
-        teams = await self._all("/api/v1/user/teams", Sudo=account.id) or []
+        teams = await self._all("/api/v1/user/teams", Sudo=account.login) or []
         return {f"{t['organization']['username']}/{t['name']}" for t in teams}
 
     async def set_groups(self, account: Found, groups: set[str]) -> None:
@@ -242,15 +242,15 @@ class GiteaBots:
             ids |= {f"{org}/{t['name']}": str(t["id"]) for t in teams}
         group_ids(groups, ids, "gitea")  # every wanted team exists
         for team in sorted(groups - have):
-            path = f"/api/v1/teams/{ids[team]}/members/{account.id}"
+            path = f"/api/v1/teams/{ids[team]}/members/{account.login}"
             (await self._c.put(path)).raise_for_status()
         for team in sorted(have - groups):
-            path = f"/api/v1/teams/{ids[team]}/members/{account.id}"
+            path = f"/api/v1/teams/{ids[team]}/members/{account.login}"
             (await self._c.delete(path)).raise_for_status()
 
     async def set_active(self, account: Found, active: bool) -> None:
-        body = {"login_name": account.id, "source_id": 0, "prohibit_login": not active}
-        resp = await self._c.patch(f"/api/v1/admin/users/{account.id}", json=body)
+        body = {"login_name": account.login, "source_id": 0, "prohibit_login": not active}
+        resp = await self._c.patch(f"/api/v1/admin/users/{account.login}", json=body)
         resp.raise_for_status()
 
 
