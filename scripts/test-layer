@@ -386,12 +386,48 @@ print(key)
 PY
   ) || fail "couldn't set up the Platform tests place in Wiki.js"
   ok "the path platform-tests/ is open only to the Platform testers group, with $MEMBER in it"
+  wikijs_test_bots "$url"
+}
+
+# Two bots that write as themselves (R15c), with the platform's own code and a new password each
+# run: contract-bot is in Platform testers, contract-outsider-bot only in Staff. Exports
+# WIKIJS_BOTS, bot → [email, password] as JSON.
+wikijs_test_bots() {
+  WIKIJS_BOTS=$(URL=$1 TOKEN=$WIKIJS_TOKEN DOMAIN=$SEED_DOMAIN uv run --no-sync python - <<'PY'
+import asyncio, json, os
+import httpx
+from coworkers_platform.connectors.wikijs import WikijsBots, WikijsSettings
+
+GROUPS = {"contract-bot": {"Staff", "Platform testers"}, "contract-outsider-bot": {"Staff"}}
+
+async def main() -> None:
+    cfg = WikijsSettings(enabled=True, url=os.environ["URL"])
+    out = {}
+    async with httpx.AsyncClient(base_url=os.environ["URL"], timeout=30,
+                                 headers={"Authorization": f"Bearer {os.environ['TOKEN']}"}) as c:
+        bots = WikijsBots(c)
+        for login, groups in GROUPS.items():
+            email = f"{login}@{os.environ['DOMAIN']}"
+            found = await bots.find(login, email)
+            if found is None:
+                found = await bots.create(login, email, login, groups)
+            else:
+                await bots.set_groups(found, groups)
+                if not found.active:
+                    await bots.set_active(found, True)
+            out[login] = [email, await bots.credential(found, None, cfg)]
+    print(json.dumps(out))
+
+asyncio.run(main())
+PY
+  ) || fail "couldn't make Wiki.js's test bots"
+  ok "the test bots contract-bot and contract-outsider-bot sign in to Wiki.js"
 }
 
 layer_mcp_wikijs() {
   local url=$SEED_WIKIJS
   wikijs_test_place "$url"
-  COWORKERS_TEST_WIKIJS_URL=$url COWORKERS_TEST_WIKIJS_TOKEN=$WIKIJS_TOKEN \
+  COWORKERS_TEST_WIKIJS_URL=$url COWORKERS_TEST_WIKIJS_TOKEN=$WIKIJS_TOKEN COWORKERS_TEST_WIKIJS_BOTS=$WIKIJS_BOTS \
     uv run --no-sync pytest -m wikijs packages/mcp-wikijs/tests "$@" || fail "wikijs tests failed"
   ok "contract tests and the permission canary passed"
 }

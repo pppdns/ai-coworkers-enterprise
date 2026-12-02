@@ -49,6 +49,13 @@ class Undo:
         """A comment's body as the servers write it: the text, then the agent's footer."""
         return f"{self.args['text']}\n\n(via the agent {self.entry.agent})"
 
+    def credit(self) -> str:
+        """Who a docs comment names, as the docs servers write it: the requester and the
+        agent, or the agent alone in a bot's own run (D40)."""
+        if self.entry.requester:
+            return f"for @{self.entry.requester} via the agent {self.entry.agent}"
+        return f"via {self.entry.agent}"
+
 
 # Takes the write back. False when there was nothing of the case's to take back (a comment
 # not found), which the runner reports for a look by hand.
@@ -146,11 +153,11 @@ async def _gitea_comment(u: Undo) -> bool:
 
 
 async def _bookstack_comment(u: Undo) -> bool:
-    # HTML paragraphs, the last naming the requester.
+    # HTML paragraphs, the last naming the requester; written by the bot (R15c), deleted here
+    # as the shared account.
     text = str(u.args["text"])
     body = "".join(f"<p>{html.escape(p)}</p>" for p in text.split("\n\n") if p.strip())
-    credit = f"for @{u.entry.requester} via the agent {u.entry.agent}"
-    body += f"<p><em>({html.escape(credit)})</em></p>"
+    body += f"<p><em>({html.escape(u.credit())})</em></p>"
     filters = {"filter[commentable_type]": "page", "filter[commentable_id]": u.args["page_id"]}
     resp = await u.client.get("/api/comments", params=filters | {"count": 500})
     ids: list[int] = []
@@ -177,8 +184,7 @@ async def _wikijs_comment(u: Undo) -> bool:
     page = (
         await gql("query($id:Int!){pages{single(id:$id){path locale}}}", id=int(u.args["page_id"]))
     )["pages"]["single"]
-    credit = f"for @{u.entry.requester} via the agent {u.entry.agent}"
-    body = f"{str(u.args['text']).rstrip()}\n\n*({credit})*"
+    body = f"{str(u.args['text']).rstrip()}\n\n*({u.credit()})*"
     found = await gql(
         "query($l:String!,$p:String!){comments{list(locale:$l,path:$p){id content createdAt}}}",
         l=page["locale"],

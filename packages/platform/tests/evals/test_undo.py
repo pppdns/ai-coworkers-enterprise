@@ -116,11 +116,27 @@ async def test_a_scheduled_runs_comment_is_undone_though_no_one_asked(
             return httpx.Response(204)
         return httpx.Response(200, json=comments)
 
-    entry = _entry(11, "gitea.comment", {"repo": "org/auth", "number": 3, "text": "Ping."})
-    entry.requester = None
+    # The docs servers credit the agent alone, with no one to name (R15c).
+    wiki = {"id": 4, "created_at": "2026-11-29T12:00:29Z"}
+    html = {4: "<p>Stale.</p><p><em>(via help-bot)</em></p>"}
+
+    def bookstack(request: httpx.Request) -> httpx.Response:
+        if request.method == "DELETE":
+            deleted.append(f"wiki {request.url.path.rsplit('/', 1)[-1]}")
+            return httpx.Response(204)
+        if request.url.path == "/api/comments":
+            return httpx.Response(200, json={"data": [wiki]})
+        return httpx.Response(200, json={"html": html[4]})
+
+    entries = [
+        _entry(11, "gitea.comment", {"repo": "org/auth", "number": 3, "text": "Ping."}),
+        _entry(12, "bookstack.comment_on_page", {"page_id": 7, "text": "Stale."}),
+    ]
+    for entry in entries:
+        entry.requester = None
 
     async def for_run(_conn: Any, _run_id: uuid.UUID) -> list[Any]:
-        return [entry]
+        return entries
 
     monkeypatch.setattr(runner, "for_run", for_run)
     env = runner.EvalEnv(
@@ -133,9 +149,10 @@ async def test_a_scheduled_runs_comment_is_undone_though_no_one_asked(
         pool=cast(Any, _Pool()),
         data=cast(Any, None),
         admin={
-            "gitea": httpx.AsyncClient(base_url="http://x", transport=httpx.MockTransport(gitea))
+            name: httpx.AsyncClient(base_url="http://x", transport=httpx.MockTransport(handle))
+            for name, handle in (("gitea", gitea), ("bookstack", bookstack))
         },
         accounts=SameLogin(),
     )
     await env._undo(uuid.uuid4())
-    assert deleted == ["9"]
+    assert deleted == ["9", "wiki 4"]

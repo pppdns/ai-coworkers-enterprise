@@ -2,8 +2,10 @@
 
 Wiki.js's API keys act as its first admin and it can't act as another user, so the server
 checks the requester's own rights before it reads or writes anything (M11), with Wiki.js's own
-rule (``access.may``): their groups' permissions and page rules. Writes then go through the key
-(S12): Wiki.js records them as its first admin, and the text names the requester and the agent.
+rule (``access.may``): their groups' permissions and page rules. Writes then go as the agent's
+bot, signed in with the password the platform keeps for it, so Wiki.js applies the bot's rights
+too and records the bot as their author (R15c); the text names the requester and the agent. A
+bot without a password here can't write.
 
 The tools are named and shaped as BookStack's, the first docs connector's, so the built-in
 agents' prompts work unchanged (D31). Wiki.js has no books: a page lives at a path, so
@@ -12,8 +14,12 @@ agents' prompts work unchanged (D31). Wiki.js has no books: a page lives at a pa
 
 from __future__ import annotations
 
+import base64
 import html
+import json
 import re
+import time
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal, Self
 
@@ -48,6 +54,10 @@ KEPT_ON_UPDATE = {
     "scriptJs": "String",
 }
 GROUP_FIELDS = "id name permissions pageRules{deny match roles path locales}"
+LOGIN = (
+    "mutation($u:String!,$p:String!){authentication{login(username:$u,password:$p,"
+    'strategy:"local"){responseResult{succeeded message} jwt}}}'
+)
 
 
 class _Hidden(ToolError):
@@ -95,13 +105,13 @@ class _WikiJs:
         requester: str | None,
         public_group: str | None,
         transport: httpx.AsyncBaseTransport | None,
+        writer: tuple[str, Callable[[], Awaitable[str]] | None] | None = None,
     ) -> None:
-        self._client = httpx.AsyncClient(
-            base_url=base_url.rstrip("/"),
-            headers={"Authorization": f"Bearer {token}"},
-            transport=transport,
-            timeout=20.0,
-        )
+        self._base_url = base_url.rstrip("/")
+        self._transport = transport
+        self._client = self._with(token)
+        # The bot's name and how to get its session, or None when it has no password here.
+        self._bot, self._session = writer or ("the agent's bot", None)
         self.login = requester  # the person's own name, for credits; their account is the email
         self._email = email
         self._public_group = public_group
@@ -114,11 +124,39 @@ class _WikiJs:
     async def __aexit__(self, *exc: object) -> None:
         await self._client.aclose()
 
+    def _with(self, token: str) -> httpx.AsyncClient:
+        return httpx.AsyncClient(
+            base_url=self._base_url,
+            headers={"Authorization": f"Bearer {token}"},
+            transport=self._transport,
+            timeout=20.0,
+        )
+
     async def gql(self, query: str, *, what: str, **variables: Any) -> dict[str, Any]:
-        try:
-            resp = await self._client.post(
-                "/graphql", json={"query": query, "variables": variables}
+        return await self._send(self._client, None, query, what, variables)
+
+    async def write(self, query: str, *, what: str, **variables: Any) -> dict[str, Any]:
+        """A write as the bot: Wiki.js checks the bot's own rights and records it as author."""
+        if self._session is None:
+            raise ToolError(
+                f"{self._bot} has no Wiki.js account to write with; an admin adds it to "
+                "the connector's BOT_GROUPS"
             )
+        async with self._with(await self._session()) as client:
+            return await self._send(client, f"the bot {self._bot}", query, what, variables)
+
+    @staticmethod
+    async def _send(
+        client: httpx.AsyncClient,
+        bot: str | None,
+        query: str,
+        what: str,
+        variables: dict[str, Any],
+    ) -> dict[str, Any]:
+        """One GraphQL call; ``bot`` names the bot it's made as, for its refusals."""
+        refused = f"{bot} can't see or change it" if bot else "the requester can't see it"
+        try:
+            resp = await client.post("/graphql", json={"query": query, "variables": variables})
         except httpx.HTTPError:
             raise ToolError("Wiki.js didn't answer; try again later") from None
         if resp.status_code in (401, 403):
@@ -133,11 +171,12 @@ class _WikiJs:
             if any(word in message.lower() for word in ("too often", "rate limit", "too many")):
                 raise ToolError("Wiki.js limits how often this can be done; try again shortly")
             # Forbidden, missing and anything else: one answer, which reveals nothing.
-            raise ToolError(f"{what} wasn't found, or the requester can't see it")
+            raise ToolError(f"{what} wasn't found, or {refused}")
         data = body.get("data") or {}
         result = _result(data)
         if result is not None and not result.get("succeeded"):
-            raise ToolError("Wiki.js refused it: " + str(result.get("message") or "")[:300])
+            message = str(result.get("message") or "")[:300]
+            raise ToolError(f"Wiki.js refused {bot or 'it'}: {message}")
         return data
 
     async def requester(self) -> list[Group] | None:
@@ -243,6 +282,7 @@ def build_server(
     public_group: str | None = None,
     read_only: bool = False,
     own_account: bool = False,
+    bot_credentials: Mapping[str, tuple[str, str]] | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> FastMCP:
     """The Wiki.js MCP server.
@@ -254,10 +294,40 @@ def build_server(
       person's own login, names them in credits.
     - ``public_group``: the group every employee is in; content it may read is ``public``
       (S22). Without one, everything is restricted.
+    - ``bot_credentials``: bot → its account's email and password (R15c). A write goes as
+      ``_meta.bot``, signed in with those; its session is kept until shortly before it ends.
+      A bot without one can't write.
     - ``read_only``, ``own_account`` and ``transport`` as in the Redmine server.
     """
     links = (public_url or base_url).rstrip("/")
     server = FastMCP("wikijs", mask_error_details=True)
+    sessions: dict[str, tuple[str, float]] = {}  # bot → its session token and when it ends
+
+    async def session(bot: str, email: str, password: str) -> str:
+        """The bot's session, signing in again only near its end: Wiki.js allows a few
+        sign-ins a minute per address."""
+        have = sessions.get(bot)
+        if have and have[1] - time.time() > 120:
+            return have[0]
+        async with httpx.AsyncClient(
+            base_url=base_url.rstrip("/"), transport=transport, timeout=20.0
+        ) as client:
+            try:
+                resp = await client.post(
+                    "/graphql", json={"query": LOGIN, "variables": {"u": email, "p": password}}
+                )
+            except httpx.HTTPError:
+                raise ToolError("Wiki.js didn't answer; try again later") from None
+        body = resp.json() if resp.status_code == 200 else {}
+        login = ((body.get("data") or {}).get("authentication") or {}).get("login") or {}
+        jwt = login.get("jwt")
+        if not jwt:
+            message = str((body.get("errors") or [{}])[0].get("message") or "").lower()
+            if any(words in message for words in ("too often", "too many")):
+                raise ToolError("Wiki.js limits how often this can be done; try again shortly")
+            raise ToolError(f"Wiki.js refused the sign-in of the bot {bot}")
+        sessions[bot] = (jwt, _expires(jwt))
+        return jwt
 
     def meta_of(ctx: Context) -> dict[str, Any]:
         return dict(ctx.request_context.meta or {}) if ctx.request_context else {}
@@ -271,8 +341,13 @@ def build_server(
             raise ToolError("this server only acts for a named requester")
         requester = meta.get("requester")
         if not (isinstance(requester, str) and requester.strip()):
-            requester = act_as
-        return _WikiJs(base_url, token, act_as, requester, public_group, transport)
+            requester = None if meta.get("as_bot") else act_as  # a bot's own run has no one
+        bot = meta.get("bot")
+        writer = None
+        if isinstance(bot, str) and bot:
+            found = (bot_credentials or {}).get(bot)
+            writer = (bot, (lambda: session(bot, *found)) if found else None)
+        return _WikiJs(base_url, token, act_as, requester, public_group, transport, writer)
 
     def credit(ctx: Context, login: str | None) -> str:
         agent = meta_of(ctx).get("agent") or "an agent"
@@ -379,7 +454,7 @@ def build_server(
             if not await w.may(["write:comments"], page):
                 raise ToolError("the requester may not comment on this page")
             audience = await w.audience(page)  # the comment is seen by the page's readers
-            await w.gql(
+            await w.write(
                 "mutation($id:Int!,$c:String!){comments{create(pageId:$id,content:$c)"
                 "{responseResult{succeeded message} id}}}",
                 what=f"page {page_id}",
@@ -413,7 +488,7 @@ def build_server(
                 raise ToolError("the requester may not add pages there")
             # Worked out before the write, so a failed read can't fail a write that landed.
             audience = await w.audience(where | {"isPublished": True})
-            made = await w.gql(
+            made = await w.write(
                 "mutation($c:String!,$p:String!,$t:String!){pages{create(content:$c,"
                 'description:"",editor:"markdown",isPublished:true,isPrivate:false,'
                 'locale:"en",path:$p,tags:[],title:$t){responseResult{succeeded message} '
@@ -448,7 +523,7 @@ def build_server(
             kept = {k: page[k] for k in KEPT_ON_UPDATE if page.get(k)}
             params = "".join(f",${k}:{KEPT_ON_UPDATE[k]}" for k in kept)
             args = "".join(f",{k}:${k}" for k in kept)
-            await w.gql(
+            await w.write(
                 f"mutation($id:Int!,$c:String!,$t:String!,$pub:Boolean!,$g:[String]!{params})"
                 f"{{pages{{update(id:$id,content:$c,title:$t,tags:$g,isPublished:$pub{args})"
                 "{responseResult{succeeded message}}}}",
@@ -463,6 +538,16 @@ def build_server(
             return await summary(w, page | {"title": name or page.get("title")}, audience)
 
     return server
+
+
+def _expires(jwt: str) -> float:
+    """When a Wiki.js session token ends (its ``exp``), read without checking its signature:
+    only to know when to sign in again. Unreadable, it's treated as ending now."""
+    try:
+        part = jwt.split(".")[1]
+        return float(json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))["exp"])
+    except IndexError, ValueError, KeyError, TypeError:
+        return 0.0
 
 
 def _note(text: str) -> str:

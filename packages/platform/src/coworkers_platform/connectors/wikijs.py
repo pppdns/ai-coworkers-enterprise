@@ -195,7 +195,7 @@ async def _signs_in(base_url: str, email: str, password: str) -> bool:
     body = resp.json()
     if body.get("errors"):
         message = str(body["errors"][0].get("message") or "")
-        if "too often" in message.lower():
+        if any(words in message.lower() for words in ("too often", "too many")):
             raise WikijsSetupError("Wiki.js limits sign-ins; start again in a minute")
         return False
     login = ((body.get("data") or {}).get("authentication") or {}).get("login") or {}
@@ -264,14 +264,18 @@ class WikijsBots:
         made = await self._q(
             "mutation($e:String!,$n:String!,$p:String,$g:[Int]!){users{create(email:$e,name:$n,"
             'passwordRaw:$p,providerKey:"local",groups:$g,mustChangePassword:false,'
-            "sendWelcomeEmail:false){responseResult{succeeded message} user{id}}}}",
+            "sendWelcomeEmail:false){responseResult{succeeded message}}}}",
             e=email,
             n=f"{name} (bot)",
             p=random.token_urlsafe(24),  # never used: the platform checks its rights itself
             g=await self._group_ids(groups),
         )
         self._ok(made["users"]["create"], f"create {email}")
-        return Found(str(made["users"]["create"]["user"]["id"]), email, True)
+        # Wiki.js answers without the new user: look it up.
+        found = await self.find(login, email)
+        if found is None:
+            raise WikijsSetupError(f"Wiki.js created {email} but doesn't find it")
+        return found
 
     async def groups(self, account: Found) -> set[str]:
         found = await self._q(

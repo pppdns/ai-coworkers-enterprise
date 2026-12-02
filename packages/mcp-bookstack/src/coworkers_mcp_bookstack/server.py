@@ -76,7 +76,7 @@ class _BookStack:
             await self._writer.aclose()
 
     async def call(self, method: str, path: str, *, what: str, **kwargs: Any) -> Any:
-        return await self._send(self._client, "the requester", method, path, what, kwargs)
+        return await self._send(self._client, None, method, path, what, kwargs)
 
     async def write(self, method: str, path: str, *, what: str, **kwargs: Any) -> Any:
         """A write as the bot: BookStack checks the bot's own permissions and credits it."""
@@ -90,12 +90,14 @@ class _BookStack:
     @staticmethod
     async def _send(
         client: httpx.AsyncClient,
-        who: str,
+        bot: str | None,
         method: str,
         path: str,
         what: str,
         kwargs: dict[str, Any],
     ) -> Any:
+        """One API call; ``bot`` names the bot it's made as, for its refusals."""
+        refused = f"{bot} can't see or change it" if bot else "the requester can't see it"
         try:
             resp = await client.request(method, path, **kwargs)
         except httpx.HTTPError:
@@ -107,11 +109,11 @@ class _BookStack:
             return resp.json() if "json" in ctype else resp.text
         match resp.status_code:
             case 403 | 404:
-                raise ToolError(f"{what} wasn't found, or {who} can't see or change it")
+                raise ToolError(f"{what} wasn't found, or {refused}")
             case 401:
-                raise ToolError(f"BookStack refused the credential of {who}")
+                raise ToolError("BookStack refused the platform's credential")
             case 422:
-                raise ToolError("BookStack refused it: " + resp.text[:300])
+                raise ToolError(f"BookStack refused {bot or 'it'}: " + resp.text[:300])
             case code:
                 raise ToolError(f"BookStack answered with HTTP {code}")
 

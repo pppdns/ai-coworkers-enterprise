@@ -6,7 +6,9 @@ named requester, and that each result's audience is marked (M4, M10, S4). The ru
 
 from __future__ import annotations
 
+import base64
 import json
+import time
 from typing import Any
 
 import httpx
@@ -16,7 +18,21 @@ from fastmcp import Client
 from fastmcp.exceptions import ToolError
 
 # The platform sends the person's Wiki.js email as act_as, and their own login (D38).
-ALICE = {"act_as": "Alice@Example.com", "requester": "alice", "agent": "help-bot", "run_id": "r1"}
+ALICE = {
+    "act_as": "Alice@Example.com",
+    "requester": "alice",
+    "agent": "help-bot",
+    "bot": "help-bot",
+    "run_id": "r1",
+}
+BOTS = {"help-bot": ("help-bot@example.com", "bot-password")}  # what each bot signs in with
+
+
+def _jwt(exp: float) -> str:
+    claims = base64.urlsafe_b64encode(json.dumps({"exp": exp}).encode()).decode().rstrip("=")
+    return f"h.{claims}.s"
+
+
 RISK_CLASSES = {"read", "write", "hard_write", "external"}
 READ = ["read:pages", "read:source", "read:comments", "write:comments"]
 
@@ -47,12 +63,19 @@ class StubWikiJs:
         }
         self.public = [STAFF]
         self.writes: list[dict[str, Any]] = []
+        self.logins: list[dict[str, Any]] = []
+        self.session_ends = time.time() + 1800  # Wiki.js's sessions last half an hour
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         query, var = body["query"], body["variables"]
+        if "authentication{login" in query:
+            self.logins.append(var)
+            ok = var == {"u": "help-bot@example.com", "p": "bot-password"}
+            login = {"jwt": _jwt(self.session_ends) if ok else None}
+            return _data({"authentication": {"login": login}})
         if query.startswith("mutation"):
-            self.writes.append(body)
+            self.writes.append(body | {"auth": request.headers["Authorization"]})
             done = {
                 "responseResult": {"succeeded": True, "message": ""},
                 "page": {"id": 7, "path": "eng/new"},
@@ -101,13 +124,14 @@ def _page(page: dict[str, Any]) -> dict[str, Any]:
     } | page  # fmt: skip
 
 
-def _server(stub: StubWikiJs, **kwargs: Any) -> Any:
+def _server(stub: StubWikiJs, bot_credentials: dict = BOTS, **kwargs: Any) -> Any:
     return build_server(
         "http://wikijs:3000",
         "api-key",
         public_url="http://localhost:13030",
         public_group="Staff",
         transport=httpx.MockTransport(stub.handle),
+        bot_credentials=bot_credentials,
         **kwargs,
     )
 
@@ -238,3 +262,37 @@ async def test_an_edit_keeps_what_wikijs_would_clear() -> None:
     sent = stub.writes[0]["variables"]
     assert (sent["publishStartDate"], sent["scriptCss"]) == ("2026-01-01T00:00:00.000Z", "h1{}")
     assert "publishEndDate" not in sent  # unset stays unset
+
+
+@pytest.mark.parametrize(
+    ("meta", "bots", "credit"),
+    [
+        (ALICE, BOTS, "(for @alice via the agent help-bot)"),
+        # A bot's own run (D40): the bot is the one acting, and no one asked.
+        (ALICE | {"requester": None, "as_bot": True}, BOTS, "(via help-bot)"),
+        # No password for the bot, or a wrong one: refused, nothing written (R15c).
+        (ALICE, {}, None),
+        (ALICE, {"help-bot": ("help-bot@example.com", "stale")}, None),
+    ],
+)
+async def test_a_write_goes_as_the_bot_and_only_with_its_own_session(
+    meta: dict, bots: dict, credit: str | None
+) -> None:
+    stub = StubWikiJs(groups=[WRITER])
+    server = _server(stub, bot_credentials=bots)
+    args = {"page_id": 7, "text": "Out of date."}
+    if credit is None:
+        with pytest.raises(ToolError, match=r"no Wiki\.js account|refused the sign-in"):
+            await _call(server, "comment_on_page", args, meta=meta)
+        assert stub.writes == []
+        return
+    stub.session_ends = time.time() + 60  # a session near its end isn't kept
+    await _call(server, "comment_on_page", args, meta=meta)
+    await _call(server, "comment_on_page", args, meta=meta)
+    assert len(stub.logins) == 2
+    stub.session_ends = time.time() + 1800  # one that isn't is: Wiki.js limits sign-ins
+    await _call(server, "comment_on_page", args, meta=meta)
+    await _call(server, "comment_on_page", args, meta=meta)
+    assert len(stub.logins) == 3
+    assert stub.writes[-1]["auth"] == f"Bearer {_jwt(stub.session_ends)}"
+    assert credit in stub.writes[0]["variables"]["c"]

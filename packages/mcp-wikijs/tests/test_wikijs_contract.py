@@ -6,6 +6,9 @@ agrees with Wiki.js's, as the requester (M11, D4).
 (``scripts/test-layer mcp-wikijs`` sets it up). Both are the development seed's people
 (``dev/seed/people.yaml``).
 
+Writes go as the agent's bot, signed in as itself (R15c): ``contract-bot`` is in that group too,
+``contract-outsider-bot`` only in Staff (``COWORKERS_TEST_WIKIJS_BOTS``, made by the layer check).
+
 The permission canary asks Wiki.js itself: signed in as each of a set of people inside and
 outside the seed's restricted books and pages, it opens every seed page in Wiki.js's page view,
 and the server's answer for that person must be the same, page by page.
@@ -13,6 +16,7 @@ and the server's answer for that person must be the same, page by page.
 
 from __future__ import annotations
 
+import json
 import os
 import random
 import uuid
@@ -30,25 +34,41 @@ MEMBER, OUTSIDER = "tobias.brandt", "julia.becker"
 DOMAIN = "meterwise.example"  # the seed's: people's emails are <login>@<domain>
 PASSWORD = "Seed-User-2026!"  # the seed's people's password (dev/devseed)
 PLACE = "platform-tests"
+BOT, OUTSIDER_BOT = "contract-bot", "contract-outsider-bot"
 VPN = "it-help/vpn-setup-and-troubleshooting"  # a public page in the public book it-help
 
 
-def _as(login: str) -> dict[str, Any]:
+def _as(login: str, bot: str) -> dict[str, Any]:
     # The platform finds the person's Wiki.js email and sends it as act_as (D38).
-    return {"act_as": f"{login}@{DOMAIN}", "requester": login, "agent": "contract-test"}
+    return {"act_as": f"{login}@{DOMAIN}", "requester": login, "agent": "contract-test", "bot": bot}
+
+
+class _Spread(httpx.AsyncHTTPTransport):
+    """Each request from another address: Wiki.js limits sign-ins per address, and the bots
+    sign in on every run; the seed's Wiki.js trusts X-Forwarded-For (dev only)."""
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        address = f"10.{random.randint(0, 255)}.{random.randint(0, 255)}.3"  # noqa: S311
+        request.headers["X-Forwarded-For"] = address
+        return await super().handle_async_request(request)
 
 
 def _server() -> Any:
+    bots = json.loads(os.environ["COWORKERS_TEST_WIKIJS_BOTS"])
     return build_server(
         os.environ["COWORKERS_TEST_WIKIJS_URL"],
         os.environ["COWORKERS_TEST_WIKIJS_TOKEN"],
         public_group="Staff",
+        bot_credentials={b: (e, p) for b, (e, p) in bots.items()},
+        transport=_Spread(),
     )
 
 
-async def _call(tool: str, args: dict[str, Any], login: str, server: Any = None) -> Any:
+async def _call(
+    tool: str, args: dict[str, Any], login: str, server: Any = None, bot: str = BOT
+) -> Any:
     async with Client(server or _server()) as client:
-        result = await client.call_tool(tool, args, meta=_as(login))
+        result = await client.call_tool(tool, args, meta=_as(login, bot))
     content = result.structured_content or {}
     return content.get("result", content)
 
@@ -69,10 +89,12 @@ def _admin(query: str, **variables: Any) -> dict[str, Any]:
 async def test_a_page_in_a_restricted_place_as_a_member_and_as_an_outsider() -> None:
     token = uuid.uuid4().hex[:10]
     path = f"{PLACE}/contract-{token}"
+    server = _server()  # one, so the bots sign in once: Wiki.js limits sign-ins
     created = await _call(
         "create_page",
         {"name": f"Contract {token}", "markdown": f"Canary {token}.", "path": path},
         MEMBER,
+        server,
     )
     page = created["id"]
     assert (created["path"], created["audience"]) == (path, "restricted")
@@ -84,17 +106,24 @@ async def test_a_page_in_a_restricted_place_as_a_member_and_as_an_outsider() -> 
         "update_page",
         {"page_id": page, "markdown": f"Canary {token}, edited.", "summary_of_change": "edit"},
         MEMBER,
+        server,
     )
     assert updated["id"] == page
-    single = _admin("query($id:Int!){pages{single(id:$id){content isPublished}}}", id=page)[
-        "pages"
-    ]["single"]
+    single = _admin(
+        "query($id:Int!){pages{single(id:$id){content isPublished authorId creatorId}}}", id=page
+    )["pages"]["single"]
     assert f"Canary {token}, edited." in single["content"] and single["isPublished"]
-    await _call("comment_on_page", {"page_id": page, "text": f"Checked {token}."}, MEMBER)
-    comments = _admin('query($p:String!){comments{list(locale:"en",path:$p){content}}}', p=path)[
-        "comments"
-    ]["list"]
-    assert any(f"Checked {token}." in c["content"] for c in comments)
+    found = _admin("query($q:String!){users{search(query:$q){id email}}}", q=f"{BOT}@{DOMAIN}")
+    [bot] = [u["id"] for u in found["users"]["search"] if u["email"] == f"{BOT}@{DOMAIN}"]
+    assert (single["creatorId"], single["authorId"]) == (bot, bot)  # the bot wrote it (R15c)
+    await _call("comment_on_page", {"page_id": page, "text": f"Checked {token}."}, MEMBER, server)
+    comments = _admin(
+        'query($p:String!){comments{list(locale:"en",path:$p){content authorId}}}', p=path
+    )["comments"]["list"]
+    assert [c["authorId"] for c in comments if f"Checked {token}." in c["content"]] == [bot]
+    # The requester may, the bot may not: Wiki.js refuses the bot, and nothing is written.
+    with pytest.raises(ToolError, match=f"Wiki.js refused the bot {OUTSIDER_BOT}: .*not author"):
+        await _call("comment_on_page", {"page_id": page, "text": "x"}, MEMBER, server, OUTSIDER_BOT)
 
     with pytest.raises(ToolError, match="can't see it"):
         await _call("get_page", {"page_id": page}, OUTSIDER)
