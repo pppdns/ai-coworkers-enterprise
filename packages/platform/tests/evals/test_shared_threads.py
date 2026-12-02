@@ -38,8 +38,9 @@ async def test_cases_on_one_thread_never_overlap_and_others_still_do() -> None:
     suite = SimpleNamespace(
         name="team/agent",
         agent=SimpleNamespace(spec=SimpleNamespace(model="entry")),
-        cases=[case("a1", "shared"), case("a2", "shared"), case("a3", "shared")]
-        + [case(f"free-{i}", None) for i in range(3)],
+        # The thread-less cases first, so they take concurrency slots before any case waits.
+        cases=[case(f"free-{i}", None) for i in range(3)]
+        + [case("a1", "shared"), case("a2", "shared"), case("a3", "shared")],
     )
 
     result = await runner.run_suite(cast(Any, env), cast(Any, suite))
