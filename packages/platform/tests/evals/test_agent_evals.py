@@ -33,7 +33,7 @@ from coworkers_devseed.writers import redmine as seed_redmine
 from coworkers_platform.chat import ThreadPost
 from coworkers_platform.connectors import BY_NAME
 from coworkers_platform.connectors.mattermost import MattermostSettings
-from coworkers_platform.evals import EvalEnv, EvalError, load_suites, run_suite
+from coworkers_platform.evals import EvalEnv, EvalError, Suite, load_suites, run_suite
 from coworkers_platform.evals.hooks import WINDOW, Undo, UndoError
 from coworkers_platform.settings import Settings
 
@@ -194,14 +194,27 @@ async def env(session_db_url: str) -> AsyncIterator[EvalEnv]:
         yield opened
 
 
+SWAPPED = set(TOOLS.values()) - set(content.TOOL_OF_TYPE.values())
+
+
+def _runnable(suite: Suite) -> Suite:
+    """Without a schedule's cases whose agent uses a tool swapped in: the stack made its bots'
+    accounts only in its enabled tools, so the bot would have none there (D40)."""
+    if not {t.partition(".")[0] for t in suite.agent.tools} & SWAPPED:
+        return suite
+    return dataclasses.replace(suite, cases=[c for c in suite.cases if not c.schedule])
+
+
 @pytest.mark.parametrize("suite", sorted(SUITES))
 async def test_the_agent_meets_its_bar(env: EvalEnv, suite: str) -> None:
     only = os.environ.get("COWORKERS_EVAL_CASE") or None
-    if only and not any(only in c.name for c in SUITES[suite].cases):
-        pytest.skip(f"no case of {suite} matches {only!r}")  # an agent in several teams
+    runnable = _runnable(SUITES[suite])
+    if not any(only is None or only in c.name for c in runnable.cases):
+        # An agent in several teams, or a schedule's cases on a swapped-in tool.
+        pytest.skip(f"no case of {suite} to run here")
     result = await run_suite(
         env,
-        SUITES[suite],
+        runnable,
         only=only,
         model=os.environ.get("COWORKERS_EVAL_MODEL") or None,
     )

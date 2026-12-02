@@ -58,6 +58,13 @@ async def test_a_channels_answer_is_posted_once_per_run() -> None:
     for _ in range(2):  # the second, as after a crash before the job finished
         await chat.post_reply(reply_to, run, "The digest.", private=False)
     await chat.post_reply(reply_to, other, "Another run's digest.", private=False)
+    failed = uuid.uuid7()
+    for _ in range(2):
+        await chat.post_failure(reply_to, failed, "the tool was down")
     await chat.aclose()
-    assert [p["message"] for p in tool.posts.values()] == ["The digest.", "Another run's digest."]
+    assert [p["message"][:12] for p in tool.posts.values()] == [
+        "The digest.",
+        "Another run'",
+        "I couldn't f",
+    ]
     assert not any("/reactions" in r for r in tool.requests)  # no request post to mark

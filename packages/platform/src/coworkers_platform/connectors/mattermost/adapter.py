@@ -341,9 +341,9 @@ class MattermostChat:
         self._settled(run_id)
         await self._mark(reply_to, DONE, remove=WAITING)
 
-    async def _replied(self, reply_to: ReplyTo, run_id: uuid.UUID) -> bool:
-        """Whether the run's answer is already among the channel's latest posts: posted before
-        a crash that kept the job from finishing (M14)."""
+    async def _replied(self, reply_to: ReplyTo, run_id: uuid.UUID, kind: str = "reply") -> bool:
+        """Whether the run's answer (or failure) is already among the channel's latest 200
+        posts: posted before a crash that kept the job from finishing (M14)."""
         assert reply_to is not None
         found = await self._call(
             self._client(reply_to),
@@ -352,7 +352,7 @@ class MattermostChat:
             params={"per_page": 200},
         )
         return any(
-            (p.get("props") or {}).get(KIND) == "reply"
+            (p.get("props") or {}).get(KIND) == kind
             and (p.get("props") or {}).get(RUN) == str(run_id)
             for p in (found.get("posts") or {}).values()
         )
@@ -405,7 +405,8 @@ class MattermostChat:
             f"I couldn't finish this: {reason}\n\nRun `{run_id}`. {again} the platform team "
             "the run ID."
         )
-        await self.post(reply_to, message, props={KIND: "failure", RUN: str(run_id)})
+        if reply_to.get("root_id") or not await self._replied(reply_to, run_id, "failure"):
+            await self.post(reply_to, message, props={KIND: "failure", RUN: str(run_id)})
         self._settled(run_id)
         await self._mark(reply_to, FAILED, remove=WAITING)
 

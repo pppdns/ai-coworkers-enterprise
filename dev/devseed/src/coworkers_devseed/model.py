@@ -167,7 +167,13 @@ class Channel(Strict):
     audience: Visibility = "public"
     # The platform's bots a restricted channel has besides its audience, which the platform adds
     # itself (its chat connector's BOT_CHANNELS): the seed leaves them there and no other bot.
-    bots: list[str] = []
+    bots: list[Annotated[str, Field(pattern=r"^[a-z][a-z0-9._-]{2,21}$")]] = []
+
+    @model_validator(mode="after")
+    def _bots_only_where_restricted(self) -> Self:
+        if self.bots and self.audience == "public":
+            raise ValueError(f"{self.key}: bots are named only for a restricted channel")
+        return self
 
 
 class Repo(Strict):

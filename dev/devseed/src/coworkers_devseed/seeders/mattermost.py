@@ -6,8 +6,8 @@ zone; people who left are deactivated. Public channels are open (``O``), restric
 each again (it reads them as an admin), except Town Square, which every team member is in and
 nobody can leave. Bots are left where they are in the team and public channels: they're the
 platform's (its agents' and its reader's, R8), which the platform adds itself; a restricted
-channel keeps exactly its audience and the bots ``places.yaml`` names for it (``bots``, R15b). The team's default Off-Topic channel isn't
-one of the company's places, so it's archived.
+channel keeps exactly its audience and the bots ``places.yaml`` names for it (``bots``, R15b).
+The team's default Off-Topic channel isn't one of the company's places, so it's archived.
 """
 
 from __future__ import annotations

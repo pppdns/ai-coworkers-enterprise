@@ -1,6 +1,6 @@
 # AI coworkers for company tools
 
-An open source platform for "agentic coworkers": chat agents a company runs for itself and for its teams. People reach agents in chat; agents work across the company's git, ticket and docs tools through connectors, only ever with the permissions of the person who asked, and ask before anything hard to undo.
+An open source platform for "agentic coworkers": chat agents a company runs for itself and for its teams. People reach agents in chat; agents work across the company's git, ticket and docs tools through connectors, only ever with the permissions of the person who asked (or, on a schedule, of the agent's own accounts, which the company grants), and ask before anything hard to undo.
 
 The agents and connectors are a fixed set maintained in this repo. A company enables the connectors for the tools it uses; its developers extend the set in code ([D29](docs/ASSUMPTIONS.md#decided), [D30](docs/ASSUMPTIONS.md#decided)). The working name will change ([D36](docs/ASSUMPTIONS.md#decided)).
 
@@ -19,7 +19,7 @@ The agents and connectors are a fixed set maintained in this repo. A company ena
 
 ## How it works
 
-People ask agents in chat; each call an agent makes goes through one tool gateway, is checked by policy, runs as the person who asked, and waits for their approval when it's hard to undo.
+People ask agents in chat; each call an agent makes goes through one tool gateway, is checked by policy, runs as the person who asked (on a schedule, as the agent's own account), and waits for their approval when it's hard to undo.
 
 ```mermaid
 flowchart LR
