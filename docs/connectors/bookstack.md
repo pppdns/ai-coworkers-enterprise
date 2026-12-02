@@ -23,6 +23,10 @@ It changes no role (R12).
 - **Comment permissions on people's own roles,** for agents to comment for them. BookStack's default Editor role has them.
 - **API rate limit:** each call makes several permission reads. The development stack raises BookStack's `API_REQUESTS_PER_MIN`; a busy deployment may need to as well.
 
+## Bots' own accounts
+
+A run nobody asked for, such as a scheduled digest, acts as its bot's own account here ([D40](../ASSUMPTIONS.md#decided)). On every start the bootstrap, as the shared account, makes a non-admin account for each bot `BOT_GROUPS` names (its login is the bot's name, its email that name at `ACCOUNT_EMAIL`'s domain; `ACCOUNTS` can name another), puts it in exactly its BookStack roles (display names), and disables a bot dropped from the setting. It takes over no account it didn't make. Grant a level, such as read-only, through a group the tool grants that way. It has no password, so nobody signs in as it. BookStack can't disable a user, so a bot dropped from the setting is deleted; its comments stay under its name.
+
 ## Settings
 
 | Setting | |
@@ -33,4 +37,5 @@ It changes no role (R12).
 | `__ACCOUNT_NAME` | its display name (default `Coworkers`) |
 | `__PUBLIC_ROLE` | the role every employee has (default `Editor`) |
 | `__ACCOUNTS` | an override from chat login to BookStack email |
+| `__BOT_GROUPS` | each bot's groups here, as JSON from bot to BookStack roles (display names): `{"standup-it": ["it"]}` ([D40](../ASSUMPTIONS.md#decided)) |
 | `__ADMIN_LOGIN`, `__ADMIN_PASSWORD` | in `.env`; the bootstrap's only |

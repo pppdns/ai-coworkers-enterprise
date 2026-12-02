@@ -12,8 +12,12 @@ Repos, files, pull requests, reviews and team members, read and written as the r
 When no stored token works, as the tool's admin:
 1. Finds the shared account, or creates it with `ACCOUNT_EMAIL`, `ACCOUNT_NAME` and a random password.
 2. Makes it an active site admin that may sign in, and gives it a **new random password**, which isn't kept: Gitea makes tokens only for a user signed in as themselves.
-3. Signs in as the account and makes a token named `coworkers-platform-<random>`. Its scopes: `write:repository`, `write:issue`, `read:organization`, `read:user`, `write:admin`.
+3. Signs in as the account and makes a token named `coworkers-platform-<random>`. Its scopes: `write:repository`, `write:issue`, `write:organization` (to keep bots in their teams), `read:user`, `write:admin`. A stored token without `write:organization`, from before R15, is replaced.
 4. Stores it. Older tokens aren't revoked.
+
+## Bots' own accounts
+
+A run nobody asked for, such as a scheduled digest, acts as its bot's own account here ([D40](../ASSUMPTIONS.md#decided)). On every start the bootstrap, as the shared account, makes a non-admin account for each bot `BOT_GROUPS` names (its login is the bot's name, its email that name at `ACCOUNT_EMAIL`'s domain; `ACCOUNTS` can name another), puts it in exactly its Gitea teams, as `org/team`, and disables a bot dropped from the setting. It takes over no account it didn't make. Grant a level, such as read-only, through a group the tool grants that way. Its writes go only to repos it may push to (through its teams): any org account may comment on a repo that isn't private.
 
 ## Settings
 
@@ -24,6 +28,7 @@ When no stored token works, as the tool's admin:
 | `__ACCOUNT_LOGIN`, `__ACCOUNT_NAME` | the shared account (defaults `coworkers`, `Coworkers`) |
 | `__ACCOUNT_EMAIL` | needed to create it |
 | `__MATCH_BY`, `__ACCOUNTS` | how a person's account is found: by email (only a primary, verified one counts), by login, or by override |
+| `__BOT_GROUPS` | each bot's groups here, as JSON from bot to Gitea teams, as `org/team`: `{"standup-it": ["it"]}` ([D40](../ASSUMPTIONS.md#decided)) |
 | `__ADMIN_LOGIN`, `__ADMIN_PASSWORD` | in `.env`; the bootstrap's only |
 
 ## Known limits

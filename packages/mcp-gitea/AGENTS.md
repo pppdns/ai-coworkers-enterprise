@@ -17,6 +17,8 @@ Instructions for coding agents working on the platform's Gitea MCP server. The r
 
 The Redmine server's rules apply: never import `coworkers_platform`; every tool declares its risk class; errors are `ToolError`s, with 403 and 404 giving one answer; pin dependencies exactly.
 
+- **A bot's own account** (`_meta.as_bot`, [D40](../../docs/ASSUMPTIONS.md#decided)) writes only to repos it can push to (`permissions.push`, asked as the bot), since any org member may comment on a readable repo.
+
 ## Verify
 
 | Tier | Command | Pass |

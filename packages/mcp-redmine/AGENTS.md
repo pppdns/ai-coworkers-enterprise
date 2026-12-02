@@ -14,6 +14,7 @@ Instructions for coding agents working on the platform's Redmine MCP server. The
 - **Acting as the requester:**
   - Every call acts as `_meta.act_as` through `X-Redmine-Switch-User`, so Redmine applies its own permissions.
   - A call with no requester is refused, so the admin key never acts as itself. Writes name the acting agent (`_meta.agent`, [S12](../../docs/ASSUMPTIONS.md#simplifications)).
+  - **A bot's own account** (`_meta.as_bot`, a run nobody asked for, [D40](../../docs/ASSUMPTIONS.md#decided)) writes only in projects it's a member of, read from `/users/current.json?include=memberships` as the bot; a public project's open filing doesn't count.
 - **Who may read a result** ([M23](../../docs/ASSUMPTIONS.md#guardrails)): every ticket in a result carries `audience`, `public` for a non-private ticket without private notes in a public project, else `restricted`. The platform keeps an answer built on a restricted result out of wider channels, and treats an unmarked result as restricted.
 - **Stdio entry point:** `coworkers-mcp-redmine` serves it read-only, as the key's own account. It's the coding agents' `redmine` server ([.agents/AGENTS.md](../../.agents/AGENTS.md#installed)); the platform never uses that mode.
 

@@ -18,6 +18,10 @@ When no stored key works, as the tool's admin:
 - **The REST API on:** Administration → Settings → API → *Enable REST web service*.
 - **To link tickets in different projects** (`link_issues`, such as a support escalation to a bug in an engineering project): Administration → Settings → Issue tracking → *Allow cross-project issue relations*. Without it Redmine refuses such a link, and the agent says so.
 
+## Bots' own accounts
+
+A run nobody asked for, such as a scheduled digest, acts as its bot's own account here ([D40](../ASSUMPTIONS.md#decided)). On every start the bootstrap, as the shared account, makes a non-admin account for each bot `BOT_GROUPS` names (its login is the bot's name, its email that name at `ACCOUNT_EMAIL`'s domain; `ACCOUNTS` can name another), puts it in exactly its Redmine groups, and disables a bot dropped from the setting. It takes over no account it didn't make. Grant a level, such as read-only, through a group the tool grants that way. Its writes go only to projects it's a member of (through its groups): Redmine's non-member role would let it file in any public project.
+
 ## Settings
 
 | Setting | |
@@ -27,6 +31,7 @@ When no stored key works, as the tool's admin:
 | `__ACCOUNT_LOGIN`, `__ACCOUNT_NAME` | the shared account (defaults `coworkers`, `Coworkers`) |
 | `__ACCOUNT_EMAIL` | needed to create it |
 | `__MATCH_BY`, `__ACCOUNTS` | how a person's account is found: the one active user with their email, their login, or an override |
+| `__BOT_GROUPS` | each bot's groups here, as JSON from bot to Redmine groups: `{"standup-it": ["it"]}` ([D40](../ASSUMPTIONS.md#decided)) |
 | `__ADMIN_LOGIN`, `__ADMIN_PASSWORD` | in `.env`; the bootstrap's only |
 | `COWORKERS_DIRECTORY=redmine` | people's teams are their Redmine groups. A group's name must be a team id the agents use (`it`, `eng-billing`, `sales`, `support`). Read on every job; if it can't be read, the requester counts as in no team (fails closed) |
 

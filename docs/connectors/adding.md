@@ -44,6 +44,7 @@ It writes only new files and refuses if one exists. Then work through the sectio
   - it gives one answer for "forbidden" and "missing";
   - every result object names its `audience` (`public` or `restricted`, [S22](../ASSUMPTIONS.md#simplifications));
   - every write names the agent (`(via the agent …)`);
+  - with `_meta.as_bot`, a bot's own account ([D40](../ASSUMPTIONS.md#decided)), a write goes only where that account is a member, where the tool would let any account write (a public project, a readable repo); an `as_user` server checks it, a `checked` one already applies the account's own groups;
   - it has a read-only stdio mode for coding agents.
 - **Rules:** never import the core ([M40](../ASSUMPTIONS.md#delivery)); pin dependencies exactly; [the Redmine server's rules](../../packages/mcp-redmine/AGENTS.md) apply.
 - **Tests:**
@@ -58,6 +59,7 @@ It writes only new files and refuses if one exists. Then work through the sectio
 - **`ensure`:** the bootstrap's part. It keeps a stored credential that works. Otherwise, as the tool's admin, it finds or creates the shared account and makes it a credential. It never changes a company's roles, groups or settings ([D39](../ASSUMPTIONS.md#decided)); if the tool forces a change, the setup guide says so.
 - **`find_account`:** the one account with exactly the person's email, counting only addresses users can't set themselves ([D38](../ASSUMPTIONS.md#decided)).
 - **`access`**, **`auth`** (the header the credential goes in), **`risks=RISKS`**. **`directory`** only if the tool can be the directory ([D33](../ASSUMPTIONS.md#decided)).
+- **`bots`:** the tool's side of bots' own accounts ([D40](../ASSUMPTIONS.md#decided)), a `BotTool` (`connectors/base.py`): find, create (non-admin), list and set its groups, enable and disable, as the shared account. `connectors/bots.py` does the rest; `RedmineBots` is the model. Settings: if the tool knows accounts by email, `ACCOUNTS_BY_EMAIL = True`. Check it live as `tests/connectors/test_bots_live.py` does.
 - **The registry and the workspace:**
   - `connectors/__init__.py`: the import and its place in `CONNECTORS`;
   - `packages/platform/pyproject.toml`: the dependency and its `[tool.uv.sources]` entry, then `uv lock`;
@@ -118,7 +120,7 @@ It writes only new files and refuses if one exists. Then work through the sectio
 
 - [ ] `scripts/new-connector`; every `KIT:` filled in
 - [ ] MCP server: tools named as the type's, risks, stubbed tests; `scripts/check mcp-<name>`
-- [ ] Connector module, registry, workspace lists, `uv lock`, Dockerfile
+- [ ] Connector module (with `bots`), registry, workspace lists, `uv lock`, Dockerfile
 - [ ] Dev tool: Compose, `stack.TOOLS`, seeder, writer; `scripts/seed up <name>` and `verify`
 - [ ] `layer_mcp_<name>`; `scripts/test-layer mcp-<name>`
 - [ ] Tool blocks, grants, eval undo hooks; `scripts/check policy evals`

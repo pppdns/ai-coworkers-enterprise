@@ -24,6 +24,10 @@ It changes no group, page rule or user ([D39](../ASSUMPTIONS.md#decided)).
 - **The PostgreSQL search engine** (or another that searches page text): Wiki.js's default engine matches titles only, and search only finds published pages.
 - **Guests with no read rights,** if the wiki isn't public. Wiki.js's own Guests group may read every page until an admin changes it.
 
+## Bots' own accounts
+
+A run nobody asked for, such as a scheduled digest, acts as its bot's own account here ([D40](../ASSUMPTIONS.md#decided)). On every start the bootstrap, as the shared account, makes a non-admin account for each bot `BOT_GROUPS` names (its login is the bot's name, its email that name at `ACCOUNT_EMAIL`'s domain; `ACCOUNTS` can name another), puts it in exactly its Wiki.js groups, and disables a bot dropped from the setting. It takes over no account it didn't make. Grant a level, such as read-only, through a group the tool grants that way. Its password is random and never kept: the server checks its rights itself, as for people.
+
 ## Settings
 
 | Setting | |
@@ -32,6 +36,7 @@ It changes no group, page rule or user ([D39](../ASSUMPTIONS.md#decided)).
 | `__URL`, `__PUBLIC_URL` | where the platform reaches Wiki.js; where people do |
 | `__PUBLIC_GROUP` | the group every employee is in (no default) |
 | `__ACCOUNTS` | an override from chat login to Wiki.js **email** |
+| `__BOT_GROUPS` | each bot's groups here, as JSON from bot to Wiki.js groups: `{"standup-it": ["it"]}` ([D40](../ASSUMPTIONS.md#decided)) |
 | `__MATCH_BY` | leave it `email`: Wiki.js has no logins, so `login` finds no one |
 | `__ADMIN_LOGIN`, `__ADMIN_PASSWORD` | in `.env`; the bootstrap's only |
 

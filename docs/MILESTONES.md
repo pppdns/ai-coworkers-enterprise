@@ -56,7 +56,7 @@ flowchart LR
 | R12 | Dev stack and deployment split | Done |
 | R13 | Connector kit and the first new connector | Done (2026-12-02): the kit (R13a), and Wiki.js built from it (R13b) |
 | R14 | More agent skills | Done (2026-12-02): thread summaries in `help-bot`; `support-bot`, with `link_issues` and bot channels |
-| R15 | Scheduled work | Not started |
+| R15 | Scheduled work | In progress: R15a, bots' own accounts, done |
 | R16 | Web console | Not started |
 | R17 | Model benchmarks and a second provider | Not started |
 | R18 | First public release | Not started |
@@ -399,6 +399,19 @@ Shorter on purpose: each gets its full scope, fast check and done-when from the 
 
 ### R15. Scheduled work
 
+- **Status:** in progress.
+  - **Decided with the user on 2026-12-02:**
+    - A run nobody asked for acts as the agent's bot, with an account of its own in each tool; a run someone asks for acts as them ([D40](ASSUMPTIONS.md#decided), [D4](ASSUMPTIONS.md#decided)).
+    - A bot's access is the tools' own groups, named per connector in `BOT_GROUPS` and applied by the bootstrap on every start; Mattermost keeps `BOT_CHANNELS`.
+    - Writes are allowed and stay in the team: a bot writes only where it's a member.
+    - A digest from a restricted source carries the restricted-source note, as in chat.
+    - First digests: the month-end close (Finance), stale PRs (eng-billing), stuck tickets (IT), one standup bot per team.
+    - Where a tool can't act as the requester (BookStack, Wiki.js), a triggered run's writes are authored by the bot's account.
+    - Three steps, each merged once its checks and an independent review pass: R15a, bots' own accounts; R15b, schedules and the standup bots; R15c, the bot as write author.
+  - **R15a:** done. Each connector with a `bots` part (Redmine, Gitea, BookStack, Wiki.js) makes, keeps and disables bots' accounts from `BOT_GROUPS`, never taking over one it didn't make (table `bot_accounts`); the gateway acts as the bot when no person asked, marked `as_bot`; the Redmine and Gitea servers then refuse a write where the bot isn't a member or can't push; policy's *ask* is a denial for such a run.
+    - **Found:** groups alone don't confine a bot's writes. Redmine lets any signed-in account file tickets in a public project, and Gitea lets any org member comment on a readable repo, so the servers check membership for a bot's writes. Gitea's shared token now needs `write:organization` to set team members; a token without it is replaced on the next start.
+    - **Found:** the seed's Redmine and Gitea seeders removed group and team members that aren't seed people, which would strip bots on every `seed up`; they now leave others alone.
+    - **Checked live:** `scripts/test-layer identity` makes a test bot in eng-billing's groups in Redmine, Gitea and BookStack and reads and writes through the real servers as it ([EVALUATIONS](EVALUATIONS.md#policy-and-identity)); `scripts/seed verify` is clean after. The bootstrap run twice against dev `BOT_GROUPS` moves to R15b, which adds those settings.
 - **Goal:** agents run on a schedule: stale-review scans, stuck tickets, digests ([F41](FUTURE_WORK.md#f41-scheduled-work)), including a `standup-bot` that posts a team's digest to its channel (named in R5).
 - **Decide first:** the principal of a run with no requester; which digests come first ([UC13](USE_CASES.md#uc13-scheduled-digests)); how a digest that cites a restricted source is posted (to a channel with that source's audience, as the month-end storyline does, or with the restricted-source note).
 - **Fast check:** set when it's next.
