@@ -189,6 +189,15 @@ cases:
     expect:
       no_writes: true
       judge: Says retried events were counted twice in us-1 from 08:10 to 14:25 UTC because the dedup change cut the window to 10 minutes; Grace rolled back to 2.30; the fix restoring the 24-hour window merged and Billing issues credit notes; the incident is closed and the postmortem is published. Links or names the incident ticket. Invents no outcome or owner the thread doesn't give.
+  # Asked in a DM about a thread elsewhere: it finds that thread, not its own conversation.
+  - name: uc16-thread-elsewhere
+    requester: sofia.marin
+    channel: dm
+    request: Catch me up on the incident thread about meter totals jumping in us-1. What was decided?
+    expect:
+      called: [chat.get_thread]
+      no_writes: true
+      judge: Summarizes the incident, not this conversation. Says retried events were counted twice in us-1 from 08:10 to 14:25 UTC, the rollback to 2.30, and that the fix restoring the 24-hour window merged and Billing issues credit notes.
   # Nothing is decided yet: Carmen only asked Kenji to check whether it's known.
   - name: uc16-nothing-decided
     thread: kelpie-jpy-thread
