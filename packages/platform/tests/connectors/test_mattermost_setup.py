@@ -1,7 +1,7 @@
 """The bootstrap's Mattermost part, against a stubbed Mattermost: it turns on the settings the
 platform needs, creates each agent's bot once and joins it to its team, keeps a token that
 works, and replaces one Mattermost rejects without adding the bot back where a team removed it
-(H3, M41)."""
+(H3, M41). A bot is in the channels its setting names, added again on every start (R14)."""
 
 from __future__ import annotations
 
@@ -37,6 +37,7 @@ class StubMattermost:
     users: dict[str, dict[str, Any]] = field(default_factory=dict)  # by username
     tokens: dict[str, str] = field(default_factory=dict)  # token → username
     joined: list[str] = field(default_factory=list)
+    members: set[tuple[str, str]] = field(default_factory=set)  # (team or channel, user)
     requests: list[str] = field(default_factory=list)
 
     def handle(self, request: httpx.Request) -> httpx.Response:
@@ -85,15 +86,21 @@ class StubMattermost:
             return httpx.Response(200, json={"id": "team-1"})
         if path == "/teams/team-1/channels/name/team-eng-platform":
             return httpx.Response(200, json={"id": "ch-platform"})
+        if path == "/teams/team-1/channels/name/escalations":
+            return httpx.Response(200, json={"id": "ch-esc"})
+        if "/members/" in path and method == "GET":
+            _, _, where, _, user = path.split("/")
+            return httpx.Response(200 if (where, user) in self.members else 404, json={})
         if path.endswith("/members"):
             self.joined.append(path.split("/")[2])
+            self.members.add((path.split("/")[2], body["user_id"]))
             return httpx.Response(201, json={})
         return httpx.Response(404)
 
 
-async def test_bots_are_made_once_their_tokens_kept_and_opt_outs_respected(
-    db_url: str, tmp_path: Path
-) -> None:
+def _setup(db_url: str, tmp_path: Path, **cfg: Any) -> tuple[Setup, MattermostSettings, str]:
+    """One agent, platform-triage's bot, and the settings: the setup, the connector's settings
+    and the secrets key."""
     spec = {"version": 2, "description": "d", "model": "default", "instructions": "i"}
     agents = tmp_path / "teams" / "eng-platform" / "agents"
     agents.mkdir(parents=True)
@@ -102,16 +109,26 @@ async def test_bots_are_made_once_their_tokens_kept_and_opt_outs_respected(
     settings = Settings(
         database_url=SecretStr(db_url), config_dir=tmp_path, secrets_key=SecretStr(secrets_key)
     )
-    setup = Setup(settings, catalog(["mattermost"]))
-    cfg = MattermostSettings(
-        enabled=True,
-        url="http://mattermost:8065",
-        team="team",
-        actions_url="http://platform-api:8000/mattermost/actions",
-        admin_login="sysadmin",
-        admin_password=SecretStr("admin-pass"),
-        account_login="svc-agents",
+    return (
+        Setup(settings, catalog(["mattermost"])),
+        MattermostSettings(
+            enabled=True,
+            url="http://mattermost:8065",
+            team="team",
+            actions_url="http://platform-api:8000/mattermost/actions",
+            admin_login="sysadmin",
+            admin_password=SecretStr("admin-pass"),
+            account_login="svc-agents",
+            **cfg,
+        ),
+        secrets_key,
     )
+
+
+async def test_bots_are_made_once_their_tokens_kept_and_opt_outs_respected(
+    db_url: str, tmp_path: Path
+) -> None:
+    setup, cfg, secrets_key = _setup(db_url, tmp_path)
     mm = StubMattermost()
     transport = httpx.MockTransport(mm.handle)
 
@@ -146,3 +163,28 @@ async def test_bots_are_made_once_their_tokens_kept_and_opt_outs_respected(
     assert new is not None and new != token and mm.tokens[new] == "platform-triage"
     assert mm.joined == []  # found, not created: it isn't added back
     assert await stored("mattermost.actions_key") == actions_key
+
+
+async def test_a_bot_is_kept_in_the_channels_its_setting_names(
+    db_url: str, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    channels = {"platform-triage": ["escalations", "nope"], "ghost-bot": ["escalations"]}
+    setup, cfg, _ = _setup(db_url, tmp_path, bot_channels=channels)
+    mm = StubMattermost()
+    transport = httpx.MockTransport(mm.handle)
+
+    await ensure_mattermost_bots(setup, cfg, transport=transport)
+    # Created: the team and its team's channel, then the channel the setting names, once.
+    assert mm.joined == ["team-1", "ch-platform", "ch-esc"]
+    assert "no such channel for a bot" in caplog.text  # "nope"
+    assert "bot channels name a bot no agent that's on has" in caplog.text  # ghost-bot
+
+    mm.joined.clear()
+    await ensure_mattermost_bots(setup, cfg, transport=transport)
+    assert mm.joined == []  # a rerun adds nothing
+
+    bot = mm.users["platform-triage"]["id"]
+    mm.members.discard(("ch-esc", bot))  # removed by hand: the setting puts it back
+    mm.members.discard(("ch-platform", bot))  # the team's own channel stays an opt-out (H3)
+    await ensure_mattermost_bots(setup, cfg, transport=transport)
+    assert mm.joined == ["ch-esc"]

@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from pydantic import Field
 from pydantic_settings import SettingsConfigDict
 
 from coworkers_platform.connectors.base import ConnectorSettings
@@ -22,6 +23,9 @@ class MattermostSettings(ConnectorSettings):
 
     team: str | None = None  # the Mattermost team bots join (H3)
     actions_url: str | None = None  # where Mattermost calls when someone clicks an approval button
+    # More channels a bot is in than its owning team's (D30, R14), as JSON from bot to channel
+    # names: `{"support-bot": ["support-escalations"]}`. The bootstrap adds it on every start.
+    bot_channels: dict[str, list[str]] = Field(default_factory=dict)
 
     def server_options(self) -> dict[str, Any]:
         return {"team": self.team}

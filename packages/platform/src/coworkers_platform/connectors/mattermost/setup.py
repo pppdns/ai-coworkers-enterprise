@@ -10,6 +10,8 @@ the tool's admin (``admin_login``):
   created, and gets a new token; a new bot also joins the Mattermost team and its owning
   team's channel. An existing bot isn't added again: removing it from a channel is how a team
   opts out (H3).
+- Each bot is in the channels ``bot_channels`` names for it, added again on every start: the
+  operator's setting decides those, not the channel's members (D30, R14).
 - The key that signs approval buttons is made once.
 - MS4: the shared reader bot, named by ``account_login``, a system admin, whose token the Mattermost MCP
   server reads with (``mattermost.reader``). It joins no team or channel: it checks the
@@ -189,6 +191,36 @@ async def _join(
     )
 
 
+async def _channels(admin: httpx.AsyncClient, cfg: MattermostSettings, bot: str) -> None:
+    """The bot in each channel ``bot_channels`` names for it, and so in the team: only the
+    memberships missing are added. A channel that doesn't exist is logged and skipped."""
+    user_id = _check(await admin.get(f"/api/v4/users/username/{bot}"), "look the bot up")["id"]
+    team_id = _check(await admin.get(f"/api/v4/teams/name/{cfg.team}"), "find the team")["id"]
+    if (await admin.get(f"/api/v4/teams/{team_id}/members/{user_id}")).status_code == 404:
+        _check(
+            await admin.post(
+                f"/api/v4/teams/{team_id}/members", json={"team_id": team_id, "user_id": user_id}
+            ),
+            "add the bot to the team",
+        )
+    for name in cfg.bot_channels[bot]:
+        found = await admin.get(f"/api/v4/teams/{team_id}/channels/name/{name}")
+        if found.status_code == 404:
+            log.warning("no such channel for a bot; skipped", extra={"bot": bot, "channel": name})
+            continue
+        channel_id = _check(found, f"find the channel {name}")["id"]
+        member = await admin.get(f"/api/v4/channels/{channel_id}/members/{user_id}")
+        if member.status_code == 200:
+            continue
+        if member.status_code != 404:
+            _check(member, f"check the bot's membership of {name}")
+        _check(
+            await admin.post(f"/api/v4/channels/{channel_id}/members", json={"user_id": user_id}),
+            f"add the bot to {name}",
+        )
+        log.info("added a bot to a channel", extra={"bot": bot, "channel": name})
+
+
 async def _bot(client: httpx.AsyncClient, cfg: MattermostSettings, loaded: LoadedSpec) -> str:
     """The bot's user ID: found and enabled, or created (and joined to its team)."""
     found = await client.get(f"/api/v4/users/username/{loaded.bot}")
@@ -276,8 +308,14 @@ async def ensure_mattermost_bots(
                 log.info("bot token on file works", extra={"bot": loaded.bot})
             else:
                 missing.append(loaded)
+        bots = {loaded.bot for loaded in specs}
+        for bot in sorted(cfg.bot_channels.keys() - bots):
+            log.warning("bot channels name a bot no agent that's on has", extra={"bot": bot})
         if cfg.admin() is None and not missing and reader_ok:
-            log.info("every bot token works; no admin set, so Mattermost's settings aren't checked")
+            log.info(
+                "every bot token works; no admin set, so Mattermost's settings and the bots'"
+                " channels aren't checked"
+            )
             return
         async with httpx.AsyncClient(
             base_url=cfg.base_url,
@@ -307,5 +345,11 @@ async def ensure_mattermost_bots(
                     continue
                 await store.put(conn, bot_secret(loaded.bot), token, kind="api_key")
                 log.info("stored a bot token", extra={"bot": loaded.bot})
+            for bot in sorted(cfg.bot_channels.keys() & bots - set(failed)):
+                try:
+                    await _channels(admin, cfg, bot)
+                except MattermostSetupError, httpx.HTTPError:
+                    log.exception("couldn't add a bot to its channels", extra={"bot": bot})
+                    failed.append(bot)
         if failed:
             raise MattermostSetupError(f"these bots aren't set up: {', '.join(failed)}")
