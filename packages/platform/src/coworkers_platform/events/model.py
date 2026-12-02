@@ -88,6 +88,9 @@ def scheduled(
         team=team,
         reply_to=reply_to,
         payload=MessagePayload(
-            text=f"{prompt}\n\n(From the platform: the scheduled run for {when}.)"
+            text=(
+                f"{prompt}\n\n(From the platform: the scheduled run for {when}."
+                " Your answer is posted in the channel as it is.)"
+            )
         ),
     )
