@@ -61,15 +61,18 @@ class StubWikiJs:
         if "users{single" in query:
             return _data({"users": {"single": {"isActive": self.active, "groups": self.groups}}})
         if "pages{single" in query:
-            page = self.pages.get(var["id"])
+            ids = {p["path"]: i for i, p in self.pages.items()}
+            page = self.pages.get(var["id"] if "id" in var else ids.get(var["p"], 0))
             if page is None:
                 return httpx.Response(
                     200, json={"errors": [{"message": "This page does not exist."}]}
                 )
-            return _data({"pages": {"single": _page(page)}})
+            return _data({"pages": {"single" if "id" in var else "singleByPath": _page(page)}})
         if "pages{search" in query:
+            # The search index's own ids, not the pages': the server goes by path.
             results = [
-                {"id": str(i), "path": p["path"], "locale": "en"} for i, p in self.pages.items()
+                {"id": str(i + 100), "path": p["path"], "locale": "en"}
+                for i, p in self.pages.items()
             ]
             return _data({"pages": {"search": {"results": results}}})
         if "groups{list" in query:

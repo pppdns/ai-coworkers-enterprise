@@ -177,6 +177,20 @@ class _WikiJs:
             raise _Hidden(f"page {page_id} wasn't found, or the requester can't see it")
         return page
 
+    async def page_at(self, path: str, locale: str) -> dict[str, Any]:
+        """The page at a path: a search hit's ``id`` is the search index's own, not the page's."""
+        data = await self.gql(
+            "query($p:String!,$l:String!){pages{singleByPath(path:$p,locale:$l)"
+            f"{{{PAGE_FIELDS} content render}}}}}}",
+            what=f"page {path}",
+            p=path,
+            l=locale,
+        )
+        page = (data.get("pages") or {}).get("singleByPath")
+        if not page:
+            raise _Hidden(f"page {path} wasn't found, or the requester can't see it")
+        return page
+
     async def audience(self, page: dict[str, Any]) -> Audience:
         """``public`` when the group every employee is in may read it; else restricted."""
         if self._public is None:
@@ -264,9 +278,12 @@ def build_server(
         )
 
     async def visible_page(w: _WikiJs, page_id: int) -> dict[str, Any]:
+        return await visible(w, await w.page(page_id))
+
+    async def visible(w: _WikiJs, page: dict[str, Any]) -> dict[str, Any]:
         """The page, if the requester may read it, as Wiki.js's page view decides: read access,
         and published unless they may edit it."""
-        page = await w.page(page_id)
+        page_id = page["id"]
         readable = await w.may(["read:pages"], page)
         if not readable or (not _published(page) and not await w.may(["write:pages"], page)):
             raise _Hidden(f"page {page_id} wasn't found, or the requester can't see it")
@@ -307,15 +324,15 @@ def build_server(
                 seen: set[str] = set()
                 for word in sorted(words, key=len, reverse=True)[:3]:
                     for hit in await hits(word):
-                        if hit["id"] not in seen:
-                            seen.add(hit["id"])
+                        if hit["path"] not in seen:
+                            seen.add(hit["path"])
                             results.append(hit)
             out: list[dict[str, Any]] = []
             for hit in results:
                 if len(out) >= limit:
                     break
                 try:
-                    page = await visible_page(w, int(hit["id"]))
+                    page = await visible(w, await w.page_at(hit["path"], hit.get("locale") or "en"))
                 except _Hidden:
                     continue  # not the requester's to see: left out, not named
                 preview = page.get("description") or _text(page.get("render") or "")
@@ -412,13 +429,15 @@ def build_server(
             # that doesn't name isPublished unpublishes the page: it keeps its own.
             note = f"<!-- {summary_of_change} ({credit(ctx, w.login)}) -->"
             await w.gql(
-                "mutation($id:Int!,$c:String!,$t:String!,$pub:Boolean!){pages{update(id:$id,"
-                "content:$c,title:$t,isPublished:$pub){responseResult{succeeded message}}}}",
+                "mutation($id:Int!,$c:String!,$t:String!,$pub:Boolean!,$g:[String]!){pages{update("
+                "id:$id,content:$c,title:$t,tags:$g,isPublished:$pub){responseResult{succeeded "
+                "message}}}}",
                 what=f"page {page_id}",
                 id=page_id,
                 c=markdown.rstrip() + f"\n\n{html.escape(note, quote=False)}\n",
                 t=name or page.get("title") or "",
                 pub=bool(page.get("isPublished")),
+                g=[t.get("tag") for t in page.get("tags") or []],  # Wiki.js fails without them
             )
             return await summary(w, await w.page(page_id))
 
