@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from typing import Any, Literal, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
@@ -62,3 +63,31 @@ class Event(BaseModel):
                 f"a {self.kind} event needs a {_PAYLOADS[self.kind].__name__}"
             )
         return self
+
+
+def scheduled(
+    schedule: str,
+    slot: datetime,
+    prompt: str,
+    *,
+    agent: str,
+    team: str,
+    reply_to: dict[str, Any] | None,
+) -> Event:
+    """One slot of a schedule (F41): a message nobody sent, from the source ``schedule``, so it
+    has no requester and runs as the agent's bot (D40). Its ``dedup_key`` is the schedule and the
+    slot, so a slot starts one run however often and wherever it's fired (M15). The request says
+    which slot it is, in the schedule's time zone: the run knows what "today" is."""
+    when = f"{slot:%A} {slot.day} {slot:%B %Y, %H:%M %Z}".rstrip()
+    return Event(
+        source="schedule",
+        kind="message",
+        dedup_key=f"schedule:{schedule}:{slot.astimezone(UTC).isoformat()}",
+        occurred_at=slot,
+        agent=agent,
+        team=team,
+        reply_to=reply_to,
+        payload=MessagePayload(
+            text=f"{prompt}\n\n(From the platform: the scheduled run for {when}.)"
+        ),
+    )

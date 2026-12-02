@@ -4,6 +4,8 @@ Model calls go through the model gateway on the configured route (D20); without 
 fails saying what to set. Runs reach people through the chat connector's interface, as each
 agent's bot (R10); without a chat connector enabled, posts go to the logging fake chat. The
 enabled connectors' MCP servers and the bot tokens are read from the secrets store at start (R4).
+With a schedule file, and unless ``COWORKERS_SCHEDULES_ENABLED`` is false, it also fires the
+schedules' due slots (F41); a file that doesn't load is logged, and the worker runs on without.
 """
 
 from __future__ import annotations
@@ -11,11 +13,12 @@ from __future__ import annotations
 import asyncio
 import logging
 import signal
+from datetime import timedelta
 
 from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
 
-from coworkers_platform import connectors
+from coworkers_platform import connectors, triggers
 from coworkers_platform.agents import RunLimits
 from coworkers_platform.chat import ChatInterface, FakeChat
 from coworkers_platform.db import create_pool
@@ -99,6 +102,29 @@ async def main(settings: Settings, enabled: connectors.Enabled) -> None:
             settings.directory, enabled, credentials, accounts, settings.team_file
         ),
     )
+    schedules: list[triggers.Schedule] = []
+    if settings.schedule_file is not None and settings.schedules_enabled:
+        try:
+            schedules = triggers.load(settings.schedule_file)
+        except triggers.ScheduleError:
+            log.exception("the schedule file doesn't load; no schedules fire")
+    scheduler = (
+        asyncio.create_task(
+            triggers.run(
+                triggers.Scheduler(
+                    pool,
+                    schedules,
+                    chat,
+                    settings.config_dir,
+                    catalog,
+                    grace=timedelta(minutes=settings.schedule_grace_minutes),
+                ),
+                stop,
+            )
+        )
+        if schedules
+        else None
+    )
     try:
         await run_worker(
             rt,
@@ -110,5 +136,8 @@ async def main(settings: Settings, enabled: connectors.Enabled) -> None:
             heartbeat_file=settings.worker_heartbeat_file,
         )
     finally:
+        if scheduler is not None:
+            stop.set()
+            await asyncio.gather(scheduler, return_exceptions=True)
         await chat.aclose()
         await pool.close()

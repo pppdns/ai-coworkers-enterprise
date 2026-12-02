@@ -67,6 +67,12 @@ class Settings(BaseSettings):
     job_lease_seconds: float = 30.0
     job_max_attempts: int = 3
     job_poll_seconds: float = 5.0
+    # Scheduled work (F41): the deployment's schedule file, none by default; whether the worker
+    # fires due slots on its own (off in development, where tests, evals and `schedules fire`
+    # run them); and how late a slot may still fire, after a restart, before it's skipped.
+    schedule_file: Path | None = None
+    schedules_enabled: bool = True
+    schedule_grace_minutes: float = 60.0
     # The upstream route (D20): Vercel AI Gateway, or Anthropic directly (the per-machine switch).
     llm_route: Literal["vercel", "anthropic"] = "vercel"
     # Run limits (M17): the platform's defaults, which a spec can only lower.
@@ -94,7 +100,9 @@ class Settings(BaseSettings):
             return [login.strip() for login in value.split(",") if login.strip()]
         return value
 
-    @field_validator("ai_gateway_api_key", "anthropic_api_key", "team_file", mode="before")
+    @field_validator(
+        "ai_gateway_api_key", "anthropic_api_key", "team_file", "schedule_file", mode="before"
+    )
     @classmethod
     def _empty_is_unset(cls, value: object) -> object:
         # Compose passes an unset value as "": that means none, not an empty key or the cwd.

@@ -5,7 +5,9 @@ AQ11). Its credentials are in the secrets store, put there by the bootstrap (M12
 ``reply_to``, set at intake, says where a request came from: the bot, the channel and its
 type, the thread's root post, the request's post and the requester's Mattermost user ID.
 Replies go in the thread, or to the requester's DM with the bot when they used a source not
-everyone in the channel may read (H8, M23).
+everyone in the channel may read (H8, M23). A run nobody asked in a thread, such as a schedule's
+(F41), has a channel's ``reply_to`` (``channel``): its answer is a new post there, and a retry
+after a crash finds it by the run's ID in its props rather than posting it again.
 """
 
 from __future__ import annotations
@@ -78,9 +80,12 @@ class MattermostChat:
         actions_url: str | None,
         actions_key: str | None,
         public_url: str | None = None,
+        team: str | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
-        """``tokens``: bot username → its access token."""
+        """``tokens``: bot username → its access token; ``team``, the Mattermost team whose
+        channels ``channel`` finds by name."""
+        self._team = team
         self._url = base_url
         self._base = base_url.rstrip("/") + "/api/v4"
         self._public = (public_url or base_url).rstrip("/")
@@ -156,6 +161,23 @@ class MattermostChat:
     async def notice(self, reply_to: ReplyTo, text: str) -> None:
         await self.post(reply_to, text)
 
+    async def channel(self, bot: str, name: str) -> ReplyTo:
+        if not self._team:
+            raise LookupError("COWORKERS_MATTERMOST__TEAM names the team the channel is in")
+        resp = await self._client({"bot": bot}).get(
+            f"/teams/name/{self._team}/channels/name/{name}"
+        )
+        if resp.status_code in (403, 404):  # a private channel the bot isn't in looks missing
+            raise LookupError(f"the bot {bot} can't see a channel {name} in {self._team}")
+        resp.raise_for_status()
+        found = resp.json()
+        return {
+            "bot": bot,
+            "channel": name,
+            "channel_id": found["id"],
+            "channel_type": found["type"],
+        }
+
     def parse_action(self, body: Mapping[str, Any]) -> Click | None:
         if not self._actions_key:
             return None
@@ -194,7 +216,9 @@ class MattermostChat:
 
     async def _mark(self, reply_to: ReplyTo, add: str, remove: str | None = None) -> None:
         """Reactions after a post, best effort: a failed one mustn't make the worker retry,
-        which would post the reply again."""
+        which would post the reply again. None without a request's post (a schedule's run)."""
+        if not (reply_to or {}).get("post_id"):
+            return
         try:
             if remove:
                 await self.unreact(reply_to, remove)
@@ -229,7 +253,7 @@ class MattermostChat:
             "props": props or {},
         }
         if root_id == "thread":
-            root_id = reply_to["root_id"]
+            root_id = reply_to.get("root_id")
         if root_id:
             body["root_id"] = root_id
         created = await self._call(self._client(reply_to), "POST", "/posts", json=body)
@@ -262,8 +286,8 @@ class MattermostChat:
         ]
 
     async def progress(self, reply_to: ReplyTo, run_id: uuid.UUID, step: str) -> None:
-        if not reply_to:
-            return
+        if not reply_to or not reply_to.get("root_id"):
+            return  # a channel's run (a schedule's) has no thread to keep it in
         client = self._client(reply_to)
         line = f"- {step}"
         async with self._locks.setdefault(run_id, asyncio.Lock()):
@@ -304,9 +328,26 @@ class MattermostChat:
             return
         props = {KIND: "reply", RUN: str(run_id)}
         message = with_source_note(text, reply_to.get("channel_type"), private)
-        await self.post(reply_to, message, props=props)
+        if reply_to.get("root_id") or not await self._replied(reply_to, run_id):
+            await self.post(reply_to, message, props=props)
         self._settled(run_id)
         await self._mark(reply_to, DONE, remove=WAITING)
+
+    async def _replied(self, reply_to: ReplyTo, run_id: uuid.UUID) -> bool:
+        """Whether the run's answer is already among the channel's latest posts: posted before
+        a crash that kept the job from finishing (M14)."""
+        assert reply_to is not None
+        found = await self._call(
+            self._client(reply_to),
+            "GET",
+            f"/channels/{reply_to['channel_id']}/posts",
+            params={"per_page": 200},
+        )
+        return any(
+            (p.get("props") or {}).get(KIND) == "reply"
+            and (p.get("props") or {}).get(RUN) == str(run_id)
+            for p in (found.get("posts") or {}).values()
+        )
 
     async def post_approval_request(
         self, reply_to: ReplyTo, run_id: uuid.UUID, calls: list[PendingCall], *, private: bool
@@ -347,9 +388,14 @@ class MattermostChat:
     async def post_failure(self, reply_to: ReplyTo, run_id: uuid.UUID, reason: str) -> None:
         if not reply_to:
             return
+        again = (
+            "Try again in a new message; if it keeps failing, give"
+            if reply_to.get("root_id")
+            else "If it keeps failing, give"  # a schedule's: nobody asked, so nobody retries
+        )
         message = (
-            f"I couldn't finish this: {reason}\n\nRun `{run_id}`. Try again in a new message; "
-            "if it keeps failing, give the platform team the run ID."
+            f"I couldn't finish this: {reason}\n\nRun `{run_id}`. {again} the platform team "
+            "the run ID."
         )
         await self.post(reply_to, message, props={KIND: "failure", RUN: str(run_id)})
         self._settled(run_id)
@@ -394,4 +440,5 @@ async def load_mattermost(
         actions_url=cfg.actions_url,
         actions_key=await store.get(conn, ACTIONS_KEY_SECRET, kind="secret"),
         public_url=cfg.public_url,
+        team=cfg.team,
     )

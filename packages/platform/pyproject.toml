@@ -5,6 +5,7 @@ description = "The agentic coworkers platform: the core app (S1)."
 requires-python = ">=3.14"
 license = "Apache-2.0"
 dependencies = [
+    "cronsim==2.9",
     "cryptography==50.0.2",
     "fastapi==0.165.0",
     "coworkers-mcp-bookstack",

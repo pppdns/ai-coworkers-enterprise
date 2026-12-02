@@ -4,7 +4,8 @@ Roles: ``api``, ``worker``, ``bootstrap`` (one-shot first-start setup), ``migrat
 ``trace-check``, which sends one span through the real pipeline to check tracing, ``runs
 show``, which prints a run from the audit log as one reader may see it (M39, M13), and
 ``agents``, which lists the agents and whether each is on with the enabled connectors (R4), and
-``whois``, which shows a person's account in each enabled tool (D38).
+``whois``, which shows a person's account in each enabled tool (D38), and ``schedules list``
+and ``schedules fire``, the deployment's schedules and one slot fired by hand (F41).
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ import os
 import re
 import sys
 import uuid
+from datetime import datetime
 from pathlib import Path
 
 from coworkers_platform import connectors
@@ -133,6 +135,14 @@ def _whois(settings: Settings, enabled: connectors.Enabled, login: str) -> int:
     return asyncio.run(whois(settings, enabled, login))
 
 
+def _schedules(settings: Settings, enabled: connectors.Enabled, args: argparse.Namespace) -> int:
+    from coworkers_platform.cli import schedules
+
+    if args.action == "list":
+        return schedules.show(settings)
+    return asyncio.run(schedules.fire(settings, enabled, args.name, args.at))
+
+
 def _trace_check(settings: Settings, text: str) -> None:
     from opentelemetry import trace
 
@@ -166,6 +176,16 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("agents", help="list the agents and whether each is on (R4)")
     w = sub.add_parser("whois", help="a person's account in each enabled tool (D38)")
     w.add_argument("login", help="their chat login")
+    sc = sub.add_parser("schedules", help="the schedules, and firing one slot by hand (F41)")
+    sc_sub = sc.add_subparsers(dest="action", required=True)
+    sc_sub.add_parser("list", help="each schedule and its latest slot")
+    sf = sc_sub.add_parser("fire", help="fire a schedule's latest slot, or the one at --at")
+    sf.add_argument("name")
+    sf.add_argument(
+        "--at",
+        type=datetime.fromisoformat,
+        help="a time (ISO 8601); its slot fires, the latest at or before it",
+    )
     args = parser.parse_args(argv)
 
     # The project's past names (D36): settings would ignore their variables without a word, or
@@ -195,7 +215,7 @@ def main(argv: list[str] | None = None) -> int:
     except connectors.ConnectorConfigError as e:
         print(f"connector settings: {e}", file=sys.stderr)  # noqa: T201
         return 2
-    if args.role in ("runs", "agents", "whois"):
+    if args.role in ("runs", "agents", "whois", "schedules"):
         settings.log_level = "WARNING"  # stdout is for the output, not for info logs
     _start(settings, enabled, args.role, tracing=args.role in ("api", "worker", "trace-check"))
     try:
@@ -216,6 +236,8 @@ def main(argv: list[str] | None = None) -> int:
                 return _runs_show(settings, args.run_id, args.reader)
             case "whois":
                 return _whois(settings, enabled, args.login)
+            case "schedules":
+                return _schedules(settings, enabled, args)
     except Exception:
         log.exception("role failed", extra={"role": args.role})
         return 1

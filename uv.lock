@@ -444,6 +444,7 @@ dependencies = [
     { name = "coworkers-mcp-mattermost" },
     { name = "coworkers-mcp-redmine" },
     { name = "coworkers-mcp-wikijs" },
+    { name = "cronsim" },
     { name = "cryptography" },
     { name = "fastapi" },
     { name = "genai-prices" },
@@ -468,6 +469,7 @@ requires-dist = [
     { name = "coworkers-mcp-mattermost", editable = "packages/mcp-mattermost" },
     { name = "coworkers-mcp-redmine", editable = "packages/mcp-redmine" },
     { name = "coworkers-mcp-wikijs", editable = "packages/mcp-wikijs" },
+    { name = "cronsim", specifier = "==2.9" },
     { name = "cryptography", specifier = "==50.0.2" },
     { name = "fastapi", specifier = "==0.165.0" },
     { name = "genai-prices", specifier = "==0.2.5" },
@@ -483,6 +485,14 @@ requires-dist = [
     { name = "pyyaml", specifier = "==6.0.4" },
     { name = "uvicorn", specifier = "==0.54.0" },
     { name = "websockets", specifier = "==17.4" },
+]
+
+[[package]]
+name = "cronsim"
+version = "2.9"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/84/8e/954a8bfd82ce74157bbcf9f5510152f0f3d3927eed7923e016b97eee6099/cronsim-2.9-py3-none-any.whl", hash = "sha256:fcee664c9a206ac06913d8fc4b41b5fc1bd9c38b8242b0d5cb14d21f142b8bda", size = 14605, upload-time = "2026-11-23T08:30:36.143Z" },
 ]
 
 [[package]]

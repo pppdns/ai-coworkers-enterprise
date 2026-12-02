@@ -67,7 +67,7 @@ type = "layers"
 containers = ["coworkers_platform"]
 exhaustive = true
 layers = [
-    "cli : api : evals : bootstrap : (triggers)",
+    "cli : api : evals : bootstrap : triggers",
     "connectors",
     "runs",
     "agents",
@@ -105,7 +105,7 @@ source_modules = [
     "coworkers_platform.identity", "coworkers_platform.jobs", "coworkers_platform.management",
     "coworkers_platform.model_gateway", "coworkers_platform.policy", "coworkers_platform.rundata",
     "coworkers_platform.runs", "coworkers_platform.secrets", "coworkers_platform.settings",
-    "coworkers_platform.telemetry", "coworkers_platform.tool_gateway",
+    "coworkers_platform.telemetry", "coworkers_platform.tool_gateway", "coworkers_platform.triggers",
     "coworkers_platform.connectors.base", "coworkers_platform.connectors.bookstack",
     "coworkers_platform.connectors.gitea", "coworkers_platform.connectors.redmine",
     "coworkers_platform.connectors.wikijs",

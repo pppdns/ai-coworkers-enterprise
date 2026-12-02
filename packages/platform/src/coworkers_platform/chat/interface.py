@@ -101,6 +101,12 @@ class ChatInterface(Protocol):
         """Mark the request as picked up (M35), best effort."""
         ...
 
+    async def channel(self, bot: str, name: str) -> ReplyTo:
+        """Where a run nobody asked in a thread answers, such as a schedule's (F41): the channel
+        ``name``, as ``bot``. Its answer is a new post there, made once per run. ``LookupError``
+        when the bot can't see such a channel."""
+        ...
+
     async def notice(self, reply_to: ReplyTo, text: str) -> None:
         """A short note in the request's thread, from the platform, not a run."""
         ...
@@ -144,7 +150,8 @@ class ChatInterface(Protocol):
         self, reply_to: ReplyTo, run_id: uuid.UUID, text: str, *, private: bool
     ) -> None:
         """``private``: the answer used a source not everyone may read (S22). It still goes
-        where it was asked (D27), with a note saying so."""
+        where it was asked (D27), with a note saying so. With no thread (``channel``), a new
+        post in the channel, which a retry after a crash doesn't make again."""
         ...
 
     async def post_approval_request(
@@ -218,6 +225,9 @@ class FakeChat:
     async def notice(self, reply_to: ReplyTo, text: str) -> None:
         self.notices.append((reply_to, text))
 
+    async def channel(self, bot: str, name: str) -> ReplyTo:
+        return {"bot": bot, "channel": name}
+
     def click(self, action: Action, user_id: str, *, key: str | None = None) -> dict[str, Any]:
         """A button callback's body, signed with ``key`` (its own by default)."""
         return {"context": sign_action(key or self.key, action), "user_id": user_id}
@@ -253,6 +263,10 @@ class FakeChat:
     async def post_reply(
         self, reply_to: ReplyTo, run_id: uuid.UUID, text: str, *, private: bool
     ) -> None:
+        if not (reply_to or {}).get("root_id") and ("reply", run_id) in {
+            (k, r) for k, r, _ in self.posts
+        }:
+            return  # a channel's post is made once per run, as Mattermost's is
         self._post("reply", run_id, text, private=private)
 
     async def post_approval_request(
