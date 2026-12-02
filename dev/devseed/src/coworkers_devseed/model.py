@@ -165,6 +165,9 @@ class Channel(Strict):
     owner: Key
     purpose: str
     audience: Visibility = "public"
+    # The platform's bots a restricted channel has besides its audience, which the platform adds
+    # itself (its chat connector's BOT_CHANNELS): the seed leaves them there and no other bot.
+    bots: list[str] = []
 
 
 class Repo(Strict):

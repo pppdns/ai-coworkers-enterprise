@@ -87,6 +87,7 @@ class Channel:
     purpose: str
     private: bool
     members: frozenset[str]
+    bots: frozenset[str] = frozenset()  # the platform's bots a restricted channel keeps
 
 
 @dataclass(frozen=True)
@@ -254,7 +255,14 @@ def load(seed_dir: Path) -> Structure:
         else:
             who = set(active)
         channels.append(
-            Channel(c.key, c.name, c.purpose, aud is not None, frozenset(who & can["chat"]))
+            Channel(
+                c.key,
+                c.name,
+                c.purpose,
+                aud is not None,
+                frozenset(who & can["chat"]),
+                frozenset(c.bots),
+            )
         )
 
     repos = []

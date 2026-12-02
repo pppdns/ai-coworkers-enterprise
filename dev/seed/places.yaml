@@ -56,6 +56,7 @@ channels:
     owner: finance
     purpose: The month-end close, day by day.
     audience: {teams: [finance, leadership]}
+    bots: [standup-finance]   # the close digest's bot (dev/schedules.yaml)
   - key: legal-matters
     name: Legal Matters
     owner: finance

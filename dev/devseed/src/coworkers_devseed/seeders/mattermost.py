@@ -6,7 +6,7 @@ zone; people who left are deactivated. Public channels are open (``O``), restric
 each again (it reads them as an admin), except Town Square, which every team member is in and
 nobody can leave. Bots are left where they are in the team and public channels: they're the
 platform's (its agents' and its reader's, R8), which the platform adds itself; a restricted
-channel keeps exactly its audience, bots included. The team's default Off-Topic channel isn't
+channel keeps exactly its audience and the bots ``places.yaml`` names for it (``bots``, R15b). The team's default Off-Topic channel isn't
 one of the company's places, so it's archived.
 """
 
@@ -57,9 +57,9 @@ def seed(s: Structure, changes: Changes) -> None:
     try:
         me = check(http.get("/users/me"), "me").json()["id"]
         # The platform's, disabled ones too (a re-enabled bot isn't added back, H3): never removed.
-        bots = {b["user_id"] for b in _pages(http, "/bots", include_deleted="true")}
+        bots = {b["user_id"]: b["username"] for b in _pages(http, "/bots", include_deleted="true")}
         users = _people(http, s, changes)
-        team = _team(http, s, changes, users, me, bots)
+        team = _team(http, s, changes, users, me, set(bots))
         if team is not None:
             _channels(http, s, changes, team, users, me, bots)
     finally:
@@ -129,7 +129,7 @@ def _team(
 
 def _channels(
     http: httpx.Client, s: Structure, changes: Changes, team: str, users: dict[str, str], me: str,
-    bots: set[str],
+    bots: dict[str, str],
 ) -> None:  # fmt: skip
     names = {uid: login for login, uid in users.items()}
     for c in s.channels:
@@ -154,7 +154,9 @@ def _channels(
                     check(http.put(f"/channels/{channel['id']}/patch", json=want), c.key)
             elif channel["type"] == kind:
                 changes.ok("channel")
-        _members(http, changes, c.key, channel["id"], {users[m] for m in c.members if m in users}, me, names, set() if c.private else bots)  # fmt: skip
+        # A restricted channel keeps exactly its audience and the bots the seed names for it.
+        spared = {uid for uid, name in bots.items() if not c.private or name in c.bots}
+        _members(http, changes, c.key, channel["id"], {users[m] for m in c.members if m in users}, me, names, spared)  # fmt: skip
     resp = http.get(f"/teams/{team}/channels/name/off-topic")
     if resp.status_code == 200 and changes.change("channel", "off-topic: archive"):
         check(http.delete(f"/channels/{resp.json()['id']}"), "archive off-topic")
