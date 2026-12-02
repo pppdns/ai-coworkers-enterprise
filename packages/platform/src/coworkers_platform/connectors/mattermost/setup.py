@@ -13,6 +13,10 @@ the tool's admin (``admin_login``):
 - Each bot is in the channels ``bot_channels`` names for it, added again on every start: the
   operator's setting decides those, not the channel's members (D30, R14).
 - The key that signs approval buttons is made once.
+- With the web console on (``COWORKERS_CONSOLE_URL``, R16): Mattermost's OAuth 2.0 provider is
+  switched on, and the console's OAuth app is registered, trusted (no consent screen), with the
+  console's callback; its ID and secret go to the secrets store. An app on file is kept, its
+  callback added when missing; one that's gone is registered again.
 - MS4: the shared reader bot, named by ``account_login``, a system admin, whose token the Mattermost MCP
   server reads with (``mattermost.reader``). It joins no team or channel: it checks the
   requester's membership and searches with a short-lived token of the requester's.
@@ -34,15 +38,21 @@ from urllib.parse import urlsplit
 import httpx
 import psycopg
 
+from coworkers_platform.chat import callback_url
 from coworkers_platform.connectors.base import ConnectorSetupError, Setup
 from coworkers_platform.connectors.mattermost.adapter import ACTIONS_KEY_SECRET, bot_secret
 from coworkers_platform.connectors.mattermost.config import MattermostSettings
+from coworkers_platform.connectors.mattermost.signin import (
+    CONSOLE_CLIENT_SECRET,
+    CONSOLE_SECRET_SECRET,
+)
 from coworkers_platform.management import LoadedSpec, SpecError, list_specs
 from coworkers_platform.secrets import SecretsError, SecretsStore
 
 log = logging.getLogger(__name__)
 
 MATTERMOST_READER_SECRET = "mattermost.reader"  # noqa: S105 - the name; the value is in the store
+CONSOLE_APP = "Coworkers console"  # the console's OAuth app (R16)
 
 
 class MattermostSetupError(ConnectorSetupError):
@@ -83,7 +93,9 @@ async def _admin_token(client: httpx.AsyncClient, cfg: MattermostSettings) -> st
     return login.headers["Token"]
 
 
-async def _ensure_config(client: httpx.AsyncClient, cfg: MattermostSettings) -> None:
+async def _ensure_config(
+    client: httpx.AsyncClient, cfg: MattermostSettings, *, oauth: bool = False
+) -> None:
     config = _check(await client.get("/api/v4/config"), "read its config")
     service = config["ServiceSettings"]
     patch: dict[str, Any] = {}
@@ -91,6 +103,8 @@ async def _ensure_config(client: httpx.AsyncClient, cfg: MattermostSettings) -> 
         patch["EnableBotAccountCreation"] = True
     if not service.get("EnableUserAccessTokens"):
         patch["EnableUserAccessTokens"] = True  # bots sign in with access tokens
+    if oauth and not service.get("EnableOAuthServiceProvider"):
+        patch["EnableOAuthServiceProvider"] = True  # the console signs people in through it
     host = urlsplit(cfg.actions_url or "").hostname
     allowed = re.split(r"[\s,]+", service.get("AllowedUntrustedInternalConnections") or "")
     allowed = [h for h in allowed if h]
@@ -221,6 +235,70 @@ async def _channels(admin: httpx.AsyncClient, cfg: MattermostSettings, bot: str)
         log.info("added a bot to a channel", extra={"bot": bot, "channel": name})
 
 
+async def ensure_console_app(
+    admin: httpx.AsyncClient,
+    conn: Any,
+    store: SecretsStore,
+    callback: str,
+    *,
+    name: str = CONSOLE_APP,
+) -> str:
+    """The console's OAuth app (R16), registered once, its ID and secret in the secrets store,
+    and ``callback`` among its callbacks; returns its ID. An app on file that's gone from
+    Mattermost is registered again; a lost secret is made anew."""
+    client_id = await store.get(conn, CONSOLE_CLIENT_SECRET, kind="secret")
+    secret = await store.get(conn, CONSOLE_SECRET_SECRET, kind="secret")
+    app: dict[str, Any] | None = None
+    if client_id:
+        found = await admin.get(f"/api/v4/oauth/apps/{client_id}")
+        if found.status_code == 200:
+            app = found.json()
+        elif found.status_code != 404:
+            _check(found, "look the console's OAuth app up")
+    if app is None:
+        made = await admin.post(
+            "/api/v4/oauth/apps",
+            json={
+                "name": name,
+                "description": "Signs platform admins in to the coworkers web console.",
+                "homepage": callback.split("/console/", 1)[0] + "/console/",
+                "callback_urls": [callback],
+                "is_trusted": True,  # the console asks for no access: skip the consent screen
+            },
+        )
+        if made.status_code == 403:
+            raise MattermostSetupError(
+                "Mattermost refused to register the console's OAuth app: the admin needs the"
+                " manage_oauth permission, which system_admin lacks in some 11.x releases"
+                " before 11.5.2 (upgrade, or `mmctl permissions add system_admin manage_oauth`)"
+            )
+        app = _check(made, "register the console's OAuth app")
+        log.info("registered the console's OAuth app in Mattermost", extra={"app": app["id"]})
+    elif secret is None:
+        app = _check(
+            await admin.post(f"/api/v4/oauth/apps/{app['id']}/regen_secret"),
+            "make a new secret for the console's OAuth app",
+        )
+        log.info("made a new secret for the console's OAuth app", extra={"app": app["id"]})
+    else:
+        callbacks = list(app.get("callback_urls") or [])
+        if callback not in callbacks or not app.get("is_trusted"):
+            app["callback_urls"] = (
+                [*callbacks, callback] if callback not in callbacks else callbacks
+            )
+            app["is_trusted"] = True
+            _check(
+                await admin.put(f"/api/v4/oauth/apps/{app['id']}", json=app),
+                "update the console's OAuth app",
+            )
+            log.info("added the console's callback to its OAuth app", extra={"app": app["id"]})
+        return app["id"]
+    await store.put(conn, CONSOLE_CLIENT_SECRET, app["id"], kind="secret")
+    await store.put(conn, CONSOLE_SECRET_SECRET, app["client_secret"], kind="secret")
+    log.info("stored the console's OAuth app", extra={"app": app["id"]})
+    return app["id"]
+
+
 async def _bot(client: httpx.AsyncClient, cfg: MattermostSettings, loaded: LoadedSpec) -> str:
     """The bot's user ID: found and enabled, or created (and joined to its team)."""
     found = await client.get(f"/api/v4/users/username/{loaded.bot}")
@@ -311,11 +389,20 @@ async def ensure_mattermost_bots(
         bots = {loaded.bot for loaded in specs}
         for bot in sorted(cfg.bot_channels.keys() - bots):
             log.warning("bot channels name a bot no agent that's on has", extra={"bot": bot})
+        console = settings.console_url
+        console_ok = not console or (
+            await store.get(conn, CONSOLE_SECRET_SECRET, kind="secret") is not None
+        )
         if cfg.admin() is None and not missing and reader_ok:
             log.info(
                 "every bot token works; no admin set, so Mattermost's settings and the bots'"
                 " channels aren't checked"
             )
+            if not console_ok:
+                log.warning(
+                    "the console has no OAuth app in Mattermost, and only the admin can make"
+                    " it: set the admin login"
+                )
             return
         async with httpx.AsyncClient(
             base_url=cfg.base_url,
@@ -323,8 +410,14 @@ async def ensure_mattermost_bots(
             transport=transport,
             headers={"Authorization": f"Bearer {await _admin_token(client, cfg)}"},
         ) as admin:
-            await _ensure_config(admin, cfg)
+            await _ensure_config(admin, cfg, oauth=bool(console))
             failed = []
+            if console:
+                try:
+                    await ensure_console_app(admin, conn, store, callback_url(console))
+                except MattermostSetupError, httpx.HTTPError:
+                    log.exception("couldn't set up the console's OAuth app")
+                    failed.append("the console's OAuth app")
             if not reader_ok:
                 try:
                     token = await _new_reader_token(client, admin, cfg)
@@ -352,4 +445,4 @@ async def ensure_mattermost_bots(
                     log.exception("couldn't add a bot to its channels", extra={"bot": bot})
                     failed.append(bot)
         if failed:
-            raise MattermostSetupError(f"these bots aren't set up: {', '.join(failed)}")
+            raise MattermostSetupError(f"these aren't set up: {', '.join(failed)}")

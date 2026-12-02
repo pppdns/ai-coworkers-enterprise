@@ -6,7 +6,8 @@ A deployment turns a connector on with ``COWORKERS_<NAME>__ENABLED=true`` and it
 credential name, MCP server and setup, and one line in ``CONNECTORS``; no plugin discovery (M3).
 
 A chat connector (R10) also builds the chat interface the api hears people through and runs
-answer through (``load_chat``). At most one is enabled.
+answer through (``load_chat``), and signs people in to the web console (``load_sign_in``, R16).
+At most one is enabled.
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 from pydantic import SecretStr, ValidationError
 
-from coworkers_platform.chat import ChatInterface
+from coworkers_platform.chat import ChatInterface, SignIn
 from coworkers_platform.connectors import bookstack, bots, gitea, mattermost, redmine, wikijs
 from coworkers_platform.connectors.accounts import MadeBots, ToolAccounts
 from coworkers_platform.connectors.base import (
@@ -260,6 +261,17 @@ async def load_chat(
     if c is None or c.chat is None:
         return None
     return await c.chat(conn, store, enabled[c.name], setup)
+
+
+async def load_sign_in(
+    conn: AsyncConnection, store: SecretsStore, enabled: Enabled
+) -> SignIn | None:
+    """The enabled chat connector's sign-in for the web console (R16), or ``None`` when no chat
+    connector is on, it has none, or its setup hasn't made what it needs."""
+    c = chat_connector(enabled)
+    if c is None or c.sign_in is None:
+        return None
+    return await c.sign_in(conn, store, enabled[c.name])
 
 
 async def ensure_all(setup: Setup, enabled: Enabled) -> list[str]:

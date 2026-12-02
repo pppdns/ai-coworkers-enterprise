@@ -14,7 +14,7 @@ from psycopg import AsyncConnection
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from coworkers_platform.chat import ChatInterface
+from coworkers_platform.chat import ChatInterface, SignIn
 from coworkers_platform.identity import Accounts, Directory
 from coworkers_platform.management import BotRule, Catalog, ConnectorType
 from coworkers_platform.secrets import SecretsStore
@@ -202,6 +202,8 @@ class Connector[S: ConnectorSettings]:
         None
     )
     bot_rule: BotRule | None = None
+    # A chat connector's sign-in for the web console (R16), with the OAuth app its setup made.
+    sign_in: Callable[[AsyncConnection, SecretsStore, S], Awaitable[SignIn | None]] | None = None
     email_of: Lookup | None = None  # a chat connector's: a login's email, to find it elsewhere
     # One that can be the directory (D33): people's teams, read as the shared account, with
     # each person's account there found as runs find it.

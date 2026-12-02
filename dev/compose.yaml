@@ -36,7 +36,7 @@ services:
     # Team Edition, the open source build: no license tiers in the dev stack (R6b). Neither it
     # nor the Enterprise image ships arm64 (checked through 12.2.0-rc1), so Apple silicon
     # runs it emulated.
-    image: mattermost/mattermost-team-edition:11.5.0
+    image: mattermost/mattermost-team-edition:11.5.2
     platform: linux/amd64
     restart: unless-stopped
     depends_on:

@@ -4,7 +4,8 @@ no company tool.
 
 Secret files are written by the stack, never by a person (docs/decisions/tracing-ui.md):
 - ``COWORKERS_SECRETS_DIR`` (volume ``platform-secrets``): ``phoenix_api_key``, ``redaction_key``,
-  ``secrets_key`` (the secrets store's, M12).
+  ``secrets_key`` (the secrets store's, M12), ``console_key`` (signs the web console's
+  sessions, R16).
 - ``COWORKERS_PHOENIX_SECRETS_DIR`` (volume ``phoenix-secrets``): ``admin_secret``. Mounted only into
   the bootstrap, which uses it to create the app's Phoenix API key.
 """
@@ -46,6 +47,9 @@ class Settings(BaseSettings):
     # Platform admins (M13): logins that may read any run's data; each view is audit-logged.
     # Comma-separated in the environment: COWORKERS_PLATFORM_ADMINS=admin,ops.lead
     platform_admins: Annotated[list[str], NoDecode] = []
+    # The web console (R16, D41): where browsers reach the api, such as
+    # https://coworkers.example.com. Unset, there's no console. Only platform admins may use it.
+    console_url: str | None = None
 
     # The connector people's teams are read from (D33), such as `redmine` (its groups); unset,
     # the team file is the directory, and without one nobody is in a team.
@@ -87,6 +91,7 @@ class Settings(BaseSettings):
     phoenix_admin_secret: SecretStr | None = None
     redaction_key: SecretStr | None = None
     secrets_key: SecretStr | None = None
+    console_key: SecretStr | None = None
     # The UI password of Phoenix's built-in admin; only the bootstrap gets it.
     phoenix_admin_password: SecretStr | None = None
     # The platform's LLM key for its route (S20), from the root .env through Compose.
@@ -101,7 +106,12 @@ class Settings(BaseSettings):
         return value
 
     @field_validator(
-        "ai_gateway_api_key", "anthropic_api_key", "team_file", "schedule_file", mode="before"
+        "ai_gateway_api_key",
+        "anthropic_api_key",
+        "team_file",
+        "schedule_file",
+        "console_url",
+        mode="before",
     )
     @classmethod
     def _empty_is_unset(cls, value: object) -> object:
@@ -113,6 +123,7 @@ class Settings(BaseSettings):
         self.phoenix_api_key = _read(self.secrets_dir, "phoenix_api_key") or self.phoenix_api_key
         self.redaction_key = _read(self.secrets_dir, "redaction_key") or self.redaction_key
         self.secrets_key = _read(self.secrets_dir, "secrets_key") or self.secrets_key
+        self.console_key = _read(self.secrets_dir, "console_key") or self.console_key
         self.phoenix_admin_secret = (
             _read(self.phoenix_secrets_dir, "admin_secret") or self.phoenix_admin_secret
         )
@@ -134,6 +145,7 @@ class Settings(BaseSettings):
             (self.phoenix_admin_secret, "secret"),
             (self.redaction_key, "secret"),
             (self.secrets_key, "secret"),
+            (self.console_key, "secret"),
             (self.phoenix_admin_password, "password"),
             (self.ai_gateway_api_key, "api_key"),
             (self.anthropic_api_key, "api_key"),
