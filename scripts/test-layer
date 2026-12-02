@@ -421,10 +421,10 @@ layer_deploy() {
 
   local agents
   agents=$("${DEPLOY[@]}" run --rm --no-deps -T platform-worker agents 2>/dev/null) || fail "couldn't list the agents"
-  for a in it/help-bot eng-billing/triage-bot sales/deal-bot; do
+  for a in it/help-bot eng-billing/triage-bot sales/deal-bot support/support-bot; do
     grep -q "^on   $a:" <<<"$agents" || fail "$a isn't on: $agents"
   done
-  ok "help-bot, triage-bot and deal-bot are on by its settings"
+  ok "help-bot, triage-bot, deal-bot and support-bot are on by its settings"
 
   # A DM to help-bot as a seeded person; the check's own worker answers it.
   token=$(curl -sf -D - -o /dev/null -H 'Content-Type: application/json' -X POST "$mm/api/v4/users/login" \

@@ -1,7 +1,9 @@
-# Support's layer of policy (M9), ready for its agent `support-bot` (R14): its own people may use
-# every tool; anyone else only reads. Each call runs as the requester (D4).
+# Support's layer of policy (M9), for its agent `support-bot` (R14): its own people may use every
+# tool; anyone else, such as an engineer answering in an escalation thread, only reads. Each call
+# runs as the requester (D4).
 version: 1
 rules:
   - {tools: ["redmine.*", "gitea.*", "bookstack.*", "wikijs.*", "mattermost.*"], requester: member, effect: allow}
   - {tools: ["redmine.search_issues", "redmine.get_issue", "bookstack.search", "bookstack.get_page", "wikijs.search", "wikijs.get_page"], effect: allow}
-  - {tools: ["mattermost.get_user", "mattermost.channel_members"], effect: allow}
+  - {tools: ["gitea.search_repos", "gitea.get_file", "gitea.list_dir", "gitea.list_pull_requests", "gitea.get_pull_request"], effect: allow}
+  - {tools: ["mattermost.get_thread", "mattermost.search_posts", "mattermost.get_user", "mattermost.channel_members"], effect: allow}

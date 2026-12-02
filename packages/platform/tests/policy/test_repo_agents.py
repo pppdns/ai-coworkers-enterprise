@@ -41,6 +41,9 @@ def test_every_tool_exists_and_policy_lets_a_member_use_it(name: str) -> None:
         ("eng-billing/triage-bot", "gitea.request_review", "deny"),
         ("eng-billing/triage-bot", "gitea.merge_pr", "deny"),
         ("sales/deal-bot", "redmine.create_issue", "allow"),
+        ("support/support-bot", "mattermost.get_thread", "allow"),
+        ("support/support-bot", "redmine.link_issues", "deny"),
+        ("support/support-bot", "redmine.create_issue", "deny"),
     ],
 )
 def test_what_someone_outside_the_owner_team_may_do(name: str, tool: str, outsider: str) -> None:

@@ -24,6 +24,7 @@ Setting.rest_api_enabled = "1"
 Setting.login_required = "1"
 Setting.self_registration = "0"
 Setting.text_formatting = "common_mark" # the seed's text is Markdown (R7c)
+Setting.cross_project_issue_relations = "1" # escalations in support link bugs elsewhere (R14)
 
 Redmine::DefaultData::Loader.load("en") if Redmine::DefaultData::Loader.no_data?
 

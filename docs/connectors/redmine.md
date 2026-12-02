@@ -1,6 +1,6 @@
 # Redmine (tickets)
 
-Tickets: search, read, file, comment, assign, close. Each call runs as the requester's own Redmine account ([S4](../ASSUMPTIONS.md#simplifications)). Redmine can also be the directory, people's teams from its groups ([D33](../ASSUMPTIONS.md#decided)). Code: `connectors/redmine.py` in the core package and [packages/mcp-redmine](../../packages/mcp-redmine/AGENTS.md).
+Tickets: search, read, file, comment, link, assign, close. Each call runs as the requester's own Redmine account ([S4](../ASSUMPTIONS.md#simplifications)). Redmine can also be the directory, people's teams from its groups ([D33](../ASSUMPTIONS.md#decided)). Code: `connectors/redmine.py` in the core package and [packages/mcp-redmine](../../packages/mcp-redmine/AGENTS.md).
 
 ## Accounts
 
@@ -16,6 +16,7 @@ When no stored key works, as the tool's admin:
 ## The tool must have
 
 - **The REST API on:** Administration → Settings → API → *Enable REST web service*.
+- **To link tickets in different projects** (`link_issues`, such as a support escalation to a bug in an engineering project): Administration → Settings → Issue tracking → *Allow cross-project issue relations*. Without it Redmine refuses such a link, and the agent says so.
 
 ## Settings
 

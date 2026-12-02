@@ -22,7 +22,8 @@ As the tool's admin, on a start that needs it:
 2. **The reader bot:** found (re-enabled if deactivated) or created, given the system admin role, and a new token. It's refused if `ACCOUNT_LOGIN` is a person's account.
 3. **Each agent's bot:** found or created, with a new token.
    - A **new** bot joins the team in `TEAM`, then the channel `team-<owning team>` if it exists. A company-wide agent's bot joins no channel.
-   - An existing bot is never added back, so removing it from a channel is how a team opts out ([H3](../ASSUMPTIONS.md#high-confidence)).
+   - An existing bot is never added back to `team-<owning team>`, so removing it from there is how a team opts out ([H3](../ASSUMPTIONS.md#high-confidence)).
+   - Every start with the admin login set, each bot that's on joins the channels `BOT_CHANNELS` names for it and isn't in yet. A channel that doesn't exist, or a bot no enabled agent has, is skipped with a warning. To take a bot out of one of these channels, take the channel out of the setting first. A private channel here is the operator's choice to let the bot in ([D25](../ASSUMPTIONS.md#decided)): its answers there are private ones.
 4. **The key that signs approval buttons,** made once and kept in the secrets store.
 
 Later starts keep every token that works. Admin login is needed again only for a new agent's bot or a token that stopped working.
@@ -37,6 +38,7 @@ Later starts keep every token that works. Admin login is needed again only for a
 | `__TEAM` | **required:** the team bots join; it must exist |
 | `__ACTIONS_URL` | the API's approval callback as Mattermost's server reaches it, `…/mattermost/actions`; without it, approvals can't be asked |
 | `__ACCOUNT_LOGIN` | the reader bot (default `coworkers`) |
+| `__BOT_CHANNELS` | more channels each bot is kept in, as JSON from bot to channel names, such as `{"help-bot": ["help-it"]}`; default none |
 | `__ADMIN_LOGIN`, `__ADMIN_PASSWORD` | in `.env`; the bootstrap's only |
 
 ## Known limits

@@ -67,13 +67,13 @@ Each team's key is its name in every tool: the git team, the `CODEOWNERS` entry 
 | Finance and Legal | `finance` | Theo van der Meer | Accounting, the close, purchasing, contracts, legal review |
 | *Data Platform* | `data-platform` | *Petra Novak (left)* | *Owned the usage export, the warehouse and the reconciliation jobs; dissolved in the reorg, still named in old pages* |
 
-**The platform's agents at Meterwise** (the first three settled in R8; R14 and R15 settle the rest). They replaced `helpdesk`, `triage` and `deal-desk`. Each bot joins its owning team's channel, and people DM it or add it to another channel; reach per agent waits for R10:
+**The platform's agents at Meterwise** (the first three settled in R8; R14 and R15 settle the rest). They replaced `helpdesk`, `triage` and `deal-desk`. Each bot joins its owning team's channel and the channels the chat connector's `BOT_CHANNELS` names for it in development (R14); people DM it or add it to another channel:
 
 | Agent | Owning team | Reached in |
 |---|---|---|
-| `help-bot` | `it`, company-wide | DMs, or any channel it's added to (later `#help-it` first) |
-| `triage-bot` | `eng-billing` | `#team-eng-billing` (later `#eng`, `#support-escalations`) |
-| `deal-bot` | `sales` | `#team-sales` (later `#deal-desk`) |
+| `help-bot` | `it`, company-wide | DMs, `#help-it`, or any channel it's added to |
+| `triage-bot` | `eng-billing` | `#team-eng-billing`, `#eng`, `#support-escalations` |
+| `deal-bot` | `sales` | `#team-sales`, `#deal-desk` |
 | `support-bot` (R14) | `support` | `#support-escalations`, `#team-support` |
 | `standup-bot` (R15) | each team that turns it on | its team's channel, on a schedule |
 
