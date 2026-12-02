@@ -50,6 +50,7 @@ It writes only new files and refuses if one exists. Then work through the sectio
   - `tests/test_<name>_server.py` stubs the tool's HTTP; add a table test for every rule the server decides itself;
   - `tests/test_<name>_contract.py`, marked `<name>`, runs against the seeded tool as the seed's people;
   - each test file's name is unique in the repo.
+- **For coding agents** (optional): the read-only stdio mode as a server in `.agents/mcp/run.sh`, `.mcp.json` and [.agents/AGENTS.md](../../.agents/AGENTS.md), as `seed-bookstack` is.
 
 ## 3. The core package's connector (`connectors/<name>.py`)
 
