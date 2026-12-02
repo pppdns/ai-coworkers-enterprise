@@ -16,7 +16,7 @@ import logging
 import shutil
 import tempfile
 import uuid
-from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
+from collections.abc import AsyncGenerator, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -24,6 +24,7 @@ from typing import Any, Protocol
 
 import httpx
 import yaml
+from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 from pydantic_evals import Case, Dataset
 
@@ -138,14 +139,19 @@ class EvalEnv:
         model: str | None = None,
         undo: Mapping[str, hooks.Undoer] | None = None,
         made: MadeBots | None = None,
+        adopt: Collection[str] = (),
     ) -> AsyncGenerator[EvalEnv]:
         """``settings`` names a throwaway database; ``enabled``, the connectors with their
         admins; ``data``, the threads the cases run on. ``model`` replaces every spec's
         model-list entry, to compare models (R17). ``undo`` replaces ``hooks.UNDO``'s undo for
         a ``<connector>.<tool>``, where the company data's own tooling can take a write back more
-        exactly than the tool's API (R14). ``made`` reads the bots' accounts a schedule's case
-        acts as (D40): the ones the platform that made them recorded, as this database has
-        none; without it, no bot has an account outside chat."""
+        exactly than the tool's API (R14).
+
+        ``made`` reads the bots' accounts (D40) the platform that made them recorded, as this
+        database has none; they're copied in, and each bot that writes as itself gets a
+        credential of this env's own (R15c). ``adopt`` names connectors whose bots' accounts
+        this env makes, or takes over where they exist, as a tool swapped in that the platform
+        doesn't run (R13). Without them, no bot has an account outside chat."""
         await migrate(settings.database_url.get_secret_value())
         catalog = connectors.catalog(enabled)
         with tempfile.TemporaryDirectory() as empty:
@@ -187,7 +193,10 @@ class EvalEnv:
                             headers=connectors.BY_NAME[name].headers(credentials[name]),
                             timeout=30,
                         )
-                accounts = connectors.accounts(enabled, credentials, made=made)
+                    writers = await _bots(conn, settings, catalog, enabled, made, adopt)
+                accounts = connectors.accounts(
+                    enabled, credentials, made=connectors.made_bots(pool)
+                )
                 directory = connectors.directory(
                     settings.directory, enabled, credentials, accounts, settings.team_file
                 )
@@ -200,7 +209,9 @@ class EvalEnv:
                     models=ModelGateway.for_route(
                         settings.models, settings.llm_route, settings.llm_api_key()
                     ),
-                    tools=ToolGateway(connectors.build_servers(enabled, credentials), accounts),
+                    tools=ToolGateway(
+                        connectors.build_servers(enabled, credentials, writers), accounts
+                    ),
                     config_dir=config,
                     data=data,
                     admin=admin,
@@ -485,3 +496,63 @@ async def run_suite(
         f"{entry} ({env.settings.models.get(entry, '?')})",
         sorted(results, key=lambda r: r.name),
     )
+
+
+async def _bots(
+    conn: AsyncConnection,
+    settings: Settings,
+    catalog: Catalog,
+    enabled: connectors.Enabled,
+    made: MadeBots | None,
+    adopt: Collection[str],
+) -> dict[str, dict[str, tuple[str, str]]]:
+    """The bots' accounts in this database, and the credentials they write with: the accounts
+    ``made`` recorded, those found in an ``adopt`` connector's tool by their email, then the
+    bootstrap's own bot step, which makes what an ``adopt`` connector's tool lacks and a
+    credential for each bot that writes as itself."""
+    setup = connectors.Setup(settings, catalog)
+    for c in connectors.CONNECTORS:
+        cfg = enabled.get(c.name)
+        if cfg is None or c.bots is None or not cfg.bot_groups:
+            continue
+        have = dict(await made(c.name)) if made is not None else {}
+        if c.name in adopt:
+            have |= await _found(conn, settings, c, cfg, have)
+        for bot, account in have.items():
+            await conn.execute(
+                "INSERT INTO bot_accounts (connector, bot, account) VALUES (%s, %s, %s) "
+                "ON CONFLICT (connector, bot) DO NOTHING",
+                (c.name, bot, account),
+            )
+        await conn.commit()  # the bot step reads them on a connection of its own
+        if c.writes_as_bot or c.name in adopt:
+            await connectors.ensure_bots(setup, c, cfg)
+    assert settings.secrets_key is not None
+    store = SecretsStore(settings.secrets_key.get_secret_value())
+    return await connectors.bot_credentials(conn, store, enabled)
+
+
+async def _found(
+    conn: AsyncConnection,
+    settings: Settings,
+    c: connectors.Connector[Any],
+    cfg: connectors.ConnectorSettings,
+    have: Mapping[str, str],
+) -> dict[str, str]:
+    """The ``BOT_GROUPS`` bots' accounts already in ``c``'s tool, by their email."""
+    assert settings.secrets_key is not None and c.bots is not None
+    store = SecretsStore(settings.secrets_key.get_secret_value())
+    token = await store.get(conn, c.secret, kind="api_key")
+    if token is None:
+        raise EvalError(f"{c.name} has no credential to find its bots with")
+    found: dict[str, str] = {}
+    async with httpx.AsyncClient(
+        base_url=cfg.base_url, headers=c.headers(token), timeout=30
+    ) as client:
+        tool = c.bots(client)
+        for bot in sorted(cfg.bot_groups.keys() - have.keys()):
+            email = cfg.bot_email(bot)
+            account = await tool.find(cfg.bot_login(bot), email) if email else None
+            if account is not None:
+                found[bot] = account.id
+    return found

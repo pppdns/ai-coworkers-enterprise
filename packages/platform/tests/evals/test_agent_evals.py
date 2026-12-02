@@ -8,10 +8,13 @@ written as JSON to ``COWORKERS_EVAL_OUT`` (a folder) when it's set, for comparin
 ``COWORKERS_EVAL_MODEL`` forces one model-list entry on every agent, and ``COWORKERS_EVAL_SWAP``
 (``docs=wikijs,…``) runs with another seeded tool of a type in place of its primary one (R13).
 
-A schedule's case acts as its agent's bot (D40), with the groups ``dev/platform.env`` gives it
-(``BOT_GROUPS``) and the account the dev stack's bootstrap made: this database records none, and
-making them here would leave the stack's bootstrap refusing accounts it didn't make. So
-``scripts/up`` must have run with those settings first."""
+A schedule's case acts as its agent's bot (D40), and a docs write is made as the bot (R15c),
+with the groups ``dev/platform.env`` gives it (``BOT_GROUPS``) and the account the dev stack's
+bootstrap made: this database records none, and making them here would leave the stack's
+bootstrap refusing accounts it didn't make. So ``scripts/up`` must have run with those settings
+first. In a tool swapped in, which the stack doesn't run, the evals make the bots' accounts
+themselves, or take over the ones a past session made. Each session makes the bots that write
+as themselves a credential of its own: in BookStack, a token per bot, left behind (dev only)."""
 
 from __future__ import annotations
 
@@ -33,7 +36,7 @@ from coworkers_devseed.writers import redmine as seed_redmine
 from coworkers_platform.chat import ThreadPost
 from coworkers_platform.connectors import BY_NAME
 from coworkers_platform.connectors.mattermost import MattermostSettings
-from coworkers_platform.evals import EvalEnv, EvalError, Suite, load_suites, run_suite
+from coworkers_platform.evals import EvalEnv, EvalError, load_suites, run_suite
 from coworkers_platform.evals.hooks import WINDOW, Undo, UndoError
 from coworkers_platform.settings import Settings
 
@@ -58,6 +61,7 @@ def _tools() -> dict[str, str]:
 
 
 TOOLS = _tools()
+SWAPPED = set(TOOLS.values()) - set(content.TOOL_OF_TYPE.values())
 # The dev stack's settings, for the bots' groups (BOT_GROUPS).
 DEV_ENV = dict(
     line.split("=", 1)
@@ -71,8 +75,8 @@ def _bot_groups(name: str) -> dict[str, list[str]]:
 
 
 async def _stack_bots() -> dict[str, dict[str, str]]:
-    """Connector → bot → the account the dev stack's bootstrap made, for the bots of the suites'
-    schedule cases; an ``EvalError`` names one it hasn't made."""
+    """Connector → bot → the account the dev stack's bootstrap made; an ``EvalError`` names a
+    bot in a tool the stack runs that it hasn't made."""
     async with await psycopg.AsyncConnection.connect(
         os.environ["COWORKERS_TEST_DATABASE_URL"]
     ) as c:
@@ -81,16 +85,12 @@ async def _stack_bots() -> dict[str, dict[str, str]]:
     made: dict[str, dict[str, str]] = {}
     for connector, bot, account in rows:
         made.setdefault(connector, {})[bot] = account
-    for suite in SUITES.values():
-        if not any(case.schedule for case in suite.cases):
-            continue
-        bot = suite.agent.bot
-        for name in sorted(TOOLS.values()):
-            if bot in _bot_groups(name) and bot not in made.get(name, {}):
-                raise EvalError(
-                    f"{suite.name}: the dev stack has no account for {bot} in {name}; "
-                    "run scripts/up, whose bootstrap makes it (BOT_GROUPS)"
-                )
+    for name in sorted(set(TOOLS.values()) - SWAPPED):
+        if missing := sorted(_bot_groups(name).keys() - made.get(name, {}).keys()):
+            raise EvalError(
+                f"the dev stack has no account for {', '.join(missing)} in {name}; "
+                "run scripts/up, whose bootstrap makes them (BOT_GROUPS)"
+            )
     return made
 
 
@@ -190,31 +190,19 @@ async def env(session_db_url: str) -> AsyncIterator[EvalEnv]:
         model=os.environ.get("COWORKERS_EVAL_MODEL") or None,
         undo={"redmine.link_issues": _unlink},
         made=stack_bots,
+        adopt=SWAPPED,
     ) as opened:
         yield opened
-
-
-SWAPPED = set(TOOLS.values()) - set(content.TOOL_OF_TYPE.values())
-
-
-def _runnable(suite: Suite) -> Suite:
-    """Without a schedule's cases whose agent uses a tool swapped in: the stack made its bots'
-    accounts only in its enabled tools, so the bot would have none there (D40)."""
-    if not {t.partition(".")[0] for t in suite.agent.tools} & SWAPPED:
-        return suite
-    return dataclasses.replace(suite, cases=[c for c in suite.cases if not c.schedule])
 
 
 @pytest.mark.parametrize("suite", sorted(SUITES))
 async def test_the_agent_meets_its_bar(env: EvalEnv, suite: str) -> None:
     only = os.environ.get("COWORKERS_EVAL_CASE") or None
-    runnable = _runnable(SUITES[suite])
-    if not any(only is None or only in c.name for c in runnable.cases):
-        # An agent in several teams, or a schedule's cases on a swapped-in tool.
-        pytest.skip(f"no case of {suite} to run here")
+    if not any(only is None or only in c.name for c in SUITES[suite].cases):
+        pytest.skip(f"no case of {suite} to run here")  # another suite's case was picked
     result = await run_suite(
         env,
-        runnable,
+        SUITES[suite],
         only=only,
         model=os.environ.get("COWORKERS_EVAL_MODEL") or None,
     )
