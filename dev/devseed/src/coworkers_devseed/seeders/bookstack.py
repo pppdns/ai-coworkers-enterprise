@@ -30,6 +30,9 @@ EDITOR = "Editor"
 # BookStack's own default Editor role may comment; this install's doesn't, so the seed adds them.
 # The platform comments for someone only if their own role may (D4).
 COMMENT_PERMISSIONS = ("comment-create-all", "comment-update-own", "comment-delete-own")
+# The role an operator makes so the platform's bots may have API tokens to write with, and names
+# in BOOKSTACK BOT_GROUPS (D40, R15c): API access only, no content.
+API_ROLE = "API access"
 ROLE_PREFIX = "audience-"  # the roles this seeder owns (structure.Role)
 FULL = {"view": True, "create": True, "update": True, "delete": True}
 NONE = {"inheriting": False, "view": False, "create": False, "update": False, "delete": False}
@@ -74,6 +77,12 @@ def _roles(http: httpx.Client, s: Structure, changes: Changes) -> dict[str, int]
     if EDITOR not in have:
         raise StackError("bookstack has no Editor role")
     _editors_may_comment(http, have[EDITOR], changes)
+    if API_ROLE in have:
+        changes.ok("role")
+    elif changes.create("role", API_ROLE):
+        body = {"display_name": API_ROLE, "description": "API tokens, for the platform's bots.",
+                "permissions": ["access-api"], "mfa_enforced": False}  # fmt: skip
+        have[API_ROLE] = check(http.post("/roles", json=body), API_ROLE).json()["id"]
     wanted = {r.name for r in s.roles}
     for name in sorted(n for n in have if n.startswith(ROLE_PREFIX) and n not in wanted):
         # a book or page that's no longer restricted; its permissions are reconciled below
