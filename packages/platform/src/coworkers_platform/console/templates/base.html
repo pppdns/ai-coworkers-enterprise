@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  {# No eval, no inline scripts or styles: the CSP allows only the console's own files. #}
+  <meta name="htmx-config" content='{"allowEval": false, "allowScriptTags": false, "includeIndicatorStyles": false, "historyCacheSize": 0}'>
+  <title>{% block title %}Console{% endblock %} · coworkers</title>
+  <link rel="stylesheet" href="{{ base }}/static/style.css">
+  <script src="{{ base }}/static/htmx.min.js" defer></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="{{ base }}/">coworkers console</a>
+    {% if reader %}
+    <nav>
+      <a href="{{ base }}/" {% if nav == "runs" %}aria-current="page"{% endif %}>Runs</a>
+      {% block nav_more %}{% endblock %}
+    </nav>
+    <form class="who" method="post" action="{{ base }}/sign-out">
+      <span>{{ reader }}</span>
+      <button type="submit">Sign out</button>
+    </form>
+    {% endif %}
+  </header>
+  <main>
+    {% block main %}{% endblock %}
+  </main>
+</body>
+</html>

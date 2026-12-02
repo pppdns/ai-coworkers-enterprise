@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Run {{ (view.run.id|string)[:8] }}{% endblock %}
+{% block main %}
+{% set r = view.run %}
+<p><a href="{{ base }}/">← Runs</a></p>
+<h1>Run <code>{{ r.id }}</code></h1>
+{% if view.as_admin %}
+<p class="note">You're reading another person's run as a platform admin. This view is in the run's audit log.</p>
+{% endif %}
+<table class="facts">
+  <tr><th>Status</th><td><span class="status {{ r.status }}">{{ "waiting for approval" if r.status == "waiting" else r.status }}</span></td></tr>
+  <tr><th>Agent</th><td>{{ r.agent }} ({{ r.team }})</td></tr>
+  <tr><th>Requester</th><td>{{ r.requester or "(scheduled)" }}{% if r.requester_team %} ({{ r.requester_team }}){% endif %}</td></tr>
+  <tr><th>Started</th><td>{{ r.created_at.strftime("%Y-%m-%d %H:%M:%S %Z") }}</td></tr>
+  <tr><th>Updated</th><td>{{ r.updated_at.strftime("%Y-%m-%d %H:%M:%S %Z") }}</td></tr>
+  <tr><th>Spec</th><td><code>{{ r.spec_version[:12] }}</code></td></tr>
+</table>
+{% if r.error %}
+<h2>Error</h2>
+<pre class="error">{{ r.error | tojson(indent=2) }}</pre>
+{% endif %}
+{% if view.pending %}
+<h2>Waiting for approval</h2>
+<p>The requester answers in chat, on the approval card in their thread.</p>
+<table>
+  <thead><tr><th>Tool</th><th>Arguments</th></tr></thead>
+  <tbody>
+  {% for e in view.pending %}
+    <tr><td><code>{{ e.tool }}</code></td><td><pre>{{ e.body.get("args") | tojson(indent=2) }}</pre></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+<h2>Audit log</h2>
+<table class="timeline">
+  <thead><tr><th>Time</th><th>Step</th><th>Kind</th><th>Tool</th><th>Details</th></tr></thead>
+  <tbody>
+  {% for e in view.entries %}
+    <tr class="{{ e.kind }}">
+      <td><time datetime="{{ e.created_at.isoformat() }}">{{ e.created_at.strftime("%H:%M:%S") }}</time></td>
+      <td>{{ e.step if e.step is not none else "" }}</td>
+      <td>{{ e.kind }}</td>
+      <td>{% if e.tool %}<code>{{ e.tool }}</code>{% endif %}</td>
+      <td>
+        <details>
+          <summary>{{ (e.body | tojson)[:120] }}</summary>
+          <pre>{{ e.body | tojson(indent=2) }}</pre>
+          {% if e.trace_id %}<p class="trace">trace <code>{{ e.trace_id }}</code></p>{% endif %}
+        </details>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

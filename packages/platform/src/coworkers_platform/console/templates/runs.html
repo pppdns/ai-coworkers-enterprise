@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Runs{% endblock %}
+{% block main %}
+<h1>Runs</h1>
+<form class="filters" method="get" action="{{ base }}/"
+      hx-get="{{ base }}/" hx-target="#runs" hx-swap="outerHTML" hx-push-url="true"
+      hx-trigger="change, submit">
+  <label>Status
+    <select name="status">
+      <option value="">any</option>
+      {% for s in statuses %}
+      <option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ "waiting for approval" if s == "waiting" else s }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Agent <input name="agent" value="{{ filters.agent }}" size="14"></label>
+  <label>Team <input name="team" value="{{ filters.team }}" size="14"></label>
+  <label>Requester <input name="requester" value="{{ filters.requester }}" size="16"></label>
+  <button type="submit">Filter</button>
+</form>
+{% include "_runs_table.html" %}
+{% endblock %}

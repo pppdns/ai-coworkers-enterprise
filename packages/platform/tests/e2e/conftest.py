@@ -52,6 +52,7 @@ from coworkers_platform.connectors.mattermost import (
     bot_secret,
     ensure_mattermost_bots,
 )
+from coworkers_platform.connectors.mattermost.signin import CONSOLE_CLIENT_SECRET
 from coworkers_platform.connectors.redmine import RedmineSettings
 from coworkers_platform.identity import TeamFileDirectory
 from coworkers_platform.model_gateway import ModelGateway
@@ -146,6 +147,7 @@ class Platform:
     config_dir: Path
     catalog: Any
     channel: str
+    api_url: str  # the tests' own api, whose web console (R16) admits ADMIN_LOGIN
 
 
 def _free_port() -> int:
@@ -184,11 +186,17 @@ async def platform(
     _config(root)
     port = _free_port()
     secrets_key = os.urandom(32).hex()
+    api_url = f"http://127.0.0.1:{port}"
     settings = Settings(
         database_url=SecretStr(session_db_url),
         config_dir=root,
         team_file=root / "company" / "teams.yaml",
         secrets_key=SecretStr(secrets_key),
+        # The web console (R16): the bootstrap part registers an OAuth app for it, the test's
+        # own, deleted afterwards.
+        console_url=api_url,
+        console_key=SecretStr(os.urandom(32).hex()),
+        platform_admins=[ADMIN_LOGIN],
     )
     mattermost = MattermostSettings(
         enabled=True,
@@ -213,9 +221,12 @@ async def platform(
         await ensure_mattermost_bots(setup, mattermost)
         async with pool.connection() as conn:
             token = await store.get(conn, bot_secret(BOT), kind="api_key")
+            console_app = await store.get(conn, CONSOLE_CLIENT_SECRET, kind="secret")
+        assert console_app is not None
         await ensure_mattermost_bots(setup, mattermost)
         async with pool.connection() as conn:
             assert await store.get(conn, bot_secret(BOT), kind="api_key") == token
+            assert await store.get(conn, CONSOLE_CLIENT_SECRET, kind="secret") == console_app
             await store.put(
                 conn,
                 connectors.BY_NAME["redmine"].secret,
@@ -323,12 +334,14 @@ async def platform(
             root,
             catalog,
             name,
+            api_url,
         )
     finally:
         server.should_exit = True
         stop.set()
         await asyncio.gather(api, worker, return_exceptions=True)
         await admin._call("DELETE", f"/channels/{channel['id']}")  # archives it
+        await admin.client.delete(f"/oauth/apps/{console_app}")
         await chat.aclose()
         await pool.close()
         await redmine.aclose()

@@ -1,6 +1,7 @@
 """The HTTP API role: health, and the chat connector's intake (MS3, R10): each agent's bot,
 listened to through the chat interface, and ``POST /<connector>/actions``, which the chat tool
-calls when someone clicks an approval button."""
+calls when someone clicks an approval button. With ``COWORKERS_CONSOLE_URL`` set, it also serves
+the web console at ``/console`` (R16), for platform admins, signed in through the chat tool."""
 
 from __future__ import annotations
 
@@ -13,6 +14,9 @@ from fastapi.responses import JSONResponse
 
 from coworkers_platform import connectors
 from coworkers_platform.api.intake import ChatIntake
+from coworkers_platform.chat import SignIn
+from coworkers_platform.console import BASE as CONSOLE_PATH
+from coworkers_platform.console import create_console
 from coworkers_platform.db import create_pool, ping
 from coworkers_platform.management import SpecError, list_specs
 from coworkers_platform.secrets import SecretsError, SecretsStore
@@ -103,6 +107,20 @@ def create_app(settings: Settings, enabled: connectors.Enabled) -> FastAPI:
 
     if chat is not None:
         app.add_api_route(actions_path(chat.name), chat_action, methods=["POST"])
+
+    if settings.console_url and settings.console_key and settings.secrets_key and chat:
+        secrets_key = settings.secrets_key.get_secret_value()
+
+        async def load_sign_in() -> SignIn | None:
+            async with pool.connection() as conn:
+                return await connectors.load_sign_in(conn, SecretsStore(secrets_key), enabled)
+
+        app.mount(CONSOLE_PATH, create_console(settings, pool, load_sign_in))
+    elif settings.console_url:
+        log.warning(
+            "no web console: it needs a chat connector to sign people in and the stack's"
+            " console and secrets keys"
+        )
 
     return app
 

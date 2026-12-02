@@ -68,6 +68,7 @@ containers = ["coworkers_platform"]
 exhaustive = true
 layers = [
     "cli : api : evals : bootstrap : triggers",
+    "console",
     "connectors",
     "runs",
     "agents",
@@ -101,6 +102,7 @@ type = "forbidden"
 source_modules = [
     "coworkers_platform.agents", "coworkers_platform.api", "coworkers_platform.audit",
     "coworkers_platform.bootstrap", "coworkers_platform.chat", "coworkers_platform.cli",
+    "coworkers_platform.console",
     "coworkers_platform.db", "coworkers_platform.evals", "coworkers_platform.events",
     "coworkers_platform.identity", "coworkers_platform.jobs", "coworkers_platform.management",
     "coworkers_platform.model_gateway", "coworkers_platform.policy", "coworkers_platform.rundata",

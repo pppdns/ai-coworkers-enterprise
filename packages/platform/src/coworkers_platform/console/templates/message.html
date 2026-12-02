@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block main %}
+<section class="message">
+  <h1>{{ title }}</h1>
+  <p>{{ text }}</p>
+  <p><a href="{{ base }}/sign-in">Sign in again</a></p>
+</section>
+{% endblock %}

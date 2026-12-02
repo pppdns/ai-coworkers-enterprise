@@ -1,0 +1,29 @@
+{# The run list: metadata only, so listing isn't a view of any run's content (M13). Refreshed
+   every 15 seconds on the first page; an older page stays as it is. #}
+<div id="runs" {% if not paged %}hx-get="{{ refresh }}" hx-trigger="every 15s" hx-swap="outerHTML"{% endif %}>
+  {% if runs %}
+  <table>
+    <thead>
+      <tr><th>Started</th><th>Status</th><th>Agent</th><th>Team</th><th>Requester</th><th>Run</th></tr>
+    </thead>
+    <tbody>
+      {% for r in runs %}
+      <tr>
+        <td><time datetime="{{ r.created_at.isoformat() }}">{{ r.created_at.strftime("%Y-%m-%d %H:%M:%S") }}</time></td>
+        <td><span class="status {{ r.status }}">{{ "waiting for approval" if r.status == "waiting" else r.status }}</span></td>
+        <td>{{ r.agent }}</td>
+        <td>{{ r.team }}</td>
+        <td>{{ r.requester or "(scheduled)" }}</td>
+        <td><a href="{{ base }}/runs/{{ r.id }}"><code>{{ (r.id|string)[:8] }}</code></a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No runs{% if filters.values()|select|list %} match these filters{% endif %}.</p>
+  {% endif %}
+  <p class="paging">
+    {% if paged %}<a href="{{ refresh }}">Newest</a>{% endif %}
+    {% if older %}<a href="{{ older }}">Older</a>{% endif %}
+  </p>
+</div>
