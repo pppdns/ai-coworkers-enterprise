@@ -52,9 +52,13 @@ async def fire(
     if found is None:
         print(f"no schedule {name!r}; `schedules list` shows them", file=sys.stderr)  # noqa: T201
         return 1
-    when = at or datetime.now(UTC)
+    now = datetime.now(UTC)
+    when = at or now
     if when.tzinfo is None:
         when = when.replace(tzinfo=found.zone)  # a time without a zone is the schedule's
+    if when > now:  # firing it now would use up a slot still to come, which then wouldn't run
+        print(f"{when.isoformat()} is in the future", file=sys.stderr)  # noqa: T201
+        return 1
     slot = triggers.slot(found, when)
     if slot is None:
         print(f"{name} has no slot before {when.isoformat()}", file=sys.stderr)  # noqa: T201

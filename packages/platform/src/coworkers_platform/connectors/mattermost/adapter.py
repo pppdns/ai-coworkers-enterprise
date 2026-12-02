@@ -171,6 +171,14 @@ class MattermostChat:
             raise LookupError(f"the bot {bot} can't see a channel {name} in {self._team}")
         resp.raise_for_status()
         found = resp.json()
+        # A public channel resolves by name for anyone in the team, but only a member posts.
+        member = await self._client({"bot": bot}).get(f"/channels/{found['id']}/members/me")
+        if member.status_code in (403, 404):
+            raise LookupError(
+                f"the bot {bot} isn't in the channel {name}: add it with "
+                "COWORKERS_MATTERMOST__BOT_CHANNELS"
+            )
+        member.raise_for_status()
         return {
             "bot": bot,
             "channel": name,

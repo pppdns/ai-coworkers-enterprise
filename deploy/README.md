@@ -47,7 +47,7 @@ Agents can also run on a schedule, such as a team's standup digest ([F41](../doc
 - **The bots' accounts:** for each tool the agent reads, name the bot and the tool's groups it may use in `COWORKERS_<NAME>__BOT_GROUPS`, as JSON: `{"standup-it": ["it"]}` ([connector guides](../docs/connectors/README.md)). The bootstrap makes the account and keeps it to those groups on every start. In chat, add the bot to the channel the schedule posts in with `COWORKERS_MATTERMOST__BOT_CHANNELS` if it isn't its team's.
 - **The schedule file:** mount a file in the format of [dev/schedules.yaml](../dev/schedules.yaml) into the worker, as for a team file, and name it in `COWORKERS_SCHEDULE_FILE`. Each schedule names the agent, a cron expression in a time zone, the channel and the request.
 - **When they fire:** every worker fires each due slot once; a slot more than `COWORKERS_SCHEDULE_GRACE_MINUTES` (60) late, because no worker was up, is skipped. `COWORKERS_SCHEDULES_ENABLED=false` stops them firing on their own.
-- **By hand:** `docker compose exec platform-worker coworkers-platform schedules list`, and `schedules fire <name> [--at <time>]` for one slot. Firing a slot again does nothing.
+- **By hand:** `docker compose exec platform-worker coworkers-platform schedules list`, and `schedules fire <name> [--at <time>]` for one slot, now or past (a future one is refused: it would take that slot's place). Firing a slot again does nothing. A schedule whose bot isn't in its channel is skipped with a warning.
 
 ## Upgrade, back up, reset
 

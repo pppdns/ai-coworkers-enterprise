@@ -8,6 +8,7 @@ import uuid
 from typing import Any
 
 import httpx
+import pytest
 
 from coworkers_platform.connectors.mattermost import MattermostChat
 
@@ -24,6 +25,10 @@ class FakeMattermost:
         self.requests.append(f"{request.method} {path}")
         if request.method == "GET" and path == "/teams/name/acme/channels/name/team-it":
             return httpx.Response(200, json={"id": "ch1", "type": "O"})
+        if request.method == "GET" and path == "/teams/name/acme/channels/name/town-square":
+            return httpx.Response(200, json={"id": "ch2", "type": "O"})  # public, bot not in it
+        if request.method == "GET" and path == "/channels/ch1/members/me":
+            return httpx.Response(200, json={"channel_id": "ch1"})
         if request.method == "GET" and path == "/channels/ch1/posts":
             return httpx.Response(200, json={"order": list(self.posts), "posts": self.posts})
         if request.method == "POST" and path == "/posts":
@@ -45,6 +50,8 @@ async def test_a_channels_answer_is_posted_once_per_run() -> None:
         team="acme",
         transport=httpx.MockTransport(tool),
     )
+    with pytest.raises(LookupError, match="isn't in"):  # it couldn't post there
+        await chat.channel("standup-it", "town-square")
     reply_to = await chat.channel("standup-it", "team-it")
     run, other = uuid.uuid7(), uuid.uuid7()
     await chat.progress(reply_to, run, "searching tickets")  # no thread to keep steps in
