@@ -140,6 +140,12 @@ class Platform:
     member: Person
     outsider: Person
     redmine: httpx.AsyncClient  # the admin's key; act as someone with X-Redmine-Switch-User
+    # What a schedule fires with (F41): the worker's chat, config and connectors, and the
+    # throwaway channel's name.
+    chat: MattermostChat
+    config_dir: Path
+    catalog: Any
+    channel: str
 
 
 def _free_port() -> int:
@@ -305,7 +311,19 @@ async def platform(
         await pool.close()
         raise
     try:
-        yield Platform(director, pool, channel["id"], bot_id, member, outsider, redmine)
+        yield Platform(
+            director,
+            pool,
+            channel["id"],
+            bot_id,
+            member,
+            outsider,
+            redmine,
+            chat,
+            root,
+            catalog,
+            name,
+        )
     finally:
         server.should_exit = True
         stop.set()
