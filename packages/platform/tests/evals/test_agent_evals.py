@@ -10,6 +10,7 @@ written as JSON to ``COWORKERS_EVAL_OUT`` (a folder) when it's set, for comparin
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 import json
 import os
@@ -22,10 +23,12 @@ from pydantic import SecretStr
 
 from coworkers_devseed import admins as admins_
 from coworkers_devseed import content, stack, structure
+from coworkers_devseed.writers import redmine as seed_redmine
 from coworkers_platform.chat import ThreadPost
 from coworkers_platform.connectors import BY_NAME
 from coworkers_platform.connectors.mattermost import MattermostSettings
 from coworkers_platform.evals import EvalEnv, EvalError, load_suites, run_suite
+from coworkers_platform.evals.hooks import WINDOW, Undo
 from coworkers_platform.settings import Settings
 
 pytestmark = [pytest.mark.evals, pytest.mark.asyncio(loop_scope="session")]
@@ -84,6 +87,15 @@ def _overrides(kind: str) -> dict[str, str]:
     }
 
 
+async def _unlink(u: Undo) -> bool:
+    """A link between the seed's tickets, taken back with its journal entries and "updated"
+    times, which the tracker's API can't restore (R14)."""
+    if not (isinstance(u.result, dict) and "relation_id" in u.result):
+        return False
+    since = (u.entry.created_at - WINDOW).isoformat()
+    return await asyncio.to_thread(seed_redmine.unlink, int(u.result["relation_id"]), since)
+
+
 @pytest_asyncio.fixture(loop_scope="session", scope="session")
 async def env(session_db_url: str) -> AsyncIterator[EvalEnv]:
     # Teams from Redmine's groups, as dev/platform.env says (D33), while Redmine runs; else
@@ -121,7 +133,11 @@ async def env(session_db_url: str) -> AsyncIterator[EvalEnv]:
         )
     }
     async with EvalEnv.open(
-        settings, enabled, SeedData(), model=os.environ.get("COWORKERS_EVAL_MODEL") or None
+        settings,
+        enabled,
+        SeedData(),
+        model=os.environ.get("COWORKERS_EVAL_MODEL") or None,
+        undo={"redmine.link_issues": _unlink},
     ) as opened:
         yield opened
 

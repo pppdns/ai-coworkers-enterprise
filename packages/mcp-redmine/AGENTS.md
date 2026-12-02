@@ -8,8 +8,8 @@ Instructions for coding agents working on the platform's Redmine MCP server. The
   - `build_server(base_url, api_key, …)` returns a FastMCP server.
   - The platform's worker builds it in-process with the shared agent account's key from the secrets store ([S21](../../docs/ASSUMPTIONS.md#simplifications), [M12](../../docs/ASSUMPTIONS.md#identity-and-policy)): `coworkers_platform.connectors.build_servers`.
 - **Tools and their risk classes** (`meta.risk`, [M10](../../docs/ASSUMPTIONS.md#identity-and-policy)):
-  - read: `search_issues`, `get_issue`
-  - write: `create_issue`, `add_comment`
+  - read: `search_issues`, `get_issue` (with its comments, and the related tickets the requester can see)
+  - write: `create_issue`, `add_comment`, `link_issues` (a relation, `relates` or `duplicates`; R14)
   - hard_write: `close_issue`, `update_issue` (subject, description, status, assignee, priority; MS4)
 - **Acting as the requester:**
   - Every call acts as `_meta.act_as` through `X-Redmine-Switch-User`, so Redmine applies its own permissions.
@@ -37,6 +37,7 @@ Instructions for coding agents working on the platform's Redmine MCP server. The
 - **The layer check** runs on the development seed's Redmine (`localhost:13080`, `scripts/up` first; R8c). It first creates the private project `platform-tests` if it's missing, with the seed's `tobias.brandt` (Ingest) as a Developer, looking roles and trackers up by name.
 - **It then runs the contract tests** ([tests/test_contract.py](tests/test_contract.py)):
   - Tobias files, comments on, reads, finds, changes and closes a ticket.
+  - Tobias links two of his tickets and reads the link back from the other side; `julia.becker` can't link them, and Tobias can't link to a `people` ticket he can't see.
   - `julia.becker` (Sales, in neither `platform-tests` nor the private `people` project) can't see, file, close or find it.
   - A call naming nobody, or an unknown login, is refused.
   - A ticket in `platform-tests` is marked `restricted`; tickets in the public project `it` are marked `public`.

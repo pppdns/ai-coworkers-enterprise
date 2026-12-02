@@ -12,6 +12,7 @@ import os
 import uuid
 from typing import Any
 
+import httpx
 import pytest
 from coworkers_mcp_redmine import build_server
 from fastmcp import Client
@@ -107,6 +108,35 @@ async def test_someone_outside_the_project_sees_and_writes_nothing() -> None:
     with pytest.raises(ToolError):
         await _call("close_issue", {"issue_id": created["id"]}, OUTSIDER)
     await _call("close_issue", {"issue_id": created["id"]}, MEMBER)
+
+
+async def test_a_link_needs_both_tickets_in_sight_and_the_right_to_link() -> None:
+    async def made(subject: str) -> int:
+        args = {"project": PROJECT, "subject": subject, "description": "x"}
+        return (await _call("create_issue", args, MEMBER))["id"]
+
+    token = uuid.uuid4().hex[:8]
+    report, bug = await made(f"Report {token}"), await made(f"Bug {token}")
+    linked = await _call("link_issues", {"issue_id": report, "other_id": bug}, MEMBER)
+    assert (linked["id"], linked["other_id"]) == (report, bug)
+    got = await _call("get_issue", {"issue_id": bug}, MEMBER)
+    assert [(r["relation"], r["id"]) for r in got["related"]] == [("relates", report)]
+
+    with pytest.raises(ToolError, match="wasn't found, or the requester can't see it"):
+        await _call("link_issues", {"issue_id": report, "other_id": bug}, OUTSIDER)
+    # A ticket in the private people project, which the member can't see, can't be linked to.
+    async with httpx.AsyncClient(
+        base_url=os.environ["COWORKERS_TEST_REDMINE_URL"],
+        headers={"X-Redmine-API-Key": os.environ["COWORKERS_TEST_REDMINE_API_KEY"]},
+    ) as admin:
+        found = await admin.get("/issues.json", params={"project_id": "people", "limit": 1})
+        [hidden] = [i["id"] for i in found.raise_for_status().json()["issues"]]
+    with pytest.raises(ToolError):
+        await _call("link_issues", {"issue_id": report, "other_id": hidden}, MEMBER)
+    got = await _call("get_issue", {"issue_id": report}, MEMBER)
+    assert [r["id"] for r in got["related"]] == [bug]
+    for issue in (report, bug):
+        await _call("close_issue", {"issue_id": issue}, MEMBER)
 
 
 @pytest.mark.parametrize(

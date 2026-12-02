@@ -35,7 +35,7 @@ It writes only new files and refuses if one exists. Then work through the sectio
   |---|---|
   | chat | `search_posts`, `get_thread`, `get_user`, `channel_members` |
   | git | `search_repos`, `get_file`, `list_dir`, `list_pull_requests`, `get_pull_request`, `team_members`, `create_issue`, `comment`, `request_review`, `close_issue`, `approve_pr`, `merge_pr` |
-  | tickets | `search_issues`, `get_issue`, `create_issue`, `add_comment`, `close_issue`, `update_issue` |
+  | tickets | `search_issues`, `get_issue`, `create_issue`, `add_comment`, `link_issues`, `close_issue`, `update_issue` |
   | docs | `search`, `get_page`, `comment_on_page`, `create_page`, `update_page` |
 
 - **Risk classes.** Each tool is in `RISKS` and declares its class (`read`, `write`, `hard_write`, `external`, [M10](../ASSUMPTIONS.md#identity-and-policy)). Classify like the type's others: an approval, a merge or an edit that replaces text is `hard_write`.

@@ -16,7 +16,7 @@ import logging
 import shutil
 import tempfile
 import uuid
-from collections.abc import AsyncGenerator, Callable, Sequence
+from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -122,6 +122,7 @@ class EvalEnv:
     admin: dict[str, httpx.AsyncClient]  # the shared accounts, to undo a case's writes
     accounts: Accounts  # each requester's account per tool, as the runs used (D38)
     directory: Directory | None = None  # people's teams (D33); None: the team file
+    undo: Mapping[str, hooks.Undoer] = field(default_factory=dict)  # overrides hooks.UNDO
     runs: list[uuid.UUID] = field(default_factory=list)  # every case's run, undone again at close
     undone: set[int] = field(default_factory=set)  # audit entries whose write was taken back
 
@@ -134,10 +135,13 @@ class EvalEnv:
         data: Threads,
         *,
         model: str | None = None,
+        undo: Mapping[str, hooks.Undoer] | None = None,
     ) -> AsyncGenerator[EvalEnv]:
         """``settings`` names a throwaway database; ``enabled``, the connectors with their
         admins; ``data``, the threads the cases run on. ``model`` replaces every spec's
-        model-list entry, to compare models (R17)."""
+        model-list entry, to compare models (R17). ``undo`` replaces ``hooks.UNDO``'s undo for
+        a ``<connector>.<tool>``, where the company data's own tooling can take a write back more
+        exactly than the tool's API (R14)."""
         await migrate(settings.database_url.get_secret_value())
         catalog = connectors.catalog(enabled)
         with tempfile.TemporaryDirectory() as empty:
@@ -198,6 +202,7 @@ class EvalEnv:
                     admin=admin,
                     accounts=accounts,
                     directory=directory,
+                    undo=dict(undo or {}),
                 )
                 stop = asyncio.Event()
                 rt = Runtime(
@@ -358,7 +363,7 @@ class EvalEnv:
             if e.body.get("risk") == "read" or e.body.get("outcome") != "ok":
                 continue
             server = e.tool.partition(".")[0]
-            undo = hooks.undoer(e.tool)
+            undo = self.undo.get(e.tool) or hooks.undoer(e.tool)
             if undo is None or server not in self.admin:
                 log.warning(
                     "evals can't undo this write; check it by hand",
@@ -368,7 +373,8 @@ class EvalEnv:
                 continue
             try:
                 # Cases run on the company data's objects. Undoing takes the write back, but
-                # not the object's "updated" time: a case there forbids writes.
+                # through the API not the object's "updated" time: a case there forbids writes,
+                # unless an exact undo is given (``undo``), as for a link between tickets.
                 if not await undo(hooks.Undo(e, self.admin[server], self.accounts)):
                     log.warning(
                         "found nothing of the case's to undo; check it by hand",

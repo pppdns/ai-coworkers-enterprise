@@ -1,4 +1,4 @@
-"""``build_server``: the FastMCP server with the five Redmine tools and their risk classes."""
+"""``build_server``: the FastMCP server with the Redmine tools and their risk classes."""
 
 from __future__ import annotations
 
@@ -16,10 +16,20 @@ RISKS = {
     "get_issue": "read",
     "create_issue": "write",
     "add_comment": "write",
+    "link_issues": "write",
     "close_issue": "hard_write",
     "update_issue": "hard_write",
 }
 Tracker = Literal["Bug", "Feature", "Support"]
+Relation = Literal["relates", "duplicates"]
+# A relation as the other ticket sees it: Redmine stores each one once, from one side.
+_REVERSE = {
+    "relates": "relates",
+    "duplicates": "duplicated by",
+    "blocks": "blocked by",
+    "precedes": "follows",
+    "copied_to": "copied from",
+}
 # Who may read a result (M23): every tool result names it, in an ``audience`` field on each
 # ticket, and the platform treats a result without one as restricted.
 Audience = Literal["public", "restricted"]
@@ -115,6 +125,14 @@ class _Redmine:
 
 def _name(ref: dict[str, Any] | None) -> str | None:
     return ref.get("name") if ref else None
+
+
+def _related(issue_id: int, relation: dict[str, Any]) -> tuple[str, int]:
+    """A relation from this ticket's side: its type and the other ticket."""
+    kind = str(relation.get("relation_type"))
+    if relation.get("issue_id") == issue_id:
+        return kind.replace("_", " "), int(relation["issue_to_id"])
+    return _REVERSE.get(kind, kind), int(relation["issue_id"])
 
 
 def build_server(
@@ -214,11 +232,13 @@ def build_server(
             found = await r.call(
                 "GET",
                 f"/issues/{issue_id}.json",
-                params={"include": "journals"},
+                params={"include": "journals,relations"},
                 what=f"ticket #{issue_id}",
             )
             issue = found["issue"]
             base = await summary(r, issue)
+        # Redmine lists only the relations whose other ticket the requester can see.
+        related = [_related(issue["id"], rel) for rel in issue.get("relations") or []]
         return base | {
             "priority": _name(issue.get("priority")),
             "author": _name(issue.get("author")),
@@ -228,6 +248,9 @@ def build_server(
                 {"by": _name(j.get("user")), "on": j.get("created_on"), "text": j["notes"]}
                 for j in issue.get("journals", [])
                 if j.get("notes")
+            ],
+            "related": [
+                {"relation": kind, "id": other, "url": url(other)} for kind, other in related
             ],
         }
 
@@ -274,6 +297,37 @@ def build_server(
             )
         # Nothing read from the ticket comes back, so the result itself reveals nothing.
         return {"audience": "public", "id": issue_id, "url": url(issue_id), "commented": True}
+
+    @tool("link_issues", title="Link two tickets")
+    async def link_issues(
+        issue_id: int,
+        other_id: int,
+        ctx: Context,
+        relation: Annotated[
+            Relation, Field(description="relates, or duplicates: issue_id repeats other_id")
+        ] = "relates",
+    ) -> dict[str, Any]:
+        """Link a ticket to another as the requester, such as a report to the known bug it's
+        about. Easy to undo: the link can be removed."""
+        if issue_id == other_id:
+            raise ToolError("a ticket can't be linked to itself")
+        async with redmine(ctx) as r:
+            made = await r.call(
+                "POST",
+                f"/issues/{issue_id}/relations.json",
+                json={"relation": {"issue_to_id": other_id, "relation_type": relation}},
+                what=f"ticket #{issue_id} or #{other_id}",
+            )
+        # Nothing read from either ticket comes back, so the result itself reveals nothing.
+        return {
+            "audience": "public",
+            "relation_id": made["relation"]["id"],
+            "id": issue_id,
+            "url": url(issue_id),
+            "relation": relation,
+            "other_id": other_id,
+            "other_url": url(other_id),
+        }
 
     @tool("close_issue", title="Close a ticket")
     async def close_issue(issue_id: int, ctx: Context, comment: str = "") -> dict[str, Any]:

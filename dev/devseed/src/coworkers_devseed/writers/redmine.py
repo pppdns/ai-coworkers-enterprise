@@ -102,6 +102,17 @@ def write(c: Content, s: Structure) -> str:
     return done[-1] if done else "tickets written"
 
 
+def unlink(relation_id: int, since: str) -> bool:
+    """Takes back a link an eval case made, with the journal entries and "updated" times it
+    changed, so ``verify`` finds the tickets as the seed wrote them (R14). ``since`` (ISO 8601)
+    is the earliest time the link's entries can have; False if the link was already gone."""
+    script = resources.files("coworkers_devseed").joinpath("redmine_unlink.rb").read_text()
+    out = exec_in("redmine", "bundle", "exec", "rails", "runner", "-",
+                  env={"UNLINK_RELATION": str(relation_id), "UNLINK_SINCE": since},
+                  input=script)  # fmt: skip
+    return "undone" in out.split()
+
+
 # Verifying
 
 

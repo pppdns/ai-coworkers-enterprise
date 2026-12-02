@@ -62,6 +62,16 @@ async def _redmine_issue(u: Undo) -> bool:
     return True
 
 
+async def _redmine_link(u: Undo) -> bool:
+    if not (isinstance(u.result, dict) and "relation_id" in u.result):
+        return False
+    resp = await u.client.delete(f"/relations/{int(u.result['relation_id'])}.json")
+    if resp.status_code == 404:  # already gone
+        return False
+    resp.raise_for_status()
+    return True
+
+
 async def _redmine_comment(u: Undo) -> bool:
     resp = await u.client.get(
         f"/issues/{int(u.args['issue_id'])}.json", params={"include": "journals"}
@@ -181,7 +191,11 @@ async def _wikijs_comment(u: Undo) -> bool:
 
 
 UNDO: Mapping[str, Mapping[str, Undoer]] = {
-    "redmine": {"create_issue": _redmine_issue, "add_comment": _redmine_comment},
+    "redmine": {
+        "create_issue": _redmine_issue,
+        "add_comment": _redmine_comment,
+        "link_issues": _redmine_link,
+    },
     "gitea": {
         "create_issue": _gitea_issue,
         "request_review": _gitea_review_request,

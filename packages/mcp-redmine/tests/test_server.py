@@ -174,3 +174,48 @@ async def test_an_update_redmine_ignored_is_an_error() -> None:
         await _call(server, "update_issue", {"issue_id": 7, "status": "In Progress"})
     [put] = [r for r in seen if r.method == "PUT"]
     assert json.loads(put.content)["issue"]["status_id"] == 2
+
+
+@pytest.mark.parametrize(
+    ("relation", "seen_from_7"),
+    [
+        ({"issue_id": 7, "issue_to_id": 9, "relation_type": "duplicates"}, ("duplicates", 9)),
+        ({"issue_id": 9, "issue_to_id": 7, "relation_type": "duplicates"}, ("duplicated by", 9)),
+        ({"issue_id": 9, "issue_to_id": 7, "relation_type": "relates"}, ("relates", 9)),
+        ({"issue_id": 9, "issue_to_id": 7, "relation_type": "copied_to"}, ("copied from", 9)),
+    ],
+)
+async def test_a_relation_reads_from_the_ticket_asked_for(
+    relation: dict[str, Any], seen_from_7: tuple[str, int]
+) -> None:
+    server, seen = _server(
+        lambda r: httpx.Response(200, json={"issue": ISSUE | {"relations": [relation]}})
+    )
+    got = await _call(server, "get_issue", {"issue_id": 7})
+    kind, other = seen_from_7
+    assert got["related"] == [
+        {"relation": kind, "id": other, "url": f"http://localhost:3080/issues/{other}"}
+    ]
+    assert seen[0].url.params["include"] == "journals,relations"
+
+
+async def test_a_link_is_made_as_the_requester_and_never_to_itself() -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            201, json={"relation": {"id": 31, **json.loads(request.content)["relation"]}}
+        )
+
+    server, seen = _server(handle)
+    made = await _call(
+        server, "link_issues", {"issue_id": 7, "other_id": 9, "relation": "duplicates"}
+    )
+    [post] = seen
+    assert (post.method, post.url.path) == ("POST", "/issues/7/relations.json")
+    assert post.headers["X-Redmine-Switch-User"] == "alice"
+    assert json.loads(post.content) == {
+        "relation": {"issue_to_id": 9, "relation_type": "duplicates"}
+    }
+    assert (made["relation_id"], made["other_url"]) == (31, "http://localhost:3080/issues/9")
+    with pytest.raises(ToolError, match="linked to itself"):
+        await _call(server, "link_issues", {"issue_id": 7, "other_id": 7})
+    assert len(seen) == 1
