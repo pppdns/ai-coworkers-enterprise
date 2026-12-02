@@ -219,3 +219,60 @@ async def test_a_link_is_made_as_the_requester_and_never_to_itself() -> None:
     with pytest.raises(ToolError, match="linked to itself"):
         await _call(server, "link_issues", {"issue_id": 7, "other_id": 7})
     assert len(seen) == 1
+
+
+# A bot (a scheduled run, D40) writes only in a project it's a member of: Redmine's non-member
+# role would let any account file and comment in a public project.
+BOT = {"act_as": "standup-it", "as_bot": True, "agent": "standup-bot", "run_id": "r1"}
+MEMBER_OF = {"user": {"login": "standup-it", "memberships": [{"project": {"id": 1}}]}}
+PROJECTS = {"it": 1, "billing": 2}
+TICKETS = {7: 1, 8: 2}  # ticket → its project
+
+
+def _bot_redmine(request: httpx.Request) -> httpx.Response:
+    path = request.url.path
+    if path == "/users/current.json":
+        return httpx.Response(200, json=MEMBER_OF)
+    if path.startswith("/projects/"):
+        key = path.removeprefix("/projects/").removesuffix(".json")
+        project = int(key) if key.isdigit() else PROJECTS[key]
+        return httpx.Response(200, json={"project": {"id": project, "is_public": True}})
+    if request.method == "GET" and path.startswith("/issues/"):
+        number = int(path.removeprefix("/issues/").removesuffix(".json"))
+        return httpx.Response(200, json={"issue": ISSUE | {"project": {"id": TICKETS[number]}}})
+    if path.endswith("/relations.json"):
+        return httpx.Response(201, json={"relation": {"id": 31}})
+    if request.method == "POST":
+        return httpx.Response(201, json={"issue": ISSUE | {"project": {"id": 1}}})
+    return httpx.Response(204)
+
+
+@pytest.mark.parametrize(
+    ("tool", "args", "meta", "allowed"),
+    [
+        ("create_issue", {"project": "it", "subject": "s", "description": "d"}, BOT, True),
+        ("create_issue", {"project": "billing", "subject": "s", "description": "d"}, BOT, False),
+        ("add_comment", {"issue_id": 7, "text": "t"}, BOT, True),
+        ("add_comment", {"issue_id": 8, "text": "t"}, BOT, False),
+        ("link_issues", {"issue_id": 7, "other_id": 8}, BOT, False),
+        ("close_issue", {"issue_id": 8}, BOT, False),
+        ("update_issue", {"issue_id": 8, "comment": "c"}, BOT, False),
+        # A person's write is Redmine's call alone, as them (S4): no membership check.
+        ("add_comment", {"issue_id": 8, "text": "t"}, ALICE, True),
+    ],
+)
+async def test_a_bot_writes_only_where_it_is_a_member(
+    tool: str, args: dict[str, Any], meta: dict, allowed: bool
+) -> None:
+    server, seen = _server(_bot_redmine)
+    writes = lambda: [r for r in seen if r.method in ("POST", "PUT")]
+    if allowed:
+        await _call(server, tool, args, meta=meta)
+        assert writes()
+    else:
+        with pytest.raises(ToolError, match="isn't a member"):
+            await _call(server, tool, args, meta=meta)
+        assert writes() == []
+    asked = [r for r in seen if r.url.path == "/users/current.json"]
+    assert bool(asked) == ("as_bot" in meta)
+    assert all(r.headers["X-Redmine-Switch-User"] == meta["act_as"] for r in asked)

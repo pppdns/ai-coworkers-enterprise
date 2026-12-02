@@ -60,8 +60,11 @@ class _Gitea:
         token: str,
         act_as: str | None,
         transport: httpx.AsyncBaseTransport | None,
+        *,
+        as_bot: bool = False,
     ) -> None:
         self._act_as = act_as
+        self._as_bot = as_bot
         self._base = base_url.rstrip("/") + "/api/v1"
         self._token = token
         self._transport = transport
@@ -112,6 +115,16 @@ class _Gitea:
                 raise ToolError("Gitea refused it: " + _message(resp))
             case code:
                 raise ToolError(f"Gitea answered with HTTP {code}")
+
+    async def writes_in(self, repo: str) -> None:
+        """A bot (D40) writes only in a repo it may push to through its teams: any account in
+        the org may comment on a repo that isn't private, and a bot's writes stay inside its
+        team's repos. A person's write is Gitea's call alone, as them."""
+        if not self._as_bot:
+            return
+        found = await self.call("GET", f"/repos/{repo}", what=f"repo {repo}")
+        if not (found.get("permissions") or {}).get("push"):
+            raise ToolError(f"the bot can't push to {repo}, so it doesn't write there")
 
     async def audience(self, repo: str) -> Audience:
         """``public`` only for a repo that's neither private nor internal; else restricted."""
@@ -168,7 +181,8 @@ def build_server(
             act_as = None
         if act_as is None and not own_account:
             raise ToolError("this server only acts for a named requester")
-        return _Gitea(base_url, token, act_as, transport)
+        # The platform names a bot's own account for a run nobody asked for (D40).
+        return _Gitea(base_url, token, act_as, transport, as_bot=meta_of(ctx).get("as_bot") is True)
 
     def footer(ctx: Context) -> str:
         """Names the acting agent in what it writes (S12)."""
@@ -359,6 +373,7 @@ def build_server(
     ) -> dict[str, Any]:
         """Open an issue in a repository as the requester. Easy to undo: it can be closed."""
         async with gitea(ctx) as g:
+            await g.writes_in(repo)
             created = await g.call(
                 "POST",
                 f"/repos/{repo}/issues",
@@ -379,6 +394,7 @@ def build_server(
     ) -> dict[str, Any]:
         """Add a comment to an issue or a pull request as the requester."""
         async with gitea(ctx) as g:
+            await g.writes_in(repo)
             await g.call(
                 "POST",
                 f"/repos/{repo}/issues/{number}/comments",
@@ -401,6 +417,7 @@ def build_server(
             raise ToolError("name at least one reviewer or team")
         what = f"pull request {repo}#{number}"
         async with gitea(ctx) as g:
+            await g.writes_in(repo)
             await g.call(
                 "POST",
                 f"/repos/{repo}/pulls/{number}/requested_reviewers",
@@ -417,6 +434,7 @@ def build_server(
         """Close an issue or a pull request as the requester, with an optional comment."""
         what = f"{repo}#{number}"
         async with gitea(ctx) as g:
+            await g.writes_in(repo)
             if comment:
                 await g.call(
                     "POST",
@@ -444,6 +462,7 @@ def build_server(
         """Approve a pull request as the requester. Gitea refuses an author's own approval."""
         what = f"pull request {repo}#{number}"
         async with gitea(ctx) as g:
+            await g.writes_in(repo)
             review = await g.call(
                 "POST",
                 f"/repos/{repo}/pulls/{number}/reviews",
@@ -465,6 +484,7 @@ def build_server(
         """Merge a pull request as the requester; Gitea's branch protection still applies."""
         what = f"pull request {repo}#{number}"
         async with gitea(ctx) as g:
+            await g.writes_in(repo)
             await g.call(
                 "POST",
                 f"/repos/{repo}/pulls/{number}/merge",

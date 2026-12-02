@@ -44,7 +44,11 @@ class _Redmine:
         api_key: str,
         act_as: str | None,
         transport: httpx.AsyncBaseTransport | None,
+        *,
+        as_bot: bool = False,
     ) -> None:
+        self._as_bot = as_bot
+        self._member_of: set[int] | None = None  # the bot's projects, for this call
         headers = {"X-Redmine-API-Key": api_key}
         if act_as is not None:
             headers["X-Redmine-Switch-User"] = act_as
@@ -106,6 +110,30 @@ class _Redmine:
             case code:
                 raise ToolError(f"Redmine answered with HTTP {code}")
 
+    async def writes_in(self, project: str | int) -> None:
+        """A bot (D40) writes only in a project it's a member of, through its groups: Redmine's
+        non-member role would let any account file and comment in a public project, and a
+        bot's writes stay inside its team's projects. A person's write is Redmine's call alone."""
+        if not self._as_bot:
+            return
+        if self._member_of is None:
+            me = await self.call(
+                "GET", "/users/current.json", params={"include": "memberships"}, what="the bot"
+            )
+            self._member_of = {int(m["project"]["id"]) for m in me["user"].get("memberships") or []}
+        if isinstance(project, str):
+            found = await self.call("GET", f"/projects/{project}.json", what=f"project {project}")
+            project = int(found["project"]["id"])
+        if project not in self._member_of:
+            raise ToolError("the bot isn't a member of that project, so it doesn't write there")
+
+    async def writes_on(self, issue_id: int) -> None:
+        """``writes_in`` for the ticket's project."""
+        if not self._as_bot:
+            return
+        found = await self.call("GET", f"/issues/{issue_id}.json", what=f"ticket #{issue_id}")
+        await self.writes_in(int(found["issue"]["project"]["id"]))
+
     async def audience(self, issue: dict[str, Any]) -> Audience:
         """``public`` if every Redmine user may read it: a non-private ticket, without private
         notes, in a public project. Anything else is ``restricted``, so the platform keeps an
@@ -166,7 +194,8 @@ def build_server(
             act_as = None
         if act_as is None and not own_account:
             raise ToolError("this server only acts for a named requester")
-        return _Redmine(base_url, api_key, act_as, transport)
+        # The platform names a bot's own account for a run nobody asked for (D40).
+        return _Redmine(base_url, api_key, act_as, transport, as_bot=meta.get("as_bot") is True)
 
     def footer(ctx: Context) -> str:
         """Names the acting agent in what it writes (S12)."""
@@ -272,6 +301,7 @@ def build_server(
             "description": description + footer(ctx),
         }
         async with redmine(ctx) as r:
+            await r.writes_in(project)
             if tracker is not None:
                 trackers = await r.call("GET", "/trackers.json", what="the trackers")
                 ids = [t["id"] for t in trackers["trackers"] if t["name"] == tracker]
@@ -289,6 +319,7 @@ def build_server(
     ) -> dict[str, Any]:
         """Add a comment to a ticket as the requester."""
         async with redmine(ctx) as r:
+            await r.writes_on(issue_id)
             await r.call(
                 "PUT",
                 f"/issues/{issue_id}.json",
@@ -312,6 +343,8 @@ def build_server(
         if issue_id == other_id:
             raise ToolError("a ticket can't be linked to itself")
         async with redmine(ctx) as r:
+            await r.writes_on(issue_id)
+            await r.writes_on(other_id)
             made = await r.call(
                 "POST",
                 f"/issues/{issue_id}/relations.json",
@@ -334,6 +367,7 @@ def build_server(
         """Close a ticket as the requester, with an optional closing comment."""
         what = f"ticket #{issue_id}"
         async with redmine(ctx) as r:
+            await r.writes_on(issue_id)
             statuses = await r.call("GET", "/issue_statuses.json", what="the statuses")
             closed = [s for s in statuses["issue_statuses"] if s.get("is_closed")]
             if not closed:
@@ -364,6 +398,7 @@ def build_server(
         what = f"ticket #{issue_id}"
         update: dict[str, Any] = {}
         async with redmine(ctx) as r:
+            await r.writes_on(issue_id)
             if subject is not None:
                 update["subject"] = subject
             if description is not None:

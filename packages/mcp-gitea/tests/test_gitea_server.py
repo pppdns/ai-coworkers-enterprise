@@ -160,3 +160,51 @@ async def test_a_merge_gitea_didnt_make_is_an_error() -> None:
     )
     with pytest.raises(ToolError, match="didn't merge"):
         await _call(server, "merge_pr", {"repo": "org/svc", "number": 1})
+
+
+# A bot (a scheduled run, D40) writes only in a repo it can push to through its teams: any
+# account in the org may comment on a repo that isn't private.
+BOT = {"act_as": "standup-eng-billing", "as_bot": True, "agent": "standup-bot", "run_id": "r1"}
+
+
+def _bot_gitea(request: httpx.Request) -> httpx.Response:
+    path = request.url.path.removeprefix("/api/v1")
+    if request.method == "GET" and path.count("/") == 3:  # /repos/owner/name
+        push = path == "/repos/meterwise/ledger"
+        return httpx.Response(200, json={"private": False, "permissions": {"push": push}})
+    if request.method == "PATCH":
+        return httpx.Response(201, json={"state": "closed"})
+    if request.method == "POST" and path.endswith("/reviews"):
+        return httpx.Response(200, json={"state": "APPROVED", "user": {"login": "x"}})
+    if request.method == "GET":
+        return httpx.Response(200, json=PR | {"merged": True})
+    return httpx.Response(201, json={"number": 3, "title": "t"})
+
+
+@pytest.mark.parametrize(
+    ("tool", "args", "meta", "allowed"),
+    [
+        ("comment", {"repo": "meterwise/ledger", "number": 1, "text": "t"}, BOT, True),
+        ("comment", {"repo": "meterwise/infra", "number": 1, "text": "t"}, BOT, False),
+        ("create_issue", {"repo": "meterwise/infra", "title": "t", "body": "b"}, BOT, False),
+        ("request_review", {"repo": "meterwise/infra", "number": 1, "teams": ["x"]}, BOT, False),
+        ("close_issue", {"repo": "meterwise/infra", "number": 1}, BOT, False),
+        ("approve_pr", {"repo": "meterwise/infra", "number": 1}, BOT, False),
+        ("merge_pr", {"repo": "meterwise/infra", "number": 1}, BOT, False),
+        # A person's write is Gitea's call alone, as them (S4): no push check.
+        ("comment", {"repo": "meterwise/infra", "number": 1, "text": "t"}, ALICE, True),
+    ],
+)
+async def test_a_bot_writes_only_where_it_can_push(
+    tool: str, args: dict[str, Any], meta: dict, allowed: bool
+) -> None:
+    server, seen = _server(_bot_gitea)
+    writes = lambda: [r for r in seen if r.method in ("POST", "PATCH")]
+    if allowed:
+        await _call(server, tool, args, meta=meta)
+        assert writes()
+    else:
+        with pytest.raises(ToolError, match="can't push"):
+            await _call(server, tool, args, meta=meta)
+        assert writes() == []
+    assert all(r.headers["Sudo"] == meta["act_as"] for r in seen)
