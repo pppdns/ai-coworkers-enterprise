@@ -14,7 +14,7 @@ How a developer adds a connector for a new company tool ([D30](../ASSUMPTIONS.md
 - **Only one chat connector** may be on at a time ([D30](../ASSUMPTIONS.md#decided)). A chat connector also implements the chat interface (`connectors/mattermost/`).
 - **Settle how it acts as the requester** before writing code. It must never give anyone more than they could reach directly ([D4](../ASSUMPTIONS.md#decided)):
   - **`as_user`:** the tool lets an admin's credential act as another user (Gitea's `Sudo`, Redmine's `X-Redmine-Switch-User`), and the tool applies that user's own permissions. Prefer this.
-  - **`checked`:** the tool can't do that, so the server checks the requester's permissions itself before every read and write, as the shared account (BookStack, Wiki.js). The check is a port of the tool's own rule. It needs a table test, and a contract test that compares its answers with the tool's own, asked as each person (the permission canary).
+  - **`checked`:** the tool can't do that, so the server checks the requester's permissions itself before every read and write, as the shared account (BookStack, Wiki.js). The check is a port of the tool's own rule. It needs a table test, and a contract test that compares its answers with the tool's own, asked as each person (the permission canary). Its writes are then the agent's bot's (`writes_as_bot`, below).
   - A tool that can do neither needs a token per person ([F45](../FUTURE_WORK.md#f45-hosted-connectors)), which the kit doesn't cover yet.
 - **Self-hosted, with a pinned image** that runs in the dev stack ([D30](../ASSUMPTIONS.md#decided)). Check it runs on arm64, and check the load the stack can take.
 - **The name** is lowercase letters and digits (`bookstack`). It is the registry's name, the package's (`coworkers_mcp_<name>`) and the env prefix (`COWORKERS_<NAME>__`).
@@ -60,6 +60,7 @@ It writes only new files and refuses if one exists. Then work through the sectio
 - **`find_account`:** the one account with exactly the person's email, counting only addresses users can't set themselves ([D38](../ASSUMPTIONS.md#decided)).
 - **`access`**, **`auth`** (the header the credential goes in), **`risks=RISKS`**. **`directory`** only if the tool can be the directory ([D33](../ASSUMPTIONS.md#decided)).
 - **`bots`:** the tool's side of bots' own accounts ([D40](../ASSUMPTIONS.md#decided)), a `BotTool` (`connectors/base.py`): find, create (non-admin), list and set its groups, enable and disable, as the shared account. `connectors/bots.py` does the rest; `RedmineBots` is the model. Settings: if the tool knows accounts by email, `ACCOUNTS_BY_EMAIL = True`. Check it live as `tests/connectors/test_bots_live.py` does.
+- **`writes_as_bot`** for a `checked` tool (R15c, [D40](../ASSUMPTIONS.md#decided)): every write goes with the agent's bot's own credential, so the tool checks the bot too and shows it as the author. Its `bots` part is then also a `BotWriter`: `kind` and `credential(account, have, cfg)`, which keeps `have` while it works and otherwise makes one (`BookStackBots`: an API token; `WikijsBots`: a password). Its server takes `bot_credentials` (bot → email and credential) and writes as `_meta.bot`, refusing a bot without one; the contract tests make test bots with the connector's own code and show a write authored by the bot, and refused by the tool for a bot without the place's access.
 - **The registry and the workspace:**
   - `connectors/__init__.py`: the import and its place in `CONNECTORS`;
   - `packages/platform/pyproject.toml`: the dependency and its `[tool.uv.sources]` entry, then `uv lock`;
@@ -120,7 +121,7 @@ It writes only new files and refuses if one exists. Then work through the sectio
 
 - [ ] `scripts/new-connector`; every `KIT:` filled in
 - [ ] MCP server: tools named as the type's, risks, stubbed tests; `scripts/check mcp-<name>`
-- [ ] Connector module (with `bots`), registry, workspace lists, `uv lock`, Dockerfile
+- [ ] Connector module (with `bots`; a `checked` tool also `writes_as_bot` and a `BotWriter`), registry, workspace lists, `uv lock`, Dockerfile
 - [ ] Dev tool: Compose, `stack.TOOLS`, seeder, writer; `scripts/seed up <name>` and `verify`
 - [ ] `layer_mcp_<name>`; `scripts/test-layer mcp-<name>`
 - [ ] Tool blocks, grants, eval undo hooks; `scripts/check policy evals`

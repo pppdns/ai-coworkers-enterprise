@@ -5,7 +5,7 @@ Wiki search and pages, and comments for the requester, in Wiki.js 2.5. Wiki.js's
 ## Accounts
 
 - **The tool's admin** (`ADMIN_LOGIN`, **an email**, and `ADMIN_PASSWORD`): an administrator who signs in with Wiki.js's local strategy (no SSO-only or 2FA account). Only the bootstrap uses it.
-- **No shared account.** Every call comes through a full-access API key, which Wiki.js runs as its first admin, whoever made it ([S12](../ASSUMPTIONS.md#simplifications)). It has full access because the server must see every page to check the requester's rights on it. Writes show that admin as their author; the text of each names the requester and the agent.
+- **No shared account.** Every call comes through a full-access API key, which Wiki.js runs as its first admin, whoever made it ([S12](../ASSUMPTIONS.md#simplifications)). It has full access because the server must see every page to check the requester's rights on it. Writes go as the agent's bot instead ([below](#bots-own-accounts)); the text of each names the requester and the agent.
 - **A person's account** is the one active user with their chat account's email. Wiki.js signs people in by email.
 
 ## What the bootstrap creates or changes
@@ -26,7 +26,9 @@ It changes no group, page rule or user ([D39](../ASSUMPTIONS.md#decided)).
 
 ## Bots' own accounts
 
-A run nobody asked for, such as a scheduled digest, acts as its bot's own account here ([D40](../ASSUMPTIONS.md#decided)). On every start the bootstrap, as the shared account, makes a non-admin account for each bot `BOT_GROUPS` names (its login is the bot's name, its email that name at `ACCOUNT_EMAIL`'s domain; `ACCOUNTS` can name another), puts it in exactly its Wiki.js groups, and disables a bot dropped from the setting. It takes over no account it didn't make. Grant a level, such as read-only, through a group the tool grants that way. Its password is random and never kept: the server checks its rights itself, as for people.
+A run nobody asked for, such as a scheduled digest, acts as its bot's own account here ([D40](../ASSUMPTIONS.md#decided)). On every start the bootstrap, as the shared account, makes a non-admin account for each bot `BOT_GROUPS` names (its login is the bot's name, its email that name at `ACCOUNT_EMAIL`'s domain; `ACCOUNTS` can name another), puts it in exactly its Wiki.js groups, and disables a bot dropped from the setting. It takes over no account it didn't make. Grant a level, such as read-only, through a group the tool grants that way.
+
+**Every write here is a bot's** (R15c): Wiki.js's API keys act as its first admin, so the server checks the requester's rights, then signs in as the agent's bot with a password the bootstrap sets and keeps in the secrets store, and writes in that session. Wiki.js checks the bot's rights too and records it as the author; the text names the requester. So give each bot that writes (`help-bot`, `support-bot`, `triage-bot` among the built-in agents) an account in `BOT_GROUPS`, in groups that may write where it should. A bot with no account here can't write. The server keeps a bot's session until shortly before it ends, since Wiki.js allows five sign-ins a minute per address.
 
 ## Settings
 
@@ -42,8 +44,8 @@ A run nobody asked for, such as a scheduled digest, acts as its bot's own accoun
 
 ## Known limits
 
-- **Authorship:** pages and comments are written by Wiki.js's first admin. Wiki.js keeps no change summary, so `update_page`'s summary and the credit go in an HTML comment at the end of the page's text; a comment's credit is its last line.
-- **Comments are limited to one per 15 seconds** per address by Wiki.js, so the platform's comments can be refused under load ("try again shortly").
+- **Authorship:** pages and comments are written by the agent's bot (R15c). Wiki.js keeps no change summary, so `update_page`'s summary and the credit go in an HTML comment at the end of the page's text; a comment's credit is its last line.
+- **Comments are limited to one per 15 seconds** per address by Wiki.js, and its comment settings set a minimum delay between one user's comments, so a bot's comments can be refused under load ("try again shortly", or Wiki.js's own "time limit" message).
 - **Pages live at paths,** not in books: `create_page` takes a `path` (`engineering/new-runbook`) where BookStack's takes a book.
 - **Page rules on locales and tags** are applied as Wiki.js does (an edit, like Wiki.js's own, ignores tag rules); the server reads them on every call, so a change in Wiki.js applies at once.
 - **An edit keeps what Wiki.js would clear:** the page's tags, description, publishing window and custom CSS and JS are sent back as they were.

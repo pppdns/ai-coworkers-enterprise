@@ -16,7 +16,7 @@ Group entries by area. Keep each one to a few lines.
 
 - **When:** on a Mac that signs commits with SSH through the Secretive agent. Secretive won't sign behind the lock screen, so `git commit` fails with `fatal: failed to write commit object`, and an SSH `git push` with `Permission denied (publickey)`. It's not a key or config problem.
 - **Do:** ask the user to unlock the Mac, then retry; keep the finished work staged meanwhile. To prevent it during long runs, use `caffeinate -disu` (the `/caffeinate` skill). `caffeinate -di` isn't enough: the Mac stays awake but still locks; `-u` declares the user active.
-- **Seen:** 2026-12-01, 5x (once in another project)
+- **Seen:** 2026-12-02, 6x (once in another project)
 
 ### Network calls hang or time out for no clear reason
 
@@ -27,9 +27,9 @@ Group entries by area. Keep each one to a few lines.
 
 ### Live runs get 401 from a tool after its seed was restored
 
-- **When:** `scripts/seed up` or `restore` rebuilt a tool (such as Redmine after a changed setup script) while the stack's `platform-worker` kept running. The next `scripts/up`'s bootstrap stores a working credential, but the running worker keeps the old one, so live runs fail with "couldn't look up the requester's account" (Redmine `users.json` 401 in the worker's log). Evals and layer checks run in their own processes and pass, which hides it.
-- **Do:** `docker compose -p coworkers-dev restart platform-worker` after the bootstrap; runs resume (M14). Not done yet: have `scripts/up` restart them when the bootstrap replaced a credential.
-- **Seen:** 2026-12-02, 1x
+- **When:** `scripts/seed up` or `restore` rebuilt a tool (such as Redmine after a changed setup script, or BookStack after a change to its seeder module, which makes `seed up` seed it again from empty and drops the platform's account and bots there) while the stack's `platform-worker` kept running. The next `scripts/up`'s bootstrap stores a working credential, but the running worker keeps the old one, so live runs fail with "couldn't look up the requester's account" (Redmine `users.json` 401 in the worker's log). Evals and layer checks run in their own processes and pass, which hides it.
+- **Do:** rerun `scripts/up` (its bootstrap remakes the account, bots and credentials), then `docker compose -p coworkers-dev restart platform-worker platform-api`; runs resume (M14). Not done yet: have `scripts/up` restart them when the bootstrap replaced a credential.
+- **Seen:** 2026-12-02, 2x
 
 ### The take-home's own stack holds the same ports
 
@@ -54,14 +54,14 @@ Group entries by area. Keep each one to a few lines.
 ### zsh expands `*` in unquoted arguments
 
 - **When:** passing a glob meant for the command, such as `grep --include=*.md`. zsh fails with "no matches found". URLs with `?` are covered in the `dev-env` skill.
-- **Do:** quote it: `grep --include='*.md'`.
-- **Seen:** 2026-11-28, 1x
+- **Do:** quote it: `grep --include='*.md'`, or list tracked files with `git ls-files '*.md' | xargs grep`.
+- **Seen:** 2026-12-02, 2x
 
 ### zsh doesn't split a variable into words
 
 - **When:** a variable holds several arguments, such as `env="-e COWORKERS_BOOKSTACK__ENABLED=false"`, and you pass it as `docker compose run $env …`. zsh passes it as one argument, so Docker sets a variable named ` COWORKERS_…` and the override silently does nothing.
 - **Do:** split it explicitly with `${=env}`, or write the arguments out. For a list of files, use an array: `files=(a b c); for f in $files; do …; done` (a `for f in $FILES` over a string runs once with the whole string). `${s:+--swap $s}` is one argument too, so `scripts/eval` refused it, and a `grep` on its output hid the error: run each variant as its own command.
-- **Seen:** 2026-12-02, 4x
+- **Seen:** 2026-12-02, 5x
 
 ## Third-party docs and packages
 
