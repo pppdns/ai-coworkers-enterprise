@@ -114,7 +114,8 @@ def _org_and_teams(http: httpx.Client, s: Structure, changes: Changes) -> dict[s
         else:
             changes.ok("team")
         ids[t.key] = team["id"]
-        have = {u["login"] for u in _pages(http, f"/teams/{team['id']}/members")}
+        # Members who aren't the seed's people, such as the platform's bots (D40), stay.
+        have = {u["login"] for u in _pages(http, f"/teams/{team['id']}/members")} & accounts
         _reconcile(
             changes, "team member", t.key, have, set(t.members) & accounts,
             add=lambda login, tid=team["id"]: http.put(f"/teams/{tid}/members/{login}"),

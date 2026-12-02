@@ -1,0 +1,79 @@
+"""Each bot's own account in a connector's tool (D40): made by the bootstrap and kept to the
+groups the connector's ``BOT_GROUPS`` setting names, on every start.
+
+A run nobody asked for, such as a scheduled one, acts as its agent's bot. Its access is the
+tool's own groups (Redmine groups, Gitea teams, BookStack roles, Wiki.js groups): the platform
+keeps no permissions of its own (M11), so a level such as read-only is a group the tool grants
+that way. The work goes through the tool as the shared account (S12), an admin there.
+
+Only accounts the platform made are touched: ``bot_accounts`` records them, and an account
+with the bot's login that the platform didn't make is taken over only when its email is the
+one the platform gives bots. A bot dropped from the setting loses its groups and is disabled.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Mapping
+
+from psycopg import AsyncConnection
+
+from coworkers_platform.connectors.base import BotTool, ConnectorSettings, ConnectorSetupError
+
+log = logging.getLogger(__name__)
+
+
+async def made(conn: AsyncConnection, connector: str) -> set[str]:
+    cur = await conn.execute("SELECT bot FROM bot_accounts WHERE connector = %s", (connector,))
+    return {row[0] for row in await cur.fetchall()}
+
+
+async def sync(
+    tool: BotTool, cfg: ConnectorSettings, connector: str, conn: AsyncConnection
+) -> list[str]:
+    """Bring each bot in ``cfg.bot_groups`` to its groups, and disable the ones dropped from it;
+    returns what changed, for the log. Safe to rerun: a second run changes nothing."""
+    changes: list[str] = []
+    before = await made(conn, connector)
+    for bot, names in sorted(cfg.bot_groups.items()):
+        login, email = cfg.bot_login(bot), cfg.bot_email(bot)
+        if email is None:
+            raise ConnectorSetupError(cfg.unset("account_email") + " of bots (BOT_GROUPS)")
+        want = set(names)
+        found = await tool.find(login, email)
+        if found is None:
+            found = await tool.create(login, email, bot, want)
+            changes.append(f"{bot}: created in {sorted(want)}")
+        elif bot not in before and (found.email or "").lower() != email.lower():
+            raise ConnectorSetupError(
+                f"{connector} already has an account {login} the platform didn't make; name "
+                f"another account for the bot {bot} in ACCOUNTS"
+            )
+        await conn.execute(
+            "INSERT INTO bot_accounts (connector, bot) VALUES (%s, %s) ON CONFLICT DO NOTHING",
+            (connector, bot),
+        )
+        if not found.active:
+            await tool.set_active(found, True)
+            changes.append(f"{bot}: enabled")
+        have = await tool.groups(found)
+        if have != want:
+            await tool.set_groups(found, want)
+            changes.append(f"{bot}: groups {sorted(have)} → {sorted(want)}")
+    for bot in sorted(before - cfg.bot_groups.keys()):
+        found = await tool.find(cfg.bot_login(bot), cfg.bot_email(bot) or "")
+        if found is not None and (found.active or await tool.groups(found)):
+            await tool.set_groups(found, set())
+            await tool.set_active(found, False)
+            changes.append(f"{bot}: dropped from BOT_GROUPS, so disabled with no groups")
+    if changes:
+        log.info("bot accounts changed", extra={"connector": connector, "changes": changes})
+    return changes
+
+
+def group_ids(names: set[str], have: Mapping[str, str], connector: str) -> list[str]:
+    """The tool's ids for group ``names``; a name it doesn't have is an error, never skipped."""
+    missing = sorted(names - have.keys())
+    if missing:
+        raise ConnectorSetupError(f"{connector} has no group {', '.join(missing)} (BOT_GROUPS)")
+    return [have[n] for n in sorted(names)]

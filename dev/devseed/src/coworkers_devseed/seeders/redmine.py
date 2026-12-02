@@ -101,7 +101,8 @@ def _people(http: httpx.Client, s: Structure, changes: Changes) -> dict[str, int
 
 
 def _groups(http: httpx.Client, s: Structure, changes: Changes, users: dict[str, int]) -> dict[str, int]:  # fmt: skip
-    """team key → group ID; each group holds the team's current members."""
+    """team key → group ID; each group holds the team's current members. Members who aren't
+    the seed's people, such as the platform's bots (D40), aren't the seed's to change."""
     have = {g["name"]: g["id"] for g in check(http.get("/groups.json"), "groups").json()["groups"]}
     ids: dict[str, int] = {}
     for t in s.teams:
@@ -114,11 +115,14 @@ def _groups(http: httpx.Client, s: Structure, changes: Changes, users: dict[str,
                 ids[t.key] = gid["group"]["id"]
             continue
         group = check(http.get(f"/groups/{gid}.json", params={"include": "users"}), t.key).json()
-        current = sorted(u["id"] for u in group["group"].get("users", []))
+        everyone = {u["id"] for u in group["group"].get("users", [])}
+        people = set(users.values())
+        current = sorted(everyone & people)
         if current == want:
             changes.ok("group")
         elif changes.change("group", f"{t.key}: members {current} → {want}"):
-            check(http.put(f"/groups/{gid}.json", json={"group": {"user_ids": want}}), t.key)
+            keep = sorted(set(want) | (everyone - people))
+            check(http.put(f"/groups/{gid}.json", json={"group": {"user_ids": keep}}), t.key)
         ids[t.key] = gid
     return ids
 

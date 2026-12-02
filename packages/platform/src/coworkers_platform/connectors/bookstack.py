@@ -32,8 +32,10 @@ from coworkers_platform.connectors.base import (
     Connector,
     ConnectorSettings,
     ConnectorSetupError,
+    Found,
     Setup,
 )
+from coworkers_platform.connectors.bots import group_ids
 from coworkers_platform.secrets import SecretsError, SecretsStore
 
 log = logging.getLogger(__name__)
@@ -221,6 +223,54 @@ async def find_account(client: httpx.AsyncClient, email: str) -> str | None:
     return found.pop() if len(found) == 1 else None
 
 
+class BookStackBots:
+    """A bot's own BookStack user, known by its email, and its roles (D40), as the shared
+    account. It has no password, so nobody signs in as it; BookStack can't disable a user, so
+    a bot dropped from the setting is deleted, and its comments stay under its name."""
+
+    def __init__(self, client: httpx.AsyncClient) -> None:
+        self._c = client
+
+    async def find(self, login: str, email: str) -> Found | None:
+        resp = await self._c.get("/api/users", params={"filter[email]": email})
+        resp.raise_for_status()
+        users = [
+            u for u in resp.json().get("data") or [] if str(u["email"]).lower() == email.lower()
+        ]
+        return Found(str(users[0]["id"]), users[0]["email"], True) if users else None
+
+    async def _role_ids(self, roles: set[str]) -> list[int]:
+        resp = await self._c.get("/api/roles", params={"count": 500})
+        resp.raise_for_status()
+        ids = {r["display_name"]: str(r["id"]) for r in resp.json()["data"]}
+        return [int(i) for i in group_ids(roles, ids, "bookstack")]
+
+    async def create(self, login: str, email: str, name: str, groups: set[str]) -> Found:
+        body = {
+            "name": f"{name} (bot)",
+            "email": email,
+            "roles": await self._role_ids(groups),
+            "send_invite": False,
+        }
+        resp = await self._c.post("/api/users", json=body)
+        if resp.status_code != 200:
+            raise BookStackSetupError(f"BookStack refused to create {email}: {resp.text[:300]}")
+        return Found(str(resp.json()["id"]), email, True)
+
+    async def groups(self, account: Found) -> set[str]:
+        resp = await self._c.get(f"/api/users/{account.id}")
+        resp.raise_for_status()
+        return {r["display_name"] for r in resp.json().get("roles") or []}
+
+    async def set_groups(self, account: Found, groups: set[str]) -> None:
+        body = {"roles": await self._role_ids(groups)}
+        (await self._c.put(f"/api/users/{account.id}", json=body)).raise_for_status()
+
+    async def set_active(self, account: Found, active: bool) -> None:
+        if not active:
+            (await self._c.delete(f"/api/users/{account.id}")).raise_for_status()
+
+
 CONNECTOR = Connector(
     name="bookstack",
     type="docs",
@@ -232,4 +282,5 @@ CONNECTOR = Connector(
     access="checked",
     risks=RISKS,
     find_account=find_account,
+    bots=BookStackBots,
 )

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
-from typing import Any, ClassVar, Literal, Self
+from typing import Any, ClassVar, Literal, Protocol, Self
 
 import httpx
 from psycopg import AsyncConnection
@@ -127,6 +127,40 @@ Access = Literal["as_user", "checked"]
 Lookup = Callable[[httpx.AsyncClient, str], Awaitable[str | None]]
 
 
+# A bot's own account in a tool, kept by the bootstrap (D40, ``connectors.bots``).
+@dataclass(frozen=True)
+class Found:
+    """An account in the tool: its id there, email, and whether it may sign in."""
+
+    id: str
+    email: str | None
+    active: bool
+
+
+class BotTool(Protocol):
+    """What the sync needs from one tool, as its shared account."""
+
+    async def find(self, login: str, email: str) -> Found | None:
+        """The account with this login (or, where the tool keys accounts by email, email)."""
+        ...
+
+    async def create(self, login: str, email: str, name: str, groups: set[str]) -> Found:
+        """A new, non-admin account in ``groups``."""
+        ...
+
+    async def groups(self, account: Found) -> set[str]:
+        """The names of the groups it's in."""
+        ...
+
+    async def set_groups(self, account: Found, groups: set[str]) -> None:
+        """Put it in exactly ``groups``; a name the tool doesn't have is a setup error."""
+        ...
+
+    async def set_active(self, account: Found, active: bool) -> None:
+        """Let it sign in, or not."""
+        ...
+
+
 @dataclass(frozen=True)
 class Connector[S: ConnectorSettings]:
     """One company tool the platform works with (D30). Its MCP server is built in process with
@@ -156,6 +190,9 @@ class Connector[S: ConnectorSettings]:
     # One that can be the directory (D33): people's teams, read as the shared account, with
     # each person's account there found as runs find it.
     directory: Callable[[httpx.AsyncClient, Accounts], Directory] | None = None
+    # One whose bots can have accounts of their own there (D40): the tool's side of keeping
+    # them, as the shared account. Without it, ``BOT_GROUPS`` can't be set.
+    bots: Callable[[httpx.AsyncClient], BotTool] | None = None
 
     def headers(self, credential: str) -> dict[str, str]:
         """The shared account's auth header, for the platform's own calls (lookups, undo)."""

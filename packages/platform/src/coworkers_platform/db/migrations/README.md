@@ -12,3 +12,5 @@ MS1 added `events`, `runs`, `jobs` and `audit_log`; MS2 added `secrets` ([Data a
 MS4 added `scenario_objects` (0007), the scenario seed's ledger; R9 dropped it (0008) with the seed.
 
 R10 widened `events.source` from a fixed list to a connector's name (0009).
+
+R15 added `bot_accounts` (0010), the bots whose own accounts the bootstrap made in each tool (D40).

@@ -25,8 +25,10 @@ from coworkers_platform.connectors.base import (
     Connector,
     ConnectorSettings,
     ConnectorSetupError,
+    Found,
     Setup,
 )
+from coworkers_platform.connectors.bots import group_ids
 from coworkers_platform.identity import AccountError, Accounts, DirectoryError
 from coworkers_platform.secrets import SecretsError, SecretsStore
 
@@ -192,6 +194,67 @@ class RedmineDirectory:
         await self._client.aclose()
 
 
+class RedmineBots:
+    """A bot's own Redmine account and its groups (D40), as the shared account, an admin."""
+
+    LOCKED = 3
+
+    def __init__(self, client: httpx.AsyncClient) -> None:
+        self._c = client
+
+    async def _user(self, user_id: str) -> dict[str, Any]:
+        resp = await self._c.get(f"/users/{user_id}.json", params={"include": "groups"})
+        resp.raise_for_status()
+        return resp.json()["user"]
+
+    async def find(self, login: str, email: str) -> Found | None:
+        resp = await self._c.get("/users.json", params={"name": login, "status": "*"})
+        resp.raise_for_status()
+        ids = [u["id"] for u in resp.json()["users"] if u["login"] == login]
+        if not ids:
+            return None
+        user = await self._user(str(ids[0]))
+        return Found(str(user["id"]), user.get("mail"), user.get("status") != self.LOCKED)
+
+    async def create(self, login: str, email: str, name: str, groups: set[str]) -> Found:
+        body = {
+            "user": {
+                "login": login,
+                "firstname": name,
+                "lastname": "(bot)",
+                "mail": email,
+                "password": random.token_urlsafe(24),  # never used: the platform switches to it
+                "admin": False,
+            },
+            "send_information": False,
+        }
+        resp = await self._c.post("/users.json", json=body)
+        if resp.status_code != 201:
+            raise RedmineSetupError(f"Redmine refused to create {login}: {resp.text[:300]}")
+        found = Found(str(resp.json()["user"]["id"]), email, True)
+        await self.set_groups(found, groups)
+        return found
+
+    async def groups(self, account: Found) -> set[str]:
+        return {g["name"] for g in (await self._user(account.id)).get("groups") or []}
+
+    async def set_groups(self, account: Found, groups: set[str]) -> None:
+        resp = await self._c.get("/groups.json")
+        resp.raise_for_status()
+        ids = {g["name"]: str(g["id"]) for g in resp.json()["groups"]}
+        want = set(group_ids(groups, ids, "redmine"))
+        have = {str(g["id"]) for g in (await self._user(account.id)).get("groups") or []}
+        for gid in sorted(want - have):
+            body = {"user_id": int(account.id)}
+            (await self._c.post(f"/groups/{gid}/users.json", json=body)).raise_for_status()
+        for gid in sorted(have - want):
+            (await self._c.delete(f"/groups/{gid}/users/{account.id}.json")).raise_for_status()
+
+    async def set_active(self, account: Found, active: bool) -> None:
+        body = {"user": {"status": 1 if active else self.LOCKED}}
+        (await self._c.put(f"/users/{account.id}.json", json=body)).raise_for_status()
+
+
 CONNECTOR = Connector(
     name="redmine",
     type="tickets",
@@ -204,4 +267,5 @@ CONNECTOR = Connector(
     risks=RISKS,
     find_account=find_account,
     directory=RedmineDirectory,
+    bots=RedmineBots,
 )

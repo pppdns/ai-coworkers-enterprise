@@ -15,6 +15,7 @@ revoked. ``PUBLIC_GROUP`` names the group every employee is in.
 from __future__ import annotations
 
 import logging
+import secrets as random
 from typing import Any
 
 import httpx
@@ -26,8 +27,10 @@ from coworkers_platform.connectors.base import (
     Connector,
     ConnectorSettings,
     ConnectorSetupError,
+    Found,
     Setup,
 )
+from coworkers_platform.connectors.bots import group_ids
 from coworkers_platform.secrets import SecretsError, SecretsStore
 
 log = logging.getLogger(__name__)
@@ -176,6 +179,80 @@ async def find_account(client: httpx.AsyncClient, email: str) -> str | None:
     return str(users[0]["email"]) if active else None
 
 
+class WikijsBots:
+    """A bot's own Wiki.js user, known by its email, and its groups (D40), through the API key,
+    which acts as Wiki.js's first admin."""
+
+    def __init__(self, client: httpx.AsyncClient) -> None:
+        self._c = client
+
+    async def _q(self, query: str, **variables: Any) -> dict[str, Any]:
+        resp = await self._c.post("/graphql", json={"query": query, "variables": variables})
+        resp.raise_for_status()
+        body = resp.json()
+        if body.get("errors"):
+            raise WikijsSetupError(f"Wiki.js: {body['errors'][0].get('message')}")
+        return body.get("data") or {}
+
+    def _ok(self, result: dict[str, Any], what: str) -> None:
+        outcome = result.get("responseResult") or {}
+        if not outcome.get("succeeded"):
+            raise WikijsSetupError(f"Wiki.js refused to {what}: {outcome.get('message')}")
+
+    async def find(self, login: str, email: str) -> Found | None:
+        found = await self._q(
+            "query($q:String!){users{search(query:$q){id email}}}", q=email.lower()
+        )
+        users = [u for u in found["users"]["search"] if u["email"].lower() == email.lower()]
+        if not users:
+            return None
+        one = await self._q(
+            "query($id:Int!){users{single(id:$id){isActive}}}", id=int(users[0]["id"])
+        )
+        return Found(str(users[0]["id"]), users[0]["email"], one["users"]["single"]["isActive"])
+
+    async def _group_ids(self, groups: set[str]) -> list[int]:
+        found = await self._q("{groups{list{id name}}}")
+        ids = {g["name"]: str(g["id"]) for g in found["groups"]["list"]}
+        return [int(i) for i in group_ids(groups, ids, "wikijs")]
+
+    async def create(self, login: str, email: str, name: str, groups: set[str]) -> Found:
+        made = await self._q(
+            "mutation($e:String!,$n:String!,$p:String,$g:[Int]!){users{create(email:$e,name:$n,"
+            'passwordRaw:$p,providerKey:"local",groups:$g,mustChangePassword:false,'
+            "sendWelcomeEmail:false){responseResult{succeeded message} user{id}}}}",
+            e=email,
+            n=f"{name} (bot)",
+            p=random.token_urlsafe(24),  # never used: the platform checks its rights itself
+            g=await self._group_ids(groups),
+        )
+        self._ok(made["users"]["create"], f"create {email}")
+        return Found(str(made["users"]["create"]["user"]["id"]), email, True)
+
+    async def groups(self, account: Found) -> set[str]:
+        found = await self._q(
+            "query($id:Int!){users{single(id:$id){groups{name}}}}", id=int(account.id)
+        )
+        return {g["name"] for g in found["users"]["single"]["groups"]}
+
+    async def set_groups(self, account: Found, groups: set[str]) -> None:
+        done = await self._q(
+            "mutation($id:Int!,$g:[Int]){users{update(id:$id,groups:$g)"
+            "{responseResult{succeeded message}}}}",
+            id=int(account.id),
+            g=await self._group_ids(groups),
+        )
+        self._ok(done["users"]["update"], "change a bot's groups")
+
+    async def set_active(self, account: Found, active: bool) -> None:
+        verb = "activate" if active else "deactivate"
+        done = await self._q(
+            f"mutation($id:Int!){{users{{{verb}(id:$id){{responseResult{{succeeded message}}}}}}}}",
+            id=int(account.id),
+        )
+        self._ok(done["users"][verb], f"{verb} a bot")
+
+
 CONNECTOR = Connector(
     name="wikijs",
     type="docs",
@@ -187,4 +264,5 @@ CONNECTOR = Connector(
     access="checked",
     risks=RISKS,
     find_account=find_account,
+    bots=WikijsBots,
 )

@@ -118,7 +118,8 @@ async def test_setup_skips_the_disabled_and_goes_on_past_a_failure(
         connectors,
         "CONNECTORS",
         tuple(
-            dataclasses.replace(c, ensure=ensure(c.name, errors.get(c.name)))
+            # Bot accounts (D40) are tested on their own, with a database.
+            dataclasses.replace(c, ensure=ensure(c.name, errors.get(c.name)), bots=None)
             for c in connectors.CONNECTORS
         ),
     )

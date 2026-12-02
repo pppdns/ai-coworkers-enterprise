@@ -17,11 +17,12 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import psycopg
 from psycopg import AsyncConnection
 from pydantic import SecretStr, ValidationError
 
 from coworkers_platform.chat import ChatInterface
-from coworkers_platform.connectors import bookstack, gitea, mattermost, redmine, wikijs
+from coworkers_platform.connectors import bookstack, bots, gitea, mattermost, redmine, wikijs
 from coworkers_platform.connectors.accounts import ToolAccounts
 from coworkers_platform.connectors.base import (
     Connector,
@@ -68,6 +69,8 @@ def load() -> dict[str, ConnectorSettings]:
             continue
         if cfg.enabled:
             out[c.name] = cfg
+            if cfg.bot_groups and c.bots is None:
+                errors.append(f"{cfg.env('bot_groups')}: {c.name}'s bots have no accounts there")
     chats = [name for name in out if BY_NAME[name].type == "chat"]
     if len(chats) > 1:
         errors.append(f"enable one chat connector at most, not {' and '.join(chats)}")
@@ -242,7 +245,36 @@ async def ensure_all(setup: Setup, enabled: Enabled) -> list[str]:
         except ConnectorSetupError, httpx.HTTPError:
             log.exception("couldn't set up a connector", extra={"connector": c.name})
             failed.append(c.name)
+            continue
+        try:
+            await ensure_bots(setup, c, cfg)
+        except ConnectorSetupError, httpx.HTTPError:
+            # The connector still works for people; its bots wait for the next start.
+            log.exception("couldn't set up a connector's bots", extra={"connector": c.name})
+            failed.append(c.name)
     return failed
+
+
+async def ensure_bots(setup: Setup, c: Connector[Any], cfg: ConnectorSettings) -> list[str]:
+    """Each bot's own account in ``c``'s tool, kept to its ``BOT_GROUPS`` (D40), as the shared
+    account with the credential its setup just stored. Returns what changed."""
+    if c.bots is None:
+        return []
+    settings = setup.settings
+    if settings.secrets_key is None:
+        raise ConnectorSetupError("the secrets key is needed to read the connector's credential")
+    store = SecretsStore(settings.secrets_key.get_secret_value())
+    url = settings.database_url.get_secret_value()
+    async with await psycopg.AsyncConnection.connect(url, autocommit=True) as conn:
+        if not cfg.bot_groups and not await bots.made(conn, c.name):
+            return []
+        token = await store.get(conn, c.secret, kind="api_key")
+        if token is None:
+            raise ConnectorSetupError("no credential to keep the bots' accounts with")
+        async with httpx.AsyncClient(
+            base_url=cfg.base_url, headers=c.headers(token), timeout=30
+        ) as client:
+            return await bots.sync(c.bots(client), cfg, c.name, conn)
 
 
 __all__ = [
@@ -262,6 +294,7 @@ __all__ = [
     "check_directory",
     "directory",
     "ensure_all",
+    "ensure_bots",
     "load",
     "load_chat",
     "ready",

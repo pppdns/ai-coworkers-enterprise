@@ -27,14 +27,23 @@ from coworkers_platform.connectors.base import (
     Connector,
     ConnectorSettings,
     ConnectorSetupError,
+    Found,
     Setup,
 )
+from coworkers_platform.connectors.bots import group_ids
 from coworkers_platform.secrets import SecretsError, SecretsStore
 
 log = logging.getLogger(__name__)
 
 TOKEN_NAME = "coworkers-platform"  # noqa: S105 - the token's label, not a secret
-SCOPES = ["write:repository", "write:issue", "read:organization", "read:user", "write:admin"]
+# write:organization keeps bots in their teams (D40).
+SCOPES = [
+    "write:repository",
+    "write:issue",
+    "write:organization",
+    "read:user",
+    "write:admin",
+]
 SECRET_NAME = "gitea.token"  # noqa: S105 - the name; the value is in the secrets store
 
 
@@ -66,7 +75,12 @@ async def _token_works(client: httpx.AsyncClient, token: str, login: str) -> boo
     if resp.status_code != 200:  # not a verdict on the token: don't replace it on a hiccup
         raise GiteaSetupError(f"Gitea couldn't check the token: HTTP {resp.status_code}")
     user = resp.json()
-    return user.get("login") == login and bool(user.get("is_admin"))
+    if not (user.get("login") == login and bool(user.get("is_admin"))):
+        return False
+    # A token made before bots needed write:organization (R15) is replaced: an empty org
+    # creation is refused for the scope first (403) and only then for its body (422).
+    probe = await client.post("/api/v1/orgs", json={}, headers={"Authorization": f"token {token}"})
+    return probe.status_code != 403
 
 
 async def _agent_account(
@@ -170,6 +184,66 @@ async def find_account(client: httpx.AsyncClient, email: str) -> str | None:
     return found.pop() if len(found) == 1 else None
 
 
+class GiteaBots:
+    """A bot's own Gitea account and its teams, ``org/team`` (D40), as the shared account."""
+
+    def __init__(self, client: httpx.AsyncClient) -> None:
+        self._c = client
+
+    async def find(self, login: str, email: str) -> Found | None:
+        resp = await self._c.get(f"/api/v1/users/{login}")
+        if resp.status_code == 404:
+            return None
+        resp.raise_for_status()
+        user = resp.json()
+        return Found(login, user.get("email"), not user.get("prohibit_login"))
+
+    async def create(self, login: str, email: str, name: str, groups: set[str]) -> Found:
+        body = {
+            "username": login,
+            "email": email,
+            "full_name": f"{name} (bot)",
+            "password": random.token_urlsafe(24),  # never used: the platform acts as it (Sudo)
+            "must_change_password": False,
+            "send_notify": False,
+        }
+        resp = await self._c.post("/api/v1/admin/users", json=body)
+        if resp.status_code != 201:
+            raise GiteaSetupError(f"Gitea refused to create {login}: {resp.text[:300]}")
+        found = Found(login, email, True)
+        await self.set_groups(found, groups)
+        return found
+
+    async def groups(self, account: Found) -> set[str]:
+        resp = await self._c.get("/api/v1/user/teams", headers={"Sudo": account.id})
+        resp.raise_for_status()
+        return {f"{t['organization']['username']}/{t['name']}" for t in resp.json()}
+
+    async def set_groups(self, account: Found, groups: set[str]) -> None:
+        if bad := sorted(g for g in groups if g.count("/") != 1):
+            raise GiteaSetupError(f"a Gitea team is org/team, not {', '.join(bad)} (BOT_GROUPS)")
+        have = await self.groups(account)
+        ids: dict[str, str] = {}
+        for org in sorted({g.split("/")[0] for g in groups | have}):
+            resp = await self._c.get(f"/api/v1/orgs/{org}/teams", params={"limit": 50})
+            if resp.status_code == 404:
+                continue
+            resp.raise_for_status()
+            ids |= {f"{org}/{t['name']}": str(t["id"]) for t in resp.json()}
+        group_ids(groups, ids, "gitea")  # every wanted team exists
+        for team in sorted(groups - have):
+            path = f"/api/v1/teams/{ids[team]}/members/{account.id}"
+            (await self._c.put(path)).raise_for_status()
+        for team in sorted(have - groups):
+            path = f"/api/v1/teams/{ids[team]}/members/{account.id}"
+            (await self._c.delete(path)).raise_for_status()
+
+    async def set_active(self, account: Found, active: bool) -> None:
+        body = {"login_name": account.id, "source_id": 0, "prohibit_login": not active}
+        resp = await self._c.patch(f"/api/v1/admin/users/{account.id}", json=body)
+        resp.raise_for_status()
+
+
 CONNECTOR = Connector(
     name="gitea",
     type="git",
@@ -181,4 +255,5 @@ CONNECTOR = Connector(
     access="as_user",
     risks=RISKS,
     find_account=find_account,
+    bots=GiteaBots,
 )
