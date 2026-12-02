@@ -233,8 +233,9 @@ def verify(c: Content, s: Structure) -> tuple[list[str], list[Probe]]:
         for line in rows.splitlines():
             page_id, _, by, when, summary, digest = line.split("\t")
             text = bytes.fromhex(summary).decode()
+            # NULL: a deleted user's, such as the contract tests' bots (scripts/test-layer).
             revisions.setdefault(int(page_id), []).append(
-                (users.get(int(by), by), when, text, digest)
+                (users.get(int(by), by) if by.isdigit() else by, when, text, digest)
             )
         for want in data:
             where = f"page {want['book_slug']}/{want['slug']} ({want['key']})"
