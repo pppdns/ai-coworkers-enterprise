@@ -294,6 +294,9 @@ def _groups(wiki: Wiki, s: Structure, changes: Changes) -> dict[str, int]:
 
 
 def _people(wiki: Wiki, s: Structure, changes: Changes, groups: dict[str, int]) -> None:
+    """Each person's account and their place in the seed's groups. Only the seed's groups are
+    compared, so the layer check's own ``Platform testers`` isn't drift (R14)."""
+    seeded = {groups[n] for n in (STAFF, *(r.name for r in s.roles)) if n in groups}
     query = "{users{list{id email name}}}"
     have = {u["email"].lower(): u for u in wiki.gql(query)["users"]["list"]}
     for p in s.accounts("docs"):
@@ -315,7 +318,7 @@ def _people(wiki: Wiki, s: Structure, changes: Changes, groups: dict[str, int]) 
         full = wiki.gql("query($id:Int!){users{single(id:$id){name groups{id}}}}", id=user["id"])[
             "users"
         ]["single"]
-        have_groups = sorted(g["id"] for g in full["groups"])
+        have_groups = sorted(g["id"] for g in full["groups"] if g["id"] in seeded)
         if (full["name"], have_groups) == (p.name, want):
             changes.ok("user")
         elif changes.change("user", f"{p.login}: groups {have_groups} → {want}"):
