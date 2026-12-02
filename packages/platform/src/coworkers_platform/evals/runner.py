@@ -415,8 +415,16 @@ async def run_suite(
         ],
     )
 
+    # Cases on one thread run one after another, each with its undo: a write one makes there
+    # (a ticket filed from the thread) would change what the other finds.
+    threads: dict[str, asyncio.Lock] = {}
+
     async def task(inputs: dict[str, str]) -> Outcome:
-        return await env.run_case(suite, cases[inputs["case"]])
+        case = cases[inputs["case"]]
+        if case.thread is None:
+            return await env.run_case(suite, case)
+        async with threads.setdefault(case.thread, asyncio.Lock()):
+            return await env.run_case(suite, case)
 
     report = await dataset.evaluate(task, max_concurrency=4, progress=False)
     results: list[CaseResult] = []
