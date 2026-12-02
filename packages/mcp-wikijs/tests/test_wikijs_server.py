@@ -192,7 +192,11 @@ async def test_the_source_needs_its_own_permission() -> None:
 @pytest.mark.parametrize(
     ("tool", "args", "needs"),
     [
-        ("update_page", {"page_id": 7, "markdown": "x", "summary_of_change": "y"}, "write:pages"),
+        (
+            "update_page",
+            {"page_id": 7, "markdown": "x", "summary_of_change": "y -->"},
+            "write:pages",
+        ),
         ("create_page", {"name": "N", "markdown": "x", "path": "eng/new"}, "write:pages"),
         ("comment_on_page", {"page_id": 7, "text": "x"}, "write:comments"),
     ],
@@ -210,6 +214,8 @@ async def test_a_write_needs_the_requesters_own_permission(
     (write,) = stub.writes
     text = write["variables"]["c"]
     assert "for @alice via the agent help-bot" in text
+    if tool != "comment_on_page":  # out of sight: one HTML comment, which its text can't end
+        assert text.rstrip().endswith("-->") and text.count("-->") == 1 and "&lt;!--" not in text
 
 
 async def test_an_edit_keeps_the_page_published_as_it_was() -> None:

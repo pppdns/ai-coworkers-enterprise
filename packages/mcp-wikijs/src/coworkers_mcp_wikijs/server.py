@@ -121,7 +121,8 @@ class _WikiJs:
         errors = body.get("errors") or []
         if errors:
             message = str(errors[0].get("message") or "")
-            if "rate limit" in message.lower() or "too many" in message.lower():
+            # Wiki.js's limits answer "You are trying to access '<field>' too often".
+            if any(word in message.lower() for word in ("too often", "rate limit", "too many")):
                 raise ToolError("Wiki.js limits how often this can be done; try again shortly")
             # Forbidden, missing and anything else: one answer, which reveals nothing.
             raise ToolError(f"{what} wasn't found, or the requester can't see it")
@@ -374,8 +375,9 @@ def build_server(
                 id=page_id,
                 c=signed(text, credit(ctx, w.login)),
             )
+            audience = await w.audience(page)  # the comment is seen by the page's readers
         return {
-            "audience": "public",
+            "audience": audience,
             "id": page_id,
             "url": f"{links}/{page['path']}",
             "commented": True,
@@ -405,7 +407,7 @@ def build_server(
                 'locale:"en",path:$p,tags:[],title:$t){responseResult{succeeded message} '
                 "page{id}}}}",
                 what="the new page",
-                c=markdown.rstrip() + f"\n\n<!-- Created {credit(ctx, w.login)} -->\n",
+                c=markdown.rstrip() + "\n\n" + _note(f"Created {credit(ctx, w.login)}"),
                 p=path,
                 t=name,
             )
@@ -427,14 +429,14 @@ def build_server(
                 raise ToolError(f"the requester may not edit page {page_id}")
             # Wiki.js keeps no change summary, so it goes in the text, out of sight. An update
             # that doesn't name isPublished unpublishes the page: it keeps its own.
-            note = f"<!-- {summary_of_change} ({credit(ctx, w.login)}) -->"
+            note = _note(f"{summary_of_change} ({credit(ctx, w.login)})")
             await w.gql(
                 "mutation($id:Int!,$c:String!,$t:String!,$pub:Boolean!,$g:[String]!){pages{update("
                 "id:$id,content:$c,title:$t,tags:$g,isPublished:$pub){responseResult{succeeded "
                 "message}}}}",
                 what=f"page {page_id}",
                 id=page_id,
-                c=markdown.rstrip() + f"\n\n{html.escape(note, quote=False)}\n",
+                c=markdown.rstrip() + "\n\n" + note,
                 t=name or page.get("title") or "",
                 pub=bool(page.get("isPublished")),
                 g=[t.get("tag") for t in page.get("tags") or []],  # Wiki.js fails without them
@@ -442,6 +444,11 @@ def build_server(
             return await summary(w, await w.page(page_id))
 
     return server
+
+
+def _note(text: str) -> str:
+    """A line hidden in a page's text: an HTML comment, its text escaped so it can't end it."""
+    return f"<!-- {html.escape(text, quote=False)} -->\n"
 
 
 def signed(text: str, credit: str) -> str:

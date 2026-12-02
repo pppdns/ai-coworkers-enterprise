@@ -34,6 +34,8 @@ log = logging.getLogger(__name__)
 
 SECRET_NAME = "wikijs.token"  # noqa: S105 - the name; the value is in the secrets store
 KEY_NAME = "coworkers-platform"
+# Wiki.js's answers (HTTP 500) to a key it no longer takes, and with the API turned off.
+KEY_REFUSED = ("API Key is invalid or was revoked", "API is disabled")
 KEY_LIFETIME = "3y"  # Wiki.js's own choices are 30d to 3y; the setup makes a new one after
 
 
@@ -62,9 +64,7 @@ async def _credential_works(client: httpx.AsyncClient, key: str) -> bool:
     ``manage:api``. A revoked or expired key, or the API turned off, is a verdict; anything
     else isn't, so a hiccup never replaces a working key."""
     resp = await _gql(client, "{authentication{apiKeys{id}}}", key)
-    if resp.status_code in (401, 403) or (
-        resp.status_code >= 400 and "API" in resp.text  # revoked, expired, or the API off
-    ):
+    if resp.status_code in (401, 403) or any(verdict in resp.text for verdict in KEY_REFUSED):
         return False
     if resp.status_code != 200:
         raise WikijsSetupError(f"Wiki.js couldn't check the key: HTTP {resp.status_code}")
