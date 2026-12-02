@@ -20,7 +20,7 @@ import logging
 import re
 import secrets as random
 import time
-from typing import Any
+from typing import Any, ClassVar
 from urllib.parse import urlsplit
 
 import httpx
@@ -154,13 +154,13 @@ async def _agent_account(client: httpx.AsyncClient, name: str, email: str) -> in
     return uid
 
 
-async def _new_token(client: httpx.AsyncClient, uid: int) -> str:
+async def _new_token(client: httpx.AsyncClient, uid: int, name: str = TOKEN_NAME) -> str:
     """A token for ``uid`` through BookStack's form; the page after it shows the secret once."""
     form = await client.get(f"/api-tokens/{uid}/create")
     form.raise_for_status()
     resp = await client.post(
         f"/api-tokens/{uid}/create",
-        data={"_token": _csrf(form.text), "name": TOKEN_NAME, "expires_at": ""},
+        data={"_token": _csrf(form.text), "name": name, "expires_at": ""},
     )
     if not resp.is_redirect:
         raise BookStackSetupError(f"BookStack refused to make a token: HTTP {resp.status_code}")
@@ -223,13 +223,55 @@ async def find_account(client: httpx.AsyncClient, email: str) -> str | None:
     return found.pop() if len(found) == 1 else None
 
 
+async def _bot_token_works(base_url: str, token: str) -> bool:
+    """Whether a bot's token reads through the API: any user with API access may list books."""
+    async with httpx.AsyncClient(base_url=base_url, timeout=30) as client:
+        resp = await client.get(
+            "/api/books", params={"count": 1}, headers={"Authorization": f"Token {token}"}
+        )
+    if resp.status_code in (401, 403):
+        return False
+    if resp.status_code != 200:
+        raise BookStackSetupError(
+            f"BookStack couldn't check a bot's token: HTTP {resp.status_code}"
+        )
+    return True
+
+
 class BookStackBots:
     """A bot's own BookStack user, known by its email, and its roles (D40), as the shared
     account. It has no password, so nobody signs in as it; BookStack can't disable a user, so
-    a bot dropped from the setting is deleted, and its comments stay under its name."""
+    a bot dropped from the setting is deleted, and its comments stay under its name.
 
-    def __init__(self, client: httpx.AsyncClient) -> None:
+    Its writes are its own (R15c): the server writes with an API token the admin makes for it
+    through BookStack's form, which BookStack gives only to a role with "Access system API". The
+    operator names such a role in the bot's ``BOT_GROUPS``; the platform changes no role."""
+
+    kind: ClassVar[str] = "api_key"
+
+    def __init__(self, client: httpx.AsyncClient, *, token_name: str = TOKEN_NAME) -> None:
         self._c = client
+        self._token_name = token_name
+
+    async def credential(self, account: Found, have: str | None, cfg: ConnectorSettings) -> str:
+        base = str(self._c.base_url).rstrip("/")
+        if have is not None and await _bot_token_works(base, have):
+            return have
+        admin = cfg.admin()
+        if admin is None:
+            raise BookStackSetupError(cfg.unset("admin_login", "admin_password"))
+        async with httpx.AsyncClient(base_url=base, timeout=30, follow_redirects=False) as web:
+            await _sign_in(web, *admin)
+            try:
+                token = await _new_token(web, int(account.id), self._token_name)
+            except BookStackSetupError as e:
+                raise BookStackSetupError(
+                    f"BookStack won't make {account.email} an API token; give it a role with "
+                    f"'Access system API' in BOT_GROUPS ({e})"
+                ) from e
+        if not await _bot_token_works(base, token):
+            raise BookStackSetupError(f"the new token for {account.email} doesn't work")
+        return token
 
     async def find(self, login: str, email: str) -> Found | None:
         resp = await self._c.get("/api/users", params={"filter[email]": email})
@@ -283,4 +325,5 @@ CONNECTOR = Connector(
     risks=RISKS,
     find_account=find_account,
     bots=BookStackBots,
+    writes_as_bot=True,
 )

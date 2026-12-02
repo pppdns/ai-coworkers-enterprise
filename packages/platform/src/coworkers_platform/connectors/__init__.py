@@ -141,15 +141,35 @@ async def ready(conn: AsyncConnection, store: SecretsStore, enabled: Enabled) ->
     return out
 
 
-def build_servers(enabled: Enabled, credentials: Mapping[str, str]) -> dict[str, Any]:
+async def bot_credentials(
+    conn: AsyncConnection, store: SecretsStore, enabled: Enabled
+) -> dict[str, dict[str, tuple[str, str]]]:
+    """For each enabled connector that writes as the bot (R15c): bot → its account and the
+    credential the bootstrap keeps for it."""
+    return {
+        c.name: await bots.credentials(conn, store, c.name, enabled[c.name])
+        for c in CONNECTORS
+        if c.writes_as_bot and c.name in enabled
+    }
+
+
+def build_servers(
+    enabled: Enabled,
+    credentials: Mapping[str, str],
+    bot_credentials: Mapping[str, Mapping[str, tuple[str, str]]] | None = None,
+) -> dict[str, Any]:
     """Connector name → its MCP server, built in this process (S21) with its credential from
     the secrets store (M12), which never travels in a call. ``credentials`` are ``ready``'s:
-    one without a credential yet is left out."""
+    one without a credential yet is left out. A server that writes as the bot gets the bots'
+    ``bot_credentials``; with none, it refuses every write (R15c)."""
     servers: dict[str, Any] = {}
     for name, token in credentials.items():
         c, cfg = BY_NAME[name], enabled[name]
+        extra = (
+            {"bot_credentials": (bot_credentials or {}).get(name, {})} if c.writes_as_bot else {}
+        )
         servers[c.name] = c.server(
-            cfg.base_url, token, public_url=cfg.public_url, **cfg.server_options()
+            cfg.base_url, token, public_url=cfg.public_url, **cfg.server_options(), **extra
         )
     log.info("MCP servers ready", extra={"servers": sorted(servers)})
     return servers
@@ -288,7 +308,7 @@ async def ensure_bots(setup: Setup, c: Connector[Any], cfg: ConnectorSettings) -
         async with httpx.AsyncClient(
             base_url=cfg.base_url, headers=c.headers(token), timeout=30
         ) as client:
-            return await bots.sync(c.bots(client), cfg, c.name, conn)
+            return await bots.sync(c.bots(client), cfg, c.name, conn, store)
 
 
 __all__ = [
@@ -302,6 +322,7 @@ __all__ = [
     "Setup",
     "ToolAccounts",
     "accounts",
+    "bot_credentials",
     "build_servers",
     "catalog",
     "chat_connector",

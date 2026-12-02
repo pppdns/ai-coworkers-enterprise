@@ -5,6 +5,7 @@ and never takes over an account it didn't make."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from typing import ClassVar
 
 import psycopg
 import pytest
@@ -12,6 +13,7 @@ import pytest
 from coworkers_platform.connectors import bots
 from coworkers_platform.connectors.base import ConnectorSetupError, Found
 from coworkers_platform.connectors.redmine import RedmineSettings
+from coworkers_platform.secrets import SecretsStore
 
 pytestmark = pytest.mark.db
 
@@ -103,3 +105,48 @@ async def test_a_group_the_tool_doesnt_have_is_an_error(db_url: str) -> None:
     async with await psycopg.AsyncConnection.connect(db_url, autocommit=True) as conn:
         with pytest.raises(ConnectorSetupError, match="no group sales"):
             await bots.sync(FakeTool(), _cfg({"standup-it": ["sales"]}), "redmine", conn)
+
+
+@dataclass
+class FakeWriter(FakeTool):
+    """A tool whose server writes as the bot (R15c): credentials it still takes, and bots it
+    won't give one, as BookStack without API access."""
+
+    kind: ClassVar[str] = "api_key"
+    works: set[str] = field(default_factory=set)
+    refuses: set[str] = field(default_factory=set)
+    made: int = 0
+
+    async def credential(self, account: Found, have: str | None, cfg: object) -> str:
+        if have in self.works:
+            return have
+        if account.id in self.refuses:
+            raise ConnectorSetupError(f"no API access for {account.id}")
+        self.made += 1
+        new = f"{account.id}-token-{self.made}"
+        self.works.add(new)
+        return new
+
+
+async def test_a_writing_bots_credential_is_kept_while_it_works(db_url: str) -> None:
+    tool = FakeWriter(refuses={"standup-it"})
+    store = SecretsStore("ab" * 32)
+    groups = {"help-bot": ["it"], "standup-it": ["it"]}
+    name = bots.credential_name("bookstack", "help-bot")
+    async with await psycopg.AsyncConnection.connect(db_url, autocommit=True) as conn:
+        await bots.sync(tool, _cfg(groups), "bookstack", conn, store)
+        first = await store.get(conn, name, kind="api_key")
+        assert first == "help-bot-token-1"
+        # A bot the tool won't give one is left without; the others go on (its writes refused).
+        assert (
+            await store.get(conn, bots.credential_name("bookstack", "standup-it"), kind="x") is None
+        )
+        assert await bots.sync(tool, _cfg(groups), "bookstack", conn, store) == []  # kept
+        tool.works.clear()  # revoked in the tool
+        assert await bots.sync(tool, _cfg(groups), "bookstack", conn, store) == [
+            "help-bot: a new credential to write with"
+        ]
+        assert await store.get(conn, name, kind="api_key") == "help-bot-token-2"
+        assert await bots.credentials(conn, store, "bookstack", _cfg(groups)) == {
+            "help-bot": ("help-bot@corp.example", "help-bot-token-2")
+        }

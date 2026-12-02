@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import logging
 import secrets as random
-from typing import Any
+from typing import Any, ClassVar
 
 import httpx
 import psycopg
@@ -179,12 +179,56 @@ async def find_account(client: httpx.AsyncClient, email: str) -> str | None:
     return str(users[0]["email"]) if active else None
 
 
+async def _signs_in(base_url: str, email: str, password: str) -> bool:
+    """Whether a bot's local account signs in with ``password``. Wiki.js limits sign-ins to a
+    few a minute per address, so this is one per bot per start."""
+    async with httpx.AsyncClient(base_url=base_url, timeout=30) as client:
+        resp = await client.post(
+            "/graphql",
+            json={
+                "query": "mutation($u:String!,$p:String!){authentication{login(username:$u,"
+                'password:$p,strategy:"local"){responseResult{succeeded message} jwt}}}',
+                "variables": {"u": email, "p": password},
+            },
+        )
+    resp.raise_for_status()
+    body = resp.json()
+    if body.get("errors"):
+        message = str(body["errors"][0].get("message") or "")
+        if "too often" in message.lower():
+            raise WikijsSetupError("Wiki.js limits sign-ins; start again in a minute")
+        return False
+    login = ((body.get("data") or {}).get("authentication") or {}).get("login") or {}
+    return bool(login.get("jwt"))
+
+
 class WikijsBots:
     """A bot's own Wiki.js user, known by its email, and its groups (D40), through the API key,
-    which acts as Wiki.js's first admin."""
+    which acts as Wiki.js's first admin.
+
+    Its writes are its own (R15c): Wiki.js's API keys all act as its first admin, so the server
+    signs in as the bot with the password the bootstrap sets and keeps in the secrets store."""
+
+    kind: ClassVar[str] = "password"
 
     def __init__(self, client: httpx.AsyncClient) -> None:
         self._c = client
+
+    async def credential(self, account: Found, have: str | None, cfg: ConnectorSettings) -> str:
+        base, email = str(self._c.base_url).rstrip("/"), account.email or ""
+        if have is not None and await _signs_in(base, email, have):
+            return have
+        password = random.token_urlsafe(24)
+        done = await self._q(
+            "mutation($id:Int!,$p:String){users{update(id:$id,newPassword:$p)"
+            "{responseResult{succeeded message}}}}",
+            id=int(account.id),
+            p=password,
+        )
+        self._ok(done["users"]["update"], f"set {email}'s password")
+        if not await _signs_in(base, email, password):
+            raise WikijsSetupError(f"{email} doesn't sign in with the password just set")
+        return password
 
     async def _q(self, query: str, **variables: Any) -> dict[str, Any]:
         resp = await self._c.post("/graphql", json={"query": query, "variables": variables})
@@ -265,4 +309,5 @@ CONNECTOR = Connector(
     risks=RISKS,
     find_account=find_account,
     bots=WikijsBots,
+    writes_as_bot=True,
 )

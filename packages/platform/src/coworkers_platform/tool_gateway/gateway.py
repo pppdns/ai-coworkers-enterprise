@@ -90,6 +90,7 @@ class ToolGateway:
                     "act_as": act_as,
                     "requester": requester,
                     "agent": principal.agent,
+                    "bot": bot,  # whose own account writes where a tool can't act as anyone
                     "run_id": str(run_id),
                     **({"as_bot": True} if as_bot else {}),
                 }

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
-from typing import Any, ClassVar, Literal, Protocol, Self
+from typing import Any, ClassVar, Literal, Protocol, Self, runtime_checkable
 
 import httpx
 from psycopg import AsyncConnection
@@ -164,6 +164,19 @@ class BotTool(Protocol):
         ...
 
 
+@runtime_checkable
+class BotWriter(Protocol):
+    """A tool that can't act as another user (``access="checked"``), whose server writes as each
+    bot's own account instead (D40, R15c): the bootstrap keeps a credential per bot for it."""
+
+    kind: ClassVar[str]  # the credential's kind, for the redactor: ``api_key``, ``password``
+
+    async def credential(self, account: Found, have: str | None, cfg: ConnectorSettings) -> str:
+        """A credential ``account`` writes with: ``have`` while it works, else a new one. A
+        ``ConnectorSetupError`` when the tool won't give it one, such as no API access."""
+        ...
+
+
 @dataclass(frozen=True)
 class Connector[S: ConnectorSettings]:
     """One company tool the platform works with (D30). Its MCP server is built in process with
@@ -196,6 +209,9 @@ class Connector[S: ConnectorSettings]:
     # One whose bots can have accounts of their own there (D40): the tool's side of keeping
     # them, as the shared account. Without it, ``BOT_GROUPS`` can't be set.
     bots: Callable[[httpx.AsyncClient], BotTool] | None = None
+    # One whose server writes as the agent's bot (its ``bots`` part is a ``BotWriter``, R15c): it
+    # gets each bot's account and credential, and refuses a write for a bot with none.
+    writes_as_bot: bool = False
 
     def headers(self, credential: str) -> dict[str, str]:
         """The shared account's auth header, for the platform's own calls (lookups, undo)."""

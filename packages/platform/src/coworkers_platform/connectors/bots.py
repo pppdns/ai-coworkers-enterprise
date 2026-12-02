@@ -20,7 +20,14 @@ from collections.abc import Mapping
 
 from psycopg import AsyncConnection
 
-from coworkers_platform.connectors.base import BotTool, ConnectorSettings, ConnectorSetupError
+from coworkers_platform.connectors.base import (
+    BotTool,
+    BotWriter,
+    ConnectorSettings,
+    ConnectorSetupError,
+    Found,
+)
+from coworkers_platform.secrets import SecretsError, SecretsStore
 
 log = logging.getLogger(__name__)
 
@@ -33,11 +40,21 @@ async def made(conn: AsyncConnection, connector: str) -> dict[str, str]:
     return {bot: account for bot, account in await cur.fetchall()}
 
 
+def credential_name(connector: str, bot: str) -> str:
+    """Where the secrets store keeps the credential a bot writes with in a tool (R15c)."""
+    return f"{connector}.bot.{bot}"
+
+
 async def sync(
-    tool: BotTool, cfg: ConnectorSettings, connector: str, conn: AsyncConnection
+    tool: BotTool,
+    cfg: ConnectorSettings,
+    connector: str,
+    conn: AsyncConnection,
+    store: SecretsStore | None = None,
 ) -> list[str]:
     """Bring each bot in ``cfg.bot_groups`` to its groups, and disable the ones dropped from it;
-    returns what changed, for the log. Safe to rerun: a second run changes nothing."""
+    where the tool is a ``BotWriter``, keep a working credential for each in ``store``. Returns
+    what changed, for the log. Safe to rerun: a second run changes nothing."""
     changes: list[str] = []
     before = await made(conn, connector)
     for bot, names in sorted(cfg.bot_groups.items()):
@@ -67,6 +84,12 @@ async def sync(
         if have != want:
             await tool.set_groups(found, want)
             changes.append(f"{bot}: groups {sorted(have)} → {sorted(want)}")
+        if (
+            store is not None
+            and isinstance(tool, BotWriter)
+            and await _keep_credential(tool, cfg, connector, bot, found, conn, store)
+        ):
+            changes.append(f"{bot}: a new credential to write with")
     for bot in sorted(before.keys() - cfg.bot_groups.keys()):
         found = await tool.find(cfg.bot_login(bot), cfg.bot_email(bot) or "")
         # Only the account it made; one already disabled lost its groups first.
@@ -77,6 +100,53 @@ async def sync(
     if changes:
         log.info("bot accounts changed", extra={"connector": connector, "changes": changes})
     return changes
+
+
+async def _keep_credential(
+    tool: BotWriter,
+    cfg: ConnectorSettings,
+    connector: str,
+    bot: str,
+    found: Found,
+    conn: AsyncConnection,
+    store: SecretsStore,
+) -> bool:
+    """Whether the bot's credential was replaced. One the tool won't give is logged: the bot
+    can still read through the platform, and its writes there are refused."""
+    name = credential_name(connector, bot)
+    try:
+        have = await store.get(conn, name, kind=tool.kind)
+    except SecretsError:
+        have = None
+    try:
+        got = await tool.credential(found, have, cfg)
+    except ConnectorSetupError as e:
+        log.warning(
+            "a bot has no credential to write with; its writes here are refused",
+            extra={"connector": connector, "bot": bot, "error": str(e)},
+        )
+        return False
+    if got == have:
+        return False
+    await store.put(conn, name, got, kind=tool.kind)
+    return True
+
+
+async def credentials(
+    conn: AsyncConnection, store: SecretsStore, connector: str, cfg: ConnectorSettings
+) -> dict[str, tuple[str, str]]:
+    """Bot → its account (the email the platform gives it) and the credential it writes with,
+    for each bot in ``BOT_GROUPS`` that has one."""
+    out: dict[str, tuple[str, str]] = {}
+    for bot in sorted(cfg.bot_groups):
+        email = cfg.bot_email(bot)
+        try:
+            secret = await store.get(conn, credential_name(connector, bot), kind="secret")
+        except SecretsError:
+            secret = None
+        if email is not None and secret is not None:
+            out[bot] = (email, secret)
+    return out
 
 
 def group_ids(names: set[str], have: Mapping[str, str], connector: str) -> list[str]:
