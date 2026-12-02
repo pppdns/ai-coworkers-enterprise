@@ -9,6 +9,8 @@
 #   scripts/eval help-bot --case uc2   only cases whose name contains "uc2"
 #   scripts/eval --model balanced      every agent on another model-list entry (M28)
 #   scripts/eval --out DIR             also write each suite's report as JSON into DIR
+#   scripts/eval --swap docs=wikijs    run on another seeded tool of a type instead of its
+#                                      primary one (repeat for more types; R13)
 #
 # The model route and key come from the environment or the root .env, as for the worker
 # (COWORKERS_LLM_ROUTE; AI_GATEWAY_API_KEY or COWORKERS_ANTHROPIC_API_KEY, D20). Starts the dev-only
@@ -20,13 +22,14 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 DC=(docker compose -p coworkers-dev)
 
-agent="" case="" model="" out=""
+agent="" case="" model="" out="" swap=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    -h | --help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     --case) case=$2; shift 2 ;;
     --model) model=$2; shift 2 ;;
     --out) out=$2; shift 2 ;;
+    --swap) swap=${swap:+$swap,}$2; shift 2 ;;
     -*) echo "unknown option: $1" >&2; exit 2 ;;
     *) agent=$1; shift ;;
   esac
@@ -51,7 +54,7 @@ if [ -z "$("${DC[@]}" ps -q --status running db-port 2>/dev/null)" ]; then
 fi
 export COWORKERS_TEST_ADMIN_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/postgres
 export COWORKERS_TEST_DATABASE_URL=postgresql://coworkers_platform:platformpass@127.0.0.1:55432/coworkers_platform
-export COWORKERS_TEST_EVALS=1 COWORKERS_EVAL_AGENT=$agent COWORKERS_EVAL_CASE=$case COWORKERS_EVAL_MODEL=$model COWORKERS_EVAL_OUT=$out
+export COWORKERS_TEST_EVALS=1 COWORKERS_EVAL_AGENT=$agent COWORKERS_EVAL_CASE=$case COWORKERS_EVAL_MODEL=$model COWORKERS_EVAL_OUT=$out COWORKERS_EVAL_SWAP=$swap
 
 if uv run --no-sync pytest -m evals -s -p no:cacheprovider packages/platform/tests/evals; then
   echo "evals passed"

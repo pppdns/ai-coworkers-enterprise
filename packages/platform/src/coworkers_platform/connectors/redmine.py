@@ -18,7 +18,7 @@ from typing import Any
 
 import httpx
 import psycopg
-from coworkers_mcp_redmine import build_server
+from coworkers_mcp_redmine import RISKS, build_server
 from pydantic_settings import SettingsConfigDict
 
 from coworkers_platform.connectors.base import (
@@ -201,6 +201,7 @@ CONNECTOR = Connector(
     ensure=ensure_redmine_account,
     auth=("X-Redmine-API-Key", "{}"),
     access="as_user",
+    risks=RISKS,
     find_account=find_account,
     directory=RedmineDirectory,
 )

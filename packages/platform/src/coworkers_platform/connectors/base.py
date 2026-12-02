@@ -5,7 +5,7 @@ it acts for a person, and how a person's account there is found (D38)."""
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, ClassVar, Literal, Self
 
@@ -114,6 +114,9 @@ class Connector[S: ConnectorSettings]:
     ensure: Callable[[Setup, S], Awaitable[None]]  # its part of the bootstrap (M41)
     auth: tuple[str, str]  # the header that carries the credential, and its value's format
     access: Access
+    # Every tool its MCP server has, with its risk class (M10): the package's RISKS. Specs,
+    # policy tests and type-neutral eval expectations are checked against it.
+    risks: Mapping[str, str]
     # The account a person has here, found by email: exactly one, else None (D38). A chat
     # connector has none: the person's login there is their account.
     find_account: Lookup | None = None

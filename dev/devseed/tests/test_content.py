@@ -71,6 +71,8 @@ def test_tickets_are_numbered_by_creation_across_projects(seed: content.Content)
             "http://wiki.example/books/engineering/page/postmortem-duplicate-events-counted-twice-in-us-1",
         ),
         ("{ref:postmortem}", "docs", "", "<http://wiki.example/books/engineering/page/"),
+        # A ticket in a page is a bare URL; only pages get the wiki's <…> form.
+        ("{ref:incident-ticket}", "docs", "", "http://tickets.example/issues/{incident-ticket}"),
         ("on {date:-21d} and {date:+14d}", "chat", "", "on 2026-11-09 and 2026-12-14"),
     ],
 )

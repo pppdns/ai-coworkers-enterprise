@@ -7,22 +7,32 @@ data the evals run on, named by its key, or none. The run goes through the real 
 spec compiler, policy, the tool gateway and the real MCP servers against the tools, with the
 real model. The thread reaches it through the fake chat interface, so evals post nothing. The
 data itself comes from outside the product (``Threads``, D34): for development, the seed's.
+
+Tool checks name a connector type, not a connector (``git.request_review``, D31 as revisited
+in R13), so a suite runs unchanged with another connector of that type enabled. Loading a
+suite resolves each against the enabled connectors: exactly one of that type must be enabled
+and have the tool, or the suite fails to load, so a canary's ``not_called`` can never pass
+because the tool it names doesn't exist.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from coworkers_platform import connectors
-from coworkers_platform.management import LoadedSpec, SpecError, load_spec
+from coworkers_platform.management import ConnectorType, LoadedSpec, SpecError, load_spec
 
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+TYPES = frozenset(get_args(ConnectorType))
+# A tool check names its connector type and the tool: ``tickets.create_issue``.
+TOOL = re.compile(rf"^({'|'.join(sorted(TYPES))})\.[a-z][a-z0-9_]*$")
 
 
 class EvalError(Exception):
@@ -46,6 +56,40 @@ class Expect(BaseModel):
     called_with: dict[str, dict[str, Any]] = Field(default_factory=dict)
     restricted: bool | None = None  # the answer drew (or didn't) on a restricted source
     judge: str | None = None  # a rubric for the LLM grader
+
+    def tools(self) -> set[str]:
+        """Every tool a check names."""
+        return {*self.called, *self.not_called, *self.pending, *self.called_with}
+
+    def resolved(self, of: dict[str, str]) -> Expect:
+        """This, with each tool's name replaced from ``of`` (``git.x`` → ``gitea.x``)."""
+        return self.model_copy(
+            update={
+                "called": [of[t] for t in self.called],
+                "not_called": [of[t] for t in self.not_called],
+                "pending": [of[t] for t in self.pending],
+                "called_with": {of[t]: a for t, a in self.called_with.items()},
+            }
+        )
+
+
+def resolve_tools(names: Iterable[str], enabled: Iterable[str]) -> dict[str, str]:
+    """Each ``<type>.<tool>`` mapped to ``<connector>.<tool>`` on the one enabled connector of
+    that type that has the tool. ``EvalError`` names the first that has none."""
+    on = [connectors.BY_NAME[n] for n in enabled]
+    out: dict[str, str] = {}
+    for name in sorted(set(names)):
+        if not TOOL.match(name):
+            raise EvalError(f"{name}: a tool check names a connector type: <type>.<tool>")
+        kind, _, short = name.partition(".")
+        found = [c for c in on if c.type == kind]
+        if len(found) != 1:
+            names_ = [c.name for c in found]
+            raise EvalError(f"{name}: needs exactly one enabled {kind} connector, not {names_}")
+        if short not in found[0].risks:
+            raise EvalError(f"{name}: {found[0].name} has no tool {short}")
+        out[name] = f"{found[0].name}.{short}"
+    return out
 
 
 class CaseSpec(BaseModel):
@@ -77,10 +121,14 @@ class Suite:
         return f"{self.agent.team}/{self.agent.agent}"
 
 
-def load_suites(config_dir: Path, only: str | None = None) -> list[Suite]:
-    """Every suite, or the one for agent ``only`` (``help-bot`` or ``team/agent``). Evals run
-    with every connector enabled."""
-    catalog = connectors.catalog(connectors.BY_NAME)
+def load_suites(
+    config_dir: Path, only: str | None = None, *, enabled: Iterable[str]
+) -> list[Suite]:
+    """Every suite, or the one for agent ``only`` (``help-bot`` or ``team/agent``), for a run
+    with the connectors named in ``enabled``. Its cases' tool checks come back resolved to
+    those connectors' tools."""
+    enabled = frozenset(enabled)
+    catalog = connectors.catalog(enabled)
     out: list[Suite] = []
     paths = sorted(config_dir.glob("company/evals/*.yaml")) + sorted(
         config_dir.glob("teams/*/evals/*.yaml")
@@ -99,10 +147,20 @@ def load_suites(config_dir: Path, only: str | None = None) -> list[Suite]:
             loaded = load_spec(config_dir, team, agent, catalog)
         except (OSError, yaml.YAMLError, ValidationError, SpecError) as e:
             raise EvalError(f"{path.relative_to(config_dir)}: {e}") from e
+        where = path.relative_to(config_dir)
+        if loaded.off is not None:
+            raise EvalError(f"{where}: the agent is off with these connectors: {loaded.off}")
         names = [c.name for c in parsed.cases]
         if len(names) != len(set(names)):
-            raise EvalError(f"{path.relative_to(config_dir)}: a case name appears twice")
-        suite = Suite(loaded, path, parsed.cases)
+            raise EvalError(f"{where}: a case name appears twice")
+        cases: list[CaseSpec] = []
+        for case in parsed.cases:
+            try:
+                of = resolve_tools(case.expect.tools(), enabled)
+            except EvalError as e:
+                raise EvalError(f"{where}: {case.name}: {e}") from None
+            cases.append(case.model_copy(update={"expect": case.expect.resolved(of)}))
+        suite = Suite(loaded, path, cases)
         if only in (None, agent, suite.name):
             out.append(suite)
     if only is not None and not out:

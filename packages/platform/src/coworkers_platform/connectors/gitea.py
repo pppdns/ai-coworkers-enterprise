@@ -20,7 +20,7 @@ import time
 
 import httpx
 import psycopg
-from coworkers_mcp_gitea import build_server
+from coworkers_mcp_gitea import RISKS, build_server
 from pydantic_settings import SettingsConfigDict
 
 from coworkers_platform.connectors.base import (
@@ -179,5 +179,6 @@ CONNECTOR = Connector(
     ensure=ensure_gitea_account,
     auth=("Authorization", "token {}"),
     access="as_user",
+    risks=RISKS,
     find_account=find_account,
 )

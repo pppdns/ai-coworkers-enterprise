@@ -10,12 +10,22 @@ lets every signed-in person view and file there; sign-in is required, so nobody 
 from __future__ import annotations
 
 from collections.abc import Iterator
+from importlib import resources
 from typing import Any
 
 import httpx
 
 from coworkers_devseed.seeders.base import Changes, Probe, check
-from coworkers_devseed.stack import ADMIN_LOGIN, ADMIN_PASSWORD, TOOLS, USER_PASSWORD, StackError
+from coworkers_devseed.stack import (
+    ADMIN_LOGIN,
+    ADMIN_NAME,
+    ADMIN_PASSWORD,
+    TOOLS,
+    USER_PASSWORD,
+    StackError,
+    Tool,
+    exec_in,
+)
 from coworkers_devseed.structure import Structure
 
 ACTIVE, LOCKED = 1, 3
@@ -214,3 +224,30 @@ def probe(s: Structure) -> list[Probe]:
                 resp = http.get(f"/projects/{p.key}.json", headers={"X-Redmine-Switch-User": who})
                 out.append(Probe(f"project {p.key}", who, expect, resp.status_code == 200))
     return out
+
+
+# The first admin (R6b). The setup script also turns on the REST API, loads the default data and
+# adds the trackers beyond it, so it reruns on a fresh structure.
+SETUP_RERUNS = True
+# Redmine's trackers beyond its default data (Bug, Feature, Support): the seed's `tracker`s.
+EXTRA_TRACKERS = ("Task", "Request")
+
+
+def admin_ready(tool: Tool) -> bool:
+    with httpx.Client(base_url=tool.url, timeout=30) as http:
+        resp = http.get("/users/current.json", auth=(ADMIN_LOGIN, ADMIN_PASSWORD))
+        return resp.status_code == 200
+
+
+def ensure_admin(tool: Tool, email: str) -> None:
+    first, last = ADMIN_NAME.split(" ", 1)
+    script = resources.files("coworkers_devseed").joinpath("redmine_setup.rb").read_text()
+    env = {
+        "SEED_ADMIN_LOGIN": ADMIN_LOGIN,
+        "SEED_ADMIN_PASSWORD": ADMIN_PASSWORD,
+        "SEED_ADMIN_FIRSTNAME": first,
+        "SEED_ADMIN_LASTNAME": last,
+        "SEED_ADMIN_MAIL": email,
+        "SEED_TRACKERS": " ".join(EXTRA_TRACKERS),
+    }
+    exec_in(tool.app, "bundle", "exec", "rails", "runner", "-", env=env, input=script)

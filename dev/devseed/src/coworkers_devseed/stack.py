@@ -28,20 +28,36 @@ USER_PASSWORD = "Seed-User-2026!"  # noqa: S105 - a dev constant
 
 
 @dataclass(frozen=True)
+class Links:
+    """How the tool's URLs look for what the seed links to (R7), as ``str.format`` templates
+    over ``base`` (its URL), ``org``, ``repo``, ``number``, ``book`` and ``page`` (slugs). A
+    tool fills in the one for its own type."""
+
+    ticket: str | None = None
+    pr: str | None = None
+    page: str | None = None
+
+
+@dataclass(frozen=True)
 class Tool:
     connector: str  # the registry's name for it
+    kind: str  # its connector type, as the registry says; people's accounts there are per type
     app: str  # the service the seeder talks to
     services: tuple[str, ...]  # the app and its database
     volumes: tuple[str, ...]  # what a snapshot saves, without the project prefix
     url: str  # from the host
+    links: Links = Links()
+    admin_by_email: bool = False  # its admin signs in with an email, not ADMIN_LOGIN
+    # Files beside the package's modules its structure (setup) or content stage runs, which its
+    # snapshots' hashes cover besides its seeder's and writer's modules.
+    setup_files: tuple[str, ...] = ()
+    content_files: tuple[str, ...] = ()
 
-    @property
-    def kind(self) -> str:
-        """Its connector type, as the registry says; people's accounts there are per type."""
-        return KINDS[self.connector]
-
-
-KINDS = {"redmine": "tickets", "gitea": "git", "bookstack": "docs", "mattermost": "chat"}
+    def describe(self) -> bytes:
+        """Everything here a snapshot of it depends on, for its hash: this entry and the dev
+        logins, so adding or changing another tool's entry doesn't change this one's."""
+        fixed = (PROJECT, ADMIN_LOGIN, ADMIN_NAME, ADMIN_PASSWORD, USER_PASSWORD)
+        return repr((self, fixed)).encode()
 
 
 TOOLS: dict[str, Tool] = {
@@ -50,27 +66,37 @@ TOOLS: dict[str, Tool] = {
         # The registry's order (connectors.CONNECTORS).
         Tool(
             "redmine",
+            "tickets",
             "redmine",
             ("redmine-db", "redmine"),
             ("redmine-db", "redmine-files"),
             "http://localhost:13080",
+            Links(ticket="{base}/issues/{number}"),
+            setup_files=("redmine_setup.rb",),
+            content_files=("redmine_content.rb",),
         ),
         Tool(
             "gitea",
+            "git",
             "gitea",
             ("gitea-db", "gitea"),
             ("gitea-db", "gitea-data"),
             "http://localhost:13000",
+            Links(pr="{base}/{org}/{repo}/pulls/{number}"),
         ),
         Tool(
             "bookstack",
+            "docs",
             "wiki",
             ("wiki-db", "wiki"),
             ("wiki-db", "wiki-data"),
             "http://localhost:16875",
+            Links(page="{base}/books/{book}/page/{page}"),
+            admin_by_email=True,
         ),
         Tool(
             "mattermost",
+            "chat",
             "mattermost",
             ("mattermost-db", "mattermost"),
             ("mattermost-db", "mattermost-data", "mattermost-config"),

@@ -14,7 +14,16 @@ from typing import Any
 import httpx
 
 from coworkers_devseed.seeders.base import Changes, Probe, check
-from coworkers_devseed.stack import ADMIN_LOGIN, ADMIN_PASSWORD, TOOLS, USER_PASSWORD
+from coworkers_devseed.stack import (
+    ADMIN_LOGIN,
+    ADMIN_NAME,
+    ADMIN_PASSWORD,
+    TOOLS,
+    USER_PASSWORD,
+    StackError,
+    Tool,
+    exec_in,
+)
 from coworkers_devseed.structure import Structure
 
 # What a team must match; `permission` isn't here: with units_map Gitea reports it as "none".
@@ -188,3 +197,32 @@ def probe(s: Structure) -> list[Probe]:
                 resp = http.get(f"/repos/{s.org}/{r.key}", headers={"Sudo": who})
                 out.append(Probe(f"repo {r.key}", who, expect, resp.status_code == 200))
     return out
+
+
+# The first admin (R6b): only the admin, so a working one skips it.
+SETUP_RERUNS = False
+
+
+def admin_ready(tool: Tool) -> bool:
+    with httpx.Client(base_url=tool.url, timeout=30) as http:
+        return http.get("/api/v1/user", auth=(ADMIN_LOGIN, ADMIN_PASSWORD)).status_code == 200
+
+
+def ensure_admin(tool: Tool, email: str) -> None:
+    try:
+        exec_in(
+            tool.app,
+            "gitea", "admin", "user", "create", "--admin",
+            "--username", ADMIN_LOGIN, "--fullname", ADMIN_NAME, "--email", email,
+            "--password", ADMIN_PASSWORD, "--must-change-password=false",
+            user="git",
+        )  # fmt: skip
+    except StackError as e:  # the admin exists but its password was changed
+        if "already exists" not in str(e):
+            raise
+        exec_in(
+            tool.app,
+            "gitea", "admin", "user", "change-password", "--username", ADMIN_LOGIN,
+            "--password", ADMIN_PASSWORD, "--must-change-password=false",
+            user="git",
+        )  # fmt: skip

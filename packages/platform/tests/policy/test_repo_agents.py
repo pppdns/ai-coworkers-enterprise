@@ -6,24 +6,16 @@ here, not in a run."""
 from pathlib import Path
 
 import pytest
-from coworkers_mcp_bookstack import RISKS as BOOKSTACK
-from coworkers_mcp_gitea import RISKS as GITEA
-from coworkers_mcp_mattermost import RISKS as MATTERMOST
-from coworkers_mcp_redmine import RISKS as REDMINE
 
 from coworkers_platform import connectors
 from coworkers_platform.management import list_specs, load_policies
 from coworkers_platform.policy import decide
 
 CONFIG = Path(__file__).parents[4] / "agents"
-RISKS = {"redmine": REDMINE, "gitea": GITEA, "bookstack": BOOKSTACK, "mattermost": MATTERMOST}
+RISKS = {name: c.risks for name, c in connectors.BY_NAME.items()}
 SPECS = {
     f"{s.team}/{s.agent}": s for s in list_specs(CONFIG, connectors.catalog(connectors.BY_NAME))
 }
-
-
-def test_every_connector_has_its_servers_risk_classes() -> None:
-    assert set(RISKS) == set(connectors.BY_NAME)  # one MCP package per connector
 
 
 @pytest.mark.parametrize("name", sorted(SPECS))

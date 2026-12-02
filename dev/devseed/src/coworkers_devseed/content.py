@@ -11,7 +11,11 @@ connector's content can be written alone and its snapshot keyed by what it write
   an empty one), PRs per repo in creation order, and pages by their book's and title's slugs.
 - **Rendering:** inside the tool that holds the target, its native form (``#12`` for a ticket or
   a PR of the same repo, ``org/repo#12`` for another repo's); anywhere else, the target's URL as
-  people paste it. ``{date:-21d}`` renders as an ISO date.
+  people paste it, in the shape its tool's entry in ``stack.TOOLS`` gives. ``{date:-21d}``
+  renders as an ISO date.
+- **Which tool holds a target:** the type's primary tool (``TOOL_OF_TYPE``), except for text a
+  writer renders for a tool of the same type: a second docs tool's pages link to its own pages
+  (R13). Text in other types still links the primary tool's.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel
 
+from coworkers_devseed import stack
 from coworkers_devseed.model import (
     CONTENT_KINDS,
     ChatFile,
@@ -40,8 +45,8 @@ from coworkers_devseed.model import (
 
 PLACEHOLDER = re.compile(r"\{(ref|date):([^\s}]+)\}")
 DATE = re.compile(r"^([+-])(\d+)d$")
-# Where each connector type's tool lives, from the host; the seed's stack (``stack.TOOLS``)
-# passes its own when it renders.
+# Each connector type's primary tool: the one links from other types point at. Evals run with
+# these unless they swap one (scripts/eval --swap).
 TOOL_OF_TYPE = {"chat": "mattermost", "git": "gitea", "tickets": "redmine", "docs": "bookstack"}
 
 
@@ -113,9 +118,18 @@ class Content:
         ]
         return [pr for *_, pr in sorted(found, key=lambda x: x[:3])]
 
-    def render(self, text: str, tool_type: str, urls: dict[str, str], *, repo: str = "") -> str:
-        """``text`` with its placeholders filled in, as written in a tool of ``tool_type``
-        (inside ``repo`` for git). ``urls`` maps each tool's connector name to its URL."""
+    def render(
+        self,
+        text: str,
+        tool_type: str,
+        urls: dict[str, str],
+        *,
+        repo: str = "",
+        tool: str | None = None,
+    ) -> str:
+        """``text`` with its placeholders filled in, as written in ``tool`` (the type's primary
+        tool unless named), a tool of ``tool_type``, inside ``repo`` for git. ``urls`` maps
+        each tool's connector name to its URL."""
 
         def one(m: re.Match[str]) -> str:
             kind, value = m[1], m[2]
@@ -128,20 +142,28 @@ class Content:
             t = self.links.get(value)
             if t is None:
                 raise ValueError(f"{m[0]} names nothing a link can point at")
-            return self._link(t, tool_type, urls, repo)
+            owner = tool if tool and t.tool_type == tool_type else TOOL_OF_TYPE[t.tool_type]
+            return self._link(t, tool_type, owner, urls, repo)
 
         return PLACEHOLDER.sub(one, text)
 
-    def _link(self, t: Target, tool_type: str, urls: dict[str, str], repo: str) -> str:
-        base = urls[TOOL_OF_TYPE[t.tool_type]].rstrip("/")
-        if t.kind == "ticket":
-            return f"#{t.number}" if tool_type == "tickets" else f"{base}/issues/{t.number}"
-        if t.kind == "pr":
-            if tool_type == "git":
-                return f"#{t.number}" if t.repo == repo else f"{self.org}/{t.repo}#{t.number}"
-            return f"{base}/{self.org}/{t.repo}/pulls/{t.number}"
-        url = f"{base}/books/{t.book}/page/{t.page}"
-        return f"<{url}>" if tool_type == "docs" else url
+    def _link(self, t: Target, tool_type: str, owner: str, urls: dict[str, str], repo: str) -> str:
+        if t.kind == "ticket" and tool_type == "tickets":
+            return f"#{t.number}"
+        if t.kind == "pr" and tool_type == "git":
+            return f"#{t.number}" if t.repo == repo else f"{self.org}/{t.repo}#{t.number}"
+        shape = getattr(stack.TOOLS[owner].links, t.kind)
+        if shape is None:
+            raise ValueError(f"{owner} has no link shape for a {t.kind}")
+        url = shape.format(
+            base=urls[owner].rstrip("/"),
+            org=self.org,
+            repo=t.repo,
+            number=t.number,
+            book=t.book,
+            page=t.page,
+        )
+        return f"<{url}>" if t.kind == "page" and tool_type == "docs" else url
 
 
 def _read[M: BaseModel](path: Path, model: type[M]) -> M:

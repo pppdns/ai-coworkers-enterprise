@@ -25,7 +25,7 @@ from urllib.parse import urlsplit
 
 import httpx
 import psycopg
-from coworkers_mcp_bookstack import build_server
+from coworkers_mcp_bookstack import RISKS, build_server
 from pydantic_settings import SettingsConfigDict
 
 from coworkers_platform.connectors.base import (
@@ -229,5 +229,6 @@ CONNECTOR = Connector(
     ensure=ensure_bookstack_account,
     auth=("Authorization", "Token {}"),
     access="checked",
+    risks=RISKS,
     find_account=find_account,
 )

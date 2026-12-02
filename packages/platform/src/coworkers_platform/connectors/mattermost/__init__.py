@@ -5,7 +5,7 @@ registry's list know Mattermost (R10). A person's Mattermost username is their l
 platform, and their Mattermost email finds their accounts in the other tools (D38)."""
 
 import httpx
-from coworkers_mcp_mattermost import build_server
+from coworkers_mcp_mattermost import RISKS, build_server
 
 from coworkers_platform.connectors.base import Connector
 from coworkers_platform.connectors.mattermost.adapter import (
@@ -41,6 +41,7 @@ CONNECTOR = Connector(
     ensure=ensure_mattermost_bots,
     auth=("Authorization", "Bearer {}"),
     access="checked",
+    risks=RISKS,
     chat=load_mattermost,
     bot_rule=BOT_RULE,
     email_of=email_of,

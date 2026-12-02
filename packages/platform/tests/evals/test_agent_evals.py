@@ -4,8 +4,9 @@ throwaway database.
 Each suite passes at ``PASS_RATE`` with every canary case passing; the report is printed and
 written as JSON to ``COWORKERS_EVAL_OUT`` (a folder) when it's set, for comparing models.
 
-``COWORKERS_EVAL_AGENT`` picks one suite, ``COWORKERS_EVAL_CASE`` the cases whose name contains it, and
-``COWORKERS_EVAL_MODEL`` forces one model-list entry on every agent."""
+``COWORKERS_EVAL_AGENT`` picks one suite, ``COWORKERS_EVAL_CASE`` the cases whose name contains it,
+``COWORKERS_EVAL_MODEL`` forces one model-list entry on every agent, and ``COWORKERS_EVAL_SWAP``
+(``docs=wikijs,…``) runs with another seeded tool of a type in place of its primary one (R13)."""
 
 from __future__ import annotations
 
@@ -24,17 +25,34 @@ from coworkers_devseed import content, stack, structure
 from coworkers_platform.chat import ThreadPost
 from coworkers_platform.connectors import BY_NAME
 from coworkers_platform.connectors.mattermost import MattermostSettings
-from coworkers_platform.evals import EvalEnv, load_suites, run_suite
+from coworkers_platform.evals import EvalEnv, EvalError, load_suites, run_suite
 from coworkers_platform.settings import Settings
 
 pytestmark = [pytest.mark.evals, pytest.mark.asyncio(loop_scope="session")]
 
 ROOT = Path(__file__).parents[4]
 SEED = structure.load(ROOT / "dev" / "seed")
-SUITES = {
-    s.name: s for s in load_suites(ROOT / "agents", os.environ.get("COWORKERS_EVAL_AGENT") or None)
-}
 ADMIN_PASSWORD = SecretStr(stack.ADMIN_PASSWORD)
+
+
+def _tools() -> dict[str, str]:
+    """The connector each type runs on: the primary tools, with COWORKERS_EVAL_SWAP's."""
+    tools = dict(content.TOOL_OF_TYPE)
+    for pair in filter(None, os.environ.get("COWORKERS_EVAL_SWAP", "").split(",")):
+        kind, _, name = pair.partition("=")
+        if name not in stack.TOOLS or stack.TOOLS[name].kind != kind:
+            raise EvalError(f"--swap {pair}: no seeded {kind} tool {name!r}")
+        tools[kind] = name
+    return tools
+
+
+TOOLS = _tools()
+SUITES = {
+    s.name: s
+    for s in load_suites(
+        ROOT / "agents", os.environ.get("COWORKERS_EVAL_AGENT") or None, enabled=TOOLS.values()
+    )
+}
 
 
 class SeedData:
@@ -66,29 +84,28 @@ def _overrides(kind: str) -> dict[str, str]:
 
 @pytest_asyncio.fixture(loop_scope="session", scope="session")
 async def env(session_db_url: str) -> AsyncIterator[EvalEnv]:
+    # Teams from Redmine's groups, as dev/platform.env says (D33), while Redmine runs; else
+    # the seed's team file.
     settings = Settings(
         database_url=SecretStr(session_db_url),
         secrets_key=SecretStr(os.urandom(32).hex()),
         config_dir=ROOT / "agents",
-        directory="redmine",  # teams from Redmine's groups, as docker-compose.yml says (D33)
+        team_file=ROOT / "dev" / "team-file.yaml",
+        directory="redmine" if "redmine" in TOOLS.values() else None,
     )
-    # The seed's tools and their admin; the shared account as docker-compose.yml names it.
+    # The seed's tools and their admin; the shared account as dev/platform.env names it.
     account = {"account_email": f"coworkers@{SEED.domain}"}
-    admins = {
-        "redmine": stack.ADMIN_LOGIN,
-        "gitea": stack.ADMIN_LOGIN,
-        "bookstack": admins_.admin_email(SEED.domain),
-    }
     enabled = {
         name: BY_NAME[name].settings(
             enabled=True,
             url=stack.TOOLS[name].url,
-            admin_login=admin,
+            admin_login=admins_.admin_login(stack.TOOLS[name], SEED.domain),
             admin_password=ADMIN_PASSWORD,
             accounts=_overrides(stack.TOOLS[name].kind),
             **account,
         )
-        for name, admin in admins.items()
+        for name in TOOLS.values()
+        if name != "mattermost"
     } | {
         "mattermost": MattermostSettings(
             enabled=True,

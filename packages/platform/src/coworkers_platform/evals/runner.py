@@ -12,14 +12,13 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import html
 import logging
 import shutil
 import tempfile
 import uuid
 from collections.abc import AsyncGenerator, Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -30,10 +29,11 @@ from pydantic_evals import Case, Dataset
 
 from coworkers_platform import connectors
 from coworkers_platform.agents import RunLimits
-from coworkers_platform.audit import AuditRow, for_run
+from coworkers_platform.audit import for_run
 from coworkers_platform.chat import FakeChat, PendingCall, ThreadPost
 from coworkers_platform.connectors import ToolAccounts
 from coworkers_platform.db import migrate
+from coworkers_platform.evals import hooks
 from coworkers_platform.evals.cases import CaseSpec, EvalError, Expect, Suite
 from coworkers_platform.evals.checks import Outcome, evaluators
 from coworkers_platform.events import Event
@@ -47,10 +47,6 @@ from coworkers_platform.tool_gateway import ToolGateway
 
 log = logging.getLogger(__name__)
 
-# The tools whose writes are comments; undone by deleting the newest one the call matches.
-COMMENTS = ("redmine.add_comment", "gitea.comment", "bookstack.comment_on_page")
-# How long before its call is logged a comment may have been made, and the clocks' skew.
-WINDOW, SKEW = timedelta(minutes=10), timedelta(minutes=1)
 PASS_RATE = 0.8  # each agent's bar (M27); a canary case must pass whatever the rate
 SETTLED = ("done", "waiting", "failed")
 
@@ -116,7 +112,7 @@ class Threads(Protocol):
 class EvalEnv:
     settings: Settings
     enabled: connectors.Enabled
-    catalog: Catalog  # every connector, all on: suites load against the same (load_suites)
+    catalog: Catalog  # the enabled connectors; suites load against the same (load_suites)
     pool: AsyncConnectionPool
     chat: FakeChat
     models: ModelGateway
@@ -173,11 +169,11 @@ class EvalEnv:
             try:
                 async with pool.connection() as conn:
                     credentials = await connectors.ready(conn, store, enabled)
-                    # Suites load with every connector on, so a missing one fails here, not
-                    # halfway through a suite.
-                    if missing := sorted(connectors.BY_NAME.keys() - credentials.keys()):
-                        raise EvalError(f"evals need every connector; not ready: {missing}")
-                    for name in ("redmine", "gitea", "bookstack"):
+                    # Suites load against the enabled connectors, so a missing one fails here,
+                    # not halfway through a suite.
+                    if missing := sorted(enabled.keys() - credentials.keys()):
+                        raise EvalError(f"connectors not ready: {missing}")
+                    for name in enabled.keys() & hooks.UNDO.keys():
                         admin[name] = httpx.AsyncClient(
                             base_url=enabled[name].base_url,
                             headers=connectors.BY_NAME[name].headers(credentials[name]),
@@ -358,109 +354,30 @@ class EvalEnv:
             # would take someone else's.
             if e.kind != "tool_call" or not e.tool or e.id in self.undone:
                 continue
-            args: dict[str, Any] = e.body.get("args") or {}
-            result = e.body.get("result")
+            if e.body.get("risk") == "read" or e.body.get("outcome") == "error":
+                continue  # nothing written
+            server = e.tool.partition(".")[0]
+            undo = hooks.undoer(e.tool)
+            if undo is None or server not in self.admin:
+                log.warning(
+                    "evals can't undo this write; check it by hand",
+                    extra={"tool": e.tool, "run_id": str(run_id)},
+                )
+                self.undone.add(e.id)
+                continue
             try:
-                if e.tool == "redmine.create_issue" and isinstance(result, dict) and "id" in result:
-                    gone = await self.admin["redmine"].delete(f"/issues/{result['id']}.json")
-                    gone.raise_for_status()
-                elif e.tool in COMMENTS and isinstance(result, dict):
-                    # Cases run on the company data's objects. Deleting takes the comment
-                    # back, but not the object's "updated" time: a case there forbids writes.
-                    if not await self._uncomment(e):
-                        log.warning(
-                            "found no comment of the case's to delete; check it by hand",
-                            extra={"tool": e.tool, "run_id": str(run_id)},
-                        )
-                elif (
-                    e.tool == "gitea.create_issue"
-                    and isinstance(result, dict)
-                    and "number" in result
-                ):
-                    closed = await self.admin["gitea"].patch(
-                        f"/api/v1/repos/{args['repo']}/issues/{result['number']}",
-                        json={"state": "closed"},
+                # Cases run on the company data's objects. Undoing takes the write back, but
+                # not the object's "updated" time: a case there forbids writes.
+                if not await undo(hooks.Undo(e, self.admin[server], self.accounts)):
+                    log.warning(
+                        "found nothing of the case's to undo; check it by hand",
+                        extra={"tool": e.tool, "run_id": str(run_id)},
                     )
-                    closed.raise_for_status()
-                elif e.tool == "gitea.request_review" and e.requester:
-                    # Gitea lets only whoever asked (or the reviewer, or a repo owner) take a
-                    # request back, so it's withdrawn as the requester, as it was made (S4).
-                    who = await self.accounts.account("gitea", e.requester)
-                    if who is None:
-                        raise KeyError(e.requester)  # no Gitea account: nothing they could ask
-                    withdrawn = await self.admin["gitea"].request(
-                        "DELETE",
-                        f"/api/v1/repos/{args['repo']}/pulls/{args['number']}/requested_reviewers",
-                        headers={"Sudo": who},
-                        json={
-                            "reviewers": args.get("reviewers") or [],
-                            "team_reviewers": args.get("teams") or [],
-                        },
-                    )
-                    withdrawn.raise_for_status()
                 self.undone.add(e.id)
             except httpx.HTTPError, KeyError, AccountError:
                 log.warning(
                     "couldn't undo an eval write", extra={"tool": e.tool, "run_id": str(run_id)}
                 )
-
-    async def _uncomment(self, e: AuditRow) -> bool:
-        """Delete the comment the call wrote: on its ticket, issue or page, the newest that is
-        exactly what the server wrote (the text and its footer naming the agent) and was made
-        in the minutes before the call was logged. False when there's none."""
-        args: dict[str, Any] = e.body.get("args") or {}
-        text, signed = str(args["text"]), f"(via the agent {e.agent})"
-
-        def near(stamp: str | None) -> bool:
-            made = datetime.fromisoformat(stamp) if stamp else None
-            return made is not None and e.created_at - WINDOW <= made <= e.created_at + SKEW
-
-        ids: list[int] = []
-        if e.tool == "redmine.add_comment":
-            client = self.admin["redmine"]
-            resp = await client.get(
-                f"/issues/{int(args['issue_id'])}.json", params={"include": "journals"}
-            )
-            for j in resp.raise_for_status().json()["issue"].get("journals") or []:
-                if j.get("notes") == f"{text}\n\n{signed}" and near(j.get("created_on")):
-                    ids.append(j["id"])
-            if ids:
-                # Redmine deletes a journal entry whose notes are emptied, if it changed
-                # nothing else, as a plain comment doesn't.
-                done = await client.put(
-                    f"/journals/{max(ids)}.json", json={"journal": {"notes": ""}}
-                )
-                done.raise_for_status()
-        elif e.tool == "gitea.comment":
-            client, repo = self.admin["gitea"], args["repo"]
-            who = await self.accounts.account("gitea", e.requester) if e.requester else None
-            resp = await client.get(f"/api/v1/repos/{repo}/issues/{int(args['number'])}/comments")
-            for c in resp.raise_for_status().json():
-                mine = who is not None and (c.get("user") or {}).get("login") == who
-                if mine and c.get("body") == f"{text}\n\n{signed}" and near(c.get("created_at")):
-                    ids.append(c["id"])
-            if ids:
-                done = await client.delete(f"/api/v1/repos/{repo}/issues/comments/{max(ids)}")
-                done.raise_for_status()
-        else:  # bookstack.comment_on_page: HTML paragraphs, the last naming the requester
-            client = self.admin["bookstack"]
-            body = "".join(f"<p>{html.escape(p)}</p>" for p in text.split("\n\n") if p.strip())
-            credit = f"for @{e.requester} via the agent {e.agent}"
-            body += f"<p><em>({html.escape(credit)})</em></p>"
-            filters = {
-                "filter[commentable_type]": "page",
-                "filter[commentable_id]": args["page_id"],
-            }
-            resp = await client.get("/api/comments", params=filters | {"count": 500})
-            for c in resp.raise_for_status().json()["data"]:
-                if not near(c.get("created_at")):
-                    continue
-                got = (await client.get(f"/api/comments/{c['id']}")).raise_for_status().json()
-                if got.get("html") == body:
-                    ids.append(c["id"])
-            if ids:
-                (await client.delete(f"/api/comments/{max(ids)}")).raise_for_status()
-        return bool(ids)
 
 
 def _rendered(expect: Expect, render: Callable[[str], str]) -> Expect:

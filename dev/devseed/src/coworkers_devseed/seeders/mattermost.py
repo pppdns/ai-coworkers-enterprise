@@ -18,7 +18,15 @@ from typing import Any
 import httpx
 
 from coworkers_devseed.seeders.base import Changes, Probe, check
-from coworkers_devseed.stack import ADMIN_LOGIN, ADMIN_PASSWORD, TOOLS, USER_PASSWORD, StackError
+from coworkers_devseed.stack import (
+    ADMIN_LOGIN,
+    ADMIN_PASSWORD,
+    TOOLS,
+    USER_PASSWORD,
+    StackError,
+    Tool,
+    exec_in,
+)
 from coworkers_devseed.structure import Structure
 
 DEFAULT_CHANNEL = "town-square"
@@ -196,3 +204,27 @@ def probe(s: Structure) -> list[Probe]:
 
 
 __all__ = ["probe", "seed"]
+
+
+# The first admin (R6b): only the admin, so a working one skips it.
+SETUP_RERUNS = False
+
+
+def admin_ready(tool: Tool) -> bool:
+    body = {"login_id": ADMIN_LOGIN, "password": ADMIN_PASSWORD}
+    with httpx.Client(base_url=tool.url, timeout=30) as http:
+        return http.post("/api/v4/users/login", json=body).status_code == 200
+
+
+def ensure_admin(tool: Tool, email: str) -> None:
+    mmctl = ("/mattermost/bin/mmctl", "--local", "user")
+    try:
+        exec_in(
+            tool.app,
+            *mmctl, "create", "--system-admin", "--email-verified",
+            "--username", ADMIN_LOGIN, "--email", email, "--password", ADMIN_PASSWORD,
+        )  # fmt: skip
+    except StackError as e:  # the admin exists but its password was changed
+        if "already exists" not in str(e) and "already taken" not in str(e):
+            raise
+        exec_in(tool.app, *mmctl, "change-password", ADMIN_LOGIN, "--password", ADMIN_PASSWORD)

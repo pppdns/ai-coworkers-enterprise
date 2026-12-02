@@ -29,15 +29,21 @@ PARTIAL = ".partial"  # a snapshot folder still being written
 KEEP = 3  # snapshots kept per connector and stage
 PACKAGE = Path(__file__).parent
 STRUCTURE, CONTENT = "structure", "content"
-# Each stage's own code, besides the tool's services; `{connector}` is the tool's. The content
-# stage (R7) is written on top of the structure, so its hash covers the structure's code too.
-_STRUCTURE_CODE = (
-    "stack.py", "admins.py", "redmine_setup.rb", "seeders/base.py", "seeders/{connector}.py",
-)  # fmt: skip
+# Each stage's own code, besides the tool's services and its entry in ``stack.TOOLS``;
+# `{connector}` is the tool's. The content stage (R7) is written on top of the structure, so its
+# hash covers the structure's code too. Only shared code and the tool's own modules count, so
+# adding another tool (R13) changes no other tool's snapshots.
+_STRUCTURE_CODE = ("admins.py", "seeders/base.py", "seeders/{connector}.py")
 STAGE_CODE: dict[str, tuple[str, ...]] = {
     STRUCTURE: _STRUCTURE_CODE,
-    CONTENT: (*_STRUCTURE_CODE, "content.py", "writers/{connector}.py", "redmine_content.rb"),
+    CONTENT: (*_STRUCTURE_CODE, "content.py", "writers/{connector}.py"),
 }
+
+
+def stage_files(tool: Tool, stage: str) -> list[str]:
+    """The package's files the stage's result depends on, for ``tool``."""
+    own = tool.setup_files + (tool.content_files if stage == CONTENT else ())
+    return [name.format(connector=tool.connector) for name in STAGE_CODE[stage]] + list(own)
 
 
 def cache_root() -> Path:
@@ -50,8 +56,8 @@ def fingerprint(tool: Tool, stage: str, data: bytes = b"") -> str:
     code, and ``data``, what it writes (for the structure, ``Structure.canonical``)."""
     h = hashlib.sha256()
     h.update(stack.services_config(tool.services).encode())
-    for name in STAGE_CODE[stage]:
-        name = name.format(connector=tool.connector)
+    h.update(b"\0" + tool.describe())
+    for name in stage_files(tool, stage):
         h.update(name.encode() + b"\0" + (PACKAGE / name).read_bytes())
     h.update(b"\0" + data)
     return h.hexdigest()[:16]

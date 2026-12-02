@@ -14,9 +14,16 @@ from typing import Any
 
 import httpx
 
-from coworkers_devseed.admins import bookstack_auth
 from coworkers_devseed.seeders.base import Changes, Probe, check
-from coworkers_devseed.stack import TOOLS, USER_PASSWORD, StackError
+from coworkers_devseed.stack import (
+    ADMIN_NAME,
+    ADMIN_PASSWORD,
+    TOOLS,
+    USER_PASSWORD,
+    StackError,
+    Tool,
+    exec_in,
+)
 from coworkers_devseed.structure import Structure
 
 EDITOR = "Editor"
@@ -26,6 +33,15 @@ COMMENT_PERMISSIONS = ("comment-create-all", "comment-update-own", "comment-dele
 ROLE_PREFIX = "audience-"  # the roles this seeder owns (structure.Role)
 FULL = {"view": True, "create": True, "update": True, "delete": True}
 NONE = {"inheriting": False, "view": False, "create": False, "update": False, "delete": False}
+
+# BookStack makes API tokens only in its UI, so the admin's is a fixed development token,
+# written with tinker. Like the passwords, it's a dev constant, not a secret.
+TOKEN_ID = "seedadmintokenid0000000000000001"  # noqa: S105 - dev constant
+TOKEN_SECRET = "seedadmintokensecret000000000001"  # noqa: S105 - dev constant
+
+
+def bookstack_auth() -> dict[str, str]:
+    return {"Authorization": f"Token {TOKEN_ID}:{TOKEN_SECRET}"}
 
 
 def _client() -> httpx.Client:
@@ -187,3 +203,45 @@ def _session(email: str) -> httpx.Client:
     if resp.status_code != 302 or resp.headers.get("location", "").endswith("/login"):
         raise StackError(f"bookstack refused {email}'s sign-in")
     return http
+
+
+# The first admin (R6b) and its token; the token step reruns, so it's safe again.
+SETUP_RERUNS = True
+
+
+def admin_ready(tool: Tool) -> bool:
+    with httpx.Client(base_url=tool.url, timeout=30) as http:
+        return http.get("/api/users", headers=bookstack_auth()).status_code == 200
+
+
+def ensure_admin(tool: Tool, email: str) -> None:
+    artisan = ("php", "/app/www/artisan")
+    # --initial takes over BookStack's default admin@admin.com instead of adding one. It exits 2
+    # when another admin exists already: ours, from a run that stopped before the token step.
+    try:
+        exec_in(
+            tool.app,
+            *artisan, "bookstack:create-admin", "--initial", "--no-interaction",
+            "--email", email, "--name", ADMIN_NAME, "--password", ADMIN_PASSWORD,
+            user="abc",
+        )  # fmt: skip
+    except StackError as e:
+        if "already exists" not in str(e):
+            raise
+    php = (
+        "$u = \\BookStack\\Users\\Models\\User::where('email', getenv('SEED_EMAIL'))"
+        "->firstOrFail();"
+        "$t = \\BookStack\\Api\\ApiToken::where('token_id', getenv('SEED_TOKEN_ID'))"
+        "->first() ?? new \\BookStack\\Api\\ApiToken();"
+        "$t->token_id = getenv('SEED_TOKEN_ID'); $t->user_id = $u->id;"
+        "$t->name = 'seed admin';"
+        "$t->secret = \\Illuminate\\Support\\Facades\\Hash::make(getenv('SEED_TOKEN_SECRET'));"
+        "$t->expires_at = '2099-12-31'; $t->save(); echo 'token ok';"
+    )
+    env = {
+        "HOME": "/tmp",  # noqa: S108 - inside the container; tinker writes its config there
+        "SEED_EMAIL": email,
+        "SEED_TOKEN_ID": TOKEN_ID,
+        "SEED_TOKEN_SECRET": TOKEN_SECRET,
+    }
+    exec_in(tool.app, *artisan, "tinker", "--execute", php, user="abc", env=env)

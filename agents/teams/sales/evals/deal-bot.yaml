@@ -1,5 +1,7 @@
 # Eval cases for Sales' deal-bot (M27): the Contract Playbook as a table (UC7), from the
 # development seed's pricing-exceptions storyline, and restricted content (UC8).
+# Tool checks name the connector type (`tickets.create_issue`): a run checks them on the
+# enabled connector of that type.
 version: 1
 cases:
   - name: uc7-over-10-custom-sla

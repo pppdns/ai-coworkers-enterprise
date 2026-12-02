@@ -24,11 +24,10 @@ from typing import Any
 
 import httpx
 
-from coworkers_devseed.admins import bookstack_auth
 from coworkers_devseed.content import Content, at, canonical, slug
 from coworkers_devseed.model import Audience, Page
 from coworkers_devseed.seeders.base import THROWAWAY, Probe, check
-from coworkers_devseed.seeders.bookstack import FULL, NONE, _session
+from coworkers_devseed.seeders.bookstack import FULL, NONE, _session, bookstack_auth
 from coworkers_devseed.stack import TOOLS, StackError, exec_in
 from coworkers_devseed.structure import Structure
 

@@ -17,7 +17,13 @@ SEED = structure.load(ROOT / "dev" / "seed")
 CONTENT = content.load(ROOT / "dev" / "seed", SEED.org)
 THREADS = {t.key for f in CONTENT.chat for t in f.threads}
 PEOPLE = {p.login for p in SEED.people if p.active}
-CASES = [(s.name, c) for s in load_suites(ROOT / "agents") for c in s.cases]
+# Every case resolves its tool checks against the primary connector of each type, as a plain
+# run does; scripts/eval --swap checks the others when it loads.
+CASES = [
+    (s.name, c)
+    for s in load_suites(ROOT / "agents", enabled=content.TOOL_OF_TYPE.values())
+    for c in s.cases
+]
 
 
 @pytest.mark.parametrize(("suite", "case"), CASES, ids=[f"{s}:{c.name}" for s, c in CASES])
@@ -27,6 +33,4 @@ def test_a_case_names_what_the_seed_has(suite: str, case: CaseSpec) -> None:
     text = case.model_dump_json()
     for kind, value in re.findall(r"\{(ref|date):([^\s}]+)\}", text):
         assert kind == "date" or value in CONTENT.links, f"{{ref:{value}}} names nothing"
-    CONTENT.render(
-        case.request, "chat", {"mattermost": "", "gitea": "", "redmine": "", "bookstack": ""}
-    )
+    CONTENT.render(case.request, "chat", dict.fromkeys(content.TOOL_OF_TYPE.values(), ""))
