@@ -64,6 +64,16 @@ class ToolAccounts:
             return None  # an override's account is only that person's, never found by email
         return found
 
+    async def bot_account(self, connector: str, bot: str) -> str | None:
+        """A bot's own account (D40), from the settings alone: the chat tool's bot itself, or
+        the account ``BOT_GROUPS`` gives it, which the bootstrap made."""
+        cfg = self._enabled.get(connector)
+        if cfg is None:
+            raise AccountError(f"{connector} isn't enabled")
+        if self._connectors[connector].type == "chat":
+            return bot
+        return cfg.bot_account(bot)
+
     async def _email(self, login: str) -> str | None:
         """The email of the person's chat account, which finds them elsewhere."""
         if self._chat is None:

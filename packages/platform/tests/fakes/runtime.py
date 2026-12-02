@@ -215,7 +215,9 @@ def write_spec(config_dir: Path, limits: dict[str, Any] | None = None) -> None:
 
 
 def message(
-    text: str = "File a ticket about the Friday deploys", key: str = "p1", by: str = REQUESTER
+    text: str = "File a ticket about the Friday deploys",
+    key: str = "p1",
+    by: str | None = REQUESTER,
 ) -> Event:
     return Event.model_validate(
         {

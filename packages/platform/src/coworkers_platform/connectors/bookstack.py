@@ -46,6 +46,7 @@ SECRET_NAME = "bookstack.token"  # noqa: S105 - the name; the value is <id>:<sec
 
 class BookStackSettings(ConnectorSettings):
     model_config = SettingsConfigDict(env_prefix="COWORKERS_BOOKSTACK__")
+    ACCOUNTS_BY_EMAIL = True
 
     # The role every employee has: what it may view counts as public, and an answer citing
     # anything else carries the restricted-source note (S22, D27).

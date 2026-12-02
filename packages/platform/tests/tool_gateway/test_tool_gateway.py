@@ -79,6 +79,9 @@ class Mapped:
             raise AccountError("Redmine didn't answer")
         return {"carol.wu": "cwu", "fay": "fay@corp.example"}.get(login)
 
+    async def bot_account(self, connector: str, bot: str) -> str | None:
+        return None
+
 
 @pytest.mark.parametrize(
     ("requester", "act_as", "failure"),
@@ -108,6 +111,51 @@ async def test_each_tool_gets_the_requesters_own_account(
     await Agent(FunctionModel(respond), toolsets=toolsets).run("hi")
     if failure is None:
         assert [(c["act_as"], c["requester"]) for c in fake.calls] == [(act_as, requester)]
+    else:
+        assert fake.calls == []  # the tool was never called
+        assert any(failure in text for text in seen)
+
+
+class Bots(Mapped):
+    """The ``standup`` bot's Redmine account is ``standup-it``; ``lonely`` has none (D40)."""
+
+    async def bot_account(self, connector: str, bot: str) -> str | None:
+        return {"standup": "standup-it"}.get(bot)
+
+
+@pytest.mark.parametrize(
+    ("requester", "bot", "act_as", "as_bot", "failure"),
+    [
+        # Someone asked: the call is theirs, whatever the bot (D4).
+        ("carol.wu", "standup", "cwu", False, None),
+        # Nobody asked (a schedule): the bot's own account, marked so (D40).
+        (None, "standup", "standup-it", True, None),
+        (None, "lonely", None, False, "the bot lonely has no account in redmine"),
+        # No bot to act as: no account is named, and the real servers refuse (M4).
+        (None, None, None, False, None),
+    ],
+)
+async def test_a_run_nobody_asked_for_acts_as_its_bot(
+    requester: str | None, bot: str | None, act_as: str | None, as_bot: bool, failure: str | None
+) -> None:
+    fake, run_id = FakeRedmine(), uuid.uuid7()
+    seen: list[str] = []
+
+    def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        if sum(isinstance(m, ModelResponse) for m in messages) == 0:
+            return ModelResponse(parts=[ToolCallPart("redmine_search_issues", {"query": "x"})])
+        seen.extend(
+            str(p.content) for m in messages for p in m.parts if isinstance(p, ToolReturnPart)
+        )
+        return ModelResponse(parts=[TextPart("done")])
+
+    principal = Principal(requester, "standup", "it")
+    gateway = ToolGateway({"redmine": fake.server}, Bots())
+    toolsets = gateway.toolsets(TOOLS, principal=principal, run_id=run_id, bot=bot)
+    await Agent(FunctionModel(respond), toolsets=toolsets).run("hi")
+    if failure is None:
+        [call] = fake.calls
+        assert (call["act_as"], call.get("as_bot", False)) == (act_as, as_bot)
     else:
         assert fake.calls == []  # the tool was never called
         assert any(failure in text for text in seen)

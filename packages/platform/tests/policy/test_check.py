@@ -111,3 +111,26 @@ async def test_a_hard_write_waits_for_the_requesters_answer(
         assert (last.body["effect"], last.body["approved"]) == ("ask", True)
     else:
         assert closed == []
+
+
+async def test_a_run_nobody_asked_for_never_waits_for_an_approval(
+    db_url: str, tmp_path: Path
+) -> None:
+    """A scheduled run has nobody to approve a risky call, so *ask* is a refusal the model sees,
+    audit-logged with the rule that asked, and the run finishes instead of waiting (D40)."""
+    write_spec(tmp_path)
+    async with AsyncConnectionPool(db_url, open=False) as pool:
+        await submit(pool, message(by=None), config_dir=tmp_path, catalog=CATALOG)
+        h = Harness(pool, tmp_path, "approval")
+        await h.drain()
+        run_id, entries = await _entries(pool)
+        async with pool.connection() as conn:
+            run = await load_run(conn, run_id)
+    assert run is not None and run.status == "done"
+    assert [c["tool"] for c in h.fake.calls] == ["search_issues"]
+    last = [e for e in entries if e.kind == "policy_decision"][-1]
+    assert (last.tool, last.body["effect"], last.body["asked"]) == (
+        "redmine.close_issue",
+        "deny",
+        True,
+    )

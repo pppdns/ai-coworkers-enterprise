@@ -3,6 +3,8 @@
 The platform's servers run in the worker process (S21) and get the requester and the run in
 each call's MCP metadata, set here and never by the model: ``act_as`` is the requester's account
 in that server's tool, and ``requester`` their chat login, the platform's name for them (D38).
+A run nobody asked for, such as a scheduled one, acts as the agent's bot's own account there,
+marked ``as_bot`` so the server keeps the bot's writes inside its own projects and repos (D40).
 """
 
 from __future__ import annotations
@@ -53,7 +55,9 @@ class ToolGateway:
         *,
         principal: Principal,
         run_id: uuid.UUID,
+        bot: str | None = None,
     ) -> list[AbstractToolset[Any]]:
+        """``bot`` is the agent's bot, whose own account a run without a requester acts as."""
         by_server: dict[str, set[str]] = {}
         for name in tools:
             server, tool = name.split(".", 1)
@@ -65,7 +69,7 @@ class ToolGateway:
             async def call(
                 ctx: RunContext[Any], call_tool: Any, name: str, args: dict[str, Any]
             ) -> Any:
-                requester, act_as = principal.requester, None
+                requester, act_as, as_bot = principal.requester, None, False
                 if requester is not None:
                     try:
                         act_as = await self._accounts.account(server, requester)
@@ -74,11 +78,20 @@ class ToolGateway:
                     # Never the login instead: in this tool it may be someone else's (D38).
                     if act_as is None:
                         raise ToolFailed(f"the requester has no account in {server}")
+                elif bot is not None:
+                    try:
+                        act_as = await self._accounts.bot_account(server, bot)
+                    except AccountError as e:
+                        raise ToolFailed(f"couldn't look up the bot's account: {e}") from e
+                    if act_as is None:
+                        raise ToolFailed(f"the bot {bot} has no account in {server}")
+                    as_bot = True
                 meta = {
                     "act_as": act_as,
                     "requester": requester,
                     "agent": principal.agent,
                     "run_id": str(run_id),
+                    **({"as_bot": True} if as_bot else {}),
                 }
                 return await call_tool(name, args, metadata=meta)
 

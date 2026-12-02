@@ -20,7 +20,8 @@ from coworkers_platform.management import TeamFile, load_teams
 
 @dataclass(frozen=True)
 class Principal:
-    """The requester, the agent and its owning team. A scheduled run has no requester."""
+    """The requester, the agent and its owning team. A scheduled run has no requester, and acts
+    as the agent's bot's own account (D40)."""
 
     requester: str | None
     agent: str
@@ -39,12 +40,20 @@ class Accounts(Protocol):
         they have none there. Raises ``AccountError`` when the tool can't be asked."""
         ...
 
+    async def bot_account(self, connector: str, bot: str) -> str | None:
+        """The bot's own account in ``connector``'s tool, which a run nobody asked for acts as
+        (D40), or ``None`` when it has none there."""
+        ...
+
 
 class SameLogin:
-    """Every person has the same login in every tool: the mapping tests and fakes use."""
+    """Every person and bot has the same login in every tool: the mapping tests and fakes use."""
 
     async def account(self, connector: str, login: str) -> str | None:
         return login
+
+    async def bot_account(self, connector: str, bot: str) -> str | None:
+        return bot
 
 
 class DirectoryError(Exception):

@@ -74,6 +74,7 @@ class FakeRedmine:
             "act_as": meta.get("act_as"),
             "requester": meta.get("requester"),
             "run": meta.get("run_id"),
+            **({"as_bot": True} if meta.get("as_bot") else {}),
         }
         self.calls.append(entry)
         if self.log_path is not None:

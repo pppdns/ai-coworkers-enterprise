@@ -24,6 +24,9 @@ class Mapped:
             raise AccountError("Mattermost didn't answer")
         return {"sam.lee": "slee", "ana": "ana"}.get(login)
 
+    async def bot_account(self, connector: str, bot: str) -> str | None:
+        return None
+
 
 def _redmine(request: httpx.Request) -> httpx.Response:
     if request.url.path == "/users.json":

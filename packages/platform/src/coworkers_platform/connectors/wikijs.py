@@ -41,6 +41,7 @@ KEY_LIFETIME = "3y"  # Wiki.js's own choices are 30d to 3y; the setup makes a ne
 
 class WikijsSettings(ConnectorSettings):
     model_config = SettingsConfigDict(env_prefix="COWORKERS_WIKIJS__")
+    ACCOUNTS_BY_EMAIL = True
 
     # The group every employee is in: what it may read counts as public, and an answer citing
     # anything else carries the restricted-source note (S22, D27). Unset: all restricted.

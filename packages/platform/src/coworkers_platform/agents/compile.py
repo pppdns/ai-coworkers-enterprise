@@ -71,7 +71,7 @@ def build(
         models.resolve(spec.model),
         name=f"{loaded.team}/{loaded.agent}",
         instructions=spec.instructions,
-        toolsets=tools.toolsets(allowed, principal=principal, run_id=run_id),
+        toolsets=tools.toolsets(allowed, principal=principal, run_id=run_id, bot=loaded.bot),
         capabilities=capabilities,
         output_type=[str, DeferredToolRequests],
     )

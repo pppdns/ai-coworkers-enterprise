@@ -33,6 +33,8 @@ class ConnectorSettings(BaseSettings):
     # An empty variable means unset, so `ENABLED=` is off and an empty `URL=` is missing.
     model_config = SettingsConfigDict(extra="ignore", frozen=True, env_ignore_empty=True)
     REQUIRED: ClassVar[tuple[str, ...]] = ("url",)
+    # Whether the tool knows an account by its email (BookStack, Wiki.js) rather than a login.
+    ACCOUNTS_BY_EMAIL: ClassVar[bool] = False
 
     enabled: bool = False
     url: str | None = None  # where the platform reaches it
@@ -49,6 +51,10 @@ class ConnectorSettings(BaseSettings):
     # as JSON: `{"sam.lee": "slee"}`. A chat connector's accounts are the logins.
     match_by: Literal["email", "login"] = "email"
     accounts: dict[str, str] = {}
+    # Each bot's own account here and the tool's groups it's in (D40), as JSON:
+    # `{"standup-it": ["it"]}`. A run nobody asked for, such as a scheduled one, acts as it; the
+    # bootstrap makes the account and keeps its groups to this list. A bot not named has none.
+    bot_groups: dict[str, list[str]] = {}
 
     @model_validator(mode="after")
     def _required_when_enabled(self) -> Self:
@@ -61,6 +67,26 @@ class ConnectorSettings(BaseSettings):
     def env(self, field: str) -> str:
         """The variable that sets ``field``, for messages."""
         return f"{self.model_config.get('env_prefix', '')}{field.upper()}"
+
+    def bot_login(self, bot: str) -> str:
+        """The login of ``bot``'s account here: its name, unless ``ACCOUNTS`` names another."""
+        return self.accounts.get(bot, bot)
+
+    def bot_email(self, bot: str) -> str | None:
+        """The email ``bot``'s account gets: its login at the shared account's domain."""
+        login = self.bot_login(bot)
+        if "@" in login:
+            return login
+        if not self.account_email or "@" not in self.account_email:
+            return None
+        return f"{login}@{self.account_email.rsplit('@', 1)[1]}"
+
+    def bot_account(self, bot: str) -> str | None:
+        """``bot``'s account as the MCP server knows it (D40), or None for a bot
+        ``BOT_GROUPS`` doesn't name."""
+        if bot not in self.bot_groups:
+            return None
+        return self.bot_email(bot) if self.ACCOUNTS_BY_EMAIL else self.bot_login(bot)
 
     def admin(self) -> tuple[str, str] | None:
         """The admin's login and password, or None unless both are set."""

@@ -1,6 +1,8 @@
 """The policy check around every tool call (M9, M32): the outermost of the platform's checks,
 so no tool runs without a decision, and every decision is audit-logged with the layer and the
-rule that made it (S3). *Ask* pauses the run for the requester's approval (M10, S13)."""
+rule that made it (S3). *Ask* pauses the run for the requester's approval (M10, S13); a run
+without a requester, such as a scheduled one, has nobody to ask, so there *ask* is a refusal
+(D40)."""
 
 from __future__ import annotations
 
@@ -51,6 +53,9 @@ class PolicyCheck(AbstractCapability[Any]):
         risk = risk_of(tool_def)
         decision = decide(self.layers, self.agent_tools, tool, risk, self.member)
         approved = bool(ctx.tool_call_approved)
+        # Nobody can approve a call in a run nobody asked for: the ask is a refusal.
+        unanswerable = decision.effect == "ask" and self.principal.requester is None
+        effect = "deny" if unanswerable else decision.effect
         async with self.pool.connection() as conn:
             await record(
                 conn,
@@ -61,7 +66,8 @@ class PolicyCheck(AbstractCapability[Any]):
                 tool=tool,
                 tool_call_id=call.tool_call_id,
                 body={
-                    "effect": decision.effect,
+                    "effect": effect,
+                    "asked": unanswerable,
                     "layer": decision.layer,
                     "rule": decision.rule,
                     "answers": [
@@ -73,6 +79,8 @@ class PolicyCheck(AbstractCapability[Any]):
                     "approved": approved,
                 },
             )
+        if unanswerable:
+            raise ToolFailed(f"{tool} needs a person's approval, and nobody asked for this run")
         if decision.effect == "deny":
             raise ToolFailed(f"{tool} is denied by policy (the {decision.layer} layer)")
         if decision.effect == "ask" and not approved:

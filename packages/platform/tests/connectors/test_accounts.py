@@ -132,3 +132,29 @@ async def test_answers_are_kept_for_a_while() -> None:
     now[0] += 61
     await accounts.account("gitea", "sam.lee")
     assert asked == ["mattermost", "gitea", "mattermost", "gitea"]
+
+
+GROUPS = {"bot_groups": {"standup-it": ["it"]}, "account_email": "coworkers@corp.example"}
+
+
+@pytest.mark.parametrize(
+    ("connector", "settings", "account"),
+    [
+        ("mattermost", {}, "standup-it"),  # the chat bot itself
+        ("redmine", {"redmine": GROUPS}, "standup-it"),
+        ("redmine", {}, None),  # a bot BOT_GROUPS doesn't name has no account there
+        ("redmine", {"redmine": GROUPS | {"accounts": {"standup-it": "svc-it"}}}, "svc-it"),
+        # BookStack and Wiki.js know accounts by email: the shared account's domain.
+        ("bookstack", {"bookstack": GROUPS}, "standup-it@corp.example"),
+        ("wikijs", {"wikijs": GROUPS}, "standup-it@corp.example"),
+    ],
+)
+async def test_a_bots_own_account_in_each_tool(
+    connector: str, settings: dict[str, Any], account: str | None
+) -> None:
+    accounts, asked = _accounts(**settings)
+    if connector == "wikijs":
+        cfg = connectors.BY_NAME["wikijs"].settings(enabled=True, url="http://x", **GROUPS)
+        accounts = ToolAccounts(connectors.BY_NAME, {"wikijs": cfg}, {})
+    assert await accounts.bot_account(connector, "standup-it") == account
+    assert asked == []  # from the settings alone, never a lookup
