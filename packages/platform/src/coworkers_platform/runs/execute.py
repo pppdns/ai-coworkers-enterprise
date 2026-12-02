@@ -135,7 +135,9 @@ def first_prompt(
     if requester and accounts:
         named = ", ".join(f"{account} in {tool}" for tool, account in sorted(accounts.items()))
         who += f" (their accounts: {named})"
-    where = f"\n\n(This conversation: {link})" if link else ""
+    # Added by the platform, so a ticket can link the thread; the model took it for a link the
+    # person gave (R14a).
+    where = f"\n\n(The platform adds this conversation's own link: {link})" if link else ""
     if not thread:
         return f"{who} asks:\n\n{request}{where}"
     lines = [f"@{p.author}{' (you)' if p.by_agent else ''}: {p.text}" for p in thread]

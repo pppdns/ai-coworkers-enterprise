@@ -1,8 +1,8 @@
 version: 1
 key: rounding-escalation
 title: Off by a few cents
-agents: [support-bot, triage-bot]
-use_cases: [UC9, UC10, UC6]
+agents: [support-bot, triage-bot, help-bot]
+use_cases: [UC9, UC10, UC6, UC16]
 summary: >-
   Kelpie Logistics reports invoice totals a few cents (and a few yen) off. It's a known bug,
   open in billing for 45 days: currency conversion rounds each line instead of the invoice total.

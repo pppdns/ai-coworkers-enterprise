@@ -84,7 +84,10 @@ async def test_a_question_gets_a_threaded_answer_with_the_thread_as_memory(
     assert "any open tickets in IT?" in prompt
     assert "Found these:" in prompt and "(you)" in prompt  # its own earlier answer
     # The request comes last, then the thread's link, for what the agent files about it (UC6).
-    assert f"and the second one?\n\n(This conversation: {_link(question['id'])})" in prompt
+    assert (
+        f"and the second one?\n\n(The platform adds this conversation's own link: {_link(question['id'])})"
+        in prompt
+    )
 
     # A DM needs no mention, and the answer stays in the DM.
     p.director.script = answer("Hi there.")
