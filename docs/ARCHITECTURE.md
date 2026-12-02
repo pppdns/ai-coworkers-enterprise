@@ -286,6 +286,7 @@ packages/
   mcp-gitea/         one package per MCP server; never imports the core
   mcp-redmine/
   mcp-bookstack/
+  mcp-wikijs/
   mcp-mattermost/
 agents/              the built-in agents and policies, shipped in the image (M41), and their eval suites, which aren't
 Dockerfile           the app image, one per role (S1)

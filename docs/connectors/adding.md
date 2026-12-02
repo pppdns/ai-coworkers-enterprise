@@ -14,7 +14,7 @@ How a developer adds a connector for a new company tool ([D30](../ASSUMPTIONS.md
 - **Only one chat connector** may be on at a time ([D30](../ASSUMPTIONS.md#decided)). A chat connector also implements the chat interface (`connectors/mattermost/`).
 - **Settle how it acts as the requester** before writing code. It must never give anyone more than they could reach directly ([D4](../ASSUMPTIONS.md#decided)):
   - **`as_user`:** the tool lets an admin's credential act as another user (Gitea's `Sudo`, Redmine's `X-Redmine-Switch-User`), and the tool applies that user's own permissions. Prefer this.
-  - **`checked`:** the tool can't do that, so the server checks the requester's permissions itself before every read and write, as the shared account (BookStack). The check is a port of the tool's own rule. It needs a table test, and a contract test that compares its answers with the tool's own, asked as each person (the permission canary).
+  - **`checked`:** the tool can't do that, so the server checks the requester's permissions itself before every read and write, as the shared account (BookStack, Wiki.js). The check is a port of the tool's own rule. It needs a table test, and a contract test that compares its answers with the tool's own, asked as each person (the permission canary).
   - A tool that can do neither needs a token per person ([F45](../FUTURE_WORK.md#f45-hosted-connectors)), which the kit doesn't cover yet.
 - **Self-hosted, with a pinned image** that runs in the dev stack ([D30](../ASSUMPTIONS.md#decided)). Check it runs on arm64, and check the load the stack can take.
 - **The name** is lowercase letters and digits (`bookstack`). It is the registry's name, the package's (`coworkers_mcp_<name>`) and the env prefix (`COWORKERS_<NAME>__`).
@@ -81,18 +81,20 @@ It writes only new files and refuses if one exists. Then work through the sectio
   - `verify`: reads it back.
   - Render text with `content.render(text, "<type>", urls, tool="<name>")`, so links to the type's own objects take this tool's shape.
   - Links from other types still point at the type's primary tool (`content.TOOL_OF_TYPE`). With a second tool of a type in place, those links name the primary tool, and agents find the object by search.
+- **Close what the tool opens by default** to people who aren't signed in or have no group (Wiki.js's Guests group reads every page), and probe it.
 - **The loop:** `scripts/seed check`, `scripts/seed up <name>`, `scripts/seed verify <name>`. The pitfalls are in [dev/devseed](../../dev/devseed/AGENTS.md#verify).
 
 ## 5. The layer check
 
 - `scripts/test-layer`: a function `layer_mcp_<name>` that makes the tool's throwaway place (named `platform-tests` or `Platform tests`, which `verify` leaves out), and runs `pytest -m <name> packages/mcp-<name>/tests`. Also add its lines to the script's usage text. The dispatch and `scripts/verify` pick it up by the package's name.
-- For a `checked` connector, the permission canary runs here.
+- For a `checked` connector, the permission canary runs here: for every seed object and a set of people in and outside each restricted audience, the server's answer equals the tool's own, asked as each person (Wiki.js's: `packages/mcp-wikijs/tests/test_wikijs_contract.py`). Make it fail once with a broken rule, and make it fail if it saw only one kind of answer.
 
 ## 6. The built-in agents and their evals
 
 - **Tool blocks:** a `<name>:` block in each agent in `agents/` that has a block of the same type, with the same tool names. An agent resolves to the blocks of its enabled connectors ([D32](../ASSUMPTIONS.md#decided)).
 - **Policy:** grants in each team's `policy.yaml` beside the type's other connector (`<name>.*` where the team grants `<other>.*`). `scripts/check policy` checks every default agent's tools exist and are granted.
 - **Eval undo:** an entry in `evals/hooks.py`'s `UNDO` for each tool that writes during evals, so cases stay repeatable.
+- **Eval settings:** `tests/evals/test_agent_evals.py` turns each seeded tool on with the common settings; a setting the evals need beyond those (Wiki.js's `public_group`) goes in its `extra` table.
 - **Eval checks** name the type (`docs.get_page`), never a connector, and resolve to the enabled one ([D31](../ASSUMPTIONS.md#decided)).
 - **The done-when:** `scripts/eval --swap <type>=<name>` passes every suite's bar and every canary with the new connector in place of the primary one.
 

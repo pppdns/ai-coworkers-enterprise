@@ -70,7 +70,7 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
   - **[R10](docs/MILESTONES.md#r10-chat-as-a-connector-type) is done** (2026-12-01): chat is a connector type; the core names no chat tool, and Mattermost is one chat connector, with its intake, posting and bots in `connectors/mattermost/`.
   - **[R11](docs/MILESTONES.md#r11-identity-mapping-and-the-directory) is done** (2026-12-01): a person is their chat login, and the platform acts as their own account in each tool, found by email or a per-connector override ([D38](docs/ASSUMPTIONS.md#decided)); teams come from a directory connector, Redmine's groups in development, with the team file as the fallback ([D33](docs/ASSUMPTIONS.md#decided)).
   - **[R12](docs/MILESTONES.md#r12-dev-stack-and-deployment-split) is done** (2026-12-01): `deploy/compose.yaml` runs the platform alone against a company's tools, configured by two env files, with a setup guide per connector ([D39](docs/ASSUMPTIONS.md#decided)); the dev stack is that file with `dev/`'s settings and the seed's tools, and the image carries no development data.
-  - **[R13](docs/MILESTONES.md#r13-connector-kit-and-the-first-new-connector) is in progress** (Phase D): the connector kit is done (R13a, 2026-12-02: `scripts/new-connector`, [docs/connectors/adding.md](docs/connectors/adding.md), type-named eval checks); next, Wiki.js built from it (R13b).
+  - **[R13](docs/MILESTONES.md#r13-connector-kit-and-the-first-new-connector) is done** (2026-12-02): the connector kit (`scripts/new-connector`, [docs/connectors/adding.md](docs/connectors/adding.md), type-named eval checks), and Wiki.js built from it, which the agents' evals pass in place of BookStack (`scripts/eval --swap docs=wikijs`).
   - **Work one milestone per session.** Each milestone in [MILESTONES.md](docs/MILESTONES.md) lists its goal, scope, what to decide first with the user, its fast check and when it's done.
 - **Open questions:** each milestone's *Decide first* list ([MILESTONES.md](docs/MILESTONES.md)).
 - **Not designed yet:** see the section labels and the open design questions in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#open-design-questions).
@@ -99,6 +99,7 @@ Read a doc when the task needs it, not up front.
 | [packages/mcp-redmine/AGENTS.md](packages/mcp-redmine/AGENTS.md) | The Redmine MCP server: its tools, acting as the requester, its rules, and its Verify section (contract tests). |
 | [packages/mcp-gitea/AGENTS.md](packages/mcp-gitea/AGENTS.md) | The Gitea MCP server: the same, for Gitea. |
 | [packages/mcp-bookstack/AGENTS.md](packages/mcp-bookstack/AGENTS.md) | The BookStack MCP server, which checks the requester's permissions itself. |
+| [packages/mcp-wikijs/AGENTS.md](packages/mcp-wikijs/AGENTS.md) | The Wiki.js MCP server, which applies Wiki.js's page rules for the requester itself (R13). |
 | [packages/mcp-mattermost/AGENTS.md](packages/mcp-mattermost/AGENTS.md) | The Mattermost read server. |
 | [dev/seed/README.md](dev/seed/README.md) | The development seed's format and rules ([D34](docs/ASSUMPTIONS.md#decided)); [BIBLE.md](dev/seed/BIBLE.md) next to it is the company, Meterwise, and its storylines. |
 | [dev/devseed/AGENTS.md](dev/devseed/AGENTS.md) | The seed's models and its offline check, `scripts/seed check`; dev only. |
@@ -224,7 +225,7 @@ Three tiers ([M36](docs/ASSUMPTIONS.md#verification), [M39](docs/ASSUMPTIONS.md#
   - `db`.
   - `runs`, which runs every test marked `db` from the host on throwaway databases (seconds each; the crash tests take about half a minute).
   - `mcp-redmine`, the Redmine server's contract tests against the development seed's Redmine (R8c).
-  - `mcp-gitea`, `mcp-bookstack` and `mcp-mattermost`, the other servers', against the seed's other tools.
+  - `mcp-gitea`, `mcp-bookstack`, `mcp-wikijs` and `mcp-mattermost`, the other servers', against the seed's other tools (Wiki.js after `scripts/seed up wikijs`).
   - `mattermost`, end to end: the tests' own api and worker, with a scripted model, against the development seed's Mattermost and Redmine; the permission canaries included.
   - `deploy`, the deployment file on its own against the seed's tools, answering a DM in chat (R12; the shared stack answers it too, with the real model).
   - `model`, the real model through each route (paid, cents; needs no stack).

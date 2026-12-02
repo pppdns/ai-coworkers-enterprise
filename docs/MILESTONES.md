@@ -54,7 +54,7 @@ flowchart LR
 | R10 | Chat as a connector type | Done |
 | R11 | Identity mapping and the directory | Done |
 | R12 | Dev stack and deployment split | Done |
-| R13 | Connector kit and the first new connector | In progress: the kit (R13a), then Wiki.js (R13b) |
+| R13 | Connector kit and the first new connector | Done (2026-12-02): the kit (R13a), and Wiki.js built from it (R13b) |
 | R14 | More agent skills | Not started |
 | R15 | Scheduled work | Not started |
 | R16 | Web console | Not started |
@@ -360,6 +360,10 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
   - Two steps, each merged once its checks and an independent review pass: R13a, the kit; R13b, Wiki.js.
 - **R13a, the kit:** the guide ([adding.md](connectors/adding.md)); `scripts/new-connector` and its templates in `dev/connector-kit/`, kept working by a module test; connector lists derived from the registry (each connector's risks, the eval undo hooks, the layer checks in `scripts/test-layer` and `scripts/verify`); type-named eval checks and `scripts/eval --swap`; devseed's tool setup, link shapes and snapshot hashes per tool, so a new tool reseeds no other.
 - **R13b, Wiki.js:** built from the kit; its gaps fixed in the kit.
+  - **Why 2.5:** Wiki.js 3.0 went stable on 2026-11-01 with another API, under a month old, and 2.x moved to its own repo for maintenance releases. 2.5.317 (2026-10-23) is pinned; 3.0 is a connector of its own later.
+  - **Built:** `checked`, like BookStack: Wiki.js's API keys act as its first admin, so the server ports Wiki.js's `checkAccess` and applies it for the requester, with BookStack's tool names. The seed expresses every audience in page rules (longer allow rules in audience groups win over Staff's denies), and closes Wiki.js's Guests group, which let visitors read every page, the confidential book included.
+  - **Gaps fixed in the kit:** the registry test named every connector; the guide now covers eval-only settings, closing what a tool opens to visitors by default, and how a permission canary must fail.
+  - **Measured (2026-12-02):** `scripts/test-layer mcp-wikijs` passes in about 35 s; its permission canary compares the server with Wiki.js's own page view for 68 pages and every restricted audience, and fails when deny rules are ignored (seen once). `scripts/eval --swap docs=wikijs`: triage-bot 100% of 12, help-bot 97% of 30 (uc1-usage-export missed a stale catalog entry), deal-bot 100% of 8, every canary passing, docs tools only Wiki.js's (70 calls). `scripts/seed up wikijs` from scratch takes about 5½ minutes (68 pages, 163 revisions), then restores from its snapshot.
 - **Fast check:** the new connector's unit tests with its tool's HTTP stubbed (`scripts/check <package>`).
 - **Done when:** the new connector passes its contract tests and the built-in agents' evals with it enabled instead of the first connector of its type.
 - **After it:** each further connector, hosted ones included (GitHub, GitLab, Slack, Microsoft Teams, Jira, Linear, Notion, Confluence), is its own small milestone, added here when picked ([F45](FUTURE_WORK.md#f45-hosted-connectors)).
