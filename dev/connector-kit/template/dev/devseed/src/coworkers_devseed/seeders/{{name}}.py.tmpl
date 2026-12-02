@@ -1,0 +1,37 @@
+"""{{Title}} (connector ``{{name}}``, type {{type}}): KIT: what this seeder makes from the
+structure (people, teams or groups, places, their members) and how each audience maps onto
+{{Title}}'s permissions. Read another type's seeder for the shape; the rules are in
+``structure.py``, and dev/devseed/AGENTS.md has the format of each part.
+"""
+
+from __future__ import annotations
+
+from coworkers_devseed.seeders.base import Changes, Probe
+from coworkers_devseed.stack import Tool
+from coworkers_devseed.structure import Structure
+
+# The first admin (R6b): whether its setup reruns on a fresh structure with a working admin
+# (it does more than make the admin, and every step only makes what's missing).
+SETUP_RERUNS = False
+
+
+def admin_ready(tool: Tool) -> bool:
+    """KIT: whether the seed's admin (``stack.ADMIN_LOGIN``) can use the tool's API."""
+    raise NotImplementedError
+
+
+def ensure_admin(tool: Tool, email: str) -> None:
+    """KIT: make the first admin on a fresh install, with the tool's own CLI or setup step
+    (``stack.exec_in``); a rerun completes a half-finished setup and changes nothing else."""
+    raise NotImplementedError
+
+
+def seed(s: Structure, changes: Changes) -> None:
+    """KIT: reconcile the tool with ``s`` both ways through its API; a dry ``changes`` only
+    lists the differences (``changes.create``/``change`` return False)."""
+    raise NotImplementedError
+
+
+def probe(s: Structure) -> list[Probe]:
+    """KIT: ask the tool, as a person inside and one outside, who sees each restricted place."""
+    raise NotImplementedError

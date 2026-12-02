@@ -1,0 +1,25 @@
+"""``coworkers-mcp-{{name}}``: the server over stdio, read-only, for coding agents that explore the
+seed (.agents/mcp/run.sh). It acts as the token's own account: coding-agent clients name no
+requester.
+
+Environment: ``{{NAME}}_URL`` and ``{{NAME}}_TOKEN``.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+
+from coworkers_mcp_{{name}}.server import build_server
+
+
+def main() -> None:
+    token = os.environ.get("{{NAME}}_TOKEN")
+    url = os.environ.get("{{NAME}}_URL")
+    if not (token and url):
+        sys.exit("{{NAME}}_URL and {{NAME}}_TOKEN must be set")
+    build_server(url, token, read_only=True, own_account=True).run("stdio", show_banner=False)
+
+
+if __name__ == "__main__":
+    main()

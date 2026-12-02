@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# A new connector's skeleton from the connector kit (R13): its MCP server package, its module in
+# the core package, its dev seeder and writer, and its setup guide, with every place to fill in
+# marked KIT:. Writes only new files; prints the shared lists to change next.
+# The guide: docs/connectors/adding.md.
+#
+# Usage:
+#   scripts/new-connector <name> <type> [title]   e.g. scripts/new-connector wikijs docs Wiki.js
+set -euo pipefail
+cd "$(dirname "$0")/.."
+exec uv run --no-sync python dev/connector-kit/new_connector.py "$@"

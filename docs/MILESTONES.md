@@ -54,7 +54,7 @@ flowchart LR
 | R10 | Chat as a connector type | Done |
 | R11 | Identity mapping and the directory | Done |
 | R12 | Dev stack and deployment split | Done |
-| R13 | Connector kit and the first new connector | Not started |
+| R13 | Connector kit and the first new connector | In progress: the kit (R13a), then Wiki.js (R13b) |
 | R14 | More agent skills | Not started |
 | R15 | Scheduled work | Not started |
 | R16 | Web console | Not started |
@@ -354,7 +354,12 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
 
 - **Goal:** adding a connector is a documented, repeatable task.
 - **Scope:** a guide, a package skeleton, and templates for its contract tests, its dev seeder and its tool blocks in the built-in agents; then one new self-hosted connector built only from them. Candidates: Forgejo or GitLab CE (git), Plane (tickets), Outline (docs), Zulip or Rocket.Chat (chat).
-- **Decide first:** which connector; whether native tools per connector still pay off once a type has two ([D31](ASSUMPTIONS.md#decided)).
+- **Decided (2026-12-02, with the user):**
+  - The connector is **Wiki.js 2.5** (docs), in place of BookStack in the evals. It checks the requester's permissions itself (`checked`), as BookStack's server does.
+  - Native tools stay, eval checks name the type, and a new connector reuses its type's tool names ([D31](ASSUMPTIONS.md#decided)).
+  - Two steps, each merged once its checks and an independent review pass: R13a, the kit; R13b, Wiki.js.
+- **R13a, the kit:** the guide ([adding.md](connectors/adding.md)); `scripts/new-connector` and its templates in `dev/connector-kit/`, kept working by a module test; connector lists derived from the registry (each connector's risks, the eval undo hooks, the layer checks in `scripts/test-layer` and `scripts/verify`); type-named eval checks and `scripts/eval --swap`; devseed's tool setup, link shapes and snapshot hashes per tool, so a new tool reseeds no other.
+- **R13b, Wiki.js:** built from the kit; its gaps fixed in the kit.
 - **Fast check:** the new connector's unit tests with its tool's HTTP stubbed (`scripts/check <package>`).
 - **Done when:** the new connector passes its contract tests and the built-in agents' evals with it enabled instead of the first connector of its type.
 - **After it:** each further connector, hosted ones included (GitHub, GitLab, Slack, Microsoft Teams, Jira, Linear, Notion, Confluence), is its own small milestone, added here when picked ([F45](FUTURE_WORK.md#f45-hosted-connectors)).
@@ -402,7 +407,7 @@ Shorter on purpose: each gets its full scope, fast check and done-when from the 
 
 ## Risks to keep in view
 
-- **Native tools per connector multiply the work per agent** (tool blocks, policy grants and eval cases for every connector). Revisit at R13, when a type first has two connectors.
+- **Native tools per connector multiply the work per agent** (tool blocks and policy grants for every connector; eval cases no longer, [D31](ASSUMPTIONS.md#decided)).
 - **Backdating PRs, tickets and wiki pages** rests on paths R6 chose but didn't try (`gitea restore-repo`, a `rails runner` script, SQL on BookStack's tables); R7 proves each in its step.
 - **Cross-tool links** rest on planned IDs (creation order, slugs) and chat first; a tool that numbers differently than planned breaks them, so R7 checks every rendered link.
 - **Authoring the seed is the largest piece of work.** Storylines first, background life last; R7's steps can run in parallel.

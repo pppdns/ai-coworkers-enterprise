@@ -381,10 +381,11 @@ layer_model() {
 case "${1:-}" in
   db) layer_db ;;
   runs) shift; layer_runs "$@"; set -- runs ;;
-  mcp-redmine) shift; layer_mcp_redmine "$@"; set -- mcp-redmine ;;
-  mcp-gitea) shift; layer_mcp_gitea "$@"; set -- mcp-gitea ;;
-  mcp-bookstack) shift; layer_mcp_bookstack "$@"; set -- mcp-bookstack ;;
-  mcp-mattermost) shift; layer_mcp_mattermost "$@"; set -- mcp-mattermost ;;
+  # A connector's MCP server: its function layer_mcp_<connector> above (docs/connectors/adding.md).
+  mcp-*)
+    layer=$1 fn=layer_mcp_${1#mcp-}
+    declare -F "$fn" >/dev/null || { sed -n '2,50p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+    shift; "$fn" "$@"; set -- "$layer" ;;
   model) shift; layer_model "$@"; set -- model ;;
   mattermost) shift; layer_mattermost "$@"; set -- mattermost ;;
   identity) shift; layer_identity "$@"; set -- identity ;;

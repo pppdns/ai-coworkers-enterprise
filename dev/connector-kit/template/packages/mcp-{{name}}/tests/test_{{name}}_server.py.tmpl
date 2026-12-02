@@ -1,0 +1,76 @@
+"""The {{Title}} server with {{Title}}'s HTTP stubbed: it acts only for a named requester, maps
+{{Title}}'s refusals without revealing what exists, marks each result's audience, and every
+tool declares a risk class (M4, M10, S4).
+
+KIT: keep these, adapt them to the real tools, and add a table test for every rule the server
+decides itself (a ``checked`` connector's permission rule above all)."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+import httpx
+import pytest
+from coworkers_mcp_{{name}} import RISKS, build_server
+from fastmcp import Client
+from fastmcp.exceptions import ToolError
+
+ALICE = {"act_as": "alice", "agent": "help-bot", "run_id": "r1"}
+RISK_CLASSES = {"read", "write", "hard_write", "external"}
+
+Handler = Callable[[httpx.Request], httpx.Response]
+
+
+def _server(handler: Handler) -> tuple[Any, list[httpx.Request]]:
+    seen: list[httpx.Request] = []
+
+    def record(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return handler(request)
+
+    server = build_server(
+        "http://{{name}}:80",
+        "admin-token",
+        public_url="http://localhost:8080",
+        transport=httpx.MockTransport(record),
+    )
+    return server, seen
+
+
+async def _call(server: Any, tool: str, args: dict[str, Any], meta: dict | None = ALICE) -> Any:
+    async with Client(server) as client:
+        result = await client.call_tool(tool, args, meta=meta)
+    content = result.structured_content or {}
+    return content.get("result", content)
+
+
+async def test_every_tool_declares_a_risk_class() -> None:
+    server, _ = _server(lambda _: httpx.Response(500))
+    async with Client(server) as client:
+        tools = await client.list_tools()
+    assert {t.name for t in tools} == set(RISKS)
+    for t in tools:
+        assert (t.meta or {}).get("risk") in RISK_CLASSES, t.name
+
+
+@pytest.mark.parametrize("meta", [None, {"agent": "help-bot"}, {"act_as": " ", "agent": "x"}])
+async def test_a_call_without_a_requester_never_reaches_the_tool(meta: dict | None) -> None:
+    server, seen = _server(lambda _: httpx.Response(200, json=[]))
+    with pytest.raises(ToolError, match="only acts for a named requester"):
+        await _call(server, "search", {"query": "x"}, meta=meta)
+    assert seen == []
+
+
+@pytest.mark.parametrize("status", [403, 404])
+async def test_forbidden_and_missing_get_one_answer(status: int) -> None:
+    server, _ = _server(lambda _: httpx.Response(status, json={}))
+    with pytest.raises(ToolError, match="wasn't found, or the requester can't see it"):
+        await _call(server, "search", {"query": "x"})
+
+
+async def test_each_result_names_its_audience() -> None:
+    found = [{"title": "A", "path": "a"}, {"title": "B", "path": "b", "private": True}]
+    server, _ = _server(lambda _: httpx.Response(200, json=found))
+    got = await _call(server, "search", {"query": "x"})
+    assert [r["audience"] for r in got] == ["public", "restricted"]

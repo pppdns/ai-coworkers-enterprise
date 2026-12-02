@@ -3,8 +3,8 @@
 # against the running stack, the end-to-end tests with the permission canaries included.
 #
 # Usage:
-#   scripts/verify          the free gates: check, then test-layer db, runs, mcp-redmine, mcp-gitea,
-#                           mcp-bookstack, mcp-mattermost, mattermost, identity
+#   scripts/verify          the free gates: check, then test-layer db, runs, mcp-<connector> for
+#                           each packages/mcp-<connector>, mattermost, identity
 #   scripts/verify --live   also test-layer deploy, whose DM the shared stack's help-bot answers with
 #                           the real model too, and test-layer model (paid, cents each)
 #
@@ -24,10 +24,11 @@ case "${1:-}" in
   *) echo "unknown option: $1" >&2; exit 2 ;;
 esac
 
-steps=("scripts/check" "scripts/test-layer db" "scripts/test-layer runs"
-  "scripts/test-layer mcp-redmine" "scripts/test-layer mcp-gitea"
-  "scripts/test-layer mcp-bookstack" "scripts/test-layer mcp-mattermost"
-  "scripts/test-layer mattermost" "scripts/test-layer identity")
+steps=("scripts/check" "scripts/test-layer db" "scripts/test-layer runs")
+for server in packages/mcp-*/; do  # each connector's MCP server, by its package's name
+  server=${server%/} steps+=("scripts/test-layer ${server#packages/}")
+done
+steps+=("scripts/test-layer mattermost" "scripts/test-layer identity")
 [ $live = 1 ] && steps+=("scripts/test-layer deploy" "scripts/test-layer model")
 
 log=$(mktemp)

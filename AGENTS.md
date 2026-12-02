@@ -84,6 +84,7 @@ Read a doc when the task needs it, not up front.
 | [README.md](README.md) | Overview for humans: what the platform does, status, the development stack, tools and logins. |
 | [deploy/README.md](deploy/README.md) | Running the platform alone against a company's own tools: the two env files, first start, upgrades, volumes ([D39](docs/ASSUMPTIONS.md#decided)). |
 | [docs/connectors/](docs/connectors/README.md) | A setup guide per connector: its accounts, what the bootstrap makes or changes in the tool, every setting. |
+| [docs/connectors/adding.md](docs/connectors/adding.md) | Adding a connector: the kit (`scripts/new-connector`), tool names per type, the access strategy, the dev tool, evals with `--swap`, and a checklist. |
 | [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) | Platform decisions, assumptions with confidence levels, simplifications. IDs: `D`, `H`, `M`, `S`; the direction is D29–D37. |
 | [docs/FUTURE_WORK.md](docs/FUTURE_WORK.md) | Platform features cut for now, and how each fits later. IDs: `F`. |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | *Draft.* Platform design with diagrams; each section marked Decided, Outline or Not designed. IDs: `AQ` (open design questions). |

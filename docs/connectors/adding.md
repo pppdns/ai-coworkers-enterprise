@@ -1,0 +1,123 @@
+# Adding a connector
+
+How a developer adds a connector for a new company tool ([D30](../ASSUMPTIONS.md#decided)). This is for coding agents and people building the platform. The per-connector setup guides in this folder are for operators. The kit was built in [R13](../MILESTONES.md#r13-connector-kit-and-the-first-new-connector).
+
+**The kit:**
+- `scripts/new-connector <name> <type> [title]` writes the skeleton: the MCP server package with its tests, the core package's connector module, the dev seeder and writer, and the setup guide. Every place left to fill in is marked `KIT:`.
+- This guide.
+- The shared lists below, which the script prints and never edits.
+- A module test (`packages/platform/tests/connectors/test_kit.py`) keeps the skeleton passing lint, types and its own tests.
+
+## Before you start
+
+- **One tool, one connector, one type:** `chat`, `git`, `tickets` or `docs`. A new type changes `ConnectorType` in `management/specs.py` and the agents' `needs`. Ask first.
+- **Only one chat connector** may be on at a time ([D30](../ASSUMPTIONS.md#decided)). A chat connector also implements the chat interface (`connectors/mattermost/`).
+- **Settle how it acts as the requester** before writing code. It must never give anyone more than they could reach directly ([D4](../ASSUMPTIONS.md#decided)):
+  - **`as_user`:** the tool lets an admin's credential act as another user (Gitea's `Sudo`, Redmine's `X-Redmine-Switch-User`), and the tool applies that user's own permissions. Prefer this.
+  - **`checked`:** the tool can't do that, so the server checks the requester's permissions itself before every read and write, as the shared account (BookStack). The check is a port of the tool's own rule. It needs a table test, and a contract test that compares its answers with the tool's own, asked as each person (the permission canary).
+  - A tool that can do neither needs a token per person ([F45](../FUTURE_WORK.md#f45-hosted-connectors)), which the kit doesn't cover yet.
+- **Self-hosted, with a pinned image** that runs in the dev stack ([D30](../ASSUMPTIONS.md#decided)). Check it runs on arm64, and check the load the stack can take.
+- **The name** is lowercase letters and digits (`bookstack`). It is the registry's name, the package's (`coworkers_mcp_<name>`) and the env prefix (`COWORKERS_<NAME>__`).
+
+## 1. The skeleton
+
+```sh
+scripts/new-connector <name> <type> "<Title>"
+```
+
+It writes only new files and refuses if one exists. Then work through the sections below in order, and keep `scripts/check mcp-<name>` passing from the first step.
+
+## 2. The MCP server (`packages/mcp-<name>`)
+
+- **Tools.** Name a tool as the type's other connectors name theirs, with the same arguments where the tool allows. The built-in agents' prompts then work unchanged, and the eval checks (`docs.get_page`) find it ([D31](../ASSUMPTIONS.md#decided)). Each connector still keeps its own tools, and a tool the type's others lack is fine. Today's names:
+
+  | Type | Tools |
+  |---|---|
+  | chat | `search_posts`, `get_thread`, `get_user`, `channel_members` |
+  | git | `search_repos`, `get_file`, `list_dir`, `list_pull_requests`, `get_pull_request`, `team_members`, `create_issue`, `comment`, `request_review`, `close_issue`, `approve_pr`, `merge_pr` |
+  | tickets | `search_issues`, `get_issue`, `create_issue`, `add_comment`, `close_issue`, `update_issue` |
+  | docs | `search`, `get_page`, `comment_on_page`, `create_page`, `update_page` |
+
+- **Risk classes.** Each tool is in `RISKS` and declares its class (`read`, `write`, `hard_write`, `external`, [M10](../ASSUMPTIONS.md#identity-and-policy)). Classify like the type's others: an approval, a merge or an edit that replaces text is `hard_write`.
+- **What every server does** (the skeleton has it, and its stubbed tests check it):
+  - it refuses a call without `_meta.act_as`;
+  - it gives one answer for "forbidden" and "missing";
+  - every result object names its `audience` (`public` or `restricted`, [S22](../ASSUMPTIONS.md#simplifications));
+  - every write names the agent (`(via the agent …)`);
+  - it has a read-only stdio mode for coding agents.
+- **Rules:** never import the core ([M40](../ASSUMPTIONS.md#delivery)); pin dependencies exactly; [the Redmine server's rules](../../packages/mcp-redmine/AGENTS.md) apply.
+- **Tests:**
+  - `tests/test_<name>_server.py` stubs the tool's HTTP; add a table test for every rule the server decides itself;
+  - `tests/test_<name>_contract.py`, marked `<name>`, runs against the seeded tool as the seed's people;
+  - each test file's name is unique in the repo.
+
+## 3. The core package's connector (`connectors/<name>.py`)
+
+- **Settings:** a `ConnectorSettings` subclass with `env_prefix="COWORKERS_<NAME>__"`. Add fields only for what the tool needs beyond the common ones ([setup guides](README.md)).
+- **`ensure`:** the bootstrap's part. It keeps a stored credential that works. Otherwise, as the tool's admin, it finds or creates the shared account and makes it a credential. It never changes a company's roles, groups or settings ([D39](../ASSUMPTIONS.md#decided)); if the tool forces a change, the setup guide says so.
+- **`find_account`:** the one account with exactly the person's email, counting only addresses users can't set themselves ([D38](../ASSUMPTIONS.md#decided)).
+- **`access`**, **`auth`** (the header the credential goes in), **`risks=RISKS`**. **`directory`** only if the tool can be the directory ([D33](../ASSUMPTIONS.md#decided)).
+- **The registry and the workspace:**
+  - `connectors/__init__.py`: the import and its place in `CONNECTORS`;
+  - `packages/platform/pyproject.toml`: the dependency and its `[tool.uv.sources]` entry, then `uv lock`;
+  - the `Dockerfile`'s `COPY packages/mcp-<name>/pyproject.toml` line;
+  - the root `pyproject.toml`: the pytest marker, and import-linter's `root_packages` and the M40, D34 and R10 contracts.
+- **A setup test** with the tool's HTTP stubbed, as `tests/connectors/test_gitea_setup.py`, when `ensure` has branches of its own.
+
+## 4. The development tool (`dev/`)
+
+- **Compose:** the tool and its own database in `dev/compose.yaml`, every image pinned exactly, a healthcheck, and the volumes a snapshot saves. A port in the `1xxxx` range.
+- **`stack.TOOLS`:** its entry, with its type and its link shapes (`Links`). A test checks the names and types against the registry. Adding an entry changes no other tool's snapshots.
+- **The seeder** (`seeders/<name>.py`, in `SEEDERS`):
+  - `admin_ready` and `ensure_admin`: the first admin, with the tool's CLI or setup step;
+  - `SETUP_RERUNS`;
+  - `seed(structure, changes)`: reconciles the tool both ways;
+  - `probe`: asks the tool, as people inside and outside, who sees each restricted place.
+  - The structure's rules are in `structure.py`. A seeded person signs in with `stack.USER_PASSWORD`.
+- **The writer** (`writers/<name>.py`, in `WRITERS`), for a type with content:
+  - `build`: the deterministic payload;
+  - `write`: backdated to the seed's times and authors, through an import or the API, then SQL for what the API stamps itself;
+  - `verify`: reads it back.
+  - Render text with `content.render(text, "<type>", urls, tool="<name>")`, so links to the type's own objects take this tool's shape.
+  - Links from other types still point at the type's primary tool (`content.TOOL_OF_TYPE`). With a second tool of a type in place, those links name the primary tool, and agents find the object by search.
+- **The loop:** `scripts/seed check`, `scripts/seed up <name>`, `scripts/seed verify <name>`. The pitfalls are in [dev/devseed](../../dev/devseed/AGENTS.md#verify).
+
+## 5. The layer check
+
+- `scripts/test-layer`: a function `layer_mcp_<name>` that makes the tool's throwaway place (named `platform-tests` or `Platform tests`, which `verify` leaves out), and runs `pytest -m <name> packages/mcp-<name>/tests`. Also add its lines to the script's usage text. The dispatch and `scripts/verify` pick it up by the package's name.
+- For a `checked` connector, the permission canary runs here.
+
+## 6. The built-in agents and their evals
+
+- **Tool blocks:** a `<name>:` block in each agent in `agents/` that has a block of the same type, with the same tool names. An agent resolves to the blocks of its enabled connectors ([D32](../ASSUMPTIONS.md#decided)).
+- **Policy:** grants in each team's `policy.yaml` beside the type's other connector (`<name>.*` where the team grants `<other>.*`). `scripts/check policy` checks every default agent's tools exist and are granted.
+- **Eval undo:** an entry in `evals/hooks.py`'s `UNDO` for each tool that writes during evals, so cases stay repeatable.
+- **Eval checks** name the type (`docs.get_page`), never a connector, and resolve to the enabled one ([D31](../ASSUMPTIONS.md#decided)).
+- **The done-when:** `scripts/eval --swap <type>=<name>` passes every suite's bar and every canary with the new connector in place of the primary one.
+
+## 7. Settings and deployment
+
+- **Development:** `dev/platform.env` (`ENABLED`, `URL`, `PUBLIC_URL`, `ACCOUNT_EMAIL`) and `dev/compose.env` (admin logins).
+  - A second connector of a type stays `ENABLED=false` in the shared stack, so live agents don't change; evals turn it on with `--swap`.
+  - `dev/platform.yaml` makes the bootstrap wait for an enabled tool.
+- **Deployment:** `deploy/coworkers.env.example`, `deploy/env.example`, the admin variables in `deploy/compose.yaml`, and `dev/deploy-check/`.
+
+## 8. Docs
+
+- `docs/connectors/<name>.md` and its row in [README.md](README.md).
+- Also:
+  - the connector list in [D30](../ASSUMPTIONS.md#decided);
+  - the root [README.md](../../README.md) and [AGENTS.md](../../AGENTS.md) (docs map, status);
+  - [EVALUATIONS.md](../EVALUATIONS.md) (its layer check);
+  - [MILESTONES.md](../MILESTONES.md).
+
+## Checklist
+
+- [ ] `scripts/new-connector`; every `KIT:` filled in
+- [ ] MCP server: tools named as the type's, risks, stubbed tests; `scripts/check mcp-<name>`
+- [ ] Connector module, registry, workspace lists, `uv lock`, Dockerfile
+- [ ] Dev tool: Compose, `stack.TOOLS`, seeder, writer; `scripts/seed up <name>` and `verify`
+- [ ] `layer_mcp_<name>`; `scripts/test-layer mcp-<name>`
+- [ ] Tool blocks, grants, eval undo hooks; `scripts/check policy evals`
+- [ ] Settings in `dev/` and `deploy/`; the setup guide
+- [ ] `scripts/eval --swap <type>=<name>`; `scripts/verify`

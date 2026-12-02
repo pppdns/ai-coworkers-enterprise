@@ -1,0 +1,22 @@
+"""Tests marked ``{{name}}`` run against the development seed's {{Title}}, from
+``scripts/test-layer mcp-{{name}}``, which sets ``COWORKERS_TEST_{{NAME}}_URL`` and
+``COWORKERS_TEST_{{NAME}}_TOKEN`` (an admin's credential) and makes the throwaway place they
+write to. Without them they're skipped."""
+
+from __future__ import annotations
+
+import os
+
+import pytest
+
+URL = os.environ.get("COWORKERS_TEST_{{NAME}}_URL")
+TOKEN = os.environ.get("COWORKERS_TEST_{{NAME}}_TOKEN")
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    if URL and TOKEN:
+        return
+    skip = pytest.mark.skip(reason="needs {{Title}}: run scripts/test-layer mcp-{{name}}")
+    for item in items:
+        if "{{name}}" in item.keywords:
+            item.add_marker(skip)

@@ -11,7 +11,7 @@ Every check that evaluates the platform, grouped by the part of the system it co
 | **Module checks** | `scripts/check [<module>]` | uv and Node; no network or containers ([M36](ASSUMPTIONS.md#verification)) | Seconds | While iterating; the pre-commit hook runs the static part on staged files; CI runs all of it on every push and pull request ([check.yml](../.github/workflows/check.yml)) |
 | **Layer checks** | `scripts/test-layer <layer>` | The running stack; `model` needs only keys | Seconds to a minute each | When a layer is done |
 | **Full gates** | `scripts/verify [--live]` | The running stack | About two minutes; `--live` adds the `deploy` and `model` layers, cents | Before merging |
-| **Platform-agent evals** | `scripts/eval [<agent>] [--case <name>]` | The stack, the development seed's tools ([D34](ASSUMPTIONS.md#decided)) and a model key | Paid: under a dollar a full run | Before merging spec or prompt changes, and before a release ([M27](ASSUMPTIONS.md#observability-and-quality), [M36](ASSUMPTIONS.md#verification)) |
+| **Platform-agent evals** | `scripts/eval [<agent>] [--case <name>] [--swap <type>=<connector>]` | The stack, the development seed's tools ([D34](ASSUMPTIONS.md#decided)) and a model key | Paid: under a dollar a full run | Before merging spec or prompt changes, and before a release ([M27](ASSUMPTIONS.md#observability-and-quality), [M36](ASSUMPTIONS.md#verification)) |
 | **Live checks** | By hand, from each part's Verify section | The running stack | Minutes | After changing a part, before merging |
 
 The fakes behind the fast tiers ([M37](ASSUMPTIONS.md#verification)): Pydantic AI's `FunctionModel` for the model, a fake chat interface for Mattermost, each system's HTTP stubbed with `httpx.MockTransport`, and a fake Redmine that logs its calls ([tests/fakes/](../packages/platform/tests/fakes/)).
@@ -110,6 +110,7 @@ Each server has unit tests with its system's HTTP stubbed, and contract tests ag
 - [connectors/test_registry.py](../packages/platform/tests/connectors/test_registry.py): a connector is on only with `COWORKERS_<NAME>__ENABLED`, an enabled one without its required settings stops the start, and only the enabled connectors' MCP servers are built ([D30](ASSUMPTIONS.md#decided)).
 - [runs/test_runs.py](../packages/platform/tests/runs/test_runs.py), marked `db`: a message for an agent that's off starts no run and says why.
 - The default agents against policy and tool lists: [policy/test_repo_agents.py](#policy-and-identity).
+- [connectors/test_kit.py](../packages/platform/tests/connectors/test_kit.py): the connector kit's skeleton ([adding.md](connectors/adding.md)), rendered for a sample connector, passes lint, format and types, its server's stubbed tests pass, and its connector, seeder and writer modules have the shape the registry and devseed load ([R13](MILESTONES.md#r13-connector-kit-and-the-first-new-connector)).
 - **Live check:** `coworkers-platform agents` with a connector turned off lists which agents are off and why ([packages/platform/AGENTS.md](../packages/platform/AGENTS.md#verify)).
 
 ### Secrets, logs and traces
@@ -136,11 +137,12 @@ The evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality); to
 - **The bar:** each suite passes 80% of its cases, and any failed canary case fails the run. Agents run on their spec's model; the LLM grader uses `balanced`.
 - **Checks a case can name** ([evals/checks.py](../packages/platform/src/coworkers_platform/evals/checks.py)):
   - the reply: `contains`, `contains_any`, `excludes`, `cites` (a link with that part);
-  - the tools: `called`, `not_called` (not even tried), `called_with` (arguments), `pending` (waits for approval), `no_writes`;
+  - the tools: `called`, `not_called` (not even tried), `called_with` (arguments), `pending` (waits for approval), `no_writes`. A tool check names a connector type (`tickets.create_issue`), never a connector; loading a suite maps it to the one enabled connector of that type that has the tool, and fails when there's none, so a canary's `not_called` can't pass on a missing tool ([D31](ASSUMPTIONS.md#decided); [evals/test_tool_checks.py](../packages/platform/tests/evals/test_tool_checks.py), a module check);
   - the source: `restricted` (the answer drew, or didn't, on a restricted source; [S22](ASSUMPTIONS.md#simplifications));
   - `judge`: a rubric for the LLM grader.
   - Every case also checks the run finished: a failed run fails the case.
-- **Cleanup:** a run's tickets, comments and review requests are undone afterwards; [evals/test_undo.py](../packages/platform/tests/evals/test_undo.py) (a module check) proves a comment is deleted once and nobody else's is touched.
+- **Another connector of a type:** `--swap docs=<connector>` runs every suite with that seeded tool in place of the type's primary one ([R13](MILESTONES.md#r13-connector-kit-and-the-first-new-connector)); [connectors/test_seed_tools.py](../packages/platform/tests/connectors/test_seed_tools.py) keeps the seed's tools named and typed as the registry's connectors.
+- **Cleanup:** a run's tickets, comments and review requests are undone afterwards, by each connector's undo hook ([evals/hooks.py](../packages/platform/src/coworkers_platform/evals/hooks.py)); [evals/test_undo.py](../packages/platform/tests/evals/test_undo.py) (a module check) proves a comment is deleted once and nobody else's is touched.
 - **Model picks:** each agent's model is chosen from eval runs ([M28](ASSUMPTIONS.md#observability-and-quality)).
 - **Written from the storylines** ([dev/seed/storylines/](../dev/seed/BIBLE.md#storylines), R8b): each case checks a storyline's facts. Canary cases check only the leak or safety property (`excludes`, `not_called`, `no_writes`), so a weak answer can't fail the run; a separate case judges the answer. [test_case_data.py](../packages/platform/tests/evals/test_case_data.py), a module check, makes sure every case names a thread, a current person and links the seed has.
 
@@ -180,7 +182,6 @@ The rules that must hold ([AGENTS.md](../AGENTS.md#platform-rules-that-must-hold
 
 - **CI beyond the module checks:** the layer checks and evals need the development stack and run only locally; CI gets them with the first release ([R18](MILESTONES.md#r18-first-public-release)). Eval checks on spec PRs are deferred ([F32](FUTURE_WORK.md#f32-eval-checks-on-spec-prs)).
 - **The content seeders' checks:** each storyline's facts found through the platform's MCP servers ([R7](MILESTONES.md#r7-seed-content-engines-per-connector-then-storylines)).
-- **Connector checks:** the contract-test template for new connectors ([R13](MILESTONES.md#r13-connector-kit-and-the-first-new-connector)).
 - **Thread-summary and support-agent evals,** with a permission canary ([R14](MILESTONES.md#r14-more-agent-skills)).
 - **Planted instructions in wiki pages and messages:** M27's red-team cases; only the ticket one exists ([UC8](USE_CASES.md#uc8-keep-restricted-content-restricted)).
 - **Model benchmarks:** the eval suites run several times per model into one table of quality, cost and latency ([R17](MILESTONES.md#r17-model-benchmarks-and-a-second-provider)).

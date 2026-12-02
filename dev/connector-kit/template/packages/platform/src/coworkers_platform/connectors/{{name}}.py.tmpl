@@ -1,0 +1,101 @@
+"""The {{Title}} connector (D30, type ``{{type}}``): its settings, its MCP server, and its part of
+the bootstrap (M12, M41): the shared {{Title}} account and its credential.
+
+KIT: say how the shared account (``account_login``) carries every call (S12) and why it needs
+the rights it has; what the setup makes when no stored credential works, as the tool's admin
+(``admin_login``); and that it changes nothing else in a company's tool (D39).
+"""
+
+from __future__ import annotations
+
+import logging
+
+import httpx
+import psycopg
+from coworkers_mcp_{{name}} import RISKS, build_server
+from pydantic_settings import SettingsConfigDict
+
+from coworkers_platform.connectors.base import (
+    Connector,
+    ConnectorSettings,
+    ConnectorSetupError,
+    Setup,
+)
+from coworkers_platform.secrets import SecretsError, SecretsStore
+
+log = logging.getLogger(__name__)
+
+SECRET_NAME = "{{name}}.token"  # noqa: S105 - the name; the value is in the secrets store
+
+
+class {{Class}}Settings(ConnectorSettings):
+    model_config = SettingsConfigDict(env_prefix="COWORKERS_{{NAME}}__")
+
+
+class {{Class}}SetupError(ConnectorSetupError):
+    pass
+
+
+async def _credential_works(client: httpx.AsyncClient, credential: str, login: str) -> bool:
+    """KIT: whether ``credential`` is the shared account's and still works. A 401 or 403 is a
+    verdict; anything else isn't, so a hiccup never replaces a working credential."""
+    raise {{Class}}SetupError("KIT: check the stored credential")
+
+
+async def _new_credential(client: httpx.AsyncClient, cfg: {{Class}}Settings) -> str:
+    """KIT: as the tool's admin (``cfg.admin()``), find or create the shared account with the
+    rights it needs, and make it a credential. Make only what's missing."""
+    if cfg.admin() is None:
+        raise {{Class}}SetupError(cfg.unset("admin_login", "admin_password"))
+    raise {{Class}}SetupError("KIT: make the shared account's credential")
+
+
+async def ensure_{{name}}_account(
+    setup: Setup, cfg: {{Class}}Settings, *, transport: httpx.AsyncBaseTransport | None = None
+) -> None:
+    """Keep a stored credential that works; otherwise make and store a new one."""
+    settings = setup.settings
+    if settings.secrets_key is None:
+        raise {{Class}}SetupError("the secrets key is needed to keep the {{Title}} credential")
+    store = SecretsStore(settings.secrets_key.get_secret_value())
+    url = settings.database_url.get_secret_value()
+    async with (
+        await psycopg.AsyncConnection.connect(url, autocommit=True) as conn,
+        httpx.AsyncClient(base_url=cfg.base_url, timeout=20, transport=transport) as client,
+    ):
+        try:
+            credential = await store.get(conn, SECRET_NAME, kind="api_key")
+        except SecretsError:
+            log.warning("the {{Title}} credential on file doesn't decrypt; replacing it")
+            credential = None
+        login = cfg.account_login
+        if credential is not None and await _credential_works(client, credential, login):
+            log.info("{{Title}} credential on file works")
+            return
+        credential = await _new_credential(client, cfg)
+        if not await _credential_works(client, credential, login):
+            raise {{Class}}SetupError(f"couldn't get a working credential for {login}")
+        await store.put(conn, SECRET_NAME, credential, kind="api_key")
+        log.info("stored the {{Title}} credential", extra={"login": login})
+
+
+async def find_account(client: httpx.AsyncClient, email: str) -> str | None:
+    """KIT: the account of the one {{Title}} user with exactly this email, as the MCP server
+    names them in ``_meta.act_as`` (D38); None for none or several. Only an address its owner
+    can't set themselves counts (a primary, verified one), or anyone could claim another
+    person's requests."""
+    return None
+
+
+CONNECTOR = Connector(
+    name="{{name}}",
+    type="{{type}}",
+    settings={{Class}}Settings,
+    secret=SECRET_NAME,
+    server=build_server,
+    ensure=ensure_{{name}}_account,
+    auth=("Authorization", "Bearer {}"),  # KIT: the header the credential goes in
+    access="as_user",  # KIT: or "checked"
+    risks=RISKS,
+    find_account=find_account,
+)

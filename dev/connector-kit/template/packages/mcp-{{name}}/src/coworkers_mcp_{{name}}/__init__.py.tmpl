@@ -1,0 +1,13 @@
+"""{{Title}} as MCP tools for platform agents (M4).
+
+KIT: say how a call acts as the requester the caller names in its MCP metadata
+(``_meta.act_as``): the tool's own impersonation (``as_user``, as Gitea's ``Sudo``), or the
+server checking their permissions itself before it reads or writes as the shared account
+(``checked``, as BookStack's). The credential is the shared account's (S12), given when the
+server is built and never sent to the model. This package talks to the platform only through
+MCP (M40).
+"""
+
+from coworkers_mcp_{{name}}.server import RISKS, build_server
+
+__all__ = ["RISKS", "build_server"]

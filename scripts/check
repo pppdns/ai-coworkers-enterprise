@@ -118,7 +118,7 @@ elif [ ${#modules[@]} -gt 0 ] || [ ${#servers[@]} -gt 0 ]; then
 else
   step "ruff check" uv run --no-sync ruff check .
   step "ruff format" uv run --no-sync ruff format --check .
-  step "ty" uv run --no-sync ty check packages dev/devseed
+  step "ty" uv run --no-sync ty check packages dev/devseed dev/connector-kit
   step "import layers" uv run --no-sync lint-imports
   step "tests" run_pytest packages dev/devseed
   for dir in packages/mcp-*/ dev/devseed/; do

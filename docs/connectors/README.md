@@ -1,6 +1,6 @@
 # Connector setup guides
 
-One page per connector: the account the platform uses in that tool, the admin login its setup signs in as, what the setup creates or changes, every setting, and what the tool must have on. How to run the platform against your tools: [deploy/README.md](../../deploy/README.md).
+One page per connector: the account the platform uses in that tool, the admin login its setup signs in as, what the setup creates or changes, every setting, and what the tool must have on. How to run the platform against your tools: [deploy/README.md](../../deploy/README.md). How to add a connector for another tool: [adding.md](adding.md).
 
 | Connector | Type | Acts as the requester by | Guide |
 |---|---|---|---|

@@ -1,0 +1,140 @@
+"""``build_server``: the FastMCP server with the {{Title}} tools and their risk classes.
+
+KIT: the skeleton holds what every connector's server must do; replace the example tool with
+the tool's own, named as the {{type}} type's other connectors name theirs, with the same
+arguments where the tool allows (docs/connectors/adding.md#tools).
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Any, Literal, Self
+
+import httpx
+from fastmcp import Context, FastMCP
+from fastmcp.exceptions import ToolError
+from pydantic import Field
+
+# The risk class each tool declares in its MCP metadata (M10): read, write, hard_write (asks
+# first) or external. The platform denies a tool that declares none.
+RISKS = {
+    "search": "read",  # KIT: the example tool; replace with the tool's own
+}
+# Who may read a result (M23, S22): every object in a result names it in ``audience``; the
+# platform treats a result without one as restricted.
+Audience = Literal["public", "restricted"]
+
+
+class _Client:
+    """One call's view of {{Title}}, as the requester (or as the token's own account)."""
+
+    def __init__(
+        self,
+        base_url: str,
+        token: str,
+        act_as: str | None,
+        transport: httpx.AsyncBaseTransport | None,
+    ) -> None:
+        self.act_as = act_as
+        # KIT: the tool's auth header and, for an ``as_user`` connector, its impersonation
+        # header. A ``checked`` connector sends no such header: it checks the requester's
+        # permissions itself before every read and write (BookStack's server shows how).
+        headers = {"Authorization": f"Bearer {token}"}
+        if act_as is not None:
+            headers["X-Act-As"] = act_as
+        self._client = httpx.AsyncClient(
+            base_url=base_url.rstrip("/"), headers=headers, transport=transport, timeout=20.0
+        )
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(self, *exc: object) -> None:
+        await self._client.aclose()
+
+    async def call(self, method: str, path: str, *, what: str, **kwargs: Any) -> Any:
+        try:
+            resp = await self._client.request(method, path, **kwargs)
+        except httpx.HTTPError:
+            raise ToolError("{{Title}} didn't answer; try again later") from None
+        if resp.status_code < 300:
+            return resp.json() if resp.content else None
+        match resp.status_code:
+            case 403 | 404:  # one answer for both, so a reply doesn't reveal what exists
+                raise ToolError(f"{what} wasn't found, or the requester can't see it")
+            case 401:
+                raise ToolError("{{Title}} refused the platform's credential")
+            case code:
+                raise ToolError(f"{{Title}} answered with HTTP {code}")
+
+
+def build_server(
+    base_url: str,
+    token: str,
+    *,
+    public_url: str | None = None,
+    read_only: bool = False,
+    own_account: bool = False,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> FastMCP:
+    """The {{Title}} MCP server.
+
+    - ``base_url`` is where the server reaches {{Title}}; ``public_url`` is where people do, for
+      the links in results (defaults to ``base_url``).
+    - ``read_only`` registers only the read tools.
+    - Without ``own_account``, a call that names no requester is refused, so the shared account
+      never acts as itself. With it (the coding-agent stdio mode), it acts as the token's account.
+    - ``transport`` replaces the HTTP transport, for tests.
+    """
+    links = (public_url or base_url).rstrip("/")
+    server = FastMCP("{{name}}", mask_error_details=True)
+
+    def meta_of(ctx: Context) -> dict[str, Any]:
+        return dict(ctx.request_context.meta or {}) if ctx.request_context else {}
+
+    def client(ctx: Context) -> _Client:
+        act_as = meta_of(ctx).get("act_as")
+        # A blank requester would act as the shared account itself: anything but an account is
+        # "no one".
+        if not (isinstance(act_as, str) and act_as.strip()):
+            act_as = None
+        if act_as is None and not own_account:
+            raise ToolError("this server only acts for a named requester")
+        return _Client(base_url, token, act_as, transport)
+
+    def footer(ctx: Context) -> str:
+        """Names the acting agent in what it writes (S12); every write tool appends it."""
+        agent = meta_of(ctx).get("agent")
+        return f"\n\n(via the agent {agent})" if agent else ""
+
+    def tool(name: str, *, title: str) -> Any:
+        risk = RISKS[name]
+        return server.tool(
+            name=name,
+            meta={"risk": risk},
+            annotations={"title": title, "readOnlyHint": risk == "read"},
+        )
+
+    @tool("search", title="Search {{Title}}")
+    async def search(
+        query: Annotated[str, Field(min_length=1, description="Words to look for")],
+        ctx: Context,
+        limit: Annotated[int, Field(ge=1, le=50)] = 20,
+    ) -> list[dict[str, Any]]:
+        """KIT: the example read tool. What the requester can see that matches ``query``."""
+        async with client(ctx) as c:
+            found = await c.call("GET", "/search", params={"q": query, "limit": limit}, what="it")
+            return [
+                {
+                    "audience": "restricted" if item.get("private") else "public",
+                    "title": item.get("title"),
+                    "url": f"{links}/{item.get('path', '')}",
+                }
+                for item in found or []
+            ]
+
+    if read_only:
+        return server
+
+    # KIT: the write tools, each appending footer(ctx) to the text it writes.
+    _ = footer
+    return server

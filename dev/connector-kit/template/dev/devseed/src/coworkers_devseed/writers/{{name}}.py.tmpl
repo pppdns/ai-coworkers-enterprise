@@ -1,0 +1,27 @@
+"""{{Title}}'s content (connector ``{{name}}``, type {{type}}): KIT: how the seed's {{type}}
+content is written, backdated (each object's author and time as the seed says), and read back.
+``content.render(text, "{{type}}", urls, tool="{{name}}")`` gives text with its links in
+{{Title}}'s own shape (its entry in ``stack.TOOLS``).
+"""
+
+from __future__ import annotations
+
+from coworkers_devseed.content import Content
+from coworkers_devseed.seeders.base import Probe
+from coworkers_devseed.structure import Structure
+
+
+def build(c: Content, s: Structure) -> bytes:
+    """KIT: the bytes the writer puts in, deterministic, from the files alone: the content
+    snapshot's key (``content.canonical`` of a plain payload)."""
+    raise NotImplementedError
+
+
+def write(c: Content, s: Structure) -> str:
+    """KIT: put ``build``'s content into a tool holding only the structure; a one-line summary."""
+    raise NotImplementedError
+
+
+def verify(c: Content, s: Structure) -> tuple[list[str], list[Probe]]:
+    """KIT: what differs from the files, and probes of who reads restricted content."""
+    raise NotImplementedError
