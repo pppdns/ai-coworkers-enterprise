@@ -156,18 +156,17 @@ async def bot_credentials(
 def build_servers(
     enabled: Enabled,
     credentials: Mapping[str, str],
-    bot_credentials: Mapping[str, Mapping[str, tuple[str, str]]] | None = None,
+    bot_credentials: Mapping[str, Mapping[str, tuple[str, str]]],
 ) -> dict[str, Any]:
     """Connector name → its MCP server, built in this process (S21) with its credential from
     the secrets store (M12), which never travels in a call. ``credentials`` are ``ready``'s:
     one without a credential yet is left out. A server that writes as the bot gets the bots'
-    ``bot_credentials``; with none, it refuses every write (R15c)."""
+    ``bot_credentials`` (``bot_credentials()``'s, required so no caller forgets them); a bot
+    with none can't write there (R15c)."""
     servers: dict[str, Any] = {}
     for name, token in credentials.items():
         c, cfg = BY_NAME[name], enabled[name]
-        extra = (
-            {"bot_credentials": (bot_credentials or {}).get(name, {})} if c.writes_as_bot else {}
-        )
+        extra = {"bot_credentials": bot_credentials.get(name, {})} if c.writes_as_bot else {}
         servers[c.name] = c.server(
             cfg.base_url, token, public_url=cfg.public_url, **cfg.server_options(), **extra
         )

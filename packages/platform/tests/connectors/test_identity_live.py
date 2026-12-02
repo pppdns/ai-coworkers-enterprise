@@ -142,7 +142,7 @@ async def _call(accounts: ToolAccounts, login: str, tool: str, args: dict[str, A
     server = tool.split(".", 1)[0]
     enabled, credentials = _settings(), _credentials()
     gateway = ToolGateway(
-        {server: connectors.build_servers(enabled, credentials)[server]}, accounts
+        {server: connectors.build_servers(enabled, credentials, {})[server]}, accounts
     )
     seen: list[str] = []
 

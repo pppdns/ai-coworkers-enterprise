@@ -537,7 +537,27 @@ async def _bots(
                 await connectors.ensure_bots(setup, c, cfg)
             elif c.writes_as_bot:
                 await _credentials(tool, conn, store, c, cfg, have)
-    return await connectors.bot_credentials(conn, store, enabled)
+    writers = await connectors.bot_credentials(conn, store, enabled)
+    if missing := unwritable(enabled, writers):
+        raise EvalError(
+            "bots that can't write as themselves (see the warnings above): "
+            + "; ".join(f"{name}: {', '.join(bots)}" for name, bots in missing.items())
+            + ". Their writes would be refused in every case, so the evals stop"
+        )
+    return writers
+
+
+def unwritable(
+    enabled: connectors.Enabled, writers: Mapping[str, Mapping[str, tuple[str, str]]]
+) -> dict[str, list[str]]:
+    """Connector → the ``BOT_GROUPS`` bots with no credential to write with, in each enabled
+    connector that writes as the bot (R15c)."""
+    missing = {
+        c.name: sorted(enabled[c.name].bot_groups.keys() - writers.get(c.name, {}).keys())
+        for c in connectors.CONNECTORS
+        if c.writes_as_bot and c.name in enabled
+    }
+    return {name: bots for name, bots in missing.items() if bots}
 
 
 @contextlib.asynccontextmanager

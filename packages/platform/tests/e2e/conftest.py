@@ -268,7 +268,7 @@ async def platform(
                 {"default": "scripted"}, build=lambda _id: FunctionModel(director.respond)
             ),
             tools=ToolGateway(
-                connectors.build_servers(enabled, credentials),
+                connectors.build_servers(enabled, credentials, {}),
                 connectors.accounts(enabled, credentials),
             ),
             chat=chat,
