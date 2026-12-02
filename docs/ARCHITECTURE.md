@@ -312,6 +312,7 @@ packages/platform/
   src/coworkers_platform/
     cli/            entry point: api, worker and bootstrap roles; run inspection (runs show, M39); agents
     api/            HTTP: health; the chat intake and POST /<connector>/actions (MS3, R10)
+    console/        the web console for platform admins: sign-in through the chat connector, runs (R16, D41)
     bootstrap/      one-shot first-start setup: migrations, Phoenix, each connector's setup (M41)
     connectors/     the connector registry: one module per tool, its settings, server and setup (R4);
                     mattermost/ is the chat connector: adapter, WebSocket intake, bots (R10)
@@ -319,7 +320,7 @@ packages/platform/
     agents/         compiles a spec into a Pydantic AI agent with the platform checks (M32)
     tool_gateway/   MCP client, acting as the requester, repeat check (M4, S4, M15)
     model_gateway/  provider access, token accounting (M28)
-    chat/           chat interface and its fake: intake, posts, approvals; signed buttons (MS3, R10)
+    chat/           chat interface and its fake: intake, posts, approvals; signed buttons; sign-in (MS3, R10, R16)
     rundata/        run data as people read it, filtered by the reader (M13)
     policy/         policy engine, risk classes, approval decisions (M9, M10)
     identity/       principals, the accounts and directory protocols (M8, H4, D33, D38)
@@ -351,15 +352,15 @@ flowchart LR
 ```
 
 - **Decided (MS0):** five services, started in this order on every `up`:
-  1. `platform-init` (one-shot) generates the secrets and creates the platform's database, its role and Phoenix's schema.
+  1. `platform-init` (one-shot) generates the secrets (the web console's cookie key among them) and creates the platform's database, its role and Phoenix's schema.
   2. `phoenix` starts.
-  3. `platform-bootstrap` (one-shot, the app image) applies migrations, makes sure the app has a Phoenix key, and sets up each enabled connector: its shared account with a working credential in the secrets store, and for the chat connector each agent's bot and token and the approval URL (MS2, MS3, R4). It waits for each tool itself.
+  3. `platform-bootstrap` (one-shot, the app image) applies migrations, makes sure the app has a Phoenix key, and sets up each enabled connector: its shared account with a working credential in the secrets store, and for the chat connector each agent's bot and token, the approval URL, and, when the web console is on, its OAuth app (MS2, MS3, R4, [D41](ASSUMPTIONS.md#decided)). It waits for each tool itself.
   4. `platform-api` (127.0.0.1:8090 by default) and `platform-worker` start.
 
   Secrets sit in two volumes: `phoenix-secrets` for Phoenix and the bootstrap, and `platform-secrets` for the app. The api and worker never mount the first.
 - **Decided (R12):** the settings every role reads come from `coworkers.env`; the secrets from `.env`, each interpolated only into the service that needs it: the LLM key into the worker, the tools' admin logins into the bootstrap ([D39](ASSUMPTIONS.md#decided)).
 - **Decided:** the bootstrap sets the tools up with their admin login and only creates what's missing ([M41](ASSUMPTIONS.md#delivery)); after the first start the admin logins may be removed. What it makes in each tool: [docs/connectors/](connectors/README.md).
-- **Decided (MS3):** one bot per agent, named in its spec, with its token in the secrets store ([H3](ASSUMPTIONS.md#high-confidence), answers AQ10). The `api` role holds each bot's intake and serves `POST /<connector>/actions` (today `/mattermost/actions`) for approval buttons (R10); the `worker` posts as the bots. Only the worker gets the LLM key.
+- **Decided (MS3):** one bot per agent, named in its spec, with its token in the secrets store ([H3](ASSUMPTIONS.md#high-confidence), answers AQ10). The `api` role holds each bot's intake and serves `POST /<connector>/actions` (today `/mattermost/actions`) for approval buttons (R10), and the web console at `/console` when `COWORKERS_CONSOLE_URL` is set ([D41](ASSUMPTIONS.md#decided)); the `worker` posts as the bots. Only the worker gets the LLM key.
 - **Checked by** `scripts/test-layer deploy`: the deployment file as its own project, configured only by connector settings and credentials, against the seed's tools at their host URLs, answering a DM in chat.
 
 ## Verification

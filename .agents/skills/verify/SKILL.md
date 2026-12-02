@@ -35,6 +35,7 @@ Check the load first (`uptime`) and run these one at a time.
 | The development seed (`dev/seed/`) or its checker (`dev/devseed`) | `scripts/seed check` after every edit (under a second; one line per problem), then `scripts/check devseed`. A new rule gets a case in `dev/devseed/tests/test_seed_check.py` |
 | A platform agent's spec, instructions or policy, or anything a run's answer depends on | `scripts/check policy`, then `scripts/eval <agent> --case <name>` (paid, cents), then the agent's whole suite. A failing case's report shows its tools and reply; read the run's trace in Phoenix for more |
 | Chat, the api's intake or callbacks, how runs reply (audience, progress, reactions) | `scripts/test-layer mattermost`: end to end with a scripted model; about 15 s |
+| The web console (`console`), run reads (`rundata`) or sign-in (`chat/signin.py`, the Mattermost connector's `signin.py` and OAuth app) | `scripts/check console rundata chat connectors`, then `scripts/test-layer runs -k "console or rundata"` and `scripts/test-layer mattermost -k console` (a real OAuth sign-in); after a template change, the "web console" live check in the browser |
 | The model gateway or the route settings | `scripts/test-layer model` (paid, cents: the real model through each route) |
 | Before merging | `scripts/verify`, all of the above but the evals one at a time; `--live` adds `model`. Spec or prompt changes also need `scripts/eval` (paid, under a dollar) |
 

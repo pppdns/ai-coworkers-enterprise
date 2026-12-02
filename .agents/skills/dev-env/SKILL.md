@@ -33,6 +33,8 @@ Load tokens with `set -a; . .agents/mcp/.env; set +a`. Quote URLs that contain `
 
 All dev tokens belong to the admin, so they see everything, including restricted content.
 
+**The platform's web console** (R16) is at `http://localhost:8090/console`, for platform admins only (`sysadmin` in dev): it sends the browser to Mattermost's sign-in and back. From a script, sign in to Mattermost, then follow the console's `/console/sign-in` redirects with Mattermost's `MMAUTHTOKEN` cookie set by hand (httpx and curl keep no cookie for `localhost`): [tests/e2e/test_console.py](../../../packages/platform/tests/e2e/test_console.py) does it.
+
 Mattermost's container ships no shell, so `docker exec … sh` and `ls` fail there. Inspect its state and config through the API instead.
 
 ## Seed at a glance

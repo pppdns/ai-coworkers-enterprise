@@ -57,7 +57,7 @@ flowchart LR
 | R13 | Connector kit and the first new connector | Done (2026-12-02): the kit (R13a), and Wiki.js built from it (R13b) |
 | R14 | More agent skills | Done (2026-12-02): thread summaries in `help-bot`; `support-bot`, with `link_issues` and bot channels |
 | R15 | Scheduled work | Done: R15a, bots' own accounts; R15b, schedules and the standup bots; R15c, the bot as write author |
-| R16 | Web console | Not started |
+| R16 | Web console | In progress: R16a, sign-in and runs, done (2026-12-03); R16b, agents, connectors and policy |
 | R17 | Model benchmarks and a second provider | Not started |
 | R18 | First public release | Not started |
 
@@ -155,7 +155,7 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
   - **R6b done on 2026-11-30.** Decided with the user:
     - **First admins** through each tool's CLI: `mmctl --local` (local mode on), `gitea admin user create`, a `rails runner` script for Redmine (it also turns on the REST API, loads the default data and adds the `Task` and `Request` trackers), `bookstack:create-admin --initial` plus a fixed dev API token through tinker. Everything after goes through the APIs.
     - **The second project** is `coworkers-seed` ([dev/compose.yaml](../dev/compose.yaml)), tools only, on ports 18065, 13000, 16875 and 13080, one database container per tool so each connector saves and restores alone, and no bind mounts.
-    - **Mattermost Team Edition** 11.5.0. Neither it nor the Enterprise image ships arm64 (checked on Docker Hub through 12.2.0-rc1), so it stays emulated on Apple silicon. Its prepackaged plugins, the Agents plugin among them, are turned off ([D15](ASSUMPTIONS.md#decided)).
+    - **Mattermost Team Edition** 11.5.0 (11.5.2 since R16, for its OAuth apps). Neither it nor the Enterprise image ships arm64 (checked on Docker Hub through 12.2.0-rc1), so it stays emulated on Apple silicon. Its prepackaged plugins, the Agents plugin among them, are turned off ([D15](ASSUMPTIONS.md#decided)).
     - **Snapshots** in a machine-wide cache, `~/.cache/coworkers/seed/`, shared by every worktree, keyed per connector by its Compose services, setup code and what it writes ([D35](ASSUMPTIONS.md#decided)).
     - **Seeders live in [dev/devseed](../dev/devseed/AGENTS.md),** keyed by the registry's connector names; the product never imports them.
     - **Measured:** from empty volumes `scripts/seed up` restores all four and they're healthy in about 25 s; from scratch about 90 s; a second `up` changes nothing; the shared stack's containers never restarted.
@@ -432,10 +432,21 @@ Shorter on purpose: each gets its full scope, fast check and done-when from the 
 
 ### R16. Web console
 
-- **Goal:** runs, approvals, agents and connectors in a browser, filtered by reader ([F13](FUTURE_WORK.md#f13-web-console)).
-- **Decide first:** the frontend stack, sign-in (through the chat tool or an identity provider), and whether row-level security comes with it ([F26](FUTURE_WORK.md#f26-postgres-row-level-security)).
-- **Fast check:** set when it's next.
-- **Done when:** a person sees their own runs and nobody else's (a canary), and a platform admin sees every run, with the view audit-logged.
+- **Status:** in progress.
+  - **Decided with the user on 2026-12-03** ([D41](ASSUMPTIONS.md#decided)):
+    - **Platform admins only.** Anyone else who signs in is refused and shown nothing; people stay in chat, where their answers and approval cards are. Requester access is future work ([F46](FUTURE_WORK.md#f46-requesters-own-runs-in-the-console)), cheap later because every read goes through `rundata` with the reader. This changed the done-when below.
+    - **Frontend:** server-rendered Jinja2 templates in the api role, one stylesheet, and a vendored, pinned htmx for partial reloads. No Node build.
+    - **Sign-in through the chat tool:** Mattermost as an OAuth 2.0 provider, a part of the chat connector, so the core still names no chat tool (R10). The session is a signed cookie.
+    - **No row-level security:** the console reads through `rundata` in the api process, so it isn't a second database client ([S16](ASSUMPTIONS.md#simplifications), [F26](FUTURE_WORK.md#f26-postgres-row-level-security)).
+    - **Views:** runs, approvals as the run list's "waiting" filter with the pending calls on the run page, and read-only agents, connectors and policy. No cost dashboard, and no answering approvals in the console ([S13](ASSUMPTIONS.md#simplifications)).
+    - Two steps, each merged once its checks and an independent review pass: R16a, sign-in and runs; R16b, agents, connectors and policy.
+  - **R16a:** done. `COWORKERS_CONSOLE_URL` turns the console on at `/console`; `platform-init` makes its cookie key; the Mattermost connector's bootstrap turns on Mattermost's OAuth provider and keeps a trusted OAuth app, "Coworkers console", with the console's callback ([connector guide](connectors/mattermost.md)). The run list is metadata only and isn't logged; opening a run writes `run_viewed` with `via: console`, as `runs show` does with `via: cli` ([M13](ASSUMPTIONS.md#identity-and-policy)).
+    - **Found:** Mattermost 11.5.0 refuses OAuth app management even to a system admin (`manage_oauth` was dropped from the role); 11.5.2 fixes it, so the dev image moved. A trusted app skips the consent screen on the server's `/oauth/authorize`, but Mattermost's web app may still show it when its own client-side route handles the redirect right after a Mattermost login. httpx keeps no cookie for a host without a dot, such as `localhost`, so the tests carry cookies by hand.
+    - **Checked live:** `scripts/up` twice: the first start registered the app and stored its client, the second only read it. In a browser at `http://localhost:8090/console`, `sysadmin` signed in through Mattermost and saw every run, scheduled ones included; opening a scheduled run wrote `run_viewed` with `via: console`; `tobias.brandt` was refused. `scripts/test-layer mattermost -k console` signs in through the real OAuth flow and leaves no OAuth app behind.
+- **Goal:** runs, approvals, agents and connectors in a browser, for platform admins ([F13](FUTURE_WORK.md#f13-web-console)).
+- **Decide first:** settled above.
+- **Fast check:** `scripts/check console rundata chat connectors`, then `scripts/test-layer runs -k "console or rundata"` and `scripts/test-layer mattermost -k console`.
+- **Done when:** a person who isn't a platform admin is refused (a canary), and a platform admin sees every run, with opening another person's run audit-logged.
 
 ### R17. Model benchmarks and a second provider
 

@@ -8,14 +8,14 @@ Each entry covers:
 - **Adopt when:** the signal that it's needed.
 - **How it fits:** the interface or component it plugs into, so adding it later doesn't mean a rewrite.
 
-**On the roadmap:** [F13](#f13-web-console) the web console ([R16](MILESTONES.md#r16-web-console)), and the first [F45](#f45-hosted-connectors) hosted connectors (after [R13](MILESTONES.md#r13-connector-kit-and-the-first-new-connector)).
+**On the roadmap:** the rest of [F13](#f13-web-console) the web console (its first part, for platform admins, is [R16](MILESTONES.md#r16-web-console)), and the first [F45](#f45-hosted-connectors) hosted connectors (after [R13](MILESTONES.md#r13-connector-kit-and-the-first-new-connector)).
 
 | Area | Items |
 |---|---|
 | Execution and infrastructure | [F1](#f1-temporal-for-durable-execution) · [F2](#f2-tamper-evident-audit-store) · [F3](#f3-splitting-into-services) · [F4](#f4-high-availability-and-multi-region) · [F24](#f24-exactly-once-writes) · [F27](#f27-per-team-fairness-and-budgets) · [F35](#f35-stopping-runs-by-hand) · [F36](#f36-retention-of-run-data) |
 | Policy and identity | [F5](#f5-cedar-or-opa-policy-engine) · [F6](#f6-richer-approval-routing) · [F7](#f7-per-agent-accounts-in-gitea-and-redmine) · [F8](#f8-secrets-vault-and-rotation) · [F25](#f25-prompt-injection-detector) · [F26](#f26-postgres-row-level-security) · [F31](#f31-trace-access-by-reader) · [F34](#f34-per-team-keys) · [F38](#f38-team-membership-from-the-company-directory) · [F39](#f39-company-wide-deny-on-restricted-sources) · [F40](#f40-precise-audience-check) |
 | Knowledge and memory | [F9](#f9-permission-aware-search-index) · [F10](#f10-semantic-long-term-memory) · [F11](#f11-personal-data-redaction-for-the-model) |
-| Triggers and interface | [F12](#f12-passive-channel-listening) · [F13](#f13-web-console) · [F23](#f23-catch-up-for-missed-events) · [F28](#f28-more-entry-points) · [F29](#f29-delegation-and-a-front-door-bot) · [F33](#f33-usage-reports) · [F41](#f41-scheduled-work) · [F43](#f43-run-status-in-mattermost) |
+| Triggers and interface | [F12](#f12-passive-channel-listening) · [F13](#f13-web-console) · [F23](#f23-catch-up-for-missed-events) · [F28](#f28-more-entry-points) · [F29](#f29-delegation-and-a-front-door-bot) · [F33](#f33-usage-reports) · [F41](#f41-scheduled-work) · [F43](#f43-run-status-in-mattermost) · [F46](#f46-requesters-own-runs-in-the-console) |
 | Extensibility and models | [F15](#f15-code-execution) · [F17](#f17-self-hosted-models) · [F20](#f20-mattermost-agents-as-a-chat-front-end) · [F21](#f21-coding-agent-backends) · [F30](#f30-model-routing-fallback-and-circuit-breakers) · [F44](#f44-skills) · [F45](#f45-hosted-connectors) |
 | Quality and rollout | [F18](#f18-online-evals) · [F19](#f19-staged-rollouts) · [F32](#f32-eval-checks-on-spec-prs) · [F37](#f37-recorded-model-tests) |
 
@@ -181,7 +181,7 @@ Removed on 2026-11-30 with the move to a fixed, developer-maintained set of agen
   - **A filter by team guards the wrong boundary.** The rule is per person ([D4](ASSUMPTIONS.md#decided)): a teammate mustn't see what a run read from a private source.
   - **Much of the platform reads across teams:** the queue and admin views, and a scheduler ([F41](#f41-scheduled-work)), would need a role that skips it.
 - **Adopt when:**
-  - a second client reads the database directly, such as the web console ([F13](#f13-web-console)) or an analytics tool
+  - a second client reads the database directly, such as an analytics tool, or a web console run apart from the api (R16's runs in the api and reads through the module, [D41](ASSUMPTIONS.md#decided))
   - security wants isolation enforced by the database itself
 - **How it fits:** the team and requester columns already exist. The app sets the reader on each transaction, policies check it, and the workers that read across teams use a separate role that skips row-level security.
 
@@ -190,7 +190,7 @@ Removed on 2026-11-30 with the move to a fixed, developer-maintained set of agen
 - **Replaces:** Phoenix open to platform admins only ([M25](ASSUMPTIONS.md#observability-and-quality)).
 - **Why not now:** traces hold the same content as runs, so they need the per-person rule in [M13](ASSUMPTIONS.md#identity-and-policy), and Phoenix's users and projects probably can't express it ([decisions/tracing-ui.md](decisions/tracing-ui.md)).
 - **Adopt when:** people outside the platform team need to debug their own runs.
-- **How it fits:** the platform sits in front of Phoenix and shows a trace only to people who can see its run, logging each view in the audit log. The web console ([F13](#f13-web-console)) is the natural place. Another trace backend is the alternative.
+- **How it fits:** the platform sits in front of Phoenix and shows a trace only to people who can see its run, logging each view in the audit log. The web console ([F13](#f13-web-console)) is the natural place: since R16 its run page shows each step's trace ID. Another trace backend is the alternative.
 
 ### F38. Team membership from the company directory
 
@@ -258,13 +258,13 @@ Removed on 2026-11-30 with the move to a fixed, developer-maintained set of agen
 
 ### F13. Web console
 
-- **On the roadmap:** [R16](MILESTONES.md#r16-web-console).
+- **Built in part:** [R16](MILESTONES.md#r16-web-console), for platform admins ([D41](ASSUMPTIONS.md#decided)): runs and what they wait on (R16a); agents, connectors and policy (R16b). Still to come: the cost dashboard, and requesters' own runs ([F46](#f46-requesters-own-runs-in-the-console)).
 - **Replaces:** chat as the only interface, with traces in Arize Phoenix ([S10](ASSUMPTIONS.md#simplifications)).
 - **Adopt when:** admins need to see runs, approvals and costs across agents, or people need run status outside chat.
 - **How it fits:** a read-mostly UI on top of the audit log, read through the module that filters run data by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)).
   - It shows a run explorer, an approvals inbox, a cost dashboard, the agent catalog, the enabled connectors and a policy viewer.
   - Agents and policies are still changed in code ([D29](ASSUMPTIONS.md#decided)); the console shows them.
-  - It's the first second client of the database, which is when row-level security pays off ([F26](#f26-postgres-row-level-security)).
+  - Served by the api and read through that module, it isn't a second client of the database, so row-level security still waits ([F26](#f26-postgres-row-level-security), [S16](ASSUMPTIONS.md#simplifications)).
 
 ### F23. Catch-up for missed events
 
@@ -322,9 +322,16 @@ Removed on 2026-11-30 with the move to a fixed, developer-maintained set of agen
 ### F43. Run status in Mattermost
 
 - **Replaces:** a run's audit log, read with `coworkers-platform runs show` by its requester or a platform admin ([M13](ASSUMPTIONS.md#identity-and-policy)), and its trace in Phoenix.
-- **Why not now:** the reply in the thread already shows what a run did, and the web console ([F13](#f13-web-console)) is the planned place for run status.
+- **Why not now:** the reply in the thread already shows what a run did. The web console is for platform admins ([D41](ASSUMPTIONS.md#decided)).
 - **Adopt when:** people want to check on their runs from chat.
 - **How it fits:** `/agent runs` answers ephemerally with the caller's recent runs and their status, read through the module that filters run data by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)). For an agent's owner team it adds a metadata view of the agent's runs, never their content ([M44](ASSUMPTIONS.md#composition)). `/agent help` lists the agents in a channel and what each does.
+
+### F46. Requesters' own runs in the console
+
+- **Replaces:** the web console for platform admins only ([D41](ASSUMPTIONS.md#decided), [R16](MILESTONES.md#r16-web-console)); people see their runs in their threads.
+- **Why not now:** no use case needs it: answers and approval cards are in the thread where people asked ([D27](ASSUMPTIONS.md#decided)), and `/agent runs` in chat ([F43](#f43-run-status-in-mattermost)) would cover finding a run.
+- **Adopt when:** people want to see what an agent did for them, call by call, or find runs outside chat.
+- **How it fits:** small. `rundata.list_runs` and `audit_view` already filter by the reader ([M13](ASSUMPTIONS.md#identity-and-policy)), so the console lets anyone signed in through and shows them their own runs, with a canary that one person never sees another's. The pages would need wording for a requester, and the agent catalog and policy views decided per audience.
 
 ---
 
