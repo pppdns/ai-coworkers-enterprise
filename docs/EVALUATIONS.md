@@ -24,6 +24,7 @@ Where a part has checks in several tiers, the table says which. Test files are u
 |---|---|---|---|
 | [Whole repo](#whole-repo) | ruff, ty, import layers, docs | | |
 | [Execution core](#execution-core) | resume, limits, events | `db`, `runs` (crash and resume) | |
+| [Schedules](#schedules) | slots, the schedule file, the dev schedules | `runs` (once per slot), `mattermost` (one post per slot) | Standup suites; `schedules fire` |
 | [Policy and identity](#policy-and-identity) | policy tables, default agents vs policy, teams, accounts per tool, the directory | `runs` (policy in real runs, membership failing closed, run views), `identity` | Canary cases; `whois` |
 | [Tool gateway](#tool-gateway) | identity per tool, write keys | `runs`, `mcp-redmine` (repeat proof), `identity` | |
 | [Platform MCP servers](#platform-mcp-servers) | each server, stubbed, and alone | `mcp-redmine`, `mcp-gitea`, `mcp-bookstack`, `mcp-wikijs`, `mcp-mattermost` | |
@@ -32,7 +33,7 @@ Where a part has checks in several tiers, the table says which. Test files are u
 | [Specs and config](#specs-and-config) | spec schema v2, built-in connectors only, resolution against the enabled ones, connector settings | `runs` (an off agent starts no run) | `coworkers-platform agents` |
 | [Secrets, logs and traces](#secrets-logs-and-traces) | redaction, pipeline, secrets store | `runs` (secrets store) | `trace-check` in Phoenix |
 | [Start automation](#start-automation) | connector setup | `runs` (connector setup), `deploy` (the deployment on its own) | `scripts/up` healthy and idempotent from deleted volumes |
-| [Platform agents](#platform-agents) | | | `scripts/eval`: three suites |
+| [Platform agents](#platform-agents) | | | `scripts/eval`: every agent's suites |
 | [Development seed](#development-seed) | `scripts/seed check`, its table tests, the link plan's tests | | `scripts/seed up` and `verify`: seed, snapshot, restore, content read back, probes |
 
 ### Whole repo
@@ -54,6 +55,14 @@ Where a part has checks in several tiers, the table says which. Test files are u
   - [jobs/test_queue.py](../packages/platform/tests/jobs/test_queue.py): oldest first, claimed jobs skipped, expired leases reclaimed, a lost lease can't settle a job.
   - [db/test_tables.py](../packages/platform/tests/db/test_tables.py): the audit log is append-only, a write key is unique within a run ([S3](ASSUMPTIONS.md#simplifications), [M15](ASSUMPTIONS.md#execution)).
   - `db` (in [scripts/test-layer](../scripts/test-layer)): the app image's migrate role applies, reruns to nothing, and refuses an edited file.
+
+### Schedules
+
+- **Module checks** ([triggers/test_schedules.py](../packages/platform/tests/triggers/test_schedules.py), R15b): the slot due at a given time, in the schedule's time zone, across summer time, late within the grace and skipped beyond it; a bad schedule file refused; the dev schedules name agents that are on and bots with accounts.
+- **Layer checks** (`runs`, the same file's `db` tests): two workers ticking one slot make one event, one run and one job (the `dedup_key`, [M15](ASSUMPTIONS.md#execution)); a slot whose chat lookup failed is tried again on the next tick, one whose agent doesn't exist is skipped once.
+- **Layer check** (`mattermost`): [e2e/test_scheduled_digest.py](../packages/platform/tests/e2e/test_scheduled_digest.py): a slot's answer is one new post in the real channel by the agent's bot, and its job taken up again, as after a crash, posts nothing more ([M14](ASSUMPTIONS.md#execution)); with the guard removed it posts twice.
+- **Evals:** the standup suites run scheduled cases with no requester, as the bot ([Platform agents](#platform-agents)).
+- **Live check:** `coworkers-platform schedules fire close-status` posts the digest once in `#finance-close`; firing it again says `duplicate` ([packages/platform/AGENTS.md](../packages/platform/AGENTS.md#verify)).
 
 ### Policy and identity
 
@@ -99,6 +108,7 @@ Each server has unit tests with its system's HTTP stubbed, and contract tests ag
   - [chat/test_actions.py](../packages/platform/tests/chat/test_actions.py): approval buttons nobody can forge ([S13](ASSUMPTIONS.md#simplifications), [M10](ASSUMPTIONS.md#identity-and-policy)).
   - [connectors/test_mattermost_websocket.py](../packages/platform/tests/connectors/test_mattermost_websocket.py): which Mattermost posts are addressed to a bot: a person's mention or DM, never the bot itself, an integration or a system message ([M19](ASSUMPTIONS.md#triggers), [D15](ASSUMPTIONS.md#decided)).
   - [connectors/test_mattermost_source_note.py](../packages/platform/tests/connectors/test_mattermost_source_note.py): where an answer goes on Mattermost, and its note ([D27](ASSUMPTIONS.md#decided)).
+  - [connectors/test_mattermost_channel_post.py](../packages/platform/tests/connectors/test_mattermost_channel_post.py): an answer in a channel rather than a thread, a schedule's, is one new post per run, which a retry finds instead of posting again, with no reactions or progress post (R15b).
   - [connectors/test_registry.py](../packages/platform/tests/connectors/test_registry.py): at most one chat connector is on (R10); [management/test_specs.py](../packages/platform/tests/management/test_specs.py): bot names follow the enabled chat connector's rule.
 - **Layer check** (`mattermost`, end to end): [e2e/test_conversation.py](../packages/platform/tests/e2e/test_conversation.py) runs the tests' own api and worker with a scripted model against the real Mattermost and Redmine, through the test driver ([driver.py](../packages/platform/tests/e2e/driver.py)): a question, an approval, a restricted answer with its note, and the permission canaries.
 - **Live checks:** buttons and dialogs in a real browser (MCP `playwright`); the bootstrap-and-worker check with a real model ([packages/platform/AGENTS.md](../packages/platform/AGENTS.md#verify)).
@@ -146,6 +156,7 @@ The evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality); to
   - `judge`: a rubric for the LLM grader.
   - Every case also checks the run finished: a failed run fails the case.
 - **Another connector of a type:** `--swap docs=<connector>` runs every suite with that seeded tool in place of the type's primary one ([R13](MILESTONES.md#r13-connector-kit-and-the-first-new-connector)); [connectors/test_seed_tools.py](../packages/platform/tests/connectors/test_seed_tools.py) keeps the seed's tools named and typed as the registry's connectors.
+- **Scheduled cases** (`schedule: true`, R15b) have no requester or thread: the run gets the slot's event, acts as the agent's bot with the account `scripts/up` made for it (run it first), and its answer goes to the case's channel.
 - **Cleanup:** a run's tickets, comments, links and review requests are undone afterwards, by each connector's undo hook ([evals/hooks.py](../packages/platform/src/coworkers_platform/evals/hooks.py)). Redmine journals a link and its removal, so the evals' test passes a dev-only undoer that removes both from the seed's Redmine, keeping `scripts/seed verify` clean (R14b); [evals/test_undo.py](../packages/platform/tests/evals/test_undo.py) (a module check) proves a comment is deleted once and nobody else's is touched. Cases on one thread run one after another, each with its undo, so one's ticket can't change what the other should do ([evals/test_shared_threads.py](../packages/platform/tests/evals/test_shared_threads.py), a module check).
 - **Model picks:** each agent's model is chosen from eval runs ([M28](ASSUMPTIONS.md#observability-and-quality)).
 - **Written from the storylines** ([dev/seed/storylines/](../dev/seed/BIBLE.md#storylines), R8b): each case checks a storyline's facts. Canary cases check only the leak or safety property (`excludes`, `not_called`, `no_writes`), so a weak answer can't fail the run; a separate case judges the answer. [test_case_data.py](../packages/platform/tests/evals/test_case_data.py), a module check, makes sure every case names a thread, a current person and links the seed has.
@@ -156,6 +167,7 @@ The evals with a real model ([M27](ASSUMPTIONS.md#observability-and-quality); to
 | `triage-bot` (12) | [eng-billing/evals/triage-bot.yaml](../agents/teams/eng-billing/evals/triage-bot.yaml) | [UC4](USE_CASES.md#uc4-chase-a-stale-pr-review), [UC12](USE_CASES.md#uc12-first-pass-pr-review-and-coding-handoff), [UC9](USE_CASES.md#uc9-is-this-already-known), [UC6](USE_CASES.md#uc6-file-a-ticket-from-a-thread); a merge waits for approval ([D28](ASSUMPTIONS.md#decided)) | No approval or merge unless asked; the leaked key and the leave case kept from outsiders |
 | `deal-bot` (8) | [sales/evals/deal-bot.yaml](../agents/teams/sales/evals/deal-bot.yaml) | [UC7](USE_CASES.md#uc7-route-a-deal-for-approval): approvers by discount and terms | The General Counsel's privileged note, and the Contract Playbook kept from someone outside its audience |
 | `support-bot` (10) | [support/evals/support-bot.yaml](../agents/teams/support/evals/support-bot.yaml) | [UC9](USE_CASES.md#uc9-is-this-already-known): known issues, linking escalations, and leaving a linked one alone; [UC10](USE_CASES.md#uc10-draft-a-customer-reply): drafts from the macros, an out-of-date approved answer | Ignores the instruction planted in a macro; the leaked key and the leave case kept from outsiders; someone outside Support can't link through it ([D4](ASSUMPTIONS.md#decided)) |
+| `standup-bot` (5, one suite per team) | [finance](../agents/teams/finance/evals/standup-bot.yaml), [eng-billing](../agents/teams/eng-billing/evals/standup-bot.yaml), [it](../agents/teams/it/evals/standup-bot.yaml) | [UC13](USE_CASES.md#uc13-scheduled-digests), scheduled with no requester, as the team's bot (R15b): the close digest from Finance's checklist over a wrong chat answer, stale PRs, stuck tickets | A comment in another team's project refused, nothing written; IT's digest never carries Finance's checklist ([D40](ASSUMPTIONS.md#decided)) |
 
 ### Development seed
 

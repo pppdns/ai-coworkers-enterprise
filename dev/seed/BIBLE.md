@@ -75,7 +75,7 @@ Each team's key is its name in every tool: the git team, the `CODEOWNERS` entry 
 | `triage-bot` | `eng-billing` | `#team-eng-billing`, `#eng`, `#support-escalations` |
 | `deal-bot` | `sales` | `#team-sales`, `#deal-desk` |
 | `support-bot` (R14) | `support` | `#support-escalations`, `#team-support` |
-| `standup-bot` (R15) | each team that turns it on | its team's channel, on a schedule |
+| `standup-bot` (R15) | `finance`, `eng-billing` and `it`, one each, with bots `standup-finance`, `standup-eng-billing`, `standup-it` | on a schedule (`dev/schedules.yaml`): `#finance-close` (and reads `#ask-finance`), `#team-eng-billing`, `#team-it` |
 
 ## Conventions in each tool
 

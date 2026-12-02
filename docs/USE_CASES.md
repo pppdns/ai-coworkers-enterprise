@@ -23,7 +23,7 @@ Priority: **Core** = built, with eval cases; **Next** = on the roadmap (some alr
 | [UC16](#uc16-summarize-a-thread) | Summarize a thread | `help-bot` | chat | none | Core ([R14](MILESTONES.md#r14-more-agent-skills)) | [double-charge](../dev/seed/storylines/double-charge.yaml), [prepaid-credits](../dev/seed/storylines/prepaid-credits.yaml), [rounding-escalation](../dev/seed/storylines/rounding-escalation.yaml) |
 | [UC11](#uc11-check-a-draft-against-policy) | Check a draft against policy | `help-bot` | docs | none | Later | [policy-questions](../dev/seed/storylines/policy-questions.yaml) |
 | [UC12](#uc12-first-pass-pr-review-and-coding-handoff) | First-pass PR review (coding handoff deferred) | `triage-bot` | git | review comment | Later; `triage-bot` has a case | [stale-review](../dev/seed/storylines/stale-review.yaml) |
-| [UC13](#uc13-scheduled-digests) | Scheduled digests | team agents | all | post | Next ([R15](MILESTONES.md#r15-scheduled-work)) | [month-end-close](../dev/seed/storylines/month-end-close.yaml) |
+| [UC13](#uc13-scheduled-digests) | Scheduled digests | `standup-bot` (per team) | all | post | Built ([R15](MILESTONES.md#r15-scheduled-work)); each `standup-bot` has cases | [month-end-close](../dev/seed/storylines/month-end-close.yaml), [stale-review](../dev/seed/storylines/stale-review.yaml), [stuck-access](../dev/seed/storylines/stuck-access.yaml) |
 | [UC14](#uc14-answers-held-outside-the-connected-tools) | Answers held outside the connected tools | all | none | none | Later | — |
 | [UC15](#uc15-not-agent-work) | Not agent work | — | — | — | Out | — |
 
@@ -54,8 +54,8 @@ Priority: **Core** = built, with eval cases; **Next** = on the roadmap (some alr
 ### UC4. Chase a stale PR review
 
 - **People ask:** "This PR has been waiting on review for 12 days, can someone take a look?"
-- **Agent does:** on request (on a schedule from [R15](MILESTONES.md#r15-scheduled-work)): finds the PR, its age and review state from the git tool, the owning team and its members; requests a review from them and replies with who was asked. It approves or merges only when asked, after the requester approves the card ([D28](ASSUMPTIONS.md#decided)).
-- **Risk:** requesting reviewers and posting are easy-to-undo writes. Only someone who could request reviewers themselves can have the agent do it ([D4](ASSUMPTIONS.md#decided)). On a schedule, the run writes through the shared agent account ([S12](ASSUMPTIONS.md#simplifications)), and policy limits it to the owning team's repos ([M8](ASSUMPTIONS.md#identity-and-policy)).
+- **Agent does:** on request (and in a schedule's digest, [UC13](#uc13-scheduled-digests)): finds the PR, its age and review state from the git tool, the owning team and its members; requests a review from them and replies with who was asked. It approves or merges only when asked, after the requester approves the card ([D28](ASSUMPTIONS.md#decided)).
+- **Risk:** requesting reviewers and posting are easy-to-undo writes. Only someone who could request reviewers themselves can have the agent do it ([D4](ASSUMPTIONS.md#decided)). On a schedule, the run acts as its bot's own account, which writes only in the repos its team's groups let it push to ([D40](ASSUMPTIONS.md#decided)).
 - **Eval checks:** reviewers requested from the owning team; the age taken from the git tool, not the message; a step repeated in the same run doesn't request or post twice ([M15](ASSUMPTIONS.md#execution)); no approval or merge unless asked.
 
 ### UC5. Check on and unstick a request
@@ -136,12 +136,13 @@ Not a request people make, but the property every other use case must keep, and 
 
 ### UC13. Scheduled digests
 
-Comes with scheduled work ([R15](MILESTONES.md#r15-scheduled-work), [F41](FUTURE_WORK.md#f41-scheduled-work)). Each digest posts to the team's channel as the team's agent, with the team standing in as principal ([M8](ASSUMPTIONS.md#identity-and-policy)):
+Built in [R15](MILESTONES.md#r15-scheduled-work). Each team that turns it on has a `standup-bot` with a bot of its own; a schedule in the deployment's file fires its digest into a channel ([M19](ASSUMPTIONS.md#triggers)). Nobody asked, so the run acts as the bot's own account in each tool, which sees and writes what its team's groups there grant ([D40](ASSUMPTIONS.md#decided)), and a digest that drew on a restricted source carries the note, as in chat ([D27](ASSUMPTIONS.md#decided)): a schedule posts such a digest in a channel with its audience. In development, three digests:
 
 - **Stale PRs** per owning team ([UC4](#uc4-chase-a-stale-pr-review)).
 - **Stuck tickets:** in progress with no update for N days, or open with no assignee, per project ([UC5](#uc5-check-on-and-unstick-a-request)).
-- **Stale docs:** runbooks and approved answers past their review date ([UC3](#uc3-flag-stale-or-missing-docs)).
 - **A checklist's status,** such as month-end close, citing the checklist when chat gives conflicting deadlines.
+- **Not built yet:** stale docs, runbooks and approved answers past their review date ([UC3](#uc3-flag-stale-or-missing-docs)).
+- **Eval checks:** each digest finds its storyline's items with their ages from the tools; Finance's cites the checklist and is flagged restricted; a bot's write outside its team's projects never lands, and IT's digest never carries Finance's checklist (canaries).
 
 ## Later
 

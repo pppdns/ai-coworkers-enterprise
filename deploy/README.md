@@ -41,6 +41,14 @@ The built-in agents belong to teams: `help-bot` to `it` (company-wide), `triage-
 - **From a file:** mount a team file in the format of [dev/team-file.yaml](../dev/team-file.yaml) and name it in `COWORKERS_TEAM_FILE`. Add the mount in a `compose.override.yaml` next to `compose.yaml`, which Compose reads too (git ignores it).
 - **Neither:** nobody is in a team, so only rules for anyone apply. It fails closed, and the api and worker log it.
 
+## Schedules
+
+Agents can also run on a schedule, such as a team's standup digest ([F41](../docs/FUTURE_WORK.md#f41-scheduled-work), [R15](../docs/MILESTONES.md#r15-scheduled-work)). A scheduled run has no requester: it acts as its agent's bot's own account in each tool ([D40](../docs/ASSUMPTIONS.md#decided)), so it needs one.
+- **The bots' accounts:** for each tool the agent reads, name the bot and the tool's groups it may use in `COWORKERS_<NAME>__BOT_GROUPS`, as JSON: `{"standup-it": ["it"]}` ([connector guides](../docs/connectors/README.md)). The bootstrap makes the account and keeps it to those groups on every start. In chat, add the bot to the channel the schedule posts in with `COWORKERS_MATTERMOST__BOT_CHANNELS` if it isn't its team's.
+- **The schedule file:** mount a file in the format of [dev/schedules.yaml](../dev/schedules.yaml) into the worker, as for a team file, and name it in `COWORKERS_SCHEDULE_FILE`. Each schedule names the agent, a cron expression in a time zone, the channel and the request.
+- **When they fire:** every worker fires each due slot once; a slot more than `COWORKERS_SCHEDULE_GRACE_MINUTES` (60) late, because no worker was up, is skipped. `COWORKERS_SCHEDULES_ENABLED=false` stops them firing on their own.
+- **By hand:** `docker compose exec platform-worker coworkers-platform schedules list`, and `schedules fire <name> [--at <time>]` for one slot. Firing a slot again does nothing.
+
 ## Upgrade, back up, reset
 
 - **Upgrade:** `git pull`, then `docker compose up -d --build`. The bootstrap applies new migrations. Runs waiting for an approval resume after the restart ([M14](../docs/ASSUMPTIONS.md#execution)).

@@ -83,7 +83,7 @@ Decided with the user on 2026-11-30, when the project was repurposed. The build 
 - **D7. Resilience:** retries, runs that survive crashes by resuming from their last saved step, finished writes that aren't repeated, and explicit error handling ([M14](#execution), [M15](#execution)).
 - **D8. Policy-as-code permissions based on teams,** extensible and flexible.
 - **D9. Progress is visible to the user** while a run is in progress.
-- **D10. Agents can be started by events and by people.** Today they start only from people in chat ([S18](#simplifications)); schedules come in [R15](MILESTONES.md#r15-scheduled-work) ([F41](FUTURE_WORK.md#f41-scheduled-work)).
+- **D10. Agents can be started by events and by people.** Today they start from people in chat and from schedules ([R15](MILESTONES.md#r15-scheduled-work), [M19](#triggers)); other events are deferred ([S18](#simplifications)).
 - **D11. Risky tools run in isolation.** The platform runs no code ([D14](#decided)), so no sandbox is built yet.
 - **D12. API keys and credentials are kept separate** per team and per agent. **Deferred:** one LLM key for the platform ([S20](#simplifications)), and one shared account per tool ([S12](#simplifications)), held in the secrets store ([M12](#identity-and-policy)). Each agent still has its own chat bot ([H3](#high-confidence)). [F34](FUTURE_WORK.md#f34-per-team-keys) adds keys per team and per agent.
 - **D13. Highly sensitive values are masked in traces, logs and the audit log.**
@@ -165,7 +165,7 @@ Decided with the user on 2026-11-30, when the project was repurposed. The build 
   - DMs
   - interactive buttons for approvals
   - later, slash commands such as `/agent help` and `/agent runs` ([F43](FUTURE_WORK.md#f43-run-status-in-mattermost))
-- **H2. Today people start agents only in chat.** Schedules come in [R15](MILESTONES.md#r15-scheduled-work); assigning a ticket or a PR review to an agent from the git or ticket tool is deferred ([S18](#simplifications), [F28](FUTURE_WORK.md#f28-more-entry-points)).
+- **H2. Today people start agents only in chat.** Schedules start them too since [R15](MILESTONES.md#r15-scheduled-work); assigning a ticket or a PR review to an agent from the git or ticket tool is deferred ([S18](#simplifications), [F28](FUTURE_WORK.md#f28-more-entry-points)).
 - **H3. Each agent has its own identity in chat,** as a separate bot account. In the other tools, agents share one account ([S12](#simplifications)). An agent only listens in channels it has been added to. Adding it is how a team opts in, and removing it revokes access.
   - **The bots** (decided 2026-11-29): the bootstrap makes one per agent spec, named by the spec's `bot` field ([M2](#composition)), with its access token in the secrets store ([M12](#identity-and-policy)). A new bot joins the chat team and its owning team's `team-<team>` channel; an existing one is never added back to it, so a team's removal sticks. The channels the chat connector's `BOT_CHANNELS` setting names are the exception: the operator's setting decides those, and every start adds the bot back ([D30](#decided), R14). *Alternatives:* the file name as the username, which Mattermost's 22-character limit and uniqueness make awkward; one shared bot, which loses H3.
 - **H4. "Team" means a unit of the organisation, not a chat team.** One lookup, with one entry point (`identity.Directory`), works out a person's teams: the connector named as the directory, or else the team file, the YAML file `COWORKERS_TEAM_FILE` names, or else nobody is in a team, which fails closed (R12). The development seed's, `dev/team-file.yaml`, is generated from its people by `scripts/seed teams`, which `scripts/seed check` keeps in step (R8b, [S19](#simplifications), [D33](#decided)); since R12 it isn't in the app image, which carries no development data.
@@ -195,7 +195,7 @@ Decided with the user on 2026-11-30, when the project was repurposed. The build 
     - the model provider: real providers and a scripted fake ([M37](#verification))
     - tools: MCP servers ([M4](#composition))
     - the chat interface: Mattermost and a fake for tests ([M37](#verification))
-    - trigger sources: chat, and schedules later ([M19](#triggers))
+    - trigger sources: chat and schedules ([M19](#triggers))
   - **Plain modules until a second implementation is needed:** memory, retrieval and the policy engine. Each still has one clear entry point, so it can become an interface later without changing its callers.
   - **Connectors** ([D30](#decided)) are objects in one list, which needs no interface beyond their shared shape.
 - **M4. MCP is the only tool protocol.** Each connector's tools are an MCP server, and every tool call goes through one tool gateway. The servers use the standard protocol, so other MCP clients could use them later ([F20](FUTURE_WORK.md#f20-mattermost-agents-as-a-chat-front-end)).
@@ -221,7 +221,7 @@ Decided with the user on 2026-11-30, when the project was repurposed. The build 
   - what the person who started the run can do
   - what the policy of the agent's owning team allows
 
-  A run's team is always the agent's owning team ([H4](#high-confidence)). A run with no requester, such as a scheduled one ([F41](FUTURE_WORK.md#f41-scheduled-work)), counts as a member of it, and its tool calls act as the agent's bot's own account, whose access is configured per tool ([D40](#decided)).
+  A run's team is always the agent's owning team ([H4](#high-confidence)). A run with no requester, such as a scheduled one ([M19](#triggers)), counts as a member of it, and its tool calls act as the agent's bot's own account, whose access is configured per tool ([D40](#decided)).
 - **M9. Policy is stored as code,** as YAML rules checked by a small engine module with one entry point ([S9](#simplifications), [M3](#composition)).
   - Nothing is allowed unless a policy allows it.
   - Policies stack in layers: company, then team, then agent.
@@ -254,7 +254,7 @@ Decided with the user on 2026-11-30, when the project was repurposed. The build 
   - **Built in MS2:** a `secrets` table with one row per credential, encrypted with AES-256-GCM. The secret's name is bound into the encryption, so a row copied under another name doesn't decrypt. Every value read is registered with the redactor ([D13](#decided)).
 - **M13. Run data is read through one module that filters by the reader.** It builds on the audit log's single query module ([S3](#simplifications)).
   - **Every row of run data records its team and its requester, if there is one:** events, jobs, run state and the audit log.
-  - **A run's content is visible to its requester and to platform admins.** Others see only what the run posted to them ([M23](#guardrails)). Runs with no requester, such as scheduled scans ([F41](FUTURE_WORK.md#f41-scheduled-work)), are visible to platform admins only. Admin views are audit-logged.
+  - **A run's content is visible to its requester and to platform admins.** Others see only what the run posted to them ([M23](#guardrails)). Runs with no requester, such as scheduled ones ([M19](#triggers)), are visible to platform admins only. Admin views are audit-logged.
   - **Platform admins are a list of logins in the app's settings,** `COWORKERS_PLATFORM_ADMINS`, comma-separated (decided 2026-11-29). *Alternative:* the chat tool's system-admin role, which would make chat admins platform admins too.
   - **Built in MS2:** `rundata.audit_view`, and `coworkers-platform runs show <run> --as <login>` on top of it ([M39](#verification)). An unknown run gets the same answer as someone else's.
   - **The boundary is the person, not the team** ([D4](#decided)). A run can read a private source its requester can reach, so a teammate or channel member mustn't see its tool results.
@@ -289,9 +289,11 @@ Decided with the user on 2026-11-30, when the project was repurposed. The build 
 
 ### Triggers
 
-- **M19. Every trigger produces the same event format.** Today's triggers are mentions and DMs in chat ([S8](#simplifications)); schedules come in R15 ([F41](FUTURE_WORK.md#f41-scheduled-work)).
+- **M19. Every trigger produces the same event format.** Today's triggers are mentions and DMs in chat ([S8](#simplifications)) and schedules ([R15](MILESTONES.md#r15-scheduled-work)).
+  - **Schedules** (decided 2026-12-02, R15b): a deployment's schedule file (`COWORKERS_SCHEDULE_FILE`) names, per schedule, the agent, a cron expression in a time zone, the chat channel and the request. Each slot is a `message` event from the source `schedule` with no requester, so it acts as the agent's bot ([D40](#decided)); its `dedup_key` is the schedule and the slot, so every worker ticks the scheduler and the slot still runs once ([M15](#execution)), with no leader. Its answer is a new post in the channel, made once per run. A slot more than a grace window late (60 minutes) is skipped, not caught up. Time is the caller's, so tests, evals and `coworkers-platform schedules fire` run a slot when they choose; the dev stack fires none on its own (`COWORKERS_SCHEDULES_ENABLED=false`).
+  - *Alternatives:* schedules in the agents' specs, which would name channels and teams' own prompts, which specs stay free of, as with `BOT_CHANNELS` ([D30](#decided)); a `schedule` event kind, which needed a migration and carried nothing a message with no requester doesn't; a leader-elected scheduler ([F4](FUTURE_WORK.md#f4-high-availability-and-multi-region)), which the dedup key makes unnecessary.
 
-  **Event format v1** (decided 2026-11-28; [fields](ARCHITECTURE.md#events)): one envelope with `version`, `id`, `source`, `kind`, `dedup_key`, `occurred_at`, `agent`, `team`, `requester`, `reply_to` and `payload`. `kind` is `message`, which starts a run, or `approval`, which continues a waiting one; schedules add `schedule`. A unique index on `dedup_key` drops duplicates ([M15](#execution)).
+  **Event format v1** (decided 2026-11-28; [fields](ARCHITECTURE.md#events)): one envelope with `version`, `id`, `source`, `kind`, `dedup_key`, `occurred_at`, `agent`, `team`, `requester`, `reply_to` and `payload`. `kind` is `message`, which starts a run, or `approval`, which continues a waiting one; a schedule's slot is a `message` with no requester. A unique index on `dedup_key` drops duplicates ([M15](#execution)).
 
   Agents act when asked. Triggers from the git and ticket tools ([S18](#simplifications), [F28](FUTURE_WORK.md#f28-more-entry-points)) and passive channel listening ([F12](FUTURE_WORK.md#f12-passive-channel-listening)) are deferred.
 - **M34. A front-door bot that routes requests is deferred** ([F29](FUTURE_WORK.md#f29-delegation-and-a-front-door-bot)).
@@ -431,7 +433,7 @@ Decided with the user on 2026-11-30, when the project was repurposed. The build 
   - **`rundata` is how people read run data** ([M13](#identity-and-policy)). It builds on `audit`'s query module and reads the other tables with its own queries. *Trade-off accepted:* it depends on their table schemas, which the import check can't see, so a schema change needs a `rundata` test.
   - **Each table has one module that writes it.** Migrations are one sequence in `db`: numbered SQL files, applied in order by a small runner that records each one. Forward only, no ORM (decided 2026-11-28).
   - **Tests mirror the modules** (`packages/platform/tests/<module>/`), so a module check runs one folder. Fakes shared by several modules ([M37](#verification)) sit in `tests/fakes/`.
-  - **Modules are created when they're built.** A `triggers` module comes with schedules ([F41](FUTURE_WORK.md#f41-scheduled-work)); the connector registry gets its module in [R4](MILESTONES.md#r4-connector-registry-and-agent-resolution).
+  - **Modules are created when they're built.** The `triggers` module came with schedules ([R15](MILESTONES.md#r15-scheduled-work)); the connector registry gets its module in [R4](MILESTONES.md#r4-connector-registry-and-agent-resolution).
 
 ---
 
@@ -457,7 +459,7 @@ Each simplification is decided. It lists what changes, the trade-off accepted, a
 - **S6. Agents are configuration; custom logic lives in connectors.** Every agent is a YAML spec run by one generic agent loop ([D32](#decided)). Custom logic means writing a connector's MCP tool, or a skill later, never agent code.
   - *Trade-off:* complex custom orchestration has to become a tool or a scheduled job.
   - *Later:* none. This holds in production too, and keeps logic behind the tool gateway.
-- **S8. No passive listening to channels.** Agents act when asked; scheduled scans add proactive behaviour first ([F41](FUTURE_WORK.md#f41-scheduled-work)).
+- **S8. No passive listening to channels.** Agents act when asked, or on a schedule ([M19](#triggers)), which adds proactive behaviour first.
   - *Trade-off:* agents won't notice something said in a channel unless someone asks.
   - *Later:* [F12](FUTURE_WORK.md#f12-passive-channel-listening).
 - **S9. Simple policy rules instead of OPA or Cedar.** YAML rules (team, agent, tool, risk class → allow, deny or needs approval), read in layers, with deny by default.
@@ -488,7 +490,7 @@ Each simplification is decided. It lists what changes, the trade-off accepted, a
 - **S17. One queue with no per-team fairness or team budgets** ([M18](#execution)). Each run still has hard limits ([M17](#execution)).
   - *Trade-off:* a busy team can delay others, and a team's total spend has no cap.
   - *Later:* [F27](FUTURE_WORK.md#f27-per-team-fairness-and-budgets).
-- **S18. Agents start only from chat** ([M19](#triggers)). Schedules come in R15 ([F41](FUTURE_WORK.md#f41-scheduled-work)). No triggers from the git or ticket tools and no message actions.
+- **S18. Agents start only from chat and schedules** ([M19](#triggers)). No triggers from the git or ticket tools and no message actions.
   - *Trade-off:* people can't assign a ticket or a PR review to an agent. They mention it in chat instead.
   - *Later:* [F28](FUTURE_WORK.md#f28-more-entry-points).
 - **S19. The team file is the fallback directory** ([H4](#high-confidence)), used when no connector is named as the directory ([D33](#decided), R11), and by the tests and fakes, which write their own. It's a path setting with no default (R12).

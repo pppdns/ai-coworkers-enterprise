@@ -16,5 +16,8 @@ The teams and suites are the development seed's company's, and its team file, wh
 | `triage-bot` | `eng-billing` | in `#team-eng-billing`, or by DM |
 | `deal-bot` | `sales` | in `#team-sales`, or by DM |
 | `support-bot` | `support` | in `#team-support`, or by DM |
+| `standup-bot` | `finance`, `eng-billing`, `it`: one each, with its own bot (`standup-<team>`) | on a schedule, posting its team's digest; also by mention |
+
+A schedule starts a run nobody asked for: it acts as the agent's bot's own account in each tool, whose groups there the deployment sets (`BOT_GROUPS`, [D40](../docs/ASSUMPTIONS.md#decided)). The schedules themselves are the deployment's, not the agents' ([dev/schedules.yaml](../dev/schedules.yaml), [M19](../docs/ASSUMPTIONS.md#triggers)), and an eval case can be a schedule's (`schedule: true`, no requester).
 
 In development, the chat connector's `BOT_CHANNELS` setting also keeps bots in the seed's channels the bible names, such as `support-bot` in `#support-escalations` ([D30](../docs/ASSUMPTIONS.md#decided), [R14](../docs/MILESTONES.md#r14-more-agent-skills)).

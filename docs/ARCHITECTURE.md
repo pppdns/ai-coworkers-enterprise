@@ -62,7 +62,7 @@ flowchart TB
 |---|---|---|---|
 | Chat interface and connector | The chat interface (`chat`): intake, reactions, progress, approval cards, replies, the restricted-source note, built in MS3; implemented by the chat connector, Mattermost today (`connectors/mattermost/`, R10) | Decided | [H1](ASSUMPTIONS.md#high-confidence), [M23](ASSUMPTIONS.md#guardrails), [M35](ASSUMPTIONS.md#triggers), [S22](ASSUMPTIONS.md#simplifications) |
 | Connectors | One object per tool in one list: its type, settings, MCP server and setup; agents resolve against the enabled ones ([R4](MILESTONES.md#r4-connector-registry-and-agent-resolution)) | Decided | [D30](ASSUMPTIONS.md#decided), [D31](ASSUMPTIONS.md#decided), [D32](ASSUMPTIONS.md#decided) |
-| Trigger adapter | Schedules, including scheduled scans ([R15](MILESTONES.md#r15-scheduled-work)) | Not designed | [M19](ASSUMPTIONS.md#triggers) |
+| Trigger adapter | Schedules (`triggers`): a deployment's schedule file; every worker ticks, and each due slot becomes one event, answered in its channel by the agent's bot ([R15](MILESTONES.md#r15-scheduled-work)) | Decided | [M19](ASSUMPTIONS.md#triggers), [D40](ASSUMPTIONS.md#decided) |
 | Events and jobs | One event format, duplicate check, one queue | Outline | [S2](ASSUMPTIONS.md#simplifications), [M18](ASSUMPTIONS.md#execution) |
 | Execution | Pydantic AI's agent loop, runs that resume, waits, budgets | Outline | [M14](ASSUMPTIONS.md#execution), [M17](ASSUMPTIONS.md#execution), [M32](ASSUMPTIONS.md#delivery) |
 | Management | Loads versioned specs and policies from `agents/` in the app image | Outline | [M2](ASSUMPTIONS.md#composition), [M41](ASSUMPTIONS.md#delivery) |
@@ -139,7 +139,7 @@ stateDiagram-v2
 ## Identity, permissions and policy
 
 **Outline.** [D4](ASSUMPTIONS.md#decided), [M8](ASSUMPTIONS.md#identity-and-policy)–[M13](ASSUMPTIONS.md#identity-and-policy), [S4](ASSUMPTIONS.md#simplifications).
-- Every run carries a principal: requester, agent and team. The team is the agent's owning team. A run nobody asked for, such as a scheduled one ([F41](FUTURE_WORK.md#f41-scheduled-work)), has no requester: it acts as the agent's bot, with an account of its own in each tool and the access its groups there give it ([D40](ASSUMPTIONS.md#decided)).
+- Every run carries a principal: requester, agent and team. The team is the agent's owning team. A run nobody asked for, such as a scheduled one ([M19](ASSUMPTIONS.md#triggers)), has no requester: it acts as the agent's bot, with an account of its own in each tool and the access its groups there give it ([D40](ASSUMPTIONS.md#decided)).
 - Effective permissions are the overlap of agent grants, the requester's access and team policy.
 - **Decided (R11):** a person's teams come from a directory: the connector `COWORKERS_DIRECTORY` names (Redmine's groups in development), or else the team file `COWORKERS_TEAM_FILE` names, or else nobody is in a team ([D33](ASSUMPTIONS.md#decided), [H4](ASSUMPTIONS.md#high-confidence), R12). It's asked again on every job, and one that can't be read makes the requester no member for that job. A run's team is the agent's owning team; the requester's teams only decide whether rules treat them as a member.
 - **Decided:** the rule format ([M9](ASSUMPTIONS.md#identity-and-policy)). Inside a layer the first matching rule decides, and no match means deny. Across the company, team and agent layers the strictest answer wins. The agent's layer is its spec's resolved tools, the enabled connectors' blocks (R4).
@@ -188,13 +188,13 @@ flowchart LR
 |---|---|
 | `version` | `1`. It changes only when a field changes meaning; a new `kind` doesn't change it |
 | `id` | Given at intake |
-| `source` | the chat connector's name, such as `mattermost` ([R10](MILESTONES.md#r10-chat-as-a-connector-type)); `schedule` with schedules ([F41](FUTURE_WORK.md#f41-scheduled-work)). Any lowercase name (`^[a-z][a-z0-9_]*$`), so a new connector needs no migration |
-| `kind` | `message` starts a run. `approval` continues a waiting one. Schedules would add `schedule` ([F41](FUTURE_WORK.md#f41-scheduled-work)) |
-| `dedup_key` | Unique per source event: `<source>:post:<message id>:<team>/<agent>` for a message (`mattermost:post:…` today, R10), so a post that mentions two agents starts a run for each; `approval:<run>:<tool call>:<login>` for an answer, so someone else's refused click doesn't use up the requester's (both changed in MS3). A second event with the same key is dropped |
+| `source` | the chat connector's name, such as `mattermost` ([R10](MILESTONES.md#r10-chat-as-a-connector-type)); `schedule` for a schedule's slot ([M19](ASSUMPTIONS.md#triggers)). Any lowercase name (`^[a-z][a-z0-9_]*$`), so a new connector needs no migration |
+| `kind` | `message` starts a run, a schedule's slot too. `approval` continues a waiting one |
+| `dedup_key` | Unique per source event: `<source>:post:<message id>:<team>/<agent>` for a message (`mattermost:post:…` today, R10), so a post that mentions two agents starts a run for each; `approval:<run>:<tool call>:<login>` for an answer, so someone else's refused click doesn't use up the requester's (both changed in MS3); `schedule:<name>:<slot in UTC>` for a schedule's slot, so it runs once however many workers tick (R15). A second event with the same key is dropped |
 | `occurred_at` | When it happened at the source |
 | `agent`, `team` | The agent addressed (its spec's file name) and its owning team |
-| `requester` | The person's chat login, the platform's name for them; their account in each tool is found per call ([D38](ASSUMPTIONS.md#decided), R11); empty for a scheduled run ([F41](FUTURE_WORK.md#f41-scheduled-work)), which acts as its bot ([D40](ASSUMPTIONS.md#decided)) |
-| `reply_to` | Where the answer goes: channel, thread and post. Only the chat adapter reads it |
+| `requester` | The person's chat login, the platform's name for them; their account in each tool is found per call ([D38](ASSUMPTIONS.md#decided), R11); empty for a scheduled run ([M19](ASSUMPTIONS.md#triggers)), which acts as its bot ([D40](ASSUMPTIONS.md#decided)) |
+| `reply_to` | Where the answer goes: channel, thread and post; for a schedule, the channel alone, where the answer is a new post. Only the chat adapter reads it |
 | `payload` | By kind. `message`: the text. `approval`: the run, the tool call and the answer |
 
 ## Data and storage

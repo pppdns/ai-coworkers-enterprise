@@ -8,7 +8,7 @@ Each entry covers:
 - **Adopt when:** the signal that it's needed.
 - **How it fits:** the interface or component it plugs into, so adding it later doesn't mean a rewrite.
 
-**On the roadmap:** [F41](#f41-scheduled-work) scheduled work ([R15](MILESTONES.md#r15-scheduled-work)), [F13](#f13-web-console) the web console ([R16](MILESTONES.md#r16-web-console)), and the first [F45](#f45-hosted-connectors) hosted connectors (after [R13](MILESTONES.md#r13-connector-kit-and-the-first-new-connector)).
+**On the roadmap:** [F13](#f13-web-console) the web console ([R16](MILESTONES.md#r16-web-console)), and the first [F45](#f45-hosted-connectors) hosted connectors (after [R13](MILESTONES.md#r13-connector-kit-and-the-first-new-connector)).
 
 | Area | Items |
 |---|---|
@@ -66,7 +66,6 @@ Removed on 2026-11-30 with the move to a fixed, developer-maintained set of agen
 - **How it fits:**
   - Postgres with replicas and failover.
   - Several app instances behind a load balancer.
-  - Leader election for the scheduler ([F41](#f41-scheduled-work)), so scheduled scans run once.
   - Region choice, if a data residency rule appears ([D22](ASSUMPTIONS.md#decided)).
 
 ### F24. Exactly-once writes
@@ -250,7 +249,7 @@ Removed on 2026-11-30 with the move to a fixed, developer-maintained set of agen
 
 ### F12. Passive channel listening
 
-- **Replaces:** mentions and DMs only; agents act when asked ([S8](ASSUMPTIONS.md#simplifications)). Scheduled scans add some proactive behaviour first ([F41](#f41-scheduled-work)).
+- **Replaces:** mentions and DMs only; agents act when asked ([S8](ASSUMPTIONS.md#simplifications)). Scheduled digests add some proactive behaviour first ([M19](ASSUMPTIONS.md#triggers)).
 - **Why not now:** reading every message needs a filter before the LLM, per-team budgets ([F27](#f27-per-team-fairness-and-budgets)), and agreement from teams that agents may read everything in their channels.
 - **Adopt when:** teams want agents to step in without being asked, beyond what scheduled scans catch.
 - **How it fits:** a trigger in the chat connector that subscribes to message events in channels where the agent has been added.
@@ -278,7 +277,7 @@ Removed on 2026-11-30 with the move to a fixed, developer-maintained set of agen
 
 ### F28. More entry points
 
-- **Replaces:** chat mentions and DMs only ([S18](ASSUMPTIONS.md#simplifications)). Schedules are [F41](#f41-scheduled-work).
+- **Replaces:** chat mentions and DMs, and schedules ([S18](ASSUMPTIONS.md#simplifications), [M19](ASSUMPTIONS.md#triggers)).
 - **Why not now:** each new entry point needs its own intake, a mapping from that tool's user to a person, a way to pick the agent through the shared account ([S12](ASSUMPTIONS.md#simplifications)), and replies in that tool. Redmine 6.0 has no webhooks, and message actions need a chat plugin.
 - **Adopt when:** people want to hand work to agents where it lives, by assigning a ticket or requesting a PR review.
 - **How it fits:** each source is one more trigger in its connector, producing the same event format ([M19](ASSUMPTIONS.md#triggers)), so runs don't change.
@@ -311,14 +310,14 @@ Removed on 2026-11-30 with the move to a fixed, developer-maintained set of agen
 
 ### F41. Scheduled work
 
-- **On the roadmap:** [R15](MILESTONES.md#r15-scheduled-work).
-- **Replaces:** agents start only when someone asks in chat ([S18](ASSUMPTIONS.md#simplifications)). Chasing a stale review ([UC4](USE_CASES.md#uc4-chase-a-stale-pr-review)) or checking a stuck request ([UC5](USE_CASES.md#uc5-check-on-and-unstick-a-request)) works on request.
-- **What it needs:** scheduled runs have no requester, so they need permission design of their own: writes through the shared agent account ([S12](ASSUMPTIONS.md#simplifications)), and an actor narrower than the owner team for company-wide agents ([M44](ASSUMPTIONS.md#composition)).
+- **Built in [R15](MILESTONES.md#r15-scheduled-work):** schedules in a deployment's file, each slot a run with no requester that acts as its agent's bot ([M19](ASSUMPTIONS.md#triggers), [D40](ASSUMPTIONS.md#decided)), and the standup bots' digests ([UC13](USE_CASES.md#uc13-scheduled-digests)). What's left is below.
+- **Replaces:** nothing scheduled but what a schedule file names; a team's digest is a schedule an operator adds.
+- **Why not now:** no need yet beyond the digests.
+- **Adopt when:** the platform needs its own recurring jobs, or teams want to manage their schedules.
 - **How it fits:**
-  - **A schedule trigger:** specs declare schedules (a cron expression, a prompt and the channel to post in). One scheduler, with a leader when there are several instances ([F4](#f4-high-availability-and-multi-region)), turns each due slot into an event with `source` and `kind` `schedule` and a dedup key of agent and slot, through the same queue ([M19](ASSUMPTIONS.md#triggers), [M15](ASSUMPTIONS.md#execution)).
-  - **The principal:** no requester, and the owning team stands in ([M8](ASSUMPTIONS.md#identity-and-policy)). Tools act as the shared agent account, which policy limits to the team's own repos and projects. The MCP servers' refusal of calls with no requester ([M4](ASSUMPTIONS.md#composition)) gives way to that check. Such runs are visible to platform admins only ([M13](ASSUMPTIONS.md#identity-and-policy)).
-  - **First uses:** stale PRs per owning team, stuck tickets, docs past their review date and digests ([UC13](USE_CASES.md#uc13-scheduled-digests)), posted to the team's channel.
-  - **Maintenance jobs** such as retention ([F36](#f36-retention-of-run-data)) run on the same scheduler.
+  - **Maintenance jobs** such as retention ([F36](#f36-retention-of-run-data)) run on the same scheduler, as schedules whose run calls no agent.
+  - **Schedules for company-wide agents** ([M44](ASSUMPTIONS.md#composition)): the agent's bot with groups of its own, as for any bot.
+  - **Teams' own schedules** in the web console ([F13](#f13-web-console)), stored in the database instead of the file.
 
 ### F43. Run status in Mattermost
 
