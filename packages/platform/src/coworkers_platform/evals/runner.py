@@ -540,7 +540,8 @@ async def _bots(
     writers = await connectors.bot_credentials(conn, store, enabled)
     if missing := unwritable(enabled, writers):
         raise EvalError(
-            "bots that can't write as themselves (see the warnings above): "
+            "bots with no credential to write with as themselves (their account is missing "
+            "or not the stack's, or the tool refused one: a warning says why): "
             + "; ".join(f"{name}: {', '.join(bots)}" for name, bots in missing.items())
             + ". Their writes would be refused in every case, so the evals stop"
         )

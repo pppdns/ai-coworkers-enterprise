@@ -111,7 +111,9 @@ async def accounts() -> AsyncIterator[ToolAccounts]:
 async def _call(accounts: ToolAccounts, tool: str, args: dict[str, Any]) -> str:
     """One tool call in a run nobody asked for, through the gateway and the real server."""
     server = tool.split(".", 1)[0]
-    servers = connectors.build_servers(_settings(), _credentials(), {})  # Redmine and Gitea only
+    servers = connectors.build_servers(
+        _settings(), _credentials(), {}
+    )  # it writes in Redmine and Gitea only
     gateway = ToolGateway({server: servers[server]}, accounts)
     seen: list[str] = []
 

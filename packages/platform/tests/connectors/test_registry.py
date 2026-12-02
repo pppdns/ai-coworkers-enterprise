@@ -97,34 +97,6 @@ async def test_the_platform_builds_the_enabled_connectors_that_have_a_credential
     assert sorted(servers) == ["redmine"]
 
 
-def test_a_server_that_writes_as_the_bot_gets_its_own_bots_credentials(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The worker's and the evals' servers write as the agent's bot only with the bots'
-    credentials the bootstrap kept for that tool (R15c); a tool that impersonates gets none."""
-    got: dict[str, dict[str, Any]] = {}
-    for name in ("redmine", "bookstack", "wikijs"):
-
-        def build(*_args: Any, name: str = name, **kwargs: Any) -> str:
-            got[name] = kwargs
-            return name
-
-        monkeypatch.setitem(
-            connectors.BY_NAME, name, dataclasses.replace(connectors.BY_NAME[name], server=build)
-        )
-    enabled = {
-        name: connectors.BY_NAME[name].settings(
-            enabled=True, url=f"http://{name}", account_email="coworkers@corp.example"
-        )
-        for name in ("redmine", "bookstack", "wikijs")
-    }
-    writers = {"bookstack": {"help-bot": ("help-bot@corp.example", "bs-token")}}
-    connectors.build_servers(enabled, dict.fromkeys(enabled, "token"), writers)
-    assert got["bookstack"]["bot_credentials"] == writers["bookstack"]
-    assert got["wikijs"]["bot_credentials"] == {}  # none kept there: its writes are refused
-    assert "bot_credentials" not in got["redmine"]
-
-
 async def test_setup_skips_the_disabled_and_goes_on_past_a_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

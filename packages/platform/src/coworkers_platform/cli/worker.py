@@ -14,6 +14,7 @@ import asyncio
 import logging
 import signal
 from datetime import timedelta
+from typing import Any
 
 from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
@@ -67,7 +68,7 @@ async def main(settings: Settings, enabled: connectors.Enabled) -> None:
     pool = create_pool(database_url, max_size=settings.worker_concurrency * 2 + 2)
     await pool.open(wait=False)
     credentials: dict[str, str] = {}
-    writers: dict[str, dict[str, tuple[str, str]]] = {}  # bots' own credentials (R15c)
+    servers: dict[str, Any] = {}
     chat: ChatInterface = FakeChat()
     if settings.secrets_key is None:
         log.warning("no secrets key; running without MCP servers or a chat connector")
@@ -75,8 +76,7 @@ async def main(settings: Settings, enabled: connectors.Enabled) -> None:
         try:
             async with pool.connection() as conn:
                 store = SecretsStore(settings.secrets_key.get_secret_value())
-                credentials = await connectors.ready(conn, store, enabled)
-                writers = await connectors.bot_credentials(conn, store, enabled)
+                credentials, servers = await connectors.ready_servers(conn, store, enabled)
                 setup = connectors.Setup(settings, connectors.catalog(credentials))
                 chat = await connectors.load_chat(conn, store, enabled, setup) or chat
         except SecretsError:
@@ -94,7 +94,7 @@ async def main(settings: Settings, enabled: connectors.Enabled) -> None:
         config_dir=settings.config_dir,
         catalog=catalog,
         models=ModelGateway.for_route(settings.models, settings.llm_route, settings.llm_api_key()),
-        tools=ToolGateway(connectors.build_servers(enabled, credentials, writers), accounts),
+        tools=ToolGateway(servers, accounts),
         chat=chat,
         limits=limits(settings),
         max_attempts=settings.job_max_attempts,

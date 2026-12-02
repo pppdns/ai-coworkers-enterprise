@@ -4,12 +4,14 @@ and never takes over an account it didn't make."""
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass, field, replace
-from typing import ClassVar
+from typing import Any, ClassVar
 
 import psycopg
 import pytest
 
+from coworkers_platform import connectors
 from coworkers_platform.connectors import bots
 from coworkers_platform.connectors.base import ConnectorSetupError, Found
 from coworkers_platform.connectors.redmine import RedmineSettings
@@ -155,3 +157,37 @@ async def test_a_writing_bots_credential_is_kept_while_it_works(db_url: str) -> 
         del tool.accounts["help-bot"]
         await bots.sync(tool, _cfg(groups), "bookstack", conn, store)
         assert await store.get(conn, name, kind="api_key") == "help-bot-token-3"
+
+
+async def test_the_workers_servers_write_with_their_own_bots_credentials(
+    db_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The worker's servers (``ready_servers``) get the credentials the bootstrap kept, each
+    writes-as-bot server its own tool's bots' (R15c); a tool that impersonates gets none."""
+    got: dict[str, dict[str, Any]] = {}
+    for name in ("redmine", "bookstack", "wikijs"):
+
+        def build(*_args: Any, name: str = name, **kwargs: Any) -> str:
+            got[name] = kwargs
+            return name
+
+        monkeypatch.setitem(
+            connectors.BY_NAME, name, dataclasses.replace(connectors.BY_NAME[name], server=build)
+        )
+    groups = {"help-bot": ["Editor"]}
+    enabled = {
+        name: connectors.BY_NAME[name].settings(
+            enabled=True, url=f"http://{name}", account_email="c@corp.example", bot_groups=groups
+        )
+        for name in ("redmine", "bookstack", "wikijs")
+    }
+    store = SecretsStore("ab" * 32)
+    async with await psycopg.AsyncConnection.connect(db_url, autocommit=True) as conn:
+        for name in enabled:
+            await store.put(conn, connectors.BY_NAME[name].secret, f"{name}-key", kind="api_key")
+        await store.put(conn, bots.credential_name("bookstack", "help-bot"), "bs", kind="api_key")
+        _, servers = await connectors.ready_servers(conn, store, enabled)
+    assert sorted(servers) == ["bookstack", "redmine", "wikijs"]
+    assert got["bookstack"]["bot_credentials"] == {"help-bot": ("help-bot@corp.example", "bs")}
+    assert got["wikijs"]["bot_credentials"] == {}  # none kept there: its writes are refused
+    assert "bot_credentials" not in got["redmine"]

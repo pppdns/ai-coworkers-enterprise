@@ -153,6 +153,16 @@ async def bot_credentials(
     }
 
 
+async def ready_servers(
+    conn: AsyncConnection, store: SecretsStore, enabled: Enabled
+) -> tuple[dict[str, str], dict[str, Any]]:
+    """``ready``'s credentials and the MCP servers built with them, each server that writes as
+    the bot with the credentials the bootstrap kept for its bots (R15c): the worker's servers."""
+    credentials = await ready(conn, store, enabled)
+    writers = await bot_credentials(conn, store, enabled)
+    return credentials, build_servers(enabled, credentials, writers)
+
+
 def build_servers(
     enabled: Enabled,
     credentials: Mapping[str, str],
