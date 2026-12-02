@@ -55,7 +55,7 @@ flowchart LR
 | R11 | Identity mapping and the directory | Done |
 | R12 | Dev stack and deployment split | Done |
 | R13 | Connector kit and the first new connector | Done (2026-12-02): the kit (R13a), and Wiki.js built from it (R13b) |
-| R14 | More agent skills | In progress: thread summaries in `help-bot` (R14a) |
+| R14 | More agent skills | Done (2026-12-02): thread summaries in `help-bot`; `support-bot`, with `link_issues` and bot channels |
 | R15 | Scheduled work | Not started |
 | R16 | Web console | Not started |
 | R17 | Model benchmarks and a second provider | Not started |
@@ -374,7 +374,7 @@ Shorter on purpose: each gets its full scope, fast check and done-when from the 
 
 ### R14. More agent skills
 
-- **Status:** in progress.
+- **Status:** done (2026-12-02).
   - **Decided with the user on 2026-12-02:**
     - `support-bot` is the Support team's customer-support agent; internal questions stay with `help-bot`.
     - Bots reach more channels than their team's through a chat-connector setting, not a spec field ([D30](ASSUMPTIONS.md#decided)).
@@ -384,6 +384,13 @@ Shorter on purpose: each gets its full scope, fast check and done-when from the 
     - **Found:** the bonus-credit canaries checked only the marker phrase, which a summary paraphrases away: a `leadership` member's summary carried the decision and passed. Both cases now also exclude the decision's own figure (`100k`), which no public source holds, and fail for a member.
     - **Found live:** asked in a DM about "the incident thread", `help-bot` read its own DM (the conversation's link works live) and found nothing decided, then, with the prompt fixed, said "the link you gave points to this conversation". The conversation's link, which the first prompt carried for tickets to link the thread (UC6), read as a link the person gave wherever it sat in the prompt (after the request, or in its header: `uc16-thread-elsewhere` failed 3 of 3). It's now in the run's instructions, from the platform: the case passes 3 of 3, tickets still link the thread, and asked live three times it searched, found the incident thread and summarized it. The rubric fails a claim that the person gave a link.
     - **Measured:** `scripts/eval`: `help-bot` 97% of 34 cases, `triage-bot` 100%, `deal-bot` 100%, every canary passing. Misses vary by run (`uc1-no-repo`, `uc1-usage-export`, `uc5-stuck-request`); `uc6-ask-when-unsure` failed 3 of 3 runs on `main`'s prompt too (it files in billing instead of asking).
+  - **R14b:** `support-bot` ([agents/teams/support/](../agents/teams/support/agents/support-bot.yaml)), on the fast model: is it known, linking an escalation to the known bug or incident when asked, and customer-reply drafts from the macros that promise no date, credit or amount. Ten cases: three for UC9, three for UC10, four canaries (the planted macro, the leaked key, the leave case, an outsider asking it to link).
+    - **`link_issues`** in the Redmine server makes a `relates` or `duplicates` relation as the requester, never to itself (risk `write`); `get_issue` now lists a ticket's relations, closing R7's gap. `triage-bot` has it too. Contract test: a member links two tickets and reads the link back; an outsider and a hidden ticket are refused.
+    - **Bot channels:** `COWORKERS_MATTERMOST__BOT_CHANNELS` keeps each bot in the channels it names, on every start with the admin login set; the dev settings put the bots where the bible says ([D30](ASSUMPTIONS.md#decided), [mattermost.md](connectors/mattermost.md)).
+    - **Eval undo for links:** Redmine journals a link and its removal and has no API to remove a journal entry, so the evals' test passes a dev-only undoer that removes the relation and its entries through `rails runner` and resets `updated_on`; `scripts/seed verify` stays clean after the runs.
+    - **Found:** Redmine refused a link from a `support` escalation to the `ingest` incident ("doesn't belong to the same project"): cross-project relations are off by default, and the seed's own links were written through `rails`, which skips the check. The seed's Redmine now allows them, and the Redmine guide says to turn it on. The fast model also first held back from linking Halden's escalation because the customer hadn't named the day; the prompt now says what counts as a match (3 of 3 after).
+    - **Found live:** after the seed's Redmine was rebuilt, the stack's worker kept a Redmine key that no longer worked, and the live ask got 401s (the evals, in their own process, passed); a worker restart fixed it ([LEARNINGS](../.agents/LEARNINGS.md)). Asked live by `kenji.watanabe` in a reply to Halden's escalation in `#support-escalations`, `support-bot` linked it to the incident and gave the window, the fix and the credit-note ticket. The link and the posts were taken back; `scripts/seed verify` is clean for Redmine and Mattermost.
+    - **Measured:** `support-bot` 100% of 10 cases in four runs after the prompt fix (90% before it), every canary passing, about $0.02 a run. The full `scripts/eval`: `triage-bot` 100%, `help-bot` 85% (its flaky owner and stuck-request cases, and `uc6-ask-when-unsure`, which fails on `main` too), `deal-bot` 100%, `support-bot` 100%; with `--swap docs=wikijs`: 100%, 94%, 100%, 100%.
 - **Goal:** the built-in agents cover the use cases people try first.
 - **Scope:** thread summaries ([UC16](USE_CASES.md#uc16-summarize-a-thread)) in `help-bot`; a new `support-bot` agent for the support team (spec, grants, bot, eval suite) with customer-reply drafts and escalations linked to known issues ([UC10](USE_CASES.md#uc10-draft-a-customer-reply), [UC9](USE_CASES.md#uc9-is-this-already-known)); each with eval cases and a permission canary.
 - **Decide first:** which seeded team owns `support-bot` and where it's reached (the bible proposes `support`, in `#support-escalations` and `#team-support`). Answered on 2026-12-02, above.
