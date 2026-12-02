@@ -82,8 +82,8 @@ class _BookStack:
         """A write as the bot: BookStack checks the bot's own permissions and credits it."""
         if self._writer is None:
             raise ToolError(
-                f"{self._bot} has no API access in BookStack, so it can't write there; "
-                "an admin gives it a role with 'Access system API'"
+                f"{self._bot} has no BookStack account with API access to write with; an admin "
+                "adds it to the connector's BOT_GROUPS with a role that has 'Access system API'"
             )
         return await self._send(self._writer, f"the bot {self._bot}", method, path, what, kwargs)
 

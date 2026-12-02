@@ -33,4 +33,5 @@ The Redmine server's rules apply. Also: **never return something before its perm
 **Pitfalls**
 - **BookStack prefers a session cookie to an API token,** even a guest's from `/login`: a client that has fetched a web page must drop its cookies before a token call.
 - **BookStack's API accepts only reads with a session cookie;** the bootstrap uses the web forms for writes (user, token).
+- **Two layer runs at once break each other:** each deletes and remakes the test bots, so the other's tokens stop working mid-test (401). Run it once at a time.
 - **Redirects name the public URL** (`APP_URL`, for example `http://localhost:16875`), which the stack's network can't reach: inside Compose, take the path from `Location` instead of following it.

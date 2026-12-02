@@ -542,12 +542,13 @@ def build_server(
 
 def _expires(jwt: str) -> float:
     """When a Wiki.js session token ends (its ``exp``), read without checking its signature:
-    only to know when to sign in again. Unreadable, it's treated as ending now."""
+    only to know when to sign in again. Unreadable, it's kept a while: Wiki.js's sessions last
+    half an hour, and signing in for every write would run into its limit."""
     try:
         part = jwt.split(".")[1]
         return float(json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))["exp"])
     except IndexError, ValueError, KeyError, TypeError:
-        return 0.0
+        return time.time() + 600
 
 
 def _note(text: str) -> str:

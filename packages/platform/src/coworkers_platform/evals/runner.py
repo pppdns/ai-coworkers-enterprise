@@ -34,6 +34,8 @@ from coworkers_platform.audit import for_run
 from coworkers_platform.chat import FakeChat, PendingCall, ThreadPost
 from coworkers_platform.connectors import ToolAccounts
 from coworkers_platform.connectors.accounts import MadeBots
+from coworkers_platform.connectors.base import BotWriter
+from coworkers_platform.connectors.bots import credential_name as bots_credential_name
 from coworkers_platform.db import migrate
 from coworkers_platform.evals import hooks
 from coworkers_platform.evals.cases import CaseSpec, EvalError, Expect, Suite
@@ -506,53 +508,92 @@ async def _bots(
     made: MadeBots | None,
     adopt: Collection[str],
 ) -> dict[str, dict[str, tuple[str, str]]]:
-    """The bots' accounts in this database, and the credentials they write with: the accounts
-    ``made`` recorded, those found in an ``adopt`` connector's tool by their email, then the
-    bootstrap's own bot step, which makes what an ``adopt`` connector's tool lacks and a
-    credential for each bot that writes as itself."""
+    """The bots' accounts in this database, and the credentials they write with (R15c): the
+    accounts ``made`` recorded, those found in an ``adopt`` connector's tool by their email.
+
+    An ``adopt`` connector's tool is the env's own (a tool swapped in that the stack doesn't
+    run): the bootstrap's bot step makes the accounts it lacks, and their credentials. In a
+    tool the stack runs, the env changes no account and only makes the bots that write as
+    themselves a credential of its own, one that leaves the stack's working."""
+    assert settings.secrets_key is not None
+    store = SecretsStore(settings.secrets_key.get_secret_value())
     setup = connectors.Setup(settings, catalog)
     for c in connectors.CONNECTORS:
         cfg = enabled.get(c.name)
         if cfg is None or c.bots is None or not cfg.bot_groups:
             continue
         have = dict(await made(c.name)) if made is not None else {}
-        if c.name in adopt:
-            have |= await _found(conn, settings, c, cfg, have)
-        for bot, account in have.items():
-            await conn.execute(
-                "INSERT INTO bot_accounts (connector, bot, account) VALUES (%s, %s, %s) "
-                "ON CONFLICT (connector, bot) DO NOTHING",
-                (c.name, bot, account),
-            )
-        await conn.commit()  # the bot step reads them on a connection of its own
-        if c.writes_as_bot or c.name in adopt:
-            await connectors.ensure_bots(setup, c, cfg)
-    assert settings.secrets_key is not None
-    store = SecretsStore(settings.secrets_key.get_secret_value())
+        async with _bot_tool(conn, store, c, cfg) as tool:
+            if c.name in adopt:
+                have |= await _found(tool, cfg, have)
+            for bot, account in have.items():
+                await conn.execute(
+                    "INSERT INTO bot_accounts (connector, bot, account) VALUES (%s, %s, %s) "
+                    "ON CONFLICT (connector, bot) DO NOTHING",
+                    (c.name, bot, account),
+                )
+            await conn.commit()  # the bot step reads them on a connection of its own
+            if c.name in adopt:
+                await connectors.ensure_bots(setup, c, cfg)
+            elif c.writes_as_bot:
+                await _credentials(tool, conn, store, c, cfg, have)
     return await connectors.bot_credentials(conn, store, enabled)
 
 
-async def _found(
+@contextlib.asynccontextmanager
+async def _bot_tool(
     conn: AsyncConnection,
-    settings: Settings,
+    store: SecretsStore,
     c: connectors.Connector[Any],
     cfg: connectors.ConnectorSettings,
-    have: Mapping[str, str],
-) -> dict[str, str]:
-    """The ``BOT_GROUPS`` bots' accounts already in ``c``'s tool, by their email."""
-    assert settings.secrets_key is not None and c.bots is not None
-    store = SecretsStore(settings.secrets_key.get_secret_value())
+) -> AsyncGenerator[Any]:
+    """``c``'s bots part, as the shared account this env's setup stored."""
+    assert c.bots is not None
     token = await store.get(conn, c.secret, kind="api_key")
     if token is None:
-        raise EvalError(f"{c.name} has no credential to find its bots with")
-    found: dict[str, str] = {}
+        raise EvalError(f"{c.name} has no credential to reach its bots with")
     async with httpx.AsyncClient(
         base_url=cfg.base_url, headers=c.headers(token), timeout=30
     ) as client:
-        tool = c.bots(client)
-        for bot in sorted(cfg.bot_groups.keys() - have.keys()):
-            email = cfg.bot_email(bot)
-            account = await tool.find(cfg.bot_login(bot), email) if email else None
-            if account is not None:
-                found[bot] = account.id
+        yield c.bots(client)
+
+
+async def _found(
+    tool: Any, cfg: connectors.ConnectorSettings, have: Mapping[str, str]
+) -> dict[str, str]:
+    """The ``BOT_GROUPS`` bots' accounts already in the tool, by their email."""
+    found: dict[str, str] = {}
+    for bot in sorted(cfg.bot_groups.keys() - have.keys()):
+        email = cfg.bot_email(bot)
+        account = await tool.find(cfg.bot_login(bot), email) if email else None
+        if account is not None:
+            found[bot] = account.id
     return found
+
+
+async def _credentials(
+    tool: Any,
+    conn: AsyncConnection,
+    store: SecretsStore,
+    c: connectors.Connector[Any],
+    cfg: connectors.ConnectorSettings,
+    have: Mapping[str, str],
+) -> None:
+    """A credential of the env's own for each bot the stack made, without changing its account.
+    A password would replace the stack's, so only a tool that gives several (tokens) can."""
+    if not isinstance(tool, BotWriter) or tool.kind != "api_key":
+        raise EvalError(
+            f"evals can't write as the bots in {c.name} while the stack runs it; swap it in "
+            "instead (--swap), so the evals have its bots to themselves"
+        )
+    for bot in sorted(have):
+        email = cfg.bot_email(bot)
+        account = await tool.find(cfg.bot_login(bot), email) if email else None
+        if account is None or account.id != have[bot]:
+            continue  # gone, or not the one the stack made: its writes are refused
+        try:
+            got = await tool.credential(account, None, cfg)
+        except connectors.ConnectorSetupError as e:
+            log.warning("a bot has no credential here: %s", e, extra={"connector": c.name})
+            continue
+        await store.put(conn, bots_credential_name(c.name, bot), got, kind=tool.kind)

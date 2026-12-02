@@ -212,7 +212,7 @@ async def test_a_write_goes_as_the_bot_and_only_with_its_own_token(
     server = _server(stub, bot_credentials=bots)
     args = {"page_id": 7, "text": "Out of date."}
     if credit is None:
-        with pytest.raises(ToolError, match="no API access in BookStack"):
+        with pytest.raises(ToolError, match="no BookStack account with API access"):
             await _call(server, "comment_on_page", args, meta=meta)
         assert stub.writes == []
         return

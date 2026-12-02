@@ -18,6 +18,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Mapping
 
+import httpx
 from psycopg import AsyncConnection
 
 from coworkers_platform.connectors.base import (
@@ -120,7 +121,7 @@ async def _keep_credential(
         have = None
     try:
         got = await tool.credential(found, have, cfg)
-    except ConnectorSetupError as e:
+    except (ConnectorSetupError, httpx.HTTPError) as e:  # the next start tries again
         log.warning(
             "a bot has no credential to write with; its writes here are refused",
             extra={"connector": connector, "bot": bot, "error": str(e)},
