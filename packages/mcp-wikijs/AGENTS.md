@@ -33,7 +33,7 @@ The BookStack server's rules apply: never return something before its access che
 - **What it leaves behind:** pages and comments under `platform-tests/`, the group on Tobias, the `platform-tests` rule in Staff, a `layer-check` key, the two test bots; `scripts/seed verify` checks none of them.
 
 **Pitfalls**
-- **Sign-ins are limited to five a minute per address** ("Too many requests"). The seed's Wiki.js trusts `X-Forwarded-For`, and the seeder, the layer check, the contract test's server and the canary send a random one per sign-in (dev only); the layer check's own bot setup doesn't, so two runs within a minute of each other can fail there.
+- **Sign-ins are limited to five a minute per address** ("Too many requests"). The seed's Wiki.js trusts `X-Forwarded-For`, and the seeder, the layer check, the contract test's server and the canary send a random one per sign-in (dev only); the platform's bot setup never signs in, so it doesn't count.
 - **One user's comments need a minimum delay** between them (Wiki.js's comment settings): a contract run right after another can be refused its bot comment ("a time limit before you can post another comment").
 - **`pages.single` needs `manage:pages`,** which people don't have: to ask Wiki.js what a person may see, open the page's path with their `jwt` cookie.
 - **`users.search` can't return `isActive`** (Wiki.js doesn't select it): read it from `users.single`.

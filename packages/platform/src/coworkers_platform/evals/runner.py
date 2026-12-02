@@ -593,7 +593,7 @@ async def _credentials(
             continue  # gone, or not the one the stack made: its writes are refused
         try:
             got = await tool.credential(account, None, cfg)
-        except connectors.ConnectorSetupError as e:
+        except (connectors.ConnectorSetupError, httpx.HTTPError) as e:
             log.warning("a bot has no credential here: %s", e, extra={"connector": c.name})
             continue
         await store.put(conn, bots_credential_name(c.name, bot), got, kind=tool.kind)

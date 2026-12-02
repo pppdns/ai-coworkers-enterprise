@@ -14,6 +14,7 @@ agents' prompts work unchanged (D31). Wiki.js has no books: a page lives at a pa
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import html
 import json
@@ -302,13 +303,20 @@ def build_server(
     links = (public_url or base_url).rstrip("/")
     server = FastMCP("wikijs", mask_error_details=True)
     sessions: dict[str, tuple[str, float]] = {}  # bot → its session token and when it ends
+    signing_in: dict[str, asyncio.Lock] = {}  # one sign-in at a time per bot
 
     async def session(bot: str, email: str, password: str) -> str:
         """The bot's session, signing in again only near its end: Wiki.js allows a few
         sign-ins a minute per address."""
-        have = sessions.get(bot)
-        if have and have[1] - time.time() > 120:
-            return have[0]
+        async with signing_in.setdefault(bot, asyncio.Lock()):
+            have = sessions.get(bot)
+            if have and have[1] - time.time() > 120:
+                return have[0]
+            jwt = await sign_in(bot, email, password)
+            sessions[bot] = (jwt, _expires(jwt))
+            return jwt
+
+    async def sign_in(bot: str, email: str, password: str) -> str:
         async with httpx.AsyncClient(
             base_url=base_url.rstrip("/"), transport=transport, timeout=20.0
         ) as client:
@@ -318,16 +326,22 @@ def build_server(
                 )
             except httpx.HTTPError:
                 raise ToolError("Wiki.js didn't answer; try again later") from None
-        body = resp.json() if resp.status_code == 200 else {}
+        try:
+            body = resp.json()
+        except ValueError:
+            body = {}
         login = ((body.get("data") or {}).get("authentication") or {}).get("login") or {}
         jwt = login.get("jwt")
         if not jwt:
             message = str((body.get("errors") or [{}])[0].get("message") or "").lower()
             if any(words in message for words in ("too often", "too many")):
                 raise ToolError("Wiki.js limits how often this can be done; try again shortly")
-            raise ToolError(f"Wiki.js refused the sign-in of the bot {bot}")
-        sessions[bot] = (jwt, _expires(jwt))
-        return jwt
+            raise ToolError(
+                f"Wiki.js refused the sign-in of the bot {bot}. If its password was changed in "
+                "Wiki.js, an admin deletes its account there and restarts the platform, which "
+                "makes it again"
+            )
+        return str(jwt)
 
     def meta_of(ctx: Context) -> dict[str, Any]:
         return dict(ctx.request_context.meta or {}) if ctx.request_context else {}

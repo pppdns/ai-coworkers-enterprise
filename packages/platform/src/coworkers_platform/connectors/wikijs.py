@@ -179,29 +179,6 @@ async def find_account(client: httpx.AsyncClient, email: str) -> str | None:
     return str(users[0]["email"]) if active else None
 
 
-async def _signs_in(base_url: str, email: str, password: str) -> bool:
-    """Whether a bot's local account signs in with ``password``. Wiki.js limits sign-ins to a
-    few a minute per address, so this is one per bot per start."""
-    async with httpx.AsyncClient(base_url=base_url, timeout=30) as client:
-        resp = await client.post(
-            "/graphql",
-            json={
-                "query": "mutation($u:String!,$p:String!){authentication{login(username:$u,"
-                'password:$p,strategy:"local"){responseResult{succeeded message} jwt}}}',
-                "variables": {"u": email, "p": password},
-            },
-        )
-    resp.raise_for_status()
-    body = resp.json()
-    if body.get("errors"):
-        message = str(body["errors"][0].get("message") or "")
-        if any(words in message.lower() for words in ("too often", "too many")):
-            raise WikijsSetupError("Wiki.js limits sign-ins; start again in a minute")
-        return False
-    login = ((body.get("data") or {}).get("authentication") or {}).get("login") or {}
-    return bool(login.get("jwt"))
-
-
 class WikijsBots:
     """A bot's own Wiki.js user, known by its email, and its groups (D40), through the API key,
     which acts as Wiki.js's first admin.
@@ -215,8 +192,10 @@ class WikijsBots:
         self._c = client
 
     async def credential(self, account: Found, have: str | None, cfg: ConnectorSettings) -> str:
-        base, email = str(self._c.base_url).rstrip("/"), account.email or ""
-        if have is not None and await _signs_in(base, email, have):
+        """The kept password, or a new one when there's none. It's never tried here: Wiki.js
+        allows five sign-ins a minute per address, which a start's bots would use up, and the
+        server signs in at the bot's first write. One changed in Wiki.js is refused there."""
+        if have is not None:
             return have
         password = random.token_urlsafe(24)
         done = await self._q(
@@ -225,9 +204,7 @@ class WikijsBots:
             id=int(account.id),
             p=password,
         )
-        self._ok(done["users"]["update"], f"set {email}'s password")
-        if not await _signs_in(base, email, password):
-            raise WikijsSetupError(f"{email} doesn't sign in with the password just set")
+        self._ok(done["users"]["update"], f"set {account.email}'s password")
         return password
 
     async def _q(self, query: str, **variables: Any) -> dict[str, Any]:

@@ -64,6 +64,7 @@ async def sync(
             raise ConnectorSetupError(cfg.unset("account_email") + " of bots (BOT_GROUPS)")
         want = set(names)
         found = await tool.find(login, email)
+        made_now = found is None
         if found is None:
             found = await tool.create(login, email, bot, want)
             changes.append(f"{bot}: created in {sorted(want)}")
@@ -88,7 +89,7 @@ async def sync(
         if (
             store is not None
             and isinstance(tool, BotWriter)
-            and await _keep_credential(tool, cfg, connector, bot, found, conn, store)
+            and await _keep_credential(tool, cfg, connector, bot, found, conn, store, made_now)
         ):
             changes.append(f"{bot}: a new credential to write with")
     for bot in sorted(before.keys() - cfg.bot_groups.keys()):
@@ -111,12 +112,14 @@ async def _keep_credential(
     found: Found,
     conn: AsyncConnection,
     store: SecretsStore,
+    made_now: bool,
 ) -> bool:
     """Whether the bot's credential was replaced. One the tool won't give is logged: the bot
-    can still read through the platform, and its writes there are refused."""
+    can still read through the platform, and its writes there are refused. An account made
+    just now has nothing a kept one would work with."""
     name = credential_name(connector, bot)
     try:
-        have = await store.get(conn, name, kind=tool.kind)
+        have = None if made_now else await store.get(conn, name, kind=tool.kind)
     except SecretsError:
         have = None
     try:

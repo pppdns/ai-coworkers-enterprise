@@ -150,3 +150,8 @@ async def test_a_writing_bots_credential_is_kept_while_it_works(db_url: str) -> 
         assert await bots.credentials(conn, store, "bookstack", _cfg(groups)) == {
             "help-bot": ("help-bot@corp.example", "help-bot-token-2")
         }
+        # Removed in the tool and made again: a kept credential is never the new account's,
+        # even where the tool can't tell (Wiki.js's password isn't tried at setup).
+        del tool.accounts["help-bot"]
+        await bots.sync(tool, _cfg(groups), "bookstack", conn, store)
+        assert await store.get(conn, name, kind="api_key") == "help-bot-token-3"
