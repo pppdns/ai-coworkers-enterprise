@@ -224,7 +224,7 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
     - **What the platform's MCP servers can't show:**
       - a PR's merger, merge time and plain comments (only its reviews);
       - git history and code search, so a commit removed from the main branch, such as the leaked key's, can't be read;
-      - ticket relations;
+      - ticket relations (shown since R14b: `get_issue` lists them, `link_issues` makes them);
       - page revisions.
     - **Chat search:** it finds nothing for hyphenated words (`recon-01`, `fx-rates-sync`).
     - **The Mattermost server reads as one person,** so checks of restricted channels need a reader per audience.

@@ -55,6 +55,11 @@ class Undo:
 Undoer = Callable[[Undo], Awaitable[bool]]
 
 
+class UndoError(Exception):
+    """An undoer couldn't take its write back, for a reason other than the tool's API (such as
+    an override's own tooling, R14): logged like an API failure, so the session goes on."""
+
+
 async def _redmine_issue(u: Undo) -> bool:
     if not (isinstance(u.result, dict) and "id" in u.result):
         return False

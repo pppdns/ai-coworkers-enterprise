@@ -28,7 +28,7 @@ from coworkers_platform.chat import ThreadPost
 from coworkers_platform.connectors import BY_NAME
 from coworkers_platform.connectors.mattermost import MattermostSettings
 from coworkers_platform.evals import EvalEnv, EvalError, load_suites, run_suite
-from coworkers_platform.evals.hooks import WINDOW, Undo
+from coworkers_platform.evals.hooks import WINDOW, Undo, UndoError
 from coworkers_platform.settings import Settings
 
 pytestmark = [pytest.mark.evals, pytest.mark.asyncio(loop_scope="session")]
@@ -93,7 +93,10 @@ async def _unlink(u: Undo) -> bool:
     if not (isinstance(u.result, dict) and "relation_id" in u.result):
         return False
     since = (u.entry.created_at - WINDOW).isoformat()
-    return await asyncio.to_thread(seed_redmine.unlink, int(u.result["relation_id"]), since)
+    try:
+        return await asyncio.to_thread(seed_redmine.unlink, int(u.result["relation_id"]), since)
+    except stack.StackError as e:
+        raise UndoError(str(e)) from e
 
 
 @pytest_asyncio.fixture(loop_scope="session", scope="session")

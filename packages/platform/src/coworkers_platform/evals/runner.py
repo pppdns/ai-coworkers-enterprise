@@ -381,7 +381,7 @@ class EvalEnv:
                         extra={"tool": e.tool, "run_id": str(run_id)},
                     )
                 self.undone.add(e.id)
-            except httpx.HTTPError, KeyError, AccountError:
+            except httpx.HTTPError, KeyError, AccountError, hooks.UndoError:
                 log.warning(
                     "couldn't undo an eval write", extra={"tool": e.tool, "run_id": str(run_id)}
                 )

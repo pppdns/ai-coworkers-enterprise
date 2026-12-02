@@ -83,7 +83,7 @@ Each server has unit tests with its system's HTTP stubbed, and contract tests ag
 
 | Server | Module checks (stubbed) | Layer check: contract tests |
 |---|---|---|
-| [Redmine](../packages/mcp-redmine/AGENTS.md#verify) | Acts as the requester, never as itself; errors reveal nothing; a close Redmine ignored is noticed | File, comment, find, change and close in `platform-tests` as a member; refused for an outsider; restricted and public tickets marked |
+| [Redmine](../packages/mcp-redmine/AGENTS.md#verify) | Acts as the requester, never as itself; errors reveal nothing; a close Redmine ignored is noticed | File, comment, link, find, change and close in `platform-tests` as a member; refused for an outsider, and a link to a ticket they can't see; restricted and public tickets marked |
 | [Gitea](../packages/mcp-gitea/AGENTS.md#verify) | The same, plus each result's audience and a merge Gitea didn't make | Open, review, approve, merge a PR; refused self-approval and reader merges; CODEOWNERS; team visibility ([D28](ASSUMPTIONS.md#decided)) |
 | [BookStack](../packages/mcp-bookstack/AGENTS.md#verify) | The server's own permission check, which stands in for BookStack's ([M11](ASSUMPTIONS.md#identity-and-policy)) | Its check agrees with BookStack's on a book only one role may read; a confidential page refused |
 | [Wiki.js](../packages/mcp-wikijs/AGENTS.md#verify) | Wiki.js's access rule, ported ([M11](ASSUMPTIONS.md#identity-and-policy)), as a table test whatever the rules' order; unpublished pages, the source's own permission | The same as BookStack's on the path `platform-tests/`; the permission canary: for people in and outside every restricted audience, the server's answer for every seed page is Wiki.js's own page view's |
@@ -127,7 +127,7 @@ Each server has unit tests with its system's HTTP stubbed, and contract tests ag
 ### Start automation
 
 - **Layer checks** (`runs`):
-  - the Gitea, Mattermost and Redmine connectors' setup against stubbed systems: accounts and bots made once, a working credential kept, a rejected one replaced ([connectors/](../packages/platform/tests/connectors/); [M12](ASSUMPTIONS.md#identity-and-policy), [M41](ASSUMPTIONS.md#delivery)).
+  - the Gitea, Mattermost and Redmine connectors' setup against stubbed systems: accounts and bots made once, a working credential kept, a rejected one replaced, bots kept in the channels `BOT_CHANNELS` names while a team's removal from its own channel sticks ([connectors/](../packages/platform/tests/connectors/); [M12](ASSUMPTIONS.md#identity-and-policy), [M41](ASSUMPTIONS.md#delivery)).
 - **Layer check** (`deploy`, in `scripts/verify --live`, R12): [deploy/compose.yaml](../deploy/compose.yaml) as its own project with its own database and Phoenix, configured only by connector settings and credentials ([dev/deploy-check/](../dev/deploy-check/coworkers.env)), against the seed's tools at their host URLs. It starts, its agents are on, and a DM to `help-bot` gets the deployment's own answer: with no LLM key, a failure naming a run in its own database ([D39](ASSUMPTIONS.md#decided)). Its DM costs cents, as the shared stack's `help-bot` answers it too.
 - **Live checks:** the app is healthy, and a second `up` changes nothing ([packages/platform/AGENTS.md](../packages/platform/AGENTS.md#verify)).
 
