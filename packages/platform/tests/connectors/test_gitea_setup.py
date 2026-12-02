@@ -35,6 +35,7 @@ class StubGitea:
     admin: bool = False
     password: str | None = None
     tokens: set[str] = field(default_factory=set)
+    unscoped: set[str] = field(default_factory=set)  # tokens without write:organization
     requests: list[str] = field(default_factory=list)
 
     def handle(self, request: httpx.Request) -> httpx.Response:
@@ -48,6 +49,9 @@ class StubGitea:
             if token in self.tokens:
                 return httpx.Response(200, json={"login": ACCOUNT, "is_admin": self.admin})
             return httpx.Response(401)
+        if path == "/api/v1/orgs" and method == "POST":  # the scope probe: an empty org
+            scoped = auth.removeprefix("token ") in self.tokens - self.unscoped
+            return httpx.Response(422 if scoped else 403)
         if path == f"/api/v1/users/{ACCOUNT}" and method == "GET":
             return httpx.Response(200 if self.exists else 404, json={})
         if path.startswith("/api/v1/admin/") and _basic(auth) != (ADMIN, "admin-pass"):
@@ -93,7 +97,11 @@ async def test_the_agent_account_is_made_once_and_its_token_kept(db_url: str) ->
 
     gitea.requests.clear()
     await ensure_gitea_account(setup, cfg, transport=transport)  # next start: nothing to do
-    assert gitea.requests == ["GET /api/healthz", "GET /api/v1/user"]
+    assert gitea.requests == ["GET /api/healthz", "GET /api/v1/user", "POST /api/v1/orgs"]
+
+    gitea.unscoped |= gitea.tokens  # a token from before bots needed write:organization
+    await ensure_gitea_account(setup, cfg, transport=transport)
+    assert await stored() in gitea.tokens - gitea.unscoped  # replaced
 
     gitea.tokens.clear()  # Gitea no longer accepts the token on file
     gitea.requests.clear()

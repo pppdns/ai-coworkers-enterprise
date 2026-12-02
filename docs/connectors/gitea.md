@@ -17,7 +17,7 @@ When no stored token works, as the tool's admin:
 
 ## Bots' own accounts
 
-A run nobody asked for, such as a scheduled digest, acts as its bot's own account here ([D40](../ASSUMPTIONS.md#decided)). On every start the bootstrap, as the shared account, makes a non-admin account for each bot `BOT_GROUPS` names (its login is the bot's name, its email that name at `ACCOUNT_EMAIL`'s domain; `ACCOUNTS` can name another), puts it in exactly its Gitea teams, as `org/team`, and disables a bot dropped from the setting. It takes over no account it didn't make. Grant a level, such as read-only, through a group the tool grants that way. Its writes go only to repos it may push to (through its teams): any org account may comment on a repo that isn't private.
+A run nobody asked for, such as a scheduled digest, acts as its bot's own account here ([D40](../ASSUMPTIONS.md#decided)). On every start the bootstrap, as the shared account, makes a non-admin account for each bot `BOT_GROUPS` names (its login is the bot's name, its email that name at `ACCOUNT_EMAIL`'s domain; `ACCOUNTS` can name another), puts it in exactly its Gitea teams, as `org/team`, and disables a bot dropped from the setting. It takes over no account it didn't make. Grant a level, such as read-only, through a group the tool grants that way. Its writes go only to repos it may push to (through its teams): any org account may comment on a repo that isn't private. A team with write access to issues but not to code gives it no writes.
 
 ## Settings
 

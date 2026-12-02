@@ -4,6 +4,7 @@ never the chat login, which in that tool may be someone else's."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import httpx
@@ -11,6 +12,7 @@ import pytest
 
 from coworkers_platform import connectors
 from coworkers_platform.connectors.accounts import ToolAccounts
+from coworkers_platform.connectors.base import Found
 from coworkers_platform.identity import AccountError
 
 # The chat tool knows sam.lee and ana.ruiz; their emails find them in the other tools.
@@ -135,26 +137,52 @@ async def test_answers_are_kept_for_a_while() -> None:
 
 
 GROUPS = {"bot_groups": {"standup-it": ["it"]}, "account_email": "coworkers@corp.example"}
+BOT_EMAIL = "standup-it@corp.example"
+
+
+@dataclass
+class Bots:
+    """The tool's side of bots' accounts: what it finds for the bot's login."""
+
+    found: Found | None
+    asked: list[tuple[str, str]] = field(default_factory=list)
+
+    def __call__(self, client: httpx.AsyncClient) -> Bots:
+        return self
+
+    async def find(self, login: str, email: str) -> Found | None:
+        self.asked.append((login, email))
+        return self.found
 
 
 @pytest.mark.parametrize(
-    ("connector", "settings", "account"),
+    ("connector", "settings", "found", "account"),
     [
-        ("mattermost", {}, "standup-it"),  # the chat bot itself
-        ("redmine", {"redmine": GROUPS}, "standup-it"),
-        ("redmine", {}, None),  # a bot BOT_GROUPS doesn't name has no account there
-        ("redmine", {"redmine": GROUPS | {"accounts": {"standup-it": "svc-it"}}}, "svc-it"),
+        ("mattermost", {}, None, "standup-it"),  # the chat bot itself
+        ("redmine", GROUPS, Found("7", BOT_EMAIL, True), "standup-it"),
+        ("redmine", {}, Found("7", BOT_EMAIL, True), None),  # BOT_GROUPS doesn't name it
+        # Not made yet, or a person's with the same login: never acted as (D38).
+        ("redmine", GROUPS, None, None),
+        ("redmine", GROUPS, Found("7", "sam@corp.example", True), None),
+        ("redmine", GROUPS, Found("7", BOT_EMAIL, False), None),  # disabled
+        (
+            "redmine",
+            GROUPS | {"accounts": {"standup-it": "svc-it"}},
+            Found("7", "svc-it@corp.example", True),
+            "svc-it",
+        ),
         # BookStack and Wiki.js know accounts by email: the shared account's domain.
-        ("bookstack", {"bookstack": GROUPS}, "standup-it@corp.example"),
-        ("wikijs", {"wikijs": GROUPS}, "standup-it@corp.example"),
+        ("bookstack", GROUPS, Found("7", BOT_EMAIL.upper(), True), BOT_EMAIL),
     ],
 )
 async def test_a_bots_own_account_in_each_tool(
-    connector: str, settings: dict[str, Any], account: str | None
+    connector: str, settings: dict[str, Any], found: Found | None, account: str | None
 ) -> None:
-    accounts, asked = _accounts(**settings)
-    if connector == "wikijs":
-        cfg = connectors.BY_NAME["wikijs"].settings(enabled=True, url="http://x", **GROUPS)
-        accounts = ToolAccounts(connectors.BY_NAME, {"wikijs": cfg}, {})
+    bots = Bots(found)
+    accounts, _ = _accounts(**{connector: settings})
+    accounts._connectors = {
+        n: replace(c, bots=bots if c.bots else None) for n, c in connectors.BY_NAME.items()
+    }
     assert await accounts.bot_account(connector, "standup-it") == account
-    assert asked == []  # from the settings alone, never a lookup
+    assert await accounts.bot_account(connector, "standup-it") == account
+    assert len(bots.asked) <= 1  # kept a while, like people's

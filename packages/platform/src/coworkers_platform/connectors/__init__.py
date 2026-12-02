@@ -248,7 +248,8 @@ async def ensure_all(setup: Setup, enabled: Enabled) -> list[str]:
             continue
         try:
             await ensure_bots(setup, c, cfg)
-        except ConnectorSetupError, httpx.HTTPError:
+        # An answer that isn't the expected JSON fails this connector's bots, not the start.
+        except ConnectorSetupError, httpx.HTTPError, KeyError, ValueError, TypeError:
             # The connector still works for people; its bots wait for the next start.
             log.exception("couldn't set up a connector's bots", extra={"connector": c.name})
             failed.append(c.name)

@@ -208,9 +208,16 @@ class RedmineBots:
         return resp.json()["user"]
 
     async def find(self, login: str, email: str) -> Found | None:
-        resp = await self._c.get("/users.json", params={"name": login, "status": "*"})
-        resp.raise_for_status()
-        ids = [u["id"] for u in resp.json()["users"] if u["login"] == login]
+        # The name filter also matches names and emails, a page of 100 at a time.
+        ids: list[int] = []
+        for offset in range(0, 100_000, 100):
+            params = {"name": login, "status": "*", "limit": 100, "offset": offset}
+            resp = await self._c.get("/users.json", params=params)
+            resp.raise_for_status()
+            page = resp.json()
+            ids += [u["id"] for u in page["users"] if u["login"] == login]
+            if ids or offset + 100 >= page.get("total_count", 0):
+                break
         if not ids:
             return None
         user = await self._user(str(ids[0]))

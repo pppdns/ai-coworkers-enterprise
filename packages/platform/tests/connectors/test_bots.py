@@ -77,24 +77,18 @@ async def test_a_bot_is_made_kept_and_dropped(db_url: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("email", "taken_over"),
+    "email",
     [
-        ("standup-it@corp.example", True),  # the platform's own, from before a database reset
-        ("someone@corp.example", False),  # a person's: never touched
+        "someone@corp.example",  # a person's
+        "standup-it@corp.example",  # the bot's email, but someone else made it and can sign in
     ],
 )
-async def test_an_account_the_platform_didnt_make_is_left_alone(
-    db_url: str, email: str, taken_over: bool
-) -> None:
+async def test_an_account_the_platform_didnt_make_is_left_alone(db_url: str, email: str) -> None:
     tool = FakeTool(accounts={"standup-it": Found("standup-it", email, True)})
     async with await psycopg.AsyncConnection.connect(db_url, autocommit=True) as conn:
-        if taken_over:
+        with pytest.raises(ConnectorSetupError, match="didn't make"):
             await bots.sync(tool, _cfg({"standup-it": ["it"]}), "redmine", conn)
-            assert tool.member["standup-it"] == {"it"}
-        else:
-            with pytest.raises(ConnectorSetupError, match="didn't make"):
-                await bots.sync(tool, _cfg({"standup-it": ["it"]}), "redmine", conn)
-            assert tool.writes == []
+        assert tool.writes == []
 
 
 async def test_a_group_the_tool_doesnt_have_is_an_error(db_url: str) -> None:

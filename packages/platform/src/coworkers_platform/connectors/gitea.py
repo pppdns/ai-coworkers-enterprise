@@ -17,6 +17,7 @@ import asyncio
 import logging
 import secrets as random
 import time
+from typing import Any
 
 import httpx
 import psycopg
@@ -214,10 +215,22 @@ class GiteaBots:
         await self.set_groups(found, groups)
         return found
 
+    async def _all(self, path: str, **headers: str) -> list[dict[str, Any]] | None:
+        """Every page of a list, or None if Gitea has no such thing (404)."""
+        rows: list[dict[str, Any]] = []
+        for page in range(1, 1000):
+            resp = await self._c.get(path, params={"limit": 50, "page": page}, headers=headers)
+            if resp.status_code == 404:
+                return None
+            resp.raise_for_status()
+            rows += resp.json()
+            if len(resp.json()) < 50:
+                break
+        return rows
+
     async def groups(self, account: Found) -> set[str]:
-        resp = await self._c.get("/api/v1/user/teams", headers={"Sudo": account.id})
-        resp.raise_for_status()
-        return {f"{t['organization']['username']}/{t['name']}" for t in resp.json()}
+        teams = await self._all("/api/v1/user/teams", Sudo=account.id) or []
+        return {f"{t['organization']['username']}/{t['name']}" for t in teams}
 
     async def set_groups(self, account: Found, groups: set[str]) -> None:
         if bad := sorted(g for g in groups if g.count("/") != 1):
@@ -225,11 +238,8 @@ class GiteaBots:
         have = await self.groups(account)
         ids: dict[str, str] = {}
         for org in sorted({g.split("/")[0] for g in groups | have}):
-            resp = await self._c.get(f"/api/v1/orgs/{org}/teams", params={"limit": 50})
-            if resp.status_code == 404:
-                continue
-            resp.raise_for_status()
-            ids |= {f"{org}/{t['name']}": str(t["id"]) for t in resp.json()}
+            teams = await self._all(f"/api/v1/orgs/{org}/teams") or []
+            ids |= {f"{org}/{t['name']}": str(t["id"]) for t in teams}
         group_ids(groups, ids, "gitea")  # every wanted team exists
         for team in sorted(groups - have):
             path = f"/api/v1/teams/{ids[team]}/members/{account.id}"

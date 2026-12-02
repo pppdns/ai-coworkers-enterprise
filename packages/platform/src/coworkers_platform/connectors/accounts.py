@@ -65,14 +65,27 @@ class ToolAccounts:
         return found
 
     async def bot_account(self, connector: str, bot: str) -> str | None:
-        """A bot's own account (D40), from the settings alone: the chat tool's bot itself, or
-        the account ``BOT_GROUPS`` gives it, which the bootstrap made."""
+        """A bot's own account (D40): the chat tool's bot itself, or the account ``BOT_GROUPS``
+        gives it, only once the tool shows it as the bootstrap keeps it: active, with the bot's
+        email. Never the setting alone: until the bootstrap makes it, or when it refused to take
+        over an account it didn't make, the login may be someone else's (as in D38)."""
         cfg = self._enabled.get(connector)
         if cfg is None:
             raise AccountError(f"{connector} isn't enabled")
-        if self._connectors[connector].type == "chat":
+        c = self._connectors[connector]
+        if c.type == "chat":
             return bot
-        return cfg.bot_account(bot)
+        account, email = cfg.bot_account(bot), cfg.bot_email(bot)
+        if account is None or email is None or c.bots is None:
+            return None
+        make = c.bots
+
+        async def kept(client: httpx.AsyncClient, login: str) -> str | None:
+            found = await make(client).find(login, email)
+            mine = found is not None and (found.email or "").lower() == email.lower()
+            return account if mine and found.active else None
+
+        return await self._ask(connector, "bot", kept, cfg.bot_login(bot))
 
     async def _email(self, login: str) -> str | None:
         """The email of the person's chat account, which finds them elsewhere."""

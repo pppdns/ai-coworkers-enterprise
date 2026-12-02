@@ -163,3 +163,22 @@ async def test_a_bot_writes_nowhere_outside_its_team(accounts: ToolAccounts) -> 
         accounts, "gitea.comment", {"repo": "meterwise/ingest-api", "number": 1, "text": "x"}
     )
     assert "can't push" in pr, pr  # readable by every org account, but not its team's
+
+
+async def test_a_bot_may_write_in_its_teams_places(accounts: ToolAccounts) -> None:
+    """What the servers' write checks read, asked as the bot itself, so nothing is written:
+    Redmine lists the project its group is in among its memberships, and Gitea lets it push
+    to its team's repo. Otherwise every write of a run nobody asked for would be refused."""
+    async with _client("redmine") as redmine:
+        me = await redmine.get(
+            "/users/current.json",
+            params={"include": "memberships"},
+            headers={"X-Redmine-Switch-User": BOT},
+        )
+        billing = await redmine.get("/projects/billing.json")
+    projects = {m["project"]["id"] for m in me.raise_for_status().json()["user"]["memberships"]}
+    assert billing.raise_for_status().json()["project"]["id"] in projects, projects
+
+    async with _client("gitea") as gitea:
+        repo = await gitea.get("/api/v1/repos/meterwise/rating-engine", headers={"Sudo": BOT})
+    assert repo.raise_for_status().json()["permissions"]["push"], repo.json()["permissions"]
