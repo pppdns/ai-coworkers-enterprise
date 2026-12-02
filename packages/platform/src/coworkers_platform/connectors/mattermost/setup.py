@@ -273,13 +273,13 @@ async def ensure_console_app(
                 " before 11.5.2 (upgrade, or `mmctl permissions add system_admin manage_oauth`)"
             )
         app = _check(made, "register the console's OAuth app")
-        log.info("registered the console's OAuth app in Mattermost", extra={"app": app["id"]})
+        log.info("registered the console's OAuth app in Mattermost")
     elif secret is None:
         app = _check(
             await admin.post(f"/api/v4/oauth/apps/{app['id']}/regen_secret"),
             "make a new secret for the console's OAuth app",
         )
-        log.info("made a new secret for the console's OAuth app", extra={"app": app["id"]})
+        log.info("made a new secret for the console's OAuth app")
     else:
         callbacks = list(app.get("callback_urls") or [])
         if callback not in callbacks or not app.get("is_trusted"):
@@ -291,11 +291,11 @@ async def ensure_console_app(
                 await admin.put(f"/api/v4/oauth/apps/{app['id']}", json=app),
                 "update the console's OAuth app",
             )
-            log.info("added the console's callback to its OAuth app", extra={"app": app["id"]})
+            log.info("added the console's callback to its OAuth app")
         return app["id"]
     await store.put(conn, CONSOLE_CLIENT_SECRET, app["id"], kind="secret")
     await store.put(conn, CONSOLE_SECRET_SECRET, app["client_secret"], kind="secret")
-    log.info("stored the console's OAuth app", extra={"app": app["id"]})
+    log.info("stored the console's OAuth app")
     return app["id"]
 
 

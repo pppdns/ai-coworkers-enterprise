@@ -9,12 +9,12 @@
     <tbody>
       {% for r in runs %}
       <tr>
-        <td><time datetime="{{ r.created_at.isoformat() }}">{{ r.created_at.strftime("%Y-%m-%d %H:%M:%S") }}</time></td>
+        <td><time datetime="{{ r.created_at.isoformat() }}">{{ r.created_at.strftime("%Y-%m-%d %H:%M:%S %Z") }}</time></td>
         <td><span class="status {{ r.status }}">{{ "waiting for approval" if r.status == "waiting" else r.status }}</span></td>
         <td>{{ r.agent }}</td>
         <td>{{ r.team }}</td>
         <td>{{ r.requester or "(scheduled)" }}</td>
-        <td><a href="{{ base }}/runs/{{ r.id }}"><code>{{ (r.id|string)[:8] }}</code></a></td>
+        <td><a href="{{ base }}/runs/{{ r.id }}"><code>{{ (r.id|string)[-12:] }}</code></a></td>
       </tr>
       {% endfor %}
     </tbody>

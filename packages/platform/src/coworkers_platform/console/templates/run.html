@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Run {{ (view.run.id|string)[:8] }}{% endblock %}
+{% block title %}Run {{ (view.run.id|string)[-12:] }}{% endblock %}
 {% block main %}
 {% set r = view.run %}
 <p><a href="{{ base }}/">← Runs</a></p>
 <h1>Run <code>{{ r.id }}</code></h1>
 {% if view.as_admin %}
-<p class="note">You're reading another person's run as a platform admin. This view is in the run's audit log.</p>
+<p class="note">You're reading a run that isn't yours, as a platform admin. This view is in the run's audit log.</p>
 {% endif %}
 <table class="facts">
   <tr><th>Status</th><td><span class="status {{ r.status }}">{{ "waiting for approval" if r.status == "waiting" else r.status }}</span></td></tr>

@@ -102,8 +102,11 @@ def create_console(
             request, name, {"base": BASE, **context}, status_code=status_code
         )
 
-    def message(request: Request, title: str, text: str, status_code: int) -> HTMLResponse:
-        return page(request, "message.html", {"title": title, "text": text}, status_code)
+    def message(
+        request: Request, title: str, text: str, status_code: int, *, again: bool = False
+    ) -> HTMLResponse:
+        context = {"title": title, "text": text, "again": again}
+        return page(request, "message.html", context, status_code)
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -160,8 +163,9 @@ def create_console(
             return message(
                 request,
                 "Sign-in failed",
-                "The sign-in didn't match one this browser started. Try again.",
+                "The sign-in didn't match one this browser started.",
                 status_code=400,
+                again=True,
             )
         found_sign_in = await sign_in()
         if found_sign_in is None:
@@ -171,11 +175,11 @@ def create_console(
         except ChatUnavailable:
             log.exception("the chat tool didn't answer a console sign-in")
             return message(
-                request, "Sign-in failed", "The chat tool didn't answer. Try again.", 503
+                request, "Sign-in failed", "The chat tool didn't answer.", 503, again=True
             )
         if login is None:
             log.warning("console sign-in refused by the chat tool")
-            return message(request, "Sign-in failed", "The chat tool refused it.", 403)
+            return message(request, "Sign-in failed", "The chat tool refused it.", 403, again=True)
         if login not in settings.platform_admins:
             log.warning("console sign-in by someone not a platform admin", extra={"login": login})
             response: Response = message(

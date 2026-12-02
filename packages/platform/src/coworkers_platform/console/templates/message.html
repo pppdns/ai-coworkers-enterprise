@@ -4,6 +4,6 @@
 <section class="message">
   <h1>{{ title }}</h1>
   <p>{{ text }}</p>
-  <p><a href="{{ base }}/sign-in">Sign in again</a></p>
+  {% if again %}<p><a href="{{ base }}/sign-in">Try again</a></p>{% endif %}
 </section>
 {% endblock %}
