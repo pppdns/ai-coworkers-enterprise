@@ -55,7 +55,7 @@ flowchart LR
 | R11 | Identity mapping and the directory | Done |
 | R12 | Dev stack and deployment split | Done |
 | R13 | Connector kit and the first new connector | Done (2026-12-02): the kit (R13a), and Wiki.js built from it (R13b) |
-| R14 | More agent skills | Not started |
+| R14 | More agent skills | In progress: thread summaries in `help-bot` (R14a) |
 | R15 | Scheduled work | Not started |
 | R16 | Web console | Not started |
 | R17 | Model benchmarks and a second provider | Not started |
@@ -374,6 +374,15 @@ Shorter on purpose: each gets its full scope, fast check and done-when from the 
 
 ### R14. More agent skills
 
+- **Status:** in progress.
+  - **Decided with the user on 2026-12-02:**
+    - `support-bot` is the Support team's customer-support agent; internal questions stay with `help-bot`.
+    - Bots reach more channels than their team's through a chat-connector setting, not a spec field ([D30](ASSUMPTIONS.md#decided)).
+    - Escalations are linked with a native ticket relation, a new `link_issues` tool.
+    - Two steps, each merged once its checks, evals and an independent review pass: R14a, thread summaries; R14b, `support-bot`.
+  - **R14a:** `help-bot`'s prompt says how to summarize: decisions, open questions and owners, nothing the thread doesn't say, and another thread only as the requester. Three new cases: the incident thread, a thread with no decision yet, and a canary asking an outsider's summary of the leadership thread on bonus credits.
+    - **Found:** the bonus-credit canaries checked only the marker phrase, which a summary paraphrases away: a `leadership` member's summary carried the decision and passed. Both cases now also exclude the decision's own figure (`100k`), which no public source holds, and fail for a member.
+    - **Measured:** `scripts/eval help-bot` 97% of 33 cases, every canary passing (`uc6-ask-when-unsure` fails some runs on `main` too).
 - **Goal:** the built-in agents cover the use cases people try first.
 - **Scope:** thread summaries ([UC16](USE_CASES.md#uc16-summarize-a-thread)) in `help-bot`; a new `support-bot` agent for the support team (spec, grants, bot, eval suite) with customer-reply drafts and escalations linked to known issues ([UC10](USE_CASES.md#uc10-draft-a-customer-reply), [UC9](USE_CASES.md#uc9-is-this-already-known)); each with eval cases and a permission canary.
 - **Decide first:** which seeded team owns `support-bot` and where it's reached (the bible proposes `support`, in `#support-escalations` and `#team-support`).
