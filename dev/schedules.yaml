@@ -1,0 +1,36 @@
+# The development stack's schedules (F41, R15): each team's standup digest, posted by its own
+# standup-bot to the channel the seed's bible names. COWORKERS_SCHEDULES_ENABLED is false in
+# dev/platform.env, so these fire only when asked: `coworkers-platform schedules fire <name>`
+# in the worker, the evals and the tests. A deployment's file has the same format
+# (deploy/README.md).
+version: 1
+schedules:
+  - name: close-status
+    team: finance
+    agent: standup-bot
+    cron: "0 9 * * 1-5"   # weekdays at 9, in the Lisbon office's time
+    timezone: Europe/Lisbon
+    channel: finance-close
+    prompt: >-
+      Post today's month-end close status: what the close checklist says is due in the coming
+      days, the open requests in the finance project that hold the close up, and anything said
+      in Ask Finance that disagrees with the checklist.
+  - name: stale-prs
+    team: eng-billing
+    agent: standup-bot
+    cron: "0 9 * * 1-5"
+    timezone: Europe/Lisbon
+    channel: team-eng-billing
+    prompt: >-
+      List the open pull requests in the team's repos that have waited more than five days: who
+      each waits on and for how long. One that's already approved waits for a merge, not a
+      review: say so.
+  - name: stuck-tickets
+    team: it
+    agent: standup-bot
+    cron: "30 9 * * 1"   # Mondays
+    timezone: Europe/Lisbon
+    channel: team-it
+    prompt: >-
+      List the open tickets in the it project that nobody has updated for more than two weeks:
+      who has each, how long it has waited and what it's waiting on.

@@ -16,3 +16,5 @@ services:
   platform-worker:
     environment:
       COWORKERS_AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-}
+    volumes:
+      - ../dev/schedules.yaml:/run/coworkers/schedules.yaml:ro  # dev/platform.env names it

@@ -48,6 +48,16 @@ async def _call(server: Any, tool: str, args: dict[str, Any], meta: dict | None 
     return result.structured_content
 
 
+async def test_a_projects_tickets_are_listed_without_search_words() -> None:
+    server, seen = _server(lambda r: httpx.Response(200, json={"issues": [ISSUE]}))
+    await _call(server, "search_issues", {"project": "it"})
+    [request] = seen
+    assert request.url.params.get_list("f[]") == ["status_id"]  # every open ticket in it
+    with pytest.raises(ToolError, match="a project"):
+        await _call(server, "search_issues", {})
+    assert len(seen) == 1
+
+
 async def test_a_call_acts_as_the_requester_in_its_metadata() -> None:
     server, seen = _server(lambda r: httpx.Response(200, json={"issues": [ISSUE]}))
     found = await _call(server, "search_issues", {"query": "vpn", "project": "it"})

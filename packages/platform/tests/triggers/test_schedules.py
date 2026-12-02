@@ -4,6 +4,7 @@ that runs once however many workers tick it."""
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,7 @@ from fakes.runtime import AGENT, CATALOG, TEAM, write_spec
 from psycopg_pool import AsyncConnectionPool
 
 from coworkers_platform.chat import FakeChat
+from coworkers_platform.management import load_spec
 from coworkers_platform.triggers import Schedule, ScheduleError, Scheduler, due, load
 
 WEEKDAYS_9 = Schedule(
@@ -116,3 +118,21 @@ async def test_a_slot_that_fails_is_tried_again_unless_its_config_is_wrong(
         assert await worker.tick(now) == {}
         assert chat.lookups == 2
         assert await _counts(pool) == (1, 1, 1)
+
+
+ROOT = Path(__file__).parents[4]
+
+
+def test_the_dev_schedules_name_agents_that_are_on_with_bots_that_have_accounts() -> None:
+    """dev/schedules.yaml against agents/ and dev/platform.env: a renamed agent or bot, or one
+    without BOT_GROUPS, would otherwise fail only when a slot fires."""
+    env = dict(
+        line.split("=", 1)
+        for line in (ROOT / "dev" / "platform.env").read_text().splitlines()
+        if line and not line.startswith("#")
+    )
+    with_accounts = set(json.loads(env["COWORKERS_REDMINE__BOT_GROUPS"]))
+    for schedule in load(ROOT / "dev" / "schedules.yaml"):
+        loaded = load_spec(ROOT / "agents", schedule.team, schedule.agent, CATALOG)
+        assert loaded.off is None, schedule.name
+        assert loaded.bot in with_accounts, schedule.name

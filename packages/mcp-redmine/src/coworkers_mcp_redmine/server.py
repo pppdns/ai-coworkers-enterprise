@@ -229,19 +229,27 @@ def build_server(
 
     @tool("search_issues", title="Search tickets")
     async def search_issues(
-        query: Annotated[
-            str, Field(min_length=1, description="Words in the subject, text or notes")
-        ],
         ctx: Context,
+        query: Annotated[
+            str | None,
+            Field(min_length=1, description="Words in the subject, text or notes"),
+        ] = None,
         project: Annotated[str | None, Field(description="A project identifier, e.g. it")] = None,
         open_only: bool = True,
         limit: Annotated[int, Field(ge=1, le=100)] = 20,
     ) -> list[dict[str, Any]]:
-        """Search the tickets the requester can see, newest first."""
-        params: list[tuple[str, str | int]] = [
-            ("f[]", "any_searchable"),
-            ("op[any_searchable]", "~"),
-            ("v[any_searchable][]", query),
+        """Search the tickets the requester can see, most recently updated first. Without
+        words, every ticket in ``project``, such as its open ones for a digest."""
+        if query is None and project is None:
+            raise ToolError("give words to search for, a project, or both")
+        params: list[tuple[str, str | int]] = []
+        if query is not None:
+            params += [
+                ("f[]", "any_searchable"),
+                ("op[any_searchable]", "~"),
+                ("v[any_searchable][]", query),
+            ]
+        params += [
             ("f[]", "status_id"),
             ("op[status_id]", "o" if open_only else "*"),
             ("sort", "updated_on:desc"),

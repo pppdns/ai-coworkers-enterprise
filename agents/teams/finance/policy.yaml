@@ -1,0 +1,7 @@
+# Finance's layer of policy (M9), for its agent `standup-bot` (R15): its own people, and its
+# scheduled runs, which count as the team's (M8), may use every tool; anyone else only reads.
+# Each call runs as the requester, or on a schedule as the bot's own account (D4, D40).
+version: 1
+rules:
+  - {tools: ["redmine.*", "bookstack.*", "wikijs.*", "mattermost.*"], requester: member, effect: allow}
+  - {tools: ["redmine.search_issues", "redmine.get_issue", "bookstack.search", "bookstack.get_page", "wikijs.search", "wikijs.get_page"], effect: allow}
