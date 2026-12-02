@@ -148,6 +148,38 @@ async def _bookstack_comment(u: Undo) -> bool:
     return bool(ids)
 
 
+async def _wikijs_comment(u: Undo) -> bool:
+    # Wiki.js's GraphQL, through the API key; the comment's markdown ends with the credit.
+    async def gql(query: str, **variables: Any) -> dict[str, Any]:
+        resp = await u.client.post("/graphql", json={"query": query, "variables": variables})
+        body = resp.raise_for_status().json()
+        if body.get("errors"):
+            raise httpx.HTTPError(f"Wiki.js: {body['errors'][0].get('message')}")
+        return body["data"]
+
+    page = (
+        await gql("query($id:Int!){pages{single(id:$id){path locale}}}", id=int(u.args["page_id"]))
+    )["pages"]["single"]
+    credit = f"for @{u.entry.requester} via the agent {u.entry.agent}"
+    body = f"{str(u.args['text']).rstrip()}\n\n*({credit})*"
+    found = await gql(
+        "query($l:String!,$p:String!){comments{list(locale:$l,path:$p){id content createdAt}}}",
+        l=page["locale"],
+        p=page["path"],
+    )
+    ids = [
+        c["id"]
+        for c in found["comments"]["list"]
+        if c.get("content") == body and u.near(c.get("createdAt"))
+    ]
+    if ids:
+        await gql(
+            "mutation($id:Int!){comments{delete(id:$id){responseResult{succeeded message}}}}",
+            id=max(ids),
+        )
+    return bool(ids)
+
+
 UNDO: Mapping[str, Mapping[str, Undoer]] = {
     "redmine": {"create_issue": _redmine_issue, "add_comment": _redmine_comment},
     "gitea": {
@@ -156,6 +188,7 @@ UNDO: Mapping[str, Mapping[str, Undoer]] = {
         "comment": _gitea_comment,
     },
     "bookstack": {"comment_on_page": _bookstack_comment},
+    "wikijs": {"comment_on_page": _wikijs_comment},
 }
 
 

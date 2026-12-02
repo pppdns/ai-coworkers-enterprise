@@ -137,7 +137,7 @@ class _WikiJs:
             return None
         if self.groups is None:
             found = await self.gql(
-                "query($q:String!){users{search(query:$q){id email isActive}}}",
+                "query($q:String!){users{search(query:$q){id email}}}",
                 what="the requester",
                 q=self._email,
             )
@@ -147,7 +147,7 @@ class _WikiJs:
                 for u in (found.get("users") or {}).get("search") or []
                 if str(u.get("email", "")).lower() == want
             ]
-            if len(users) != 1 or not users[0].get("isActive"):
+            if len(users) != 1:
                 raise ToolError("the requester has no Wiki.js account")
             full = await self.gql(
                 f"query($id:Int!){{users{{single(id:$id){{isActive groups{{{GROUP_FIELDS}}}}}}}}}",

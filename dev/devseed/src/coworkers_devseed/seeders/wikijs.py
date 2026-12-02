@@ -13,7 +13,9 @@ Wiki.js decides with the longest rule path, then the match kind, then deny over 
   ``EXACT <book>/<page>`` in Staff and ``REGEX ^<book>/<page>$`` in its audience group.
 
 The seeder owns the ``book-`` rules and the root rule; the writer owns the ``page-`` rules.
-People who left keep their account with no group, so they see nothing.
+People who left keep their account with no group, so they see nothing. Wiki.js's own Guests
+group, which lets anyone who isn't signed in read every page, gets no permission or rule: the
+company's wiki is for its staff.
 
 Wiki.js limits sign-ins to five a minute per address, and probes sign in as many people, so the
 seed's Wiki.js trusts the forwarded address and each sign-in names its own. It also searches
@@ -46,6 +48,7 @@ from coworkers_devseed.stack import (
 from coworkers_devseed.structure import Structure
 
 STAFF = "Staff"  # every current person; the platform's PUBLIC_GROUP in development
+GUESTS = "Guests"  # Wiki.js's own, for people who aren't signed in
 # What people may do, as BookStack's Editor role allows: read and edit pages, comment.
 PERMISSIONS = [
     "read:pages", "write:pages", "read:source", "read:history", "read:assets",
@@ -172,6 +175,7 @@ def ensure_admin(tool: Tool, email: str) -> None:
 def seed(s: Structure, changes: Changes) -> None:
     with admin() as wiki:
         _settings(wiki, changes)
+        _guests(wiki, changes)
         groups = _groups(wiki, s, changes)
         _people(wiki, s, changes, groups)
 
@@ -197,6 +201,19 @@ def _settings(wiki: Wiki, changes: Changes) -> None:
                  "config": [{"key": "dictLanguage", "value": '{"v":"english"}'}]},
                 {"key": "db", "isEnabled": False, "config": []},
             ],
+        )  # fmt: skip
+
+
+def _guests(wiki: Wiki, changes: Changes) -> None:
+    """Nothing for people who aren't signed in (Wiki.js lets them read every page)."""
+    guests = get_group(wiki, list_groups(wiki)[GUESTS])
+    if not guests["permissions"] and not guests["pageRules"]:
+        changes.ok("group")
+    elif changes.change("group", f"{GUESTS}: no access"):
+        wiki.gql(
+            "mutation($id:Int!,$n:String!){groups{update(id:$id,name:$n,redirectOnLogin:\"/login\","
+            "permissions:[],pageRules:[]){responseResult{succeeded message}}}}",
+            id=guests["id"], n=guests["name"],
         )  # fmt: skip
 
 
@@ -312,12 +329,16 @@ def _people(wiki: Wiki, s: Structure, changes: Changes, groups: dict[str, int]) 
 # Probing
 
 
-def sees(email: str, path: str) -> bool:
-    """Whether the person, signed in as themselves, may open the page (Wiki.js's own answer)."""
-    jwt = sign_in(email, USER_PASSWORD)
-    if jwt is None:
-        raise StackError(f"wikijs: {email} can't sign in")
-    resp = httpx.get(f"{TOOLS['wikijs'].url}/{path}", cookies={"jwt": jwt}, timeout=60)
+def sees(email: str | None, path: str) -> bool:
+    """Whether the person, signed in as themselves, may open the page (Wiki.js's own answer);
+    with no email, someone who isn't signed in."""
+    cookies = {}
+    if email is not None:
+        jwt = sign_in(email, USER_PASSWORD)
+        if jwt is None:
+            raise StackError(f"wikijs: {email} can't sign in")
+        cookies["jwt"] = jwt
+    resp = httpx.get(f"{TOOLS['wikijs'].url}/{path}", cookies=cookies, timeout=60)
     if resp.status_code not in (200, 403):
         raise StackError(f"wikijs: /{path} as {email}: HTTP {resp.status_code}")
     return resp.status_code == 200
@@ -342,4 +363,5 @@ def probe(s: Structure) -> list[Probe]:
         for who, expect in ((who_in, True), (who_out, False)):
             if who is not None:
                 out.append(Probe(f"book {b.key}", who, expect, sees(s.person(who).email, page)))
+        out.append(Probe(f"book {b.key}", "(not signed in)", False, sees(None, page)))
     return out

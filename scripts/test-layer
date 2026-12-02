@@ -24,6 +24,13 @@
 #                             BookStack, with its admin's fixed token: the role "Platform
 #                             testers" with tobias.brandt in it, and the book "Platform tests"
 #                             only that role may read; writes pages and comments only there.
+#   scripts/test-layer mcp-wikijs
+#                             the Wiki.js MCP server's contract tests and permission canary
+#                             against the seed's Wiki.js (R13; start it with scripts/seed up
+#                             wikijs), with an API key made here each run (the old one revoked):
+#                             the group "Platform testers" with tobias.brandt in it, and the path
+#                             platform-tests/ only that group may read; writes pages and comments
+#                             only there.
 #   scripts/test-layer mcp-mattermost
 #                             the Mattermost read server's contract tests against the seed's
 #                             Mattermost, as its admin's session: a private and a public
@@ -75,6 +82,7 @@ DC=(docker compose -p coworkers-dev)
 SEED_ADMIN=sysadmin SEED_PASSWORD='Seed-Admin-2026!' SEED_ORG=meterwise SEED_DOMAIN=meterwise.example
 SEED_REDMINE=http://localhost:13080 SEED_GITEA=http://localhost:13000
 SEED_BOOKSTACK=http://localhost:16875 SEED_MATTERMOST=http://localhost:18065
+SEED_WIKIJS=http://localhost:13030
 SEED_BOOKSTACK_TOKEN=seedadmintokenid0000000000000001:seedadmintokensecret000000000001
 # The seed's people the tests act as (the contract tests name them too): two Ingest engineers
 # who write, a Sales lead who only reads the test repo.
@@ -269,6 +277,84 @@ layer_mcp_bookstack() {
   COWORKERS_TEST_BOOKSTACK_URL=$url COWORKERS_TEST_BOOKSTACK_TOKEN=$BOOKSTACK_TOKEN COWORKERS_TEST_BOOKSTACK_BOOK=$BOOKSTACK_BOOK \
     uv run --no-sync pytest -m bookstack packages/mcp-bookstack/tests "$@" || fail "bookstack tests failed"
   ok "contract tests passed"
+}
+
+# A group only MEMBER (of the test users) is in, and the path platform-tests/ only that group may
+# read and write, as the seed's admin; Staff, everyone's group, is denied it. Exports a new
+# full-access API key as WIKIJS_TOKEN, revoking the last run's.
+wikijs_test_place() {
+  local url=$1
+  curl -sf -o /dev/null "$url/healthz" || fail "Wiki.js isn't answering at $url (scripts/seed up wikijs)"
+  WIKIJS_TOKEN=$(URL=$url EMAIL="$SEED_ADMIN@$SEED_DOMAIN" PASSWORD=$SEED_PASSWORD MEMBER_EMAIL="$MEMBER@$SEED_DOMAIN" \
+    uv run --no-sync python - <<'PY'
+import os, random, sys
+import httpx
+
+url, place, name = os.environ["URL"], "platform-tests", "Platform testers"
+perms = ["read:pages", "write:pages", "read:source", "read:history", "read:assets",
+         "read:comments", "write:comments"]
+client = httpx.Client(base_url=url, timeout=30)
+
+def gql(query, token=None, **v):
+    # Wiki.js limits sign-ins per address; the seed's Wiki.js trusts X-Forwarded-For (dev only).
+    headers = {"X-Forwarded-For": f"10.{random.randint(0, 255)}.{random.randint(0, 255)}.1"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    body = client.post("/graphql", json={"query": query, "variables": v}, headers=headers).json()
+    if body.get("errors"):
+        sys.exit(f"Wiki.js: {body['errors'][0]['message']}")
+    return body["data"]
+
+jwt = gql('mutation($u:String!,$p:String!){authentication{login(username:$u,password:$p,'
+          'strategy:"local"){jwt}}}', u=os.environ["EMAIL"], p=os.environ["PASSWORD"]
+          )["authentication"]["login"]["jwt"] or sys.exit("Wiki.js refused the admin")
+gql("mutation{authentication{setApiState(enabled:true){responseResult{succeeded}}}}", jwt)
+for key in gql("{authentication{apiKeys{id name isRevoked}}}", jwt)["authentication"]["apiKeys"]:
+    if key["name"] == "layer-check" and not key["isRevoked"]:
+        gql("mutation($id:Int!){authentication{revokeApiKey(id:$id){responseResult{succeeded}}}}", jwt, id=key["id"])
+key = gql('mutation{authentication{createApiKey(name:"layer-check",expiration:"30d",'
+          "fullAccess:true){key}}}", jwt)["authentication"]["createApiKey"]["key"]
+
+def rule(rule_id, deny, match, path):
+    return {"id": rule_id, "deny": deny, "match": match, "roles": perms, "path": path, "locales": []}
+
+def group(gid):
+    return gql("query($id:Int!){groups{single(id:$id){id name permissions pageRules{id deny "
+               "match roles path locales}}}}", key, id=gid)["groups"]["single"]
+
+def set_rules(g, rules):
+    gql("mutation($id:Int!,$n:String!,$p:[String]!,$r:[PageRuleInput]!){groups{update(id:$id,"
+        'name:$n,redirectOnLogin:"/",permissions:$p,pageRules:$r){responseResult{succeeded}}}}',
+        key, id=g["id"], n=g["name"], p=g["permissions"], r=rules)
+
+groups = {g["name"]: g["id"] for g in gql("{groups{list{id name}}}", key)["groups"]["list"]}
+if name not in groups:
+    groups[name] = gql("mutation($n:String!){groups{create(name:$n){group{id}}}}", key, n=name
+                       )["groups"]["create"]["group"]["id"]
+testers = group(groups[name]) | {"permissions": perms}
+set_rules(testers, [rule(place, False, "REGEX", f"^{place}/")])
+staff = group(groups["Staff"])
+set_rules(staff, [r for r in staff["pageRules"] if r["id"] != place]
+          + [rule(place, True, "START", f"{place}/")])
+found = gql("query($q:String!){users{search(query:$q){id email}}}", key, q=os.environ["MEMBER_EMAIL"])
+[member] = [u for u in found["users"]["search"] if u["email"] == os.environ["MEMBER_EMAIL"]]
+user = gql("query($id:Int!){users{single(id:$id){id name groups{id}}}}", key, id=member["id"])
+user = user["users"]["single"]
+ids = sorted({g["id"] for g in user["groups"]} | {groups[name]})
+gql("mutation($id:Int!,$n:String!,$g:[Int]!){users{update(id:$id,name:$n,groups:$g)"
+    "{responseResult{succeeded}}}}", key, id=user["id"], n=user["name"], g=ids)
+print(key)
+PY
+  ) || fail "couldn't set up the Platform tests place in Wiki.js"
+  ok "the path platform-tests/ is open only to the Platform testers group, with $MEMBER in it"
+}
+
+layer_mcp_wikijs() {
+  local url=$SEED_WIKIJS
+  wikijs_test_place "$url"
+  COWORKERS_TEST_WIKIJS_URL=$url COWORKERS_TEST_WIKIJS_TOKEN=$WIKIJS_TOKEN \
+    uv run --no-sync pytest -m wikijs packages/mcp-wikijs/tests "$@" || fail "wikijs tests failed"
+  ok "contract tests and the permission canary passed"
 }
 
 # A session token for the seed's Mattermost admin; exported as MM_TOKEN.

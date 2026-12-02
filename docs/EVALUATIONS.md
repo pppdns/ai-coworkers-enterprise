@@ -26,7 +26,7 @@ Where a part has checks in several tiers, the table says which. Test files are u
 | [Execution core](#execution-core) | resume, limits, events | `db`, `runs` (crash and resume) | |
 | [Policy and identity](#policy-and-identity) | policy tables, default agents vs policy, teams, accounts per tool, the directory | `runs` (policy in real runs, membership failing closed, run views), `identity` | Canary cases; `whois` |
 | [Tool gateway](#tool-gateway) | identity per tool, write keys | `runs`, `mcp-redmine` (repeat proof), `identity` | |
-| [Platform MCP servers](#platform-mcp-servers) | each server, stubbed, and alone | `mcp-redmine`, `mcp-gitea`, `mcp-bookstack`, `mcp-mattermost` | |
+| [Platform MCP servers](#platform-mcp-servers) | each server, stubbed, and alone | `mcp-redmine`, `mcp-gitea`, `mcp-bookstack`, `mcp-wikijs`, `mcp-mattermost` | |
 | [Chat intake and the Mattermost connector](#chat-intake-and-the-mattermost-connector) | intake through any chat connector, audience, signed buttons, one chat connector | `mattermost` (end to end) | Buttons in a real browser |
 | [Model gateway](#model-gateway) | route switch | `model` (paid) | |
 | [Specs and config](#specs-and-config) | spec schema v2, built-in connectors only, resolution against the enabled ones, connector settings | `runs` (an off agent starts no run) | `coworkers-platform agents` |
@@ -86,6 +86,7 @@ Each server has unit tests with its system's HTTP stubbed, and contract tests ag
 | [Redmine](../packages/mcp-redmine/AGENTS.md#verify) | Acts as the requester, never as itself; errors reveal nothing; a close Redmine ignored is noticed | File, comment, find, change and close in `platform-tests` as a member; refused for an outsider; restricted and public tickets marked |
 | [Gitea](../packages/mcp-gitea/AGENTS.md#verify) | The same, plus each result's audience and a merge Gitea didn't make | Open, review, approve, merge a PR; refused self-approval and reader merges; CODEOWNERS; team visibility ([D28](ASSUMPTIONS.md#decided)) |
 | [BookStack](../packages/mcp-bookstack/AGENTS.md#verify) | The server's own permission check, which stands in for BookStack's ([M11](ASSUMPTIONS.md#identity-and-policy)) | Its check agrees with BookStack's on a book only one role may read; a confidential page refused |
+| [Wiki.js](../packages/mcp-wikijs/AGENTS.md#verify) | Wiki.js's access rule, ported ([M11](ASSUMPTIONS.md#identity-and-policy)), as a table test whatever the rules' order; unpublished pages, the source's own permission | The same as BookStack's on the path `platform-tests/`; the permission canary: for people in and outside every restricted audience, the server's answer for every seed page is Wiki.js's own page view's |
 | [Mattermost](../packages/mcp-mattermost/AGENTS.md#verify) (reads) | Searches as the requester with a token revoked after; threads in channels they aren't in refused | Private and public channels of the test's own: found and read only by who may |
 
 ### Chat intake and the Mattermost connector

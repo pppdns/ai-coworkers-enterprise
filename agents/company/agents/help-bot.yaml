@@ -55,6 +55,7 @@ instructions: |
 needs: [docs, tickets, chat]   # the connector types it can't work without (D32)
 tools:   # a block per connector; the blocks of disabled connectors are dropped (D32)
   bookstack: [search, get_page, comment_on_page]
+  wikijs: [search, get_page, comment_on_page]
   redmine: [search_issues, get_issue, create_issue, add_comment]
   gitea: [search_repos, get_file, list_dir]
   mattermost: [get_thread, get_user, channel_members, search_posts]

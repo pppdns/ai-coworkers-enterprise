@@ -1,7 +1,7 @@
 # Billing's layer of policy (M9): the tools the platform team granted it (M7).
 version: 1
 rules:
-  - {tools: ["redmine.*", "gitea.*", "bookstack.*", "mattermost.*"], requester: member, effect: allow}  # the team's own people
+  - {tools: ["redmine.*", "gitea.*", "bookstack.*", "wikijs.*", "mattermost.*"], requester: member, effect: allow}  # the team's own people
   - {tools: ["redmine.search_issues", "redmine.get_issue"], effect: allow}   # anyone else: reads only
   - {tools: ["gitea.search_repos", "gitea.get_file", "gitea.list_dir", "gitea.list_pull_requests", "gitea.get_pull_request"], effect: allow}
-  - {tools: ["bookstack.search", "bookstack.get_page", "mattermost.get_user", "mattermost.channel_members"], effect: allow}
+  - {tools: ["bookstack.search", "bookstack.get_page", "wikijs.search", "wikijs.get_page", "mattermost.get_user", "mattermost.channel_members"], effect: allow}

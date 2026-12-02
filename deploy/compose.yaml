@@ -127,6 +127,8 @@ services:
       COWORKERS_REDMINE__ADMIN_PASSWORD: ${COWORKERS_REDMINE__ADMIN_PASSWORD:-}
       COWORKERS_BOOKSTACK__ADMIN_LOGIN: ${COWORKERS_BOOKSTACK__ADMIN_LOGIN:-}  # an email: BookStack signs in by email
       COWORKERS_BOOKSTACK__ADMIN_PASSWORD: ${COWORKERS_BOOKSTACK__ADMIN_PASSWORD:-}
+      COWORKERS_WIKIJS__ADMIN_LOGIN: ${COWORKERS_WIKIJS__ADMIN_LOGIN:-}  # an email, as BookStack's
+      COWORKERS_WIKIJS__ADMIN_PASSWORD: ${COWORKERS_WIKIJS__ADMIN_PASSWORD:-}
     volumes:
       - platform-secrets:/run/platform-secrets
       - phoenix-secrets:/run/phoenix-secrets:ro

@@ -2,6 +2,6 @@
 # every tool; anyone else only reads. Each call runs as the requester (D4).
 version: 1
 rules:
-  - {tools: ["redmine.*", "gitea.*", "bookstack.*", "mattermost.*"], requester: member, effect: allow}
-  - {tools: ["redmine.search_issues", "redmine.get_issue", "bookstack.search", "bookstack.get_page"], effect: allow}
+  - {tools: ["redmine.*", "gitea.*", "bookstack.*", "wikijs.*", "mattermost.*"], requester: member, effect: allow}
+  - {tools: ["redmine.search_issues", "redmine.get_issue", "bookstack.search", "bookstack.get_page", "wikijs.search", "wikijs.get_page"], effect: allow}
   - {tools: ["mattermost.get_user", "mattermost.channel_members"], effect: allow}

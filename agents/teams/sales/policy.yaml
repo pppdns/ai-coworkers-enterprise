@@ -2,6 +2,6 @@
 # Legal ticket it files are open to anyone; each call runs as the requester (D4).
 version: 1
 rules:
-  - {tools: ["bookstack.search", "bookstack.get_page"], effect: allow}
+  - {tools: ["bookstack.search", "bookstack.get_page", "wikijs.search", "wikijs.get_page"], effect: allow}
   - {tools: ["redmine.search_issues", "redmine.get_issue", "redmine.create_issue", "redmine.add_comment"], effect: allow}
   - {tools: ["mattermost.get_thread", "mattermost.get_user"], effect: allow}

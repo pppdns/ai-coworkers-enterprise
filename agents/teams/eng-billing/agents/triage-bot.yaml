@@ -36,6 +36,7 @@ tools:   # a block per connector; the blocks of disabled connectors are dropped 
   gitea: [search_repos, get_file, list_dir, list_pull_requests, get_pull_request, team_members,
           create_issue, comment, request_review, close_issue, approve_pr, merge_pr]
   bookstack: [search, get_page, comment_on_page, create_page, update_page]
+  wikijs: [search, get_page, comment_on_page, create_page, update_page]
   mattermost: [get_thread, get_user, channel_members]
 limits:
   steps: 20

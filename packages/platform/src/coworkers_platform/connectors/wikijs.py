@@ -89,7 +89,10 @@ async def _new_credential(client: httpx.AsyncClient, cfg: WikijsSettings) -> str
     if not jwt:
         raise WikijsSetupError("Wiki.js refused the admin's sign-in")
     for query, args in (
-        ("mutation{authentication{setApiState(enabled:true){succeeded message}}}", {}),
+        (
+            "mutation{authentication{setApiState(enabled:true){responseResult{succeeded message}}}}",
+            {},
+        ),
         (
             (
                 "mutation($n:String!,$e:String!){authentication{createApiKey(name:$n,"
@@ -143,21 +146,27 @@ async def find_account(client: httpx.AsyncClient, email: str) -> str | None:
     """Wiki.js signs people in by email: a person's account is the one active user with exactly
     this email (D38), which only an admin can change. The MCP server checks that user's rights
     on every call (M11)."""
-    resp = await client.post(
-        "/graphql",
-        json={
-            "query": "query($q:String!){users{search(query:$q){email isActive}}}",
-            "variables": {"q": email},
-        },
-    )
-    resp.raise_for_status()
-    users = ((resp.json().get("data") or {}).get("users") or {}).get("search") or []
-    found = {
-        str(u["email"])
-        for u in users
-        if str(u.get("email", "")).lower() == email.lower() and u.get("isActive")
-    }
-    return found.pop() if len(found) == 1 else None
+
+    async def query(text: str, **variables: Any) -> dict[str, Any]:
+        resp = await client.post("/graphql", json={"query": text, "variables": variables})
+        resp.raise_for_status()
+        body = resp.json()
+        if body.get("errors"):
+            raise httpx.HTTPError(f"Wiki.js: {body['errors'][0].get('message')}")
+        return body.get("data") or {}
+
+    # Its search can't return isActive; the user itself can.
+    found = await query("query($q:String!){users{search(query:$q){id email}}}", q=email)
+    users = [
+        u
+        for u in (found.get("users") or {}).get("search") or []
+        if str(u.get("email", "")).lower() == email.lower()
+    ]
+    if len(users) != 1:
+        return None
+    one = await query("query($id:Int!){users{single(id:$id){isActive}}}", id=int(users[0]["id"]))
+    active = ((one.get("users") or {}).get("single") or {}).get("isActive")
+    return str(users[0]["email"]) if active else None
 
 
 CONNECTOR = Connector(

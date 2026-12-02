@@ -22,6 +22,7 @@ instructions: |
 needs: [docs, chat]   # the connector types it can't work without (D32)
 tools:   # a block per connector; the blocks of disabled connectors are dropped (D32)
   bookstack: [search, get_page]
+  wikijs: [search, get_page]
   redmine: [search_issues, get_issue, create_issue, add_comment]
   mattermost: [get_thread]
 limits:

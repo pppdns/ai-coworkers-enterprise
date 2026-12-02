@@ -95,8 +95,10 @@ async def env(session_db_url: str) -> AsyncIterator[EvalEnv]:
         team_file=ROOT / "dev" / "team-file.yaml",
         directory="redmine" if "redmine" in TOOLS.values() else None,
     )
-    # The seed's tools and their admin; the shared account as dev/platform.env names it.
+    # The seed's tools and their admin; the shared account and the rest as dev/platform.env
+    # names them.
     account = {"account_email": f"coworkers@{SEED.domain}"}
+    extra = {"wikijs": {"public_group": "Staff"}}
     enabled = {
         name: BY_NAME[name].settings(
             enabled=True,
@@ -105,6 +107,7 @@ async def env(session_db_url: str) -> AsyncIterator[EvalEnv]:
             admin_password=ADMIN_PASSWORD,
             accounts=_overrides(stack.TOOLS[name].kind),
             **account,
+            **extra.get(name, {}),
         )
         for name in TOOLS.values()
         if name != "mattermost"

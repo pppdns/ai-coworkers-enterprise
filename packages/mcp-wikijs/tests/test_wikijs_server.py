@@ -56,7 +56,7 @@ class StubWikiJs:
             done = {"responseResult": {"succeeded": True, "message": ""}, "page": {"id": 7}}
             return _data({"pages": {"create": done}, "comments": {"create": done}})
         if "users{search" in query:
-            found = [{"id": 917, "email": "alice@example.com", "isActive": self.active}]
+            found = [{"id": 917, "email": "alice@example.com"}]
             return _data({"users": {"search": found}})
         if "users{single" in query:
             return _data({"users": {"single": {"isActive": self.active, "groups": self.groups}}})
