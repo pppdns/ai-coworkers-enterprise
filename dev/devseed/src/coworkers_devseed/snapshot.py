@@ -21,6 +21,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from coworkers_devseed import stack
+from coworkers_devseed.content import TOOL_OF_TYPE
 from coworkers_devseed.stack import Tool
 
 # Runs tar against the volumes; the stack already pulls it for its databases.
@@ -46,6 +47,11 @@ def stage_files(tool: Tool, stage: str) -> list[str]:
     return [name.format(connector=tool.connector) for name in STAGE_CODE[stage]] + list(own)
 
 
+def content_links() -> list[tuple[str, str, stack.Links]]:
+    """Each type's primary tool, its URL and link shapes: what rendered content links to."""
+    return [(n, stack.TOOLS[n].url, stack.TOOLS[n].links) for n in sorted(TOOL_OF_TYPE.values())]
+
+
 def cache_root() -> Path:
     base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
     return Path(base) / "coworkers" / "seed"
@@ -57,6 +63,8 @@ def fingerprint(tool: Tool, stage: str, data: bytes = b"") -> str:
     h = hashlib.sha256()
     h.update(stack.services_config(tool.services).encode())
     h.update(b"\0" + tool.describe())
+    if stage == CONTENT:  # its links to other types' objects take their primary tools' shapes
+        h.update(b"\0" + repr(content_links()).encode())
     for name in stage_files(tool, stage):
         h.update(name.encode() + b"\0" + (PACKAGE / name).read_bytes())
     h.update(b"\0" + data)

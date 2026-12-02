@@ -354,8 +354,9 @@ class EvalEnv:
             # would take someone else's.
             if e.kind != "tool_call" or not e.tool or e.id in self.undone:
                 continue
-            if e.body.get("risk") == "read" or e.body.get("outcome") == "error":
-                continue  # nothing written
+            # Only a write that ran: a read, an error and a call still waiting wrote nothing.
+            if e.body.get("risk") == "read" or e.body.get("outcome") != "ok":
+                continue
             server = e.tool.partition(".")[0]
             undo = hooks.undoer(e.tool)
             if undo is None or server not in self.admin:

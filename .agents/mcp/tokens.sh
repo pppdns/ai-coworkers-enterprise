@@ -11,7 +11,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 ENV_FILE=.env
 NAME=dev-mcp
-# The seed's admin: dev constants, as in dev/devseed (stack.py, admins.py).
+# The seed's admin: dev constants, as in dev/devseed (stack.py, seeders/).
 ADMIN=sysadmin
 PASS='Seed-Admin-2026!'
 GITEA=http://localhost:13000
@@ -25,7 +25,7 @@ need curl; need jq; need docker; need openssl
 for tool in "$GITEA/api/healthz" "$REDMINE/" "$MM/api/v4/system/ping" "http://localhost:16875/login"; do
   curl -s -o /dev/null --max-time 5 "$tool" || { echo "the seed's tools aren't up ($tool): run scripts/up" >&2; exit 1; }
 done
-BOOKSTACK_TOKEN_ID=seedadmintokenid0000000000000001   # the seed admin's fixed dev token (admins.py)
+BOOKSTACK_TOKEN_ID=seedadmintokenid0000000000000001   # the seed admin's fixed dev token (seeders/bookstack.py)
 BOOKSTACK_TOKEN_SECRET=seedadmintokensecret000000000001
 curl -sf -o /dev/null -H "Authorization: Token $BOOKSTACK_TOKEN_ID:$BOOKSTACK_TOKEN_SECRET" \
   http://localhost:16875/api/books || { echo "the seed's BookStack refused its dev token: run scripts/up" >&2; exit 1; }

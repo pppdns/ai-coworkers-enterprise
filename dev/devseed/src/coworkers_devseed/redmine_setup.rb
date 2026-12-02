@@ -1,4 +1,4 @@
-# The seed's Redmine setup that has no API (R6b), piped to `rails runner -` by admins.py with
+# The seed's Redmine setup that has no API (R6b), piped to `rails runner -` by seeders/redmine.py with
 # its values in the environment. Safe to rerun: it only sets what differs.
 #   - the first admin: Redmine's migrations make `admin`/`admin` with a forced password change;
 #     it becomes SEED_ADMIN_LOGIN with SEED_ADMIN_PASSWORD

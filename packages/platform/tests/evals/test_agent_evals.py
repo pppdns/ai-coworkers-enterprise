@@ -40,6 +40,8 @@ def _tools() -> dict[str, str]:
     tools = dict(content.TOOL_OF_TYPE)
     for pair in filter(None, os.environ.get("COWORKERS_EVAL_SWAP", "").split(",")):
         kind, _, name = pair.partition("=")
+        if kind == "chat":  # the chat connector also carries the evals' threads
+            raise EvalError(f"--swap {pair}: evals run on the seed's chat tool only")
         if name not in stack.TOOLS or stack.TOOLS[name].kind != kind:
             raise EvalError(f"--swap {pair}: no seeded {kind} tool {name!r}")
         tools[kind] = name

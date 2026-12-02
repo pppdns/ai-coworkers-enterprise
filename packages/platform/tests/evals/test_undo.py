@@ -27,8 +27,9 @@ class _Pool:
         yield None
 
 
-def _entry(id_: int, tool: str, args: dict[str, Any]) -> SimpleNamespace:
-    body = {"args": args, "result": {"commented": True}}
+def _entry(id_: int, tool: str, args: dict[str, Any], **body_: Any) -> SimpleNamespace:
+    body = {"args": args, "risk": "write", "outcome": "ok", "result": {"commented": True}}
+    body |= body_
     return SimpleNamespace(
         id=id_, kind="tool_call", tool=tool, body=body, agent="help-bot",
         requester="alice", created_at=LOGGED,
@@ -65,6 +66,8 @@ async def test_only_the_cases_own_comment_is_undone_and_only_once(
     entries = [
         _entry(10, "redmine.add_comment", {"issue_id": 342, "text": "Out of date."}),
         _entry(11, "gitea.comment", {"repo": "org/auth", "number": 3, "text": "Ping."}),
+        # A call still waiting when the run stopped wrote nothing: nothing to take back.
+        _entry(12, "gitea.request_review", {"repo": "org/auth", "number": 3}, outcome="waiting"),
     ]
 
     async def for_run(_conn: Any, _run_id: uuid.UUID) -> list[Any]:

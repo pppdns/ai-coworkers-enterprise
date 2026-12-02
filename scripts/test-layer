@@ -71,7 +71,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 DC=(docker compose -p coworkers-dev)
 # The layers with a tool run on the development seed's tools (dev/compose.yaml, R8c), signed in
-# with its dev constants (dev/devseed: stack.py, admins.py).
+# with its dev constants (dev/devseed: stack.py, seeders/).
 SEED_ADMIN=sysadmin SEED_PASSWORD='Seed-Admin-2026!' SEED_ORG=meterwise SEED_DOMAIN=meterwise.example
 SEED_REDMINE=http://localhost:13080 SEED_GITEA=http://localhost:13000
 SEED_BOOKSTACK=http://localhost:16875 SEED_MATTERMOST=http://localhost:18065

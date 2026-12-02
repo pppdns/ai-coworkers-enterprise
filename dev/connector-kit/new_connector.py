@@ -17,6 +17,7 @@ TEMPLATE = Path(__file__).parent / "template"
 ROOT = Path(__file__).parents[2]
 TYPES = ("chat", "git", "tickets", "docs")
 NAME = re.compile(r"^[a-z][a-z0-9]{1,30}$")  # a module, package and env name all at once
+TITLE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .-]{0,40}$")  # goes into strings in the code
 
 CHECKLIST = """\
 Made the skeleton of the {type} connector {name}. Every KIT: comment is yours to fill in.
@@ -58,6 +59,8 @@ def render(name: str, kind: str, title: str, dest: Path) -> list[Path]:
     anything, for a bad name or type, or a file that exists already."""
     if not NAME.match(name):
         raise ValueError(f"{name!r}: a connector's name is lowercase letters and digits")
+    if not TITLE.match(title):
+        raise ValueError(f"{title!r}: a title is letters, digits, spaces, dots and dashes")
     if kind not in TYPES:
         raise ValueError(f"{kind!r}: the type is one of {', '.join(TYPES)}")
     values = names(name, kind, title)

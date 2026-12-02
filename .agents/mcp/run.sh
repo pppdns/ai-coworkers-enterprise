@@ -71,7 +71,7 @@ case "${1:-}" in
         export GITEA_TOKEN
         run_ours gitea ;;
       seed-bookstack)
-        # The admin's fixed dev token (admins.py).
+        # The admin's fixed dev token (dev/devseed, seeders/bookstack.py).
         export BOOKSTACK_URL=http://localhost:16875; up "$BOOKSTACK_URL" bookstack
         export BOOKSTACK_TOKEN=seedadmintokenid0000000000000001:seedadmintokensecret000000000001
         run_ours bookstack ;;
