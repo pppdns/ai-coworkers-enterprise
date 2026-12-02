@@ -116,15 +116,18 @@ def call_then_answer(tool: str, args: dict[str, Any], reply: Callable[[str], str
 
 @dataclass
 class Director:
-    """The scripted model: each test sets ``script``; every run's first prompt is kept."""
+    """The scripted model: each test sets ``script``; every run's first prompt, and the
+    instructions it came with, are kept."""
 
     script: Script = field(default_factory=lambda: answer("Hello."))
     prompts: list[str] = field(default_factory=list)
+    instructions: list[str | None] = field(default_factory=list)
 
-    def respond(self, messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
+    def respond(self, messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         if len(messages) == 1:
             [part] = [p for p in messages[0].parts if isinstance(p, UserPromptPart)]
             self.prompts.append(str(part.content))
+            self.instructions.append(info.instructions)
         return self.script(messages)
 
 
