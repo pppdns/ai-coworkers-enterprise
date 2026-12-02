@@ -4,12 +4,15 @@ BookStack's API can't act as another user, so the server checks the requester's 
 permission on every object before it reads or writes it (M11), with BookStack's rules: an
 entity's permissions for a role, else its "everyone else" permissions, else its parent's
 (page, chapter, book), else the role's own permission for that type. Writes then go through the
-shared agent account (S12), and name the requester and the agent.
+agent's bot's own account, with the token the platform keeps for it, so BookStack applies the
+bot's permissions too and shows the bot as their author (R15c); they name the requester and the
+agent. A bot without a token here can't write.
 """
 
 from __future__ import annotations
 
 import html
+from collections.abc import Mapping
 from typing import Annotated, Any, Literal, Self
 
 import httpx
@@ -30,7 +33,8 @@ MAX_PAGE_CHARS = 20_000
 
 
 class _BookStack:
-    """One call's view of BookStack, as the shared account, with the requester's permissions."""
+    """One call's view of BookStack: reads as the shared account, with the requester's
+    permissions, and writes as the bot (``writer``)."""
 
     def __init__(
         self,
@@ -40,13 +44,20 @@ class _BookStack:
         requester: str | None,
         public_role: str,
         transport: httpx.AsyncBaseTransport | None,
+        writer: tuple[str, str | None] | None = None,
     ) -> None:
-        self._client = httpx.AsyncClient(
-            base_url=base_url.rstrip("/") + "/api",
-            headers={"Authorization": f"Token {token}"},
-            transport=transport,
-            timeout=20.0,
-        )
+        def client(token: str) -> httpx.AsyncClient:
+            return httpx.AsyncClient(
+                base_url=base_url.rstrip("/") + "/api",
+                headers={"Authorization": f"Token {token}"},
+                transport=transport,
+                timeout=20.0,
+            )
+
+        self._client = client(token)
+        # The bot's name and its token, or None when the bot has none here.
+        self._bot, bot_token = writer or ("the agent's bot", None)
+        self._writer = client(bot_token) if bot_token else None
         self.login = requester  # the person's own name, for credits; their account is the email
         self._email = email
         self._public_role = public_role
@@ -61,10 +72,32 @@ class _BookStack:
 
     async def __aexit__(self, *exc: object) -> None:
         await self._client.aclose()
+        if self._writer is not None:
+            await self._writer.aclose()
 
     async def call(self, method: str, path: str, *, what: str, **kwargs: Any) -> Any:
+        return await self._send(self._client, "the requester", method, path, what, kwargs)
+
+    async def write(self, method: str, path: str, *, what: str, **kwargs: Any) -> Any:
+        """A write as the bot: BookStack checks the bot's own permissions and credits it."""
+        if self._writer is None:
+            raise ToolError(
+                f"{self._bot} has no API access in BookStack, so it can't write there; "
+                "an admin gives it a role with 'Access system API'"
+            )
+        return await self._send(self._writer, f"the bot {self._bot}", method, path, what, kwargs)
+
+    @staticmethod
+    async def _send(
+        client: httpx.AsyncClient,
+        who: str,
+        method: str,
+        path: str,
+        what: str,
+        kwargs: dict[str, Any],
+    ) -> Any:
         try:
-            resp = await self._client.request(method, path, **kwargs)
+            resp = await client.request(method, path, **kwargs)
         except httpx.HTTPError:
             raise ToolError("BookStack didn't answer; try again later") from None
         if resp.status_code < 300:
@@ -74,9 +107,9 @@ class _BookStack:
             return resp.json() if "json" in ctype else resp.text
         match resp.status_code:
             case 403 | 404:
-                raise ToolError(f"{what} wasn't found, or the requester can't see it")
+                raise ToolError(f"{what} wasn't found, or {who} can't see or change it")
             case 401:
-                raise ToolError("BookStack refused the platform's credential")
+                raise ToolError(f"BookStack refused the credential of {who}")
             case 422:
                 raise ToolError("BookStack refused it: " + resp.text[:300])
             case code:
@@ -207,6 +240,7 @@ def build_server(
     public_role: str = "Editor",
     read_only: bool = False,
     own_account: bool = False,
+    bot_credentials: Mapping[str, tuple[str, str]] | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> FastMCP:
     """The BookStack MCP server.
@@ -217,6 +251,9 @@ def build_server(
       usernames); the platform finds that email for them (D38). ``_meta.requester``, the
       person's own login, names them in credits.
     - ``public_role``: the role every employee has; content it can view is ``public`` (S22).
+    - ``bot_credentials``: bot → its account's email and the ``<id>:<secret>`` token it writes
+      with (R15c). A write goes through the token of ``_meta.bot``; a bot without one can't
+      write.
     - ``read_only``, ``own_account`` and ``transport`` as in the Redmine server.
     """
     links = (public_url or base_url).rstrip("/")
@@ -234,8 +271,13 @@ def build_server(
             raise ToolError("this server only acts for a named requester")
         requester = meta.get("requester")
         if not (isinstance(requester, str) and requester.strip()):
-            requester = act_as
-        return _BookStack(base_url, token, act_as, requester, public_role, transport)
+            requester = None if meta.get("as_bot") else act_as  # a bot's own run has no one
+        bot = meta.get("bot")
+        writer = None
+        if isinstance(bot, str) and bot:
+            found = (bot_credentials or {}).get(bot)
+            writer = (bot, found[1] if found else None)
+        return _BookStack(base_url, token, act_as, requester, public_role, transport, writer)
 
     def credit(ctx: Context, login: str | None) -> str:
         agent = meta_of(ctx).get("agent") or "an agent"
@@ -343,7 +385,7 @@ def build_server(
                 raise ToolError("the requester may not comment in the wiki")
             body = "".join(f"<p>{html.escape(p)}</p>" for p in text.split("\n\n") if p.strip())
             body += f"<p><em>({html.escape(credit(ctx, b.login))})</em></p>"
-            await b.call(
+            await b.write(
                 "POST", "/comments", json={"page_id": page_id, "html": body}, what=f"page {page_id}"
             )
             link = await url(b, page)
@@ -378,9 +420,9 @@ def build_server(
                 "changelog": f"Created {credit(ctx, b.login)}"[:180],
             }
             body |= {"chapter_id": chapter_id} if chapter_id is not None else {"book_id": book_id}
-            page = await b.call("POST", "/pages", json=body, what="the new page")
+            page = await b.write("POST", "/pages", json=body, what="the new page")
             user = await b.requester()
-            if user["id"] is not None:  # the requester owns what they had made
+            if user["id"] is not None:  # the requester owns what they had made (the bot wrote it)
                 await b.call(
                     "PUT",
                     f"/content-permissions/page/{page['id']}",
@@ -409,7 +451,7 @@ def build_server(
             }
             if name:
                 body["name"] = name
-            updated = await b.call("PUT", f"/pages/{page_id}", json=body, what=f"page {page_id}")
+            updated = await b.write("PUT", f"/pages/{page_id}", json=body, what=f"page {page_id}")
             return await summary(b, updated)
 
     return server

@@ -272,12 +272,48 @@ bookstack_test_book() {
     fail "couldn't limit the Platform tests book"
   BOOKSTACK_BOOK=$book
   ok "the book Platform tests is readable only by the Platform testers role, with $MEMBER in it"
+  bookstack_test_bots "$url"
+}
+
+# Two bots that write as themselves (R15c), made afresh each run with the platform's own code,
+# so their tokens don't pile up: contract-bot has Platform testers, contract-outsider-bot
+# doesn't. Exports BOOKSTACK_BOTS, bot → [email, token] as JSON.
+bookstack_test_bots() {
+  BOOKSTACK_BOTS=$(URL=$1 TOKEN=$BOOKSTACK_TOKEN ADMIN="$SEED_ADMIN@$SEED_DOMAIN" PASSWORD=$SEED_PASSWORD \
+    DOMAIN=$SEED_DOMAIN uv run --no-sync python - <<'PY'
+import asyncio, json, os
+import httpx
+from coworkers_platform.connectors.bookstack import BookStackBots, BookStackSettings
+
+ROLES = {"contract-bot": {"Editor", "API access", "Platform testers"},
+         "contract-outsider-bot": {"Editor", "API access"}}
+
+async def main() -> None:
+    cfg = BookStackSettings(enabled=True, url=os.environ["URL"], admin_login=os.environ["ADMIN"],
+                            admin_password=os.environ["PASSWORD"])
+    out = {}
+    async with httpx.AsyncClient(base_url=os.environ["URL"], timeout=30,
+                                 headers={"Authorization": f"Token {os.environ['TOKEN']}"}) as c:
+        bots = BookStackBots(c, token_name="contract-test")
+        for login, roles in ROLES.items():
+            email = f"{login}@{os.environ['DOMAIN']}"
+            if old := await bots.find(login, email):
+                await bots.set_active(old, False)  # deleting it drops its tokens
+            found = await bots.create(login, email, login, roles)
+            out[login] = [email, await bots.credential(found, None, cfg)]
+    print(json.dumps(out))
+
+asyncio.run(main())
+PY
+  ) || fail "couldn't make BookStack's test bots"
+  ok "the test bots contract-bot and contract-outsider-bot have BookStack tokens"
 }
 
 layer_mcp_bookstack() {
   local url=$SEED_BOOKSTACK
   bookstack_test_book "$url"
   COWORKERS_TEST_BOOKSTACK_URL=$url COWORKERS_TEST_BOOKSTACK_TOKEN=$BOOKSTACK_TOKEN COWORKERS_TEST_BOOKSTACK_BOOK=$BOOKSTACK_BOOK \
+  COWORKERS_TEST_BOOKSTACK_BOTS=$BOOKSTACK_BOTS \
     uv run --no-sync pytest -m bookstack packages/mcp-bookstack/tests "$@" || fail "bookstack tests failed"
   ok "contract tests passed"
 }

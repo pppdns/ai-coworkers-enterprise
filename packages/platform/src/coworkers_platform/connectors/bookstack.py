@@ -260,18 +260,29 @@ class BookStackBots:
         admin = cfg.admin()
         if admin is None:
             raise BookStackSetupError(cfg.unset("admin_login", "admin_password"))
+        # BookStack makes a token for anyone, but refuses it on use without API access: check
+        # first, or every start would leave another dead token.
+        if not await self._has_api_access(account):
+            raise BookStackSetupError(
+                f"{account.email} has no API access in BookStack; give it a role with "
+                "'Access system API' in BOT_GROUPS"
+            )
         async with httpx.AsyncClient(base_url=base, timeout=30, follow_redirects=False) as web:
             await _sign_in(web, *admin)
-            try:
-                token = await _new_token(web, int(account.id), self._token_name)
-            except BookStackSetupError as e:
-                raise BookStackSetupError(
-                    f"BookStack won't make {account.email} an API token; give it a role with "
-                    f"'Access system API' in BOT_GROUPS ({e})"
-                ) from e
+            token = await _new_token(web, int(account.id), self._token_name)
         if not await _bot_token_works(base, token):
             raise BookStackSetupError(f"the new token for {account.email} doesn't work")
         return token
+
+    async def _has_api_access(self, account: Found) -> bool:
+        user = await self._c.get(f"/api/users/{account.id}")
+        user.raise_for_status()
+        for role in user.json().get("roles") or []:
+            resp = await self._c.get(f"/api/roles/{role['id']}")
+            resp.raise_for_status()
+            if "access-api" in (resp.json().get("permissions") or []):
+                return True
+        return False
 
     async def find(self, login: str, email: str) -> Found | None:
         resp = await self._c.get("/api/users", params={"filter[email]": email})

@@ -4,10 +4,14 @@ check agrees with BookStack's, as the requester (M11, D4).
 ``tobias.brandt`` (Ingest) has the ``Platform testers`` role, the only one that may read the
 ``Platform tests`` book; ``julia.becker`` (Sales) doesn't. Pages are written only in that
 book. Both are the development seed's people (``dev/seed/people.yaml``).
+
+Writes go as the agent's bot, with its own token (R15c): ``contract-bot`` has that role too,
+``contract-outsider-bot`` doesn't (``COWORKERS_TEST_BOOKSTACK_BOTS``, made by the layer check).
 """
 
 from __future__ import annotations
 
+import json
 import os
 import uuid
 from typing import Any
@@ -21,27 +25,36 @@ from fastmcp.exceptions import ToolError
 pytestmark = pytest.mark.bookstack
 
 MEMBER, OUTSIDER = "tobias.brandt", "julia.becker"
+BOT, OUTSIDER_BOT = "contract-bot", "contract-outsider-bot"
 DOMAIN = "meterwise.example"  # the seed's: people's emails are <login>@<domain>
 VPN_PAGE = "VPN setup and troubleshooting"  # a public page in the public book it-help
 
 
-def _as(login: str) -> dict[str, Any]:
+def _as(login: str, bot: str) -> dict[str, Any]:
     # The platform finds the person's BookStack email and sends it as act_as (D38).
     return {
         "act_as": f"{login}@{DOMAIN}",
         "requester": login,
         "agent": "contract-test",
+        "bot": bot,
         "run_id": "t",
     }
 
 
-async def _call(tool: str, args: dict[str, Any], login: str) -> Any:
+def _bots() -> dict[str, tuple[str, str]]:
+    return {
+        b: (e, t) for b, (e, t) in json.loads(os.environ["COWORKERS_TEST_BOOKSTACK_BOTS"]).items()
+    }
+
+
+async def _call(tool: str, args: dict[str, Any], login: str, bot: str = BOT) -> Any:
     server = build_server(
         os.environ["COWORKERS_TEST_BOOKSTACK_URL"],
         os.environ["COWORKERS_TEST_BOOKSTACK_TOKEN"],
+        bot_credentials=_bots(),
     )
     async with Client(server) as client:
-        result = await client.call_tool(tool, args, meta=_as(login))
+        result = await client.call_tool(tool, args, meta=_as(login, bot))
     content = result.structured_content or {}
     return content.get("result", content)
 
@@ -66,8 +79,10 @@ async def test_a_page_in_a_restricted_book_as_a_member_and_as_an_outsider() -> N
     page = created["id"]
     assert created["audience"] == "restricted"
     [member] = _admin(f"/users?filter[email]={MEMBER}@{DOMAIN}")["data"]
-    owner = _admin(f"/pages/{page}")["owned_by"]
-    assert owner["id"] == member["id"]  # the requester owns it, not the account
+    [bot] = _admin(f"/users?filter[email]={BOT}@{DOMAIN}")["data"]
+    made = _admin(f"/pages/{page}")
+    # The bot wrote it (R15c); the requester owns it.
+    assert (made["created_by"]["id"], made["owned_by"]["id"]) == (bot["id"], member["id"])
 
     got = await _call("get_page", {"page_id": page}, MEMBER)
     assert f"Canary {token}" in got["text"]
@@ -77,13 +92,16 @@ async def test_a_page_in_a_restricted_book_as_a_member_and_as_an_outsider() -> N
         MEMBER,
     )
     assert updated["id"] == page
-    # Editors may comment (the seed grants it, R12); the account
-    # comments for them (D4).
+    # Editors may comment (the seed grants it, R12); the bot comments for them (D4, R15c).
     await _call("comment_on_page", {"page_id": page, "text": f"Checked {token}."}, MEMBER)
     [comment] = _admin(f"/comments?filter[commentable_type]=page&filter[commentable_id]={page}")[
         "data"
     ]
+    assert comment["created_by"] == bot["id"]
     assert f"Checked {token}." in _admin(f"/comments/{comment['id']}")["html"]
+    # The requester may, the bot may not: BookStack refuses the bot, and nothing is written.
+    with pytest.raises(ToolError, match=f"the bot {OUTSIDER_BOT} can't see or change it"):
+        await _call("comment_on_page", {"page_id": page, "text": "x"}, MEMBER, OUTSIDER_BOT)
 
     with pytest.raises(ToolError, match="can't see it"):
         await _call("get_page", {"page_id": page}, OUTSIDER)

@@ -14,7 +14,14 @@ from fastmcp import Client
 from fastmcp.exceptions import ToolError
 
 # The platform sends the person's BookStack email as act_as, and their own login (D38).
-ALICE = {"act_as": "Alice@Example.com", "requester": "alice", "agent": "help-bot", "run_id": "r1"}
+ALICE = {
+    "act_as": "Alice@Example.com",
+    "requester": "alice",
+    "agent": "help-bot",
+    "bot": "help-bot",
+    "run_id": "r1",
+}
+BOTS = {"help-bot": ("help-bot@example.com", "bot:token")}  # the token each bot writes with
 EDITOR, PEOPLE = 2, 5
 OPEN = {"inheriting": True}
 
@@ -77,12 +84,13 @@ class StubBookStack:
         return httpx.Response(404)
 
 
-def _server(stub: StubBookStack, **kwargs: Any) -> Any:
+def _server(stub: StubBookStack, bot_credentials: dict = BOTS, **kwargs: Any) -> Any:
     return build_server(
         "http://wiki",
         "id:secret",
         public_url="http://localhost:6875",
         transport=httpx.MockTransport(stub.handle),
+        bot_credentials=bot_credentials,
         **kwargs,
     )
 
@@ -184,3 +192,31 @@ async def test_a_call_without_a_requester_never_reaches_bookstack(meta: dict | N
     with pytest.raises(ToolError, match="only acts for a named requester"):
         await _call(server, "search", {"query": "vpn"}, meta=meta)
     assert seen == []
+
+
+@pytest.mark.parametrize(
+    ("meta", "bots", "credit"),
+    [
+        (ALICE, BOTS, "(for @alice via the agent help-bot)"),
+        # A bot's own run (D40): the bot is the one acting, and no one asked.
+        (ALICE | {"requester": None, "as_bot": True}, BOTS, "(via help-bot)"),
+        # No token for the bot: refused, nothing written (R15c).
+        (ALICE, {}, None),
+        (ALICE | {"bot": "triage-bot"}, BOTS, None),
+    ],
+)
+async def test_a_write_goes_as_the_bot_and_only_with_its_own_token(
+    meta: dict, bots: dict, credit: str | None
+) -> None:
+    stub = StubBookStack(roles=[EDITOR], system={EDITOR: ["page-view-all", "comment-create-all"]})
+    server = _server(stub, bot_credentials=bots)
+    args = {"page_id": 7, "text": "Out of date."}
+    if credit is None:
+        with pytest.raises(ToolError, match="no API access in BookStack"):
+            await _call(server, "comment_on_page", args, meta=meta)
+        assert stub.writes == []
+        return
+    await _call(server, "comment_on_page", args, meta=meta)
+    [write] = stub.writes
+    assert write.headers["Authorization"] == "Token bot:token"
+    assert credit in json.loads(write.content)["html"]
