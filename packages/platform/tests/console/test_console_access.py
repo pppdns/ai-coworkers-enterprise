@@ -251,7 +251,14 @@ async def test_the_agents_connectors_and_policy_pages_show_no_secret(db_url: str
         assert resp.status_code == 200, path
         for secret in (password, token, console_secret, secrets_key, KEY):
             assert secret not in resp.text, path
-    # The agents are resolved against the connectors that are set up, as the api does.
-    specs = connectors.catalog({"mattermost", "redmine"})
-    for loaded in list_specs(CONFIG, specs):
-        assert loaded.agent in pages["/console/agents"].text
+    # The agents are resolved against the connectors that are set up, as the api does: one that
+    # needs Gitea, enabled but without a credential, is off.
+    rows = re.findall(r"<tr>\s*<td>(.*?)</tr>", pages["/console/agents"].text, re.DOTALL)
+    shown = {
+        (bot, 'class="status failed"' in row)
+        for row in rows
+        for bot in re.findall(r"<code>([^<]+)</code>", row)[:1]
+    }
+    ready = connectors.catalog({"mattermost", "redmine"})
+    assert shown == {(s.bot, s.off is not None) for s in list_specs(CONFIG, ready)}
+    assert any(off for _, off in shown)

@@ -45,7 +45,7 @@ from coworkers_platform.console.session import (
 )
 from coworkers_platform.management import SpecError
 from coworkers_platform.rundata import STATUSES, audit_view, list_runs
-from coworkers_platform.secrets import SecretsStore
+from coworkers_platform.secrets import SecretsError, SecretsStore
 from coworkers_platform.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -91,13 +91,19 @@ def create_console(
     redirect_uri = callback_url(settings.console_url)
     secure = settings.console_url.startswith("https://")
     templates = Jinja2Templates(directory=HERE / "templates")
-    store = SecretsStore(settings.secrets_key.get_secret_value()) if settings.secrets_key else None
 
     async def ready() -> set[str]:
-        if store is None:
+        """The connectors that are set up; none when the secrets store can't be read, as the
+        api's intake treats it."""
+        if settings.secrets_key is None:
             return set()
-        async with pool.connection() as conn:
-            return await inventory.ready(conn, store, enabled)
+        try:
+            store = SecretsStore(settings.secrets_key.get_secret_value())
+            async with pool.connection() as conn:
+                return await inventory.ready(conn, store, enabled)
+        except SecretsError:
+            log.exception("can't read the secrets store for the console")
+            return set()
 
     def admin(request: Request) -> str:
         login = unseal(key, "session", request.cookies.get(SESSION_COOKIE))
