@@ -24,6 +24,11 @@
 #                             (R19b), from COWORKERS_TEST_GITHUB_* in the environment (see
 #                             packages/mcp-github/AGENTS.md); without them it's skipped. Opens
 #                             and closes one throwaway issue in the test repo, as the bot's app.
+#   scripts/test-layer mcp-linear
+#                             the Linear MCP server's contract tests against a Linear test
+#                             workspace (R19b), from COWORKERS_TEST_LINEAR_* (see
+#                             packages/mcp-linear/AGENTS.md); without them it's skipped. Files
+#                             and closes one throwaway issue in the test team, as the bot's app.
 #   scripts/test-layer mcp-bookstack
 #                             the BookStack MCP server's contract tests against the seed's
 #                             BookStack, with its admin's fixed token: the role "Platform
@@ -256,6 +261,17 @@ layer_mcp_github() {
   done
   [ ${#missing[@]} -eq 0 ] || skip "mcp-github needs a GitHub test org (R19b): ${missing[*]} unset"
   uv run --no-sync pytest -m github packages/mcp-github/tests "$@" || fail "github tests failed"
+  ok "contract tests passed"
+}
+
+# Linear is hosted too (R19): skipped until R19b names a test workspace.
+layer_mcp_linear() {
+  local need=(APP BOT_APP TEAM MEMBER OUTSIDER) missing=() name
+  for name in "${need[@]}"; do
+    [ -n "$(printenv "COWORKERS_TEST_LINEAR_$name" || true)" ] || missing+=("COWORKERS_TEST_LINEAR_$name")
+  done
+  [ ${#missing[@]} -eq 0 ] || skip "mcp-linear needs a Linear test workspace (R19b): ${missing[*]} unset"
+  uv run --no-sync pytest -m linear packages/mcp-linear/tests "$@" || fail "linear tests failed"
   ok "contract tests passed"
 }
 
@@ -566,12 +582,12 @@ case "${1:-}" in
   # A connector's MCP server: its function layer_mcp_<connector> above (docs/connectors/adding.md).
   mcp-*)
     layer=$1 fn=layer_mcp_${1#mcp-}
-    declare -F "$fn" >/dev/null || { sed -n '2,50p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+    declare -F "$fn" >/dev/null || { sed -n '2,${/^#/!q;p;}' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
     shift; "$fn" "$@"; set -- "$layer" ;;
   model) shift; layer_model "$@"; set -- model ;;
   mattermost) shift; layer_mattermost "$@"; set -- mattermost ;;
   identity) shift; layer_identity "$@"; set -- identity ;;
   deploy) layer_deploy ;;
-  *) sed -n '2,50p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,${/^#/!q;p;}' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
 echo "layer check passed: $1"

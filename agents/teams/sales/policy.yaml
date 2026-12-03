@@ -3,5 +3,5 @@
 version: 1
 rules:
   - {tools: ["bookstack.search", "bookstack.get_page", "wikijs.search", "wikijs.get_page"], effect: allow}
-  - {tools: ["redmine.search_issues", "redmine.get_issue", "redmine.create_issue", "redmine.add_comment"], effect: allow}
+  - {tools: ["redmine.search_issues", "redmine.get_issue", "redmine.create_issue", "redmine.add_comment", "linear.search_issues", "linear.get_issue", "linear.create_issue", "linear.add_comment"], effect: allow}
   - {tools: ["mattermost.get_thread", "mattermost.get_user"], effect: allow}

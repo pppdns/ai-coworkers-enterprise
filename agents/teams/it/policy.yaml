@@ -3,4 +3,4 @@
 # own permissions (D4), and hard writes still ask (company layer).
 version: 1
 rules:
-  - {tools: ["bookstack.*", "wikijs.*", "redmine.*", "gitea.*", "github.*", "mattermost.*"], effect: allow}
+  - {tools: ["bookstack.*", "wikijs.*", "redmine.*", "linear.*", "gitea.*", "github.*", "mattermost.*"], effect: allow}

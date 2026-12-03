@@ -33,6 +33,7 @@ instructions: |
 needs: [tickets, git, chat]   # the connector types it can't work without (D32)
 tools:   # a block per connector; the blocks of disabled connectors are dropped (D32)
   redmine: [search_issues, get_issue, create_issue, add_comment, link_issues, update_issue, close_issue]
+  linear: [search_issues, get_issue, create_issue, add_comment, link_issues, update_issue, close_issue]
   gitea: [search_repos, get_file, list_dir, list_pull_requests, get_pull_request, team_members,
           create_issue, comment, request_review, close_issue, approve_pr, merge_pr]
   github: [search_repos, get_file, list_dir, list_pull_requests, get_pull_request, team_members,

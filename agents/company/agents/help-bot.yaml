@@ -65,6 +65,7 @@ tools:   # a block per connector; the blocks of disabled connectors are dropped 
   bookstack: [search, get_page, comment_on_page]
   wikijs: [search, get_page, comment_on_page]
   redmine: [search_issues, get_issue, create_issue, add_comment]
+  linear: [search_issues, get_issue, create_issue, add_comment]
   gitea: [search_repos, get_file, list_dir]
   github: [search_repos, get_file, list_dir]
   mattermost: [get_thread, get_user, channel_members, search_posts]

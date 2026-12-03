@@ -3,5 +3,5 @@
 # Each call runs as the requester, or on a schedule as the bot's own account (D4, D40).
 version: 1
 rules:
-  - {tools: ["redmine.*", "bookstack.*", "wikijs.*", "mattermost.*"], requester: member, effect: allow}
-  - {tools: ["redmine.search_issues", "redmine.get_issue", "bookstack.search", "bookstack.get_page", "wikijs.search", "wikijs.get_page"], effect: allow}
+  - {tools: ["redmine.*", "linear.*", "bookstack.*", "wikijs.*", "mattermost.*"], requester: member, effect: allow}
+  - {tools: ["redmine.search_issues", "redmine.get_issue", "bookstack.search", "bookstack.get_page", "wikijs.search", "wikijs.get_page", "linear.search_issues", "linear.get_issue"], effect: allow}

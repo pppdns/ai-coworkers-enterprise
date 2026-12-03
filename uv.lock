@@ -16,6 +16,7 @@ members = [
     "coworkers-mcp-bookstack",
     "coworkers-mcp-gitea",
     "coworkers-mcp-github",
+    "coworkers-mcp-linear",
     "coworkers-mcp-mattermost",
     "coworkers-mcp-redmine",
     "coworkers-mcp-wikijs",
@@ -25,6 +26,7 @@ members = [
 [manifest.dependency-groups]
 dev = [
     { name = "fastmcp-slim", extras = ["server"], specifier = "==4.2.4" },
+    { name = "graphql-core", specifier = "==3.2.14" },
     { name = "import-linter", specifier = "==2.17" },
     { name = "pytest", specifier = "==9.2.0" },
     { name = "pytest-asyncio", specifier = "==1.5.0" },
@@ -408,6 +410,21 @@ requires-dist = [
 ]
 
 [[package]]
+name = "coworkers-mcp-linear"
+version = "0.1.0"
+source = { editable = "packages/mcp-linear" }
+dependencies = [
+    { name = "fastmcp-slim", extra = ["server"] },
+    { name = "httpx" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp-slim", extras = ["server"], specifier = "==4.2.4" },
+    { name = "httpx", specifier = "==0.28.1" },
+]
+
+[[package]]
 name = "coworkers-mcp-mattermost"
 version = "0.1.0"
 source = { editable = "packages/mcp-mattermost" }
@@ -460,6 +477,7 @@ dependencies = [
     { name = "coworkers-mcp-bookstack" },
     { name = "coworkers-mcp-gitea" },
     { name = "coworkers-mcp-github" },
+    { name = "coworkers-mcp-linear" },
     { name = "coworkers-mcp-mattermost" },
     { name = "coworkers-mcp-redmine" },
     { name = "coworkers-mcp-wikijs" },
@@ -487,6 +505,7 @@ requires-dist = [
     { name = "coworkers-mcp-bookstack", editable = "packages/mcp-bookstack" },
     { name = "coworkers-mcp-gitea", editable = "packages/mcp-gitea" },
     { name = "coworkers-mcp-github", editable = "packages/mcp-github" },
+    { name = "coworkers-mcp-linear", editable = "packages/mcp-linear" },
     { name = "coworkers-mcp-mattermost", editable = "packages/mcp-mattermost" },
     { name = "coworkers-mcp-redmine", editable = "packages/mcp-redmine" },
     { name = "coworkers-mcp-wikijs", editable = "packages/mcp-wikijs" },
@@ -732,6 +751,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/62/b6/bc095b23a3e0d978e75c8c18cabe4c11f791837410670e4486f0d539bfba/googleapis_common_protos-1.76.0.tar.gz", hash = "sha256:71db0e44a1d4c2dd024ebad44ca67129cc1e2892e4861df466764749d5ef8642", size = 156250, upload-time = "2026-10-22T23:43:36.263Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/05/6d/78dc67a9e779e594b49bf62604034d3a6aa428a55afc729cafda4b7333e1/googleapis_common_protos-1.76.0-py3-none-any.whl", hash = "sha256:59e13344a9f3651aa201a03e2bee815a3bf43a4baf1f9ff8a9b62a840ce25fac", size = 307707, upload-time = "2026-10-22T23:43:10.445Z" },
+]
+
+[[package]]
+name = "graphql-core"
+version = "3.2.14"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/9f/55/3f86cc857125e0a9d4ddf7a85a54c69d8c6436cd3c4e360ab6c4686140b8/graphql_core-3.2.14.tar.gz", hash = "sha256:efec124d951f2997e8f28bb9f056d0a3b4b11dce720e2225723ec20fac570af5", size = 610310, upload-time = "2026-11-06T21:41:59.878Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5d/b8/c45a999940326178a32cc3ba7c88f7c661d0cff9399e78cb3898f9e96387/graphql_core-3.2.14-py3-none-any.whl", hash = "sha256:fb0eaaad81c558325f037a79dab7c6dd568cd17196030fb5c46fc4996948cc42", size = 279946, upload-time = "2026-11-06T21:41:58.085Z" },
 ]
 
 [[package]]

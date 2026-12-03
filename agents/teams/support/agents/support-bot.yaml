@@ -40,6 +40,7 @@ instructions: |
 needs: [tickets, docs, chat]   # the connector types it can't work without (D32)
 tools:   # a block per connector; the blocks of disabled connectors are dropped (D32)
   redmine: [search_issues, get_issue, create_issue, add_comment, link_issues]
+  linear: [search_issues, get_issue, create_issue, add_comment, link_issues]
   bookstack: [search, get_page, comment_on_page]
   wikijs: [search, get_page, comment_on_page]
   gitea: [search_repos, get_file, list_dir, list_pull_requests, get_pull_request]

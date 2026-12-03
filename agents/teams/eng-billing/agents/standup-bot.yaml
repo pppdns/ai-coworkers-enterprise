@@ -26,6 +26,7 @@ tools:   # a block per connector; the blocks of disabled connectors are dropped 
   gitea: [search_repos, list_pull_requests, get_pull_request, team_members, comment]
   github: [search_repos, list_pull_requests, get_pull_request, team_members, comment]
   redmine: [search_issues, get_issue, add_comment]
+  linear: [search_issues, get_issue, add_comment]
   mattermost: [search_posts, get_thread]
 limits:
   steps: 15

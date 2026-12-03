@@ -24,6 +24,7 @@ tools:   # a block per connector; the blocks of disabled connectors are dropped 
   bookstack: [search, get_page]
   wikijs: [search, get_page]
   redmine: [search_issues, get_issue, create_issue, add_comment]
+  linear: [search_issues, get_issue, create_issue, add_comment]
   mattermost: [get_thread]
 limits:
   steps: 12
