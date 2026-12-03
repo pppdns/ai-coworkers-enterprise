@@ -233,7 +233,7 @@ async def test_the_agents_connectors_and_policy_pages_show_no_secret(db_url: str
     enabled = {
         "mattermost": mattermost.settings(**shared, url="http://mm:8065", team="t"),
         "redmine": redmine.settings(
-            **shared, url="http://redmine:3000", bot_groups={"standup-it": ["it"]}
+            **shared, url=f"http://svc:{password}@redmine:3000", bot_groups={"standup-it": ["it"]}
         ),
         "gitea": gitea.settings(**shared, url="http://gitea:3000"),  # no credential yet
     }

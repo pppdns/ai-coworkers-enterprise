@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 from psycopg import AsyncConnection
 
@@ -51,6 +52,15 @@ class PolicyRow:
     layer: str  # "company", or a team
     rules: list[Rule] | None  # None: a team with no policy file, whose agents have no tools
     error: str | None = None
+
+
+def _without_userinfo(url: str | None) -> str | None:
+    """``url`` without a ``user:password@`` part, which a setting may carry."""
+    if not url:
+        return url
+    parts = urlsplit(url)
+    host = parts.netloc.rsplit("@", 1)[-1]
+    return urlunsplit(parts._replace(netloc=host))
 
 
 def _agent(loaded: LoadedSpec) -> AgentRow:
@@ -104,8 +114,8 @@ async def connector_rows(
         if (cfg := enabled.get(c.name)) is not None:
             row = replace(
                 row,
-                url=cfg.url,
-                public_url=cfg.public_url,
+                url=_without_userinfo(cfg.url),
+                public_url=_without_userinfo(cfg.public_url),
                 match_by=None if c.chat else cfg.match_by,
                 overrides=len(cfg.accounts),
                 bot_groups=dict(cfg.bot_groups),
