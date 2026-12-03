@@ -60,7 +60,7 @@ flowchart LR
 | R16 | Web console | Done (2026-12-03): R16a, sign-in and runs; R16b, agents, connectors and policy |
 | R17 | Model benchmarks and a second provider | Not started |
 | R18 | First public release | Not started |
-| R19 | Popular connectors | Not started; the user decides its scope first ([D42](ASSUMPTIONS.md#decided) so far) |
+| R19 | Popular connectors | In progress: R19a, GitHub and Linear offline; R19b, live, waits for test accounts |
 
 ## What planning found
 
@@ -456,18 +456,28 @@ Shorter on purpose: each gets its full scope, fast check and done-when from the 
 
 - **Goal:** connectors for popular tools, such as Slack (chat), Linear and Jira (tickets), and GitHub and GitLab (git), built with the connector kit ([R13](#r13-connector-kit-and-the-first-new-connector)). This is the first part of [F45](FUTURE_WORK.md#f45-hosted-connectors), hosted connectors.
 - **Added on 2026-12-03 by the user, who makes its decisions before it's built.**
-- **Decided so far:** how a connector acts as the requester ([D42](ASSUMPTIONS.md#decided)).
-- **Decide first** (the user):
-  - Which tools, in which order, and how the milestone splits into lettered steps (one per connector is likely).
-  - Hosted, self-hosted or both, where a tool has both (GitHub Enterprise Server, GitLab self-managed, Jira Data Center).
-  - Per `checked` tool ([D42](ASSUMPTIONS.md#decided)): whether its server asks the tool's API whether the account may act or ports the tool's rule, as BookStack's does; what the platform's account needs for that; and what happens with a tool whose access can't be checked. And how people are matched to accounts in a tool that hides emails: `MATCH_BY=login` or overrides ([D38](ASSUMPTIONS.md#decided)), or something new.
-  - Bots' own accounts in hosted tools, for runs nobody asked for ([D40](ASSUMPTIONS.md#decided)): a GitHub App, a Slack app's bot, a Jira service account; some may need paid seats.
-  - A vendor's MCP server or our own, per tool. A vendor's keeps its own tool names, while the kit reuses each type's names so eval checks, `--swap` and prompts work unchanged ([D31](ASSUMPTIONS.md#decided), R13); its descriptions would be pinned and each tool given a risk class in the connector; for a `checked` tool, our access check must sit in front of it ([D42](ASSUMPTIONS.md#decided)).
-  - A second chat connector: Slack beside Mattermost changes the "at most one chat connector" rule ([R10](#r10-chat-as-a-connector-type), [D30](ASSUMPTIONS.md#decided)), or Slack replaces Mattermost per deployment; either way it also needs the approval callback and the console's sign-in ([D41](ASSUMPTIONS.md#decided)).
-  - How it's tested with no development seed in a hosted tool: vendor sandbox workspaces, recorded responses, or both; which accounts and costs that needs.
-  - Whether it comes before the first public release ([R18](#r18-first-public-release)), as placed here, or after.
-- **Fast check:** set with the decisions.
-- **Done when:** set with the decisions.
+- **Split in two** (the user, 2026-12-03), so work starts before the tools and their accounts are set up:
+  - **R19a, offline:** GitHub, then Linear, built from the vendors' docs and closed on the fast tier: stubbed HTTP, and every request checked against the vendor's published API description. Each merges on its own.
+  - **R19b, live:** the same connectors against a test org and workspace: the layer checks, permission canaries and evals, and the fixes they bring.
+  - **Slack** waits for its own decisions (below), then gets its own step.
+- **Decided with the user** (2026-12-03):
+  - How a connector acts as the requester ([D42](ASSUMPTIONS.md#decided)): GitHub and Linear are `checked`.
+  - Our own MCP servers, not the vendors' ([D43](ASSUMPTIONS.md#decided)).
+  - Bots are apps: a GitHub App per bot, and a Linear OAuth app per bot; the operator grants each its access in the tool ([D40](ASSUMPTIONS.md#decided)).
+  - GitHub has no `approve_pr`; `merge_pr` stays ([D28](ASSUMPTIONS.md#decided)).
+- **R19a's defaults** (decided while planning; changed only with the user):
+  - GitHub finds a person's account by `ACCOUNTS` or `MATCH_BY=login`, since it hides emails; Linear by email ([D38](ASSUMPTIONS.md#decided)).
+  - GitHub's server asks GitHub for the person's permission on a repo; Linear's ports Linear's team rule.
+  - github.com by default; the API URL is a setting, so GitHub Enterprise Server may work, untested.
+  - A run nobody asked for reads and writes with its bot's own app token, so the tool applies the app's access.
+- **Still to decide** (the user):
+  - Slack: beside Mattermost, which changes the "at most one chat connector" rule ([R10](#r10-chat-as-a-connector-type), [D30](ASSUMPTIONS.md#decided)), or in its place per deployment; either way it also needs the approval callback and the console's sign-in ([D41](ASSUMPTIONS.md#decided)).
+  - Which tools come after GitHub, Linear and Slack (Jira, GitLab), and hosted, self-hosted or both where a tool has both.
+  - R19b's test accounts and costs: a GitHub org and a Linear workspace for tests, and how they're seeded.
+  - Whether R19 comes before the first public release ([R18](#r18-first-public-release)), as placed here, or after.
+- **R19a's fast check:** `scripts/check mcp-github`, `scripts/check mcp-linear`, and `scripts/check connectors tool_gateway telemetry policy`. Their layer checks print `skip` until R19b.
+- **R19a is done when:** each connector's server, connector module, agent blocks and policy grants pass the fast tier, its requests match the vendor's API description, and every assumption R19b must check is listed: as an `R19b:` comment where it's made (`grep -rn "R19b:" packages`), and in its setup guide's "Not yet checked live".
+- **R19b is done when:** each connector's contract tests and permission canary pass against its test workspace, `scripts/eval --swap git=github` and `--swap tickets=linear` pass every suite's bar and canary, and every `R19b:` item is confirmed or fixed.
 
 ### R17. Model benchmarks and a second provider
 
