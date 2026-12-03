@@ -90,6 +90,7 @@ class FakeLinear:
             "t-pub": team("t-pub", "PUB", "public"),
             "t-sec": team("t-sec", "SEC", "private"),
             "t-sub": team("t-sub", "SUB", "restricted"),
+            "t-ops": team("t-ops", "OPS", "public"),
         }
     )
     people: list[dict[str, Any]] = field(
@@ -107,7 +108,7 @@ class FakeLinear:
     keep_state: bool = False  # ignores a state change, as a team's settings may
 
     def __post_init__(self) -> None:
-        for n, key in enumerate(("PUB", "SEC", "SUB")):
+        for n, key in enumerate(("PUB", "SEC", "SUB", "OPS")):
             self.add_issue(f"{key}-1", f"t-{key.lower()}", title=f"Printer jam {n}")
 
     def add_issue(self, identifier: str, team_id: str, **more: Any) -> dict[str, Any]:
@@ -329,6 +330,7 @@ def test_who_sees_a_team(
         (BOB, "PUB-1", "public"),
         (GUS, "PUB-1", "public"),  # a guest in the team
         (GUS, "SUB-1", None),
+        (GUS, "OPS-1", None),  # a public team a guest isn't in
         (ALICE, "SUB-1", None),  # in the private team, not in its sub-team
     ],
 )
@@ -363,7 +365,7 @@ async def test_search_and_links_leave_out_what_the_requester_cant_see() -> None:
         ]
     }
     found = await _call(_server(linear), "search_issues", {"query": "jam"}, meta=BOB)
-    assert [i["id"] for i in found] == ["PUB-1"]
+    assert [i["id"] for i in found] == ["PUB-1", "OPS-1"]  # the public teams'; not SEC or SUB
     got = await _call(_server(linear), "get_issue", {"issue_id": "PUB-1"}, meta=BOB)
     assert got["related"] == []
     got = await _call(_server(linear), "get_issue", {"issue_id": "PUB-1"}, meta=ALICE)
@@ -457,6 +459,7 @@ async def test_a_change_linear_left_out_is_reported() -> None:
     linear = FakeLinear(keep_state=True)
     with pytest.raises(ToolError, match="didn't change status on issue SEC-1"):
         await _call(_server(linear), "update_issue", {"issue_id": "SEC-1", "status": "Done"})
+    assert [w.operation for w in linear.writes()] == ["Update"]  # no comment saying it did
 
 
 @pytest.mark.parametrize(

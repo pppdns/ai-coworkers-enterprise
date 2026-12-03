@@ -38,6 +38,8 @@ query IssueTeam($id: String!) {
   issue(id: $id) { id identifier url team { id key visibility } }
 }"""
 
+# R19b: each document's complexity stays under Linear's 10,000-point limit for one query
+# (developers/rate-limiting); ISSUE, with its comments and relations, is the largest.
 ISSUE = (
     """
 query Issue($id: String!) {
@@ -75,7 +77,8 @@ query List($filter: IssueFilter, $first: Int) {
     + SUMMARY
 )
 
-# A team's statuses, inherited ones included (a sub-team may use its parent's).
+# A team's statuses, inherited ones included (a sub-team may use its parent's). R19b: from
+# Team.states' schema description.
 STATES = """
 query States($team: String!) {
   team(id: $team) { states(first: 100) { nodes { id name type position } } }

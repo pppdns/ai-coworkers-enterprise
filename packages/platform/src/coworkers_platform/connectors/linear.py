@@ -156,6 +156,9 @@ class LinearApps:
     ) -> tuple[Found, str]:
         if not given.get("client_id") or not given.get("client_secret"):
             raise LinearSetupError(f"BOT_APPS for {bot} needs client_id and client_secret")
+        if isinstance(cfg, LinearSettings) and given["client_id"] == cfg.client_id:
+            # Its scopes differ, and Linear revokes an app's tokens when they change.
+            raise LinearSetupError(f"BOT_APPS for {bot} names the platform's own app")
         app = App(given["client_id"], given["client_secret"])
         clock = time.time() if self.now is None else self.now
         viewer = await _viewer(cfg.base_url, app, WRITE, self.transport, clock)

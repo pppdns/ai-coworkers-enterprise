@@ -146,7 +146,9 @@ class _Linear:
                 raise ToolError("the requester has no active Linear account")
             teams = (found[0].get("teams") or {}).get("nodes") or []
             self._person = Person(
-                sees_public=bool(found[0].get("canAccessAnyPublicTeam")),
+                # A guest never sees a team they aren't in, whatever else Linear says.
+                sees_public=bool(found[0].get("canAccessAnyPublicTeam"))
+                and not found[0].get("guest"),
                 teams=frozenset(t["id"] for t in teams),
             )
         return self._person
@@ -432,7 +434,8 @@ def build_server(
         async with linear(ctx) as lin:
             issue = await lin.issue_team(issue_id)
             other = await lin.issue_team(other_id)
-            # Linear replaces another relation between the pair (its schema notes): never here.
+            # Linear replaces another relation between the pair: never here. R19b: from
+            # issueRelationCreate's schema description; the first 50 relations each way are read.
             links = await lin.gql(queries.LINKS, {"id": issue["id"]}, what=f"issue {issue_id}")
             pairs = [
                 (rel.get("type"), (rel.get(key) or {}).get("id"))
@@ -556,21 +559,21 @@ def build_server(
                 await comment_on(lin, issue, comment + credit(ctx), what)
                 return {"audience": "public", "id": issue_id, "url": issue.get("url")}
             after = await update(lin, issue, change, what)
+            # Linear may leave out a change its team's settings don't allow, without an error.
+            ignored = [
+                name
+                for name, want, got in (
+                    ("subject", change.get("title"), after.get("title")),
+                    ("status", change.get("stateId"), (after.get("state") or {}).get("id")),
+                    ("priority", change.get("priority"), after.get("priority")),
+                    ("assignee", change.get("assigneeId"), (after.get("assignee") or {}).get("id")),
+                )
+                if want is not None and got != want
+            ]
+            if ignored:
+                raise ToolError(f"Linear didn't change {', '.join(ignored)} on {what}")
             # After the change, so a comment never reports what didn't happen.
             await comment_on(lin, issue, (comment or "Updated.") + credit(ctx), what)
-        # Linear may leave out a change its team's settings don't allow, without an error.
-        ignored = [
-            name
-            for name, want, got in (
-                ("subject", change.get("title"), after.get("title")),
-                ("status", change.get("stateId"), (after.get("state") or {}).get("id")),
-                ("priority", change.get("priority"), after.get("priority")),
-                ("assignee", change.get("assigneeId"), (after.get("assignee") or {}).get("id")),
-            )
-            if want is not None and got != want
-        ]
-        if ignored:
-            raise ToolError(f"Linear didn't change {', '.join(ignored)} on {what}")
         return summary(after)
 
     return server

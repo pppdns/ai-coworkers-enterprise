@@ -11,7 +11,7 @@ Linear has no shared account or admin login for the platform. A workspace admin 
 - **A bot's app** per bot that writes (`BOT_APPS`): its writes, and everything in its own runs nobody asked for ([D40](../ASSUMPTIONS.md#decided)). It asks for `read,write`. Give it the teams that bot may write in. App users aren't billed as members.
 - **People:** a person's Linear account is the one with their chat account's email (`MATCH_BY=email`, the default), or the Linear email `ACCOUNTS` names for them. `MATCH_BY=login` is refused: Linear has no logins ([D38](../ASSUMPTIONS.md#decided)).
 
-Each app always asks for the same scopes: Linear revokes an app's tokens in a workspace when it asks for others. Don't use one app as both the platform's and a bot's.
+Each app always asks for the same scopes: Linear revokes an app's tokens in a workspace when it asks for others. Don't use one app as both the platform's and a bot's; the bootstrap refuses a bot's app with the platform's `CLIENT_ID`.
 
 ## What the bootstrap creates or changes
 
@@ -40,7 +40,7 @@ A secret never appears in a log or an error.
 - **Refused where Linear might allow,** the safe side ([D4](../ASSUMPTIONS.md#decided)): a team inside a private team (`restricted`) counts as private, seen by its own members only; an issue shared with someone outside its team isn't reached through an agent; workspace admins get no more than their teams.
 - **Writes are the bot's,** with "(for *person* via the agent *agent*)" at the end, without an `@`. Closing and changing an issue also add a comment once the change is made, so the person is credited there too.
 - **Closing** moves an issue to its team's first `completed` status, then comments.
-- **Links are `relates` only:** in Linear a duplicate link closes the issue, which needs `close_issue` and its approval; and a link that would replace another relation between the two issues (Linear keeps one per pair) is refused.
+- **Links are `relates` only:** in Linear a duplicate link closes the issue, which needs `close_issue` and its approval; and a link that would replace another relation between the two issues (Linear keeps one per pair) is refused. Only the first 50 relations each way are read for that.
 - **Audience:** a public team's issues are `public`; others are `restricted`.
 - **Search** uses Linear's `searchIssues`, limited to 30 calls a minute.
 - **One workspace** per platform: the one the apps were made in.
@@ -56,11 +56,11 @@ R19b checks each of these against a test workspace; each is marked `R19b:` in th
 
 **The access check**
 - That private teams' issues are hidden from admins who aren't members, as the schema says private teams are visible only to members.
-- Who sees a `restricted` team: its own members, or also the enclosing private team's.
+- Who sees a `restricted` team: its own members, or also the enclosing private team's; and that `Team.states` includes a sub-team's inherited statuses.
 - That whoever sees a team's issues may file, comment, change and close them; and what guests may do in their teams.
 
 **Reading and writing**
 - The error for an issue the caller can't see (any error on a read is treated as "not found").
 - That `issues` ordered by `updatedAt` lists the latest first.
-- That an issue filed by a bot's app shows the app as its creator, and that a duplicate relation closes the source issue.
+- That an issue filed by a bot's app shows the app as its creator, that a duplicate relation closes the source issue, and that a new relation replaces another between the same pair.
 - Rate limits: 429 with `RATELIMITED`, and the complexity of the server's queries.

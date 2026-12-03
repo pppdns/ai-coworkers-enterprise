@@ -105,6 +105,12 @@ async def test_a_bots_app_is_known_by_its_app_user() -> None:
     assert (found.id, found.login) == ("u-21", "21")
     assert json.loads(credential) == {"client_id": "21", "client_secret": "s21"}
     assert linear.scopes == ["read,write"]
+    with pytest.raises(LinearSetupError, match="names the platform's own app"):
+        await apps.check(
+            "triage-bot",
+            {"client_id": "21", "client_secret": "s21"},
+            LinearSettings(enabled=True, client_id="21"),
+        )
     with pytest.raises(LinearSetupError, match="needs client_id and client_secret"):
         await apps.check("triage-bot", {"client_id": "21"}, LinearSettings(enabled=True))
 
