@@ -60,7 +60,7 @@ flowchart LR
 | R16 | Web console | Done (2026-12-03): R16a, sign-in and runs; R16b, agents, connectors and policy |
 | R17 | Model benchmarks and a second provider | Not started |
 | R18 | First public release | Not started |
-| R19 | Popular connectors | Not started; the user decides its scope first (acting as the requester is decided, [D42](ASSUMPTIONS.md#decided)) |
+| R19 | Popular connectors | Not started; the user decides its scope first ([D42](ASSUMPTIONS.md#decided) so far) |
 
 ## What planning found
 
@@ -456,13 +456,13 @@ Shorter on purpose: each gets its full scope, fast check and done-when from the 
 
 - **Goal:** connectors for popular tools, such as Slack (chat), Linear and Jira (tickets), and GitHub and GitLab (git), built with the connector kit ([R13](#r13-connector-kit-and-the-first-new-connector)). This is the first part of [F45](FUTURE_WORK.md#f45-hosted-connectors), hosted connectors.
 - **Added on 2026-12-03 by the user, who makes its decisions before it's built.**
-- **Decided so far:** acting as the requester ([D42](ASSUMPTIONS.md#decided), 2026-12-03): `as_user` where the tool lets the platform's account act as another user simply, else the server checks the requester's access and every write is the bot's, as in BookStack. No per-person OAuth.
+- **Decided so far:** how a connector acts as the requester ([D42](ASSUMPTIONS.md#decided)).
 - **Decide first** (the user):
   - Which tools, in which order, and how the milestone splits into lettered steps (one per connector is likely).
   - Hosted, self-hosted or both, where a tool has both (GitHub Enterprise Server, GitLab self-managed, Jira Data Center).
-  - Per tool, how its server checks the requester's access, now that it's `checked` wherever acting as them isn't simple ([D42](ASSUMPTIONS.md#decided)): which API answers "may this account do this", what the platform's account needs to see it, and what happens with a tool whose API can't. And how people are matched to accounts in a tool that hides emails ([D38](ASSUMPTIONS.md#decided)): `MATCH_BY=login`, overrides, or the directory.
+  - Per `checked` tool ([D42](ASSUMPTIONS.md#decided)): whether its server asks the tool's API whether the account may act or ports the tool's rule, as BookStack's does; what the platform's account needs for that; and what happens with a tool whose access can't be checked. And how people are matched to accounts in a tool that hides emails: `MATCH_BY=login` or overrides ([D38](ASSUMPTIONS.md#decided)), or something new.
   - Bots' own accounts in hosted tools, for runs nobody asked for ([D40](ASSUMPTIONS.md#decided)): a GitHub App, a Slack app's bot, a Jira service account; some may need paid seats.
-  - A vendor's MCP server or our own, per tool. A vendor's keeps its own tool names, while the kit reuses each type's names so eval checks, `--swap` and prompts work unchanged ([D31](ASSUMPTIONS.md#decided), R13); its descriptions would be pinned and each tool given a risk class in the connector.
+  - A vendor's MCP server or our own, per tool. A vendor's keeps its own tool names, while the kit reuses each type's names so eval checks, `--swap` and prompts work unchanged ([D31](ASSUMPTIONS.md#decided), R13); its descriptions would be pinned and each tool given a risk class in the connector; for a `checked` tool, our access check must sit in front of it ([D42](ASSUMPTIONS.md#decided)).
   - A second chat connector: Slack beside Mattermost changes the "at most one chat connector" rule ([R10](#r10-chat-as-a-connector-type), [D30](ASSUMPTIONS.md#decided)), or Slack replaces Mattermost per deployment; either way it also needs the approval callback and the console's sign-in ([D41](ASSUMPTIONS.md#decided)).
   - How it's tested with no development seed in a hosted tool: vendor sandbox workspaces, recorded responses, or both; which accounts and costs that needs.
   - Whether it comes before the first public release ([R18](#r18-first-public-release)), as placed here, or after.
