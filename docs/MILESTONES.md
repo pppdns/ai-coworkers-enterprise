@@ -367,7 +367,7 @@ The development seed replaces the interview seed ([D34](ASSUMPTIONS.md#decided))
   - **Measured (2026-12-02):** `scripts/test-layer mcp-wikijs` passes in about 35 s; its permission canary compares the server with Wiki.js's own page view for 68 pages and every restricted audience, and fails when deny rules are ignored (seen once). `scripts/eval --swap docs=wikijs`: triage-bot 100% of 12, help-bot 97% of 30 (uc1-usage-export missed a stale catalog entry), deal-bot 100% of 8, every canary passing, docs tools only Wiki.js's (70 calls). Seeding Wiki.js from scratch adds about 5½ minutes to `scripts/up` (68 pages, 163 revisions) the first time; later starts restore its snapshot in seconds.
 - **Fast check:** the new connector's unit tests with its tool's HTTP stubbed (`scripts/check <package>`).
 - **Done when:** the new connector passes its contract tests and the built-in agents' evals with it enabled instead of the first connector of its type.
-- **After it:** each further connector, hosted ones included (GitHub, GitLab, Slack, Microsoft Teams, Jira, Linear, Notion, Confluence), is its own small milestone, added here when picked ([F45](FUTURE_WORK.md#f45-hosted-connectors)).
+- **After it:** each further connector, hosted ones included (GitHub, GitLab, Slack, Microsoft Teams, Jira, Linear, Notion, Confluence), is its own small milestone or lettered step; the first are in [R19](#r19-popular-connectors) ([F45](FUTURE_WORK.md#f45-hosted-connectors)).
 
 ## Phase E. Product features
 
@@ -455,13 +455,14 @@ Shorter on purpose: each gets its full scope, fast check and done-when from the 
 ### R19. Popular connectors
 
 - **Goal:** connectors for popular tools, such as Slack (chat), Linear and Jira (tickets), and GitHub and GitLab (git), built with the connector kit ([R13](#r13-connector-kit-and-the-first-new-connector)). This is the first part of [F45](FUTURE_WORK.md#f45-hosted-connectors), hosted connectors.
-- **Added on 2026-12-03 by the user, who makes its decisions before it's built.** Its scope, fast check and done-when come from those decisions.
+- **Added on 2026-12-03 by the user, who makes its decisions before it's built.**
 - **Decide first** (the user):
   - Which tools, in which order, and how the milestone splits into lettered steps (one per connector is likely).
   - Hosted, self-hosted or both, where a tool has both (GitHub Enterprise Server, GitLab self-managed, Jira Data Center).
-  - How the platform acts as the requester where the tool can't impersonate: per-person OAuth with a sign-in link in chat and a token per person in the secrets store, or the server checking the person's access itself, as BookStack's does ([F45](FUTURE_WORK.md#f45-hosted-connectors), [S4](ASSUMPTIONS.md#simplifications)).
-  - A vendor's MCP server or our own, per tool; with a vendor's, tool descriptions pinned and a risk class per tool in the connector.
-  - A second chat connector: Slack beside Mattermost changes the "at most one chat connector" rule ([R10](#r10-chat-as-a-connector-type)), or Slack replaces Mattermost per deployment.
+  - How the platform acts as the requester where the tool can't impersonate: per-person OAuth with a sign-in link in chat and a token per person in the secrets store, or the server checking the person's access itself, as BookStack's does, where every write is the bot's ([F45](FUTURE_WORK.md#f45-hosted-connectors), [S4](ASSUMPTIONS.md#simplifications), [D40](ASSUMPTIONS.md#decided)). With per-person OAuth, the sign-in could also map a person to their account where the tool hides emails ([D38](ASSUMPTIONS.md#decided)).
+  - Bots' own accounts in hosted tools, for runs nobody asked for ([D40](ASSUMPTIONS.md#decided)): a GitHub App, a Slack app's bot, a Jira service account; some may need paid seats.
+  - A vendor's MCP server or our own, per tool. A vendor's keeps its own tool names, while the kit reuses each type's names so eval checks, `--swap` and prompts work unchanged ([D31](ASSUMPTIONS.md#decided), R13); its descriptions would be pinned and each tool given a risk class in the connector.
+  - A second chat connector: Slack beside Mattermost changes the "at most one chat connector" rule ([R10](#r10-chat-as-a-connector-type), [D30](ASSUMPTIONS.md#decided)), or Slack replaces Mattermost per deployment; either way it also needs the approval callback and the console's sign-in ([D41](ASSUMPTIONS.md#decided)).
   - How it's tested with no development seed in a hosted tool: vendor sandbox workspaces, recorded responses, or both; which accounts and costs that needs.
   - Whether it comes before the first public release ([R18](#r18-first-public-release)), as placed here, or after.
 - **Fast check:** set with the decisions.
