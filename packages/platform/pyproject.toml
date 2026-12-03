@@ -10,6 +10,7 @@ dependencies = [
     "fastapi==0.165.0",
     "coworkers-mcp-bookstack",
     "coworkers-mcp-gitea",
+    "coworkers-mcp-github",
     "coworkers-mcp-mattermost",
     "coworkers-mcp-redmine",
     "coworkers-mcp-wikijs",
@@ -39,6 +40,7 @@ build-backend = "uv_build"
 [tool.uv.sources]
 coworkers-mcp-bookstack = { workspace = true }
 coworkers-mcp-gitea = { workspace = true }
+coworkers-mcp-github = { workspace = true }
 coworkers-mcp-mattermost = { workspace = true }
 coworkers-mcp-redmine = { workspace = true }
 coworkers-mcp-wikijs = { workspace = true }

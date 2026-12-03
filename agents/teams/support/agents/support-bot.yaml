@@ -43,6 +43,7 @@ tools:   # a block per connector; the blocks of disabled connectors are dropped 
   bookstack: [search, get_page, comment_on_page]
   wikijs: [search, get_page, comment_on_page]
   gitea: [search_repos, get_file, list_dir, list_pull_requests, get_pull_request]
+  github: [search_repos, get_file, list_dir, list_pull_requests, get_pull_request]
   mattermost: [get_thread, get_user, channel_members, search_posts]
 limits:
   steps: 16

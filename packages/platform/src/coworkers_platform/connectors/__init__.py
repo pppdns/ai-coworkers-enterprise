@@ -24,7 +24,15 @@ from psycopg_pool import AsyncConnectionPool
 from pydantic import SecretStr, ValidationError
 
 from coworkers_platform.chat import ChatInterface, SignIn
-from coworkers_platform.connectors import bookstack, bots, gitea, mattermost, redmine, wikijs
+from coworkers_platform.connectors import (
+    bookstack,
+    bots,
+    gitea,
+    github,
+    mattermost,
+    redmine,
+    wikijs,
+)
 from coworkers_platform.connectors.accounts import MadeBots, ToolAccounts
 from coworkers_platform.connectors.base import (
     Connector,
@@ -42,6 +50,7 @@ log = logging.getLogger(__name__)
 CONNECTORS: tuple[Connector[Any], ...] = (
     redmine.CONNECTOR,
     gitea.CONNECTOR,
+    github.CONNECTOR,
     bookstack.CONNECTOR,
     wikijs.CONNECTOR,
     mattermost.CONNECTOR,

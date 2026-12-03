@@ -14,6 +14,7 @@ COPY pyproject.toml uv.lock .python-version ./
 COPY packages/platform/pyproject.toml packages/platform/
 COPY packages/mcp-redmine/pyproject.toml packages/mcp-redmine/
 COPY packages/mcp-gitea/pyproject.toml packages/mcp-gitea/
+COPY packages/mcp-github/pyproject.toml packages/mcp-github/
 COPY packages/mcp-bookstack/pyproject.toml packages/mcp-bookstack/
 COPY packages/mcp-mattermost/pyproject.toml packages/mcp-mattermost/
 COPY packages/mcp-wikijs/pyproject.toml packages/mcp-wikijs/

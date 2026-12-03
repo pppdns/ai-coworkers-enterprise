@@ -19,6 +19,11 @@
 #                             here if missing, with tobias.brandt and felix.amoah as writers and
 #                             victor.lindgren as a reader; each run opens and merges one
 #                             throwaway pull request.
+#   scripts/test-layer mcp-github
+#                             the GitHub MCP server's contract tests against a GitHub test org
+#                             (R19b), from COWORKERS_TEST_GITHUB_* in the environment (see
+#                             packages/mcp-github/AGENTS.md); without them it's skipped. Opens
+#                             and closes one throwaway issue in the test repo, as the bot's app.
 #   scripts/test-layer mcp-bookstack
 #                             the BookStack MCP server's contract tests against the seed's
 #                             BookStack, with its admin's fixed token: the role "Platform
@@ -239,6 +244,18 @@ layer_mcp_gitea() {
   gitea_test_repo "$url"
   COWORKERS_TEST_GITEA_URL=$url COWORKERS_TEST_GITEA_TOKEN=$GITEA_TOKEN \
     uv run --no-sync pytest -m gitea packages/mcp-gitea/tests "$@" || fail "gitea tests failed"
+  ok "contract tests passed"
+}
+
+# GitHub is hosted, with no dev tool to seed (R19): the tests need a test org of the operator's,
+# named in the environment. Until R19b sets one up, the layer is skipped, never passed.
+layer_mcp_github() {
+  local need=(ORG APP BOT_APP REPO MEMBER OUTSIDER) missing=() name
+  for name in "${need[@]}"; do
+    [ -n "$(printenv "COWORKERS_TEST_GITHUB_$name" || true)" ] || missing+=("COWORKERS_TEST_GITHUB_$name")
+  done
+  [ ${#missing[@]} -eq 0 ] || skip "mcp-github needs a GitHub test org (R19b): ${missing[*]} unset"
+  uv run --no-sync pytest -m github packages/mcp-github/tests "$@" || fail "github tests failed"
   ok "contract tests passed"
 }
 

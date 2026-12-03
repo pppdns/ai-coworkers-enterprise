@@ -15,6 +15,7 @@ members = [
     "coworkers-devseed",
     "coworkers-mcp-bookstack",
     "coworkers-mcp-gitea",
+    "coworkers-mcp-github",
     "coworkers-mcp-mattermost",
     "coworkers-mcp-redmine",
     "coworkers-mcp-wikijs",
@@ -390,6 +391,23 @@ requires-dist = [
 ]
 
 [[package]]
+name = "coworkers-mcp-github"
+version = "0.1.0"
+source = { editable = "packages/mcp-github" }
+dependencies = [
+    { name = "fastmcp-slim", extra = ["server"] },
+    { name = "httpx" },
+    { name = "pyjwt", extra = ["crypto"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastmcp-slim", extras = ["server"], specifier = "==4.2.4" },
+    { name = "httpx", specifier = "==0.28.1" },
+    { name = "pyjwt", extras = ["crypto"], specifier = "==2.15.1" },
+]
+
+[[package]]
 name = "coworkers-mcp-mattermost"
 version = "0.1.0"
 source = { editable = "packages/mcp-mattermost" }
@@ -441,6 +459,7 @@ source = { editable = "packages/platform" }
 dependencies = [
     { name = "coworkers-mcp-bookstack" },
     { name = "coworkers-mcp-gitea" },
+    { name = "coworkers-mcp-github" },
     { name = "coworkers-mcp-mattermost" },
     { name = "coworkers-mcp-redmine" },
     { name = "coworkers-mcp-wikijs" },
@@ -467,6 +486,7 @@ dependencies = [
 requires-dist = [
     { name = "coworkers-mcp-bookstack", editable = "packages/mcp-bookstack" },
     { name = "coworkers-mcp-gitea", editable = "packages/mcp-gitea" },
+    { name = "coworkers-mcp-github", editable = "packages/mcp-github" },
     { name = "coworkers-mcp-mattermost", editable = "packages/mcp-mattermost" },
     { name = "coworkers-mcp-redmine", editable = "packages/mcp-redmine" },
     { name = "coworkers-mcp-wikijs", editable = "packages/mcp-wikijs" },

@@ -228,7 +228,9 @@ async def test_an_admin_sees_every_run_and_opening_one_is_logged(db_url: str) ->
 async def test_the_agents_connectors_and_policy_pages_show_no_secret(db_url: str) -> None:
     password, token, console_secret = (f"canary-{n}-{uuid.uuid4().hex}" for n in "ptc")
     secrets_key = os.urandom(32).hex()
-    mattermost, redmine, gitea = (connectors.BY_NAME[n] for n in ("mattermost", "redmine", "gitea"))
+    mattermost, redmine, gitea, github = (
+        connectors.BY_NAME[n] for n in ("mattermost", "redmine", "gitea", "github")
+    )
     shared = {"enabled": True, "admin_login": "sysadmin", "admin_password": SecretStr(password)}
     enabled = {
         "mattermost": mattermost.settings(**shared, url="http://mm:8065", team="t"),
@@ -236,6 +238,16 @@ async def test_the_agents_connectors_and_policy_pages_show_no_secret(db_url: str
             **shared, url=f"http://svc:{password}@redmine:3000", bot_groups={"standup-it": ["it"]}
         ),
         "gitea": gitea.settings(**shared, url="http://gitea:3000"),  # no credential yet
+        # A hosted tool's keys: the platform's app and a bot's (R19); no credential yet either.
+        "github": github.settings(
+            enabled=True,
+            org="acme",
+            app_id="11",
+            app_key=SecretStr(password),
+            bot_apps=SecretStr(
+                f'{{"triage-bot": {{"app_id": "21", "private_key": "{password}"}}}}'
+            ),
+        ),
     }
     store = SecretsStore(secrets_key)
     async with AsyncConnectionPool(db_url, open=False) as pool:

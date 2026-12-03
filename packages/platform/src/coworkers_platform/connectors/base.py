@@ -267,8 +267,9 @@ class Connector[S: ConnectorSettings]:
     # than makes. Without it or ``bots``, a bot has no account there.
     bot_apps: BotApps | None = None
     # One whose stored credential isn't a header value but what tokens are got with (an app's
-    # key): the httpx auth that gets, keeps and renews them, for the platform's own calls.
-    client_auth: Callable[[str], httpx.Auth] | None = None
+    # key): the httpx auth that gets, keeps and renews them from the tool at the base URL, for
+    # the platform's own calls.
+    client_auth: Callable[[str, str], httpx.Auth] | None = None
 
     def headers(self, credential: str) -> dict[str, str]:
         """The shared account's auth header, for the platform's own calls (lookups, undo)."""
@@ -279,7 +280,7 @@ class Connector[S: ConnectorSettings]:
         """A client for the platform's own calls to the tool, as the shared account."""
         if self.client_auth is not None:
             return httpx.AsyncClient(
-                base_url=base_url, auth=self.client_auth(credential), timeout=timeout
+                base_url=base_url, auth=self.client_auth(credential, base_url), timeout=timeout
             )
         return httpx.AsyncClient(
             base_url=base_url, headers=self.headers(credential), timeout=timeout
