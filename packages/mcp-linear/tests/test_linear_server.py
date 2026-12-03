@@ -159,9 +159,10 @@ class FakeLinear:
         return {"nodes": [u for u in self.people if match(u, filter)]}
 
     def _issue(self, _info: Any, id: str) -> dict:
-        if id.upper() not in self.issues:
-            raise LookupError("Entity not found")
-        return self.issues[id.upper()]
+        for issue in self.issues.values():  # by identifier or UUID, as Linear finds them
+            if id.upper() == issue["identifier"] or id == issue["id"]:
+                return issue
+        raise LookupError("Entity not found")
 
     def _filtered(self, filter: dict | None, term: str = "") -> list[dict]:
         filter = filter or {}
@@ -210,7 +211,7 @@ class FakeLinear:
                 "nodes": self._filtered(filter, term)
             },
             "issues": lambda _i, filter=None, **_: {"nodes": self._filtered(filter)},
-            "workflowStates": lambda _i, **_: {"nodes": STATES},
+            "team": lambda _i, id: self.teams[id] | {"states": {"nodes": STATES}},
             "issueCreate": self._create,
             "commentCreate": lambda _i, input: {"success": True, "comment": {"id": "c-1"}},
             "issueRelationCreate": lambda _i, input, **_: {
@@ -420,11 +421,34 @@ async def test_a_bots_own_run_reads_and_writes_with_its_app_alone() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("relation", "existing", "refused"),
+    [
+        ("duplicates", None, "marking a duplicate closes the issue"),  # it'd close unasked
+        ("relates", "blocks", r"already linked \(blocks\)"),  # Linear would replace it
+    ],
+)
+async def test_a_link_that_would_close_or_replace_is_refused(
+    relation: str, existing: str | None, refused: str
+) -> None:
+    linear = FakeLinear()
+    if existing:
+        linear.issues["PUB-1"]["inverseRelations"] = {
+            "nodes": [{"type": existing, "issue": linear.issues["SEC-1"]}]
+        }
+    args = {"issue_id": "SEC-1", "other_id": "PUB-1", "relation": relation}
+    if existing:
+        args = {"issue_id": "PUB-1", "other_id": "SEC-1", "relation": relation}
+    with pytest.raises(ToolError, match=refused):
+        await _call(_server(linear), "link_issues", args)
+    assert linear.writes() == []
+
+
 async def test_closing_moves_to_the_first_completed_status_with_a_comment() -> None:
     linear = FakeLinear()
     got = await _call(_server(linear), "close_issue", {"issue_id": "SEC-1"})
     assert got["status"] == "Fixed"  # the lowest-placed completed status
-    comment, update = linear.writes()
+    update, comment = linear.writes()  # the comment only once it's closed
     assert comment.variables["input"]["body"] == "Closed.\n\n(for alice via the agent help-bot)"
     assert update.variables["input"] == {"stateId": "s-fixed"}
 
@@ -466,7 +490,7 @@ async def test_every_tools_documents_are_linears_own() -> None:
         ("get_issue", {"issue_id": "SEC-1"}),
         ("create_issue", {"project": "SUB", "subject": "S", "description": "D", "tracker": "Bug"}),
         ("add_comment", {"issue_id": "SEC-1", "text": "Hi"}),
-        ("link_issues", {"issue_id": "SEC-1", "other_id": "PUB-1", "relation": "duplicates"}),
+        ("link_issues", {"issue_id": "SEC-1", "other_id": "PUB-1"}),
         ("update_issue", {"issue_id": "SEC-1", "priority": "Urgent", "assignee": "u-bob"}),
         ("close_issue", {"issue_id": "PUB-1", "comment": "Fixed in 1.2"}),
     ]

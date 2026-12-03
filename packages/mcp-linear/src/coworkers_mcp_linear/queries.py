@@ -75,10 +75,18 @@ query List($filter: IssueFilter, $first: Int) {
     + SUMMARY
 )
 
+# A team's statuses, inherited ones included (a sub-team may use its parent's).
 STATES = """
-query States($team: ID!) {
-  workflowStates(filter: {team: {id: {eq: $team}}}, first: 100) {
-    nodes { id name type position }
+query States($team: String!) {
+  team(id: $team) { states(first: 100) { nodes { id name type position } } }
+}"""
+
+# The relations an issue has, both ways, so a link never replaces another.
+LINKS = """
+query Links($id: String!) {
+  issue(id: $id) {
+    relations(first: 50) { nodes { type relatedIssue { id } } }
+    inverseRelations(first: 50) { nodes { type issue { id } } }
   }
 }"""
 

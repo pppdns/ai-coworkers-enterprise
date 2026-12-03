@@ -46,7 +46,6 @@ Project = Annotated[str, Field(pattern=r"^[A-Za-z0-9_]+$", description="A team k
 # Linear's relation types, as the tickets type names them from each side.
 _FROM = {"related": "relates", "duplicate": "duplicates", "blocks": "blocks", "similar": "similar"}
 _TO = {"related": "relates", "duplicate": "duplicated by", "blocks": "blocked by"}
-_RELATION = {"relates": "related", "duplicates": "duplicate"}
 # Linear's priorities by name; Normal is Redmine's word for Medium.
 PRIORITIES = {"no priority": 0, "urgent": 1, "high": 2, "medium": 3, "normal": 3, "low": 4}
 DONE = ["completed", "canceled", "duplicate"]  # state types that aren't open
@@ -416,25 +415,43 @@ def build_server(
         ctx: Context,
         relation: Annotated[
             Relation,
-            Field(description="relates, or duplicates: issue_id repeats other_id, which closes it"),
+            Field(description="relates; Linear refuses duplicates here, since it closes the issue"),
         ] = "relates",
     ) -> dict[str, Any]:
         """Link an issue to another for the requester, as the agent's bot, such as a report to
-        the known bug it's about. Marking one a duplicate also closes it in Linear. Easy to
-        undo: the link can be removed and the issue reopened."""
+        the known bug it's about. Easy to undo: the link can be removed. Only ``relates``: in
+        Linear a duplicate link closes the issue, which needs ``close_issue`` and its approval."""
+        if relation != "relates":
+            # R19b: a duplicate relation closes the source as a duplicate (its schema notes).
+            raise ToolError(
+                "in Linear, marking a duplicate closes the issue: link them as relates, and close "
+                "it with close_issue"
+            )
         if issue_id.upper() == other_id.upper():
             raise ToolError("an issue can't be linked to itself")
         async with linear(ctx) as lin:
             issue = await lin.issue_team(issue_id)
             other = await lin.issue_team(other_id)
-            # R19b: a duplicate relation closes the source as a duplicate (its schema notes).
+            # Linear replaces another relation between the pair (its schema notes): never here.
+            links = await lin.gql(queries.LINKS, {"id": issue["id"]}, what=f"issue {issue_id}")
+            pairs = [
+                (rel.get("type"), (rel.get(key) or {}).get("id"))
+                for side, key in (("relations", "relatedIssue"), ("inverseRelations", "issue"))
+                for rel in ((links["issue"].get(side) or {}).get("nodes") or [])
+            ]
+            kinds = {kind for kind, found in pairs if found == other["id"]} - {"related"}
+            if kinds:
+                raise ToolError(
+                    f"{issue_id} and {other_id} are already linked ({', '.join(sorted(kinds))}); "
+                    "change that in Linear"
+                )
             made = await lin.gql(
                 queries.RELATE,
                 {
                     "input": {
                         "issueId": issue["id"],
                         "relatedIssueId": other["id"],
-                        "type": _RELATION[relation],
+                        "type": "related",
                     }
                 },
                 what=f"issue {issue_id} or {other_id}",
@@ -453,7 +470,7 @@ def build_server(
 
     async def states(lin: _Linear, team: Mapping[str, Any], what: str) -> list[dict[str, Any]]:
         data = await lin.gql(queries.STATES, {"team": team["id"]}, what=what)
-        return data["workflowStates"]["nodes"]
+        return data["team"]["states"]["nodes"]
 
     async def update(
         lin: _Linear, issue: Mapping[str, Any], change: dict[str, Any], what: str
@@ -479,10 +496,11 @@ def build_server(
             if not completed:
                 raise ToolError(f"Linear's team {issue['team'].get('key')} has no completed status")
             status = min(completed, key=lambda s: float(s.get("position") or 0))
-            await comment_on(lin, issue, (comment or "Closed.") + credit(ctx), what)
             after = await update(lin, issue, {"stateId": status["id"]}, what)
-        if (after.get("state") or {}).get("type") != "completed":
-            raise ToolError(f"Linear didn't close {what}")
+            if (after.get("state") or {}).get("type") != "completed":
+                raise ToolError(f"Linear didn't close {what}")
+            # After the change, so a comment never reports what didn't happen.
+            await comment_on(lin, issue, (comment or "Closed.") + credit(ctx), what)
         return summary(after)
 
     @tool("update_issue", title="Change a ticket")
@@ -534,10 +552,12 @@ def build_server(
                 change["assigneeId"] = found[0]["id"]
             if not change and not comment:
                 raise ToolError("name at least one field to change")
-            await comment_on(lin, issue, (comment or "Updated.") + credit(ctx), what)
             if not change:  # only a comment: nothing read from the issue comes back
+                await comment_on(lin, issue, comment + credit(ctx), what)
                 return {"audience": "public", "id": issue_id, "url": issue.get("url")}
             after = await update(lin, issue, change, what)
+            # After the change, so a comment never reports what didn't happen.
+            await comment_on(lin, issue, (comment or "Updated.") + credit(ctx), what)
         # Linear may leave out a change its team's settings don't allow, without an error.
         ignored = [
             name

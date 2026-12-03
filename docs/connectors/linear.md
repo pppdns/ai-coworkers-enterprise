@@ -38,8 +38,9 @@ A secret never appears in a log or an error.
 - **The tickets tools, Redmine's names:** a `project` is a team's key (`ENG`), an `issue_id` an identifier (`ENG-12`). Linear has no trackers: `create_issue` leaves `tracker` out and says so. Priorities are Linear's (Urgent, High, Medium, Low, No priority; Normal counts as Medium). An assignee is named by email or Linear name.
 - **Who sees what is Linear's team rule, ported** ([access.py](../../packages/mcp-linear/src/coworkers_mcp_linear/access.py)): a public team's issues for every member but guests; a private team's for its members only. Whoever sees a team's issues may write there too, through the bot.
 - **Refused where Linear might allow,** the safe side ([D4](../ASSUMPTIONS.md#decided)): a team inside a private team (`restricted`) counts as private, seen by its own members only; an issue shared with someone outside its team isn't reached through an agent; workspace admins get no more than their teams.
-- **Writes are the bot's,** with "(for *person* via the agent *agent*)" at the end, without an `@`. Closing and changing an issue also add a comment, so the person is credited there too.
-- **Closing** moves an issue to its team's first `completed` status. Linking one as a duplicate closes it in Linear.
+- **Writes are the bot's,** with "(for *person* via the agent *agent*)" at the end, without an `@`. Closing and changing an issue also add a comment once the change is made, so the person is credited there too.
+- **Closing** moves an issue to its team's first `completed` status, then comments.
+- **Links are `relates` only:** in Linear a duplicate link closes the issue, which needs `close_issue` and its approval; and a link that would replace another relation between the two issues (Linear keeps one per pair) is refused.
 - **Audience:** a public team's issues are `public`; others are `restricted`.
 - **Search** uses Linear's `searchIssues`, limited to 30 calls a minute.
 - **One workspace** per platform: the one the apps were made in.
