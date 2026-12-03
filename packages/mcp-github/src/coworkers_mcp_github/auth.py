@@ -65,7 +65,10 @@ def parse(credential: str) -> App | None:
 def app_jwt(app: App, now: float) -> str:
     """The app's own JWT: ten minutes at most, its start a minute back for clock drift."""
     claims = {"iat": int(now) - 60, "exp": int(now) + 540, "iss": app.app_id}
-    return jwt.encode(claims, app.private_key, algorithm="RS256")
+    try:
+        return jwt.encode(claims, app.private_key, algorithm="RS256")
+    except jwt.PyJWTError, ValueError, TypeError:  # the message never names the key
+        raise AuthError(f"the GitHub app {app.app_id}'s key isn't an RSA private key") from None
 
 
 class AppAuth(httpx.Auth):

@@ -38,6 +38,7 @@ A key never appears in a log or an error.
 - **Writes are the bot's,** with "(for *person* via the agent *agent*)" at the end, without an `@`, which would notify that GitHub user.
 - **Audience:** a public repo's results are `public`; private and internal repos' are `restricted`, as in Gitea.
 - **Search** looks in `ORG` only, by repo name.
+- **Closing your own issue** with only read access counts issues you opened yourself in GitHub. An issue an agent filed for you is the bot's, so closing it needs triage.
 - **One organisation** per platform.
 
 ## Not yet checked live

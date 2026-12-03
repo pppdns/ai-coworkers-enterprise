@@ -219,6 +219,17 @@ async def test_a_private_repo_is_read_only_by_whom_github_lets(
     assert all(r.headers["Authorization"] == f"Bearer {PLATFORM}" for _, r in stub.seen)
 
 
+@pytest.mark.parametrize("path", ["../other/README.md", "%2e%2e/%2e%2e/%2e%2e/acme/x/contents/a"])
+async def test_a_path_never_leaves_the_checked_repo(path: str) -> None:
+    stub = Stub(
+        {"GET /repos/{owner}/{repo}": _repo(), "GET /repos/{owner}/{repo}/contents/{path}": FILE},
+        roles={REPO: "read"},
+    )
+    with pytest.raises(ToolError, match="give a path inside the repo"):
+        await _call(_server(stub), "get_file", {"repo": REPO, "path": path})
+    assert stub.seen == []
+
+
 async def test_a_public_repo_needs_no_role_to_read() -> None:
     stub = Stub(
         {

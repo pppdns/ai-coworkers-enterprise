@@ -81,16 +81,29 @@ async def _installation(
 
     R19b: ``GET /orgs/{org}/installation`` and ``GET /app`` with the app's JWT, from GitHub's
     docs; not yet tried live."""
-    headers = HEADERS | {"Authorization": f"Bearer {app_jwt(app, now)}"}
+    try:
+        headers = HEADERS | {"Authorization": f"Bearer {app_jwt(app, now)}"}
+    except AuthError as e:
+        raise GithubSetupError(str(e)) from None
     found = await client.get(f"/orgs/{org}/installation", headers=headers)
     if found.status_code == 404:
         raise GithubSetupError(f"the GitHub app {app.app_id} isn't installed on {org}")
-    if found.status_code != 200:
-        raise GithubSetupError(f"GitHub refused the app {app.app_id}'s key ({found.status_code})")
+    _ok(found, app)
     me = await client.get("/app", headers=headers)
-    if me.status_code != 200:
-        raise GithubSetupError(f"GitHub refused the app {app.app_id}'s key ({me.status_code})")
-    return str(found.json()["id"]), str(me.json()["slug"])
+    _ok(me, app)
+    try:
+        return str(found.json()["id"]), str(me.json()["slug"])
+    except KeyError, TypeError, ValueError:
+        raise GithubSetupError("GitHub answered without the app's installation or name") from None
+
+
+def _ok(resp: httpx.Response, app: App) -> None:
+    if resp.status_code == 401:
+        raise GithubSetupError(f"GitHub refused the app {app.app_id}'s key")
+    if resp.status_code != 200:
+        raise GithubSetupError(
+            f"GitHub answered HTTP {resp.status_code} about the app {app.app_id}"
+        )
 
 
 async def _checked(

@@ -118,6 +118,7 @@ async def test_the_platform_apps_key_is_checked_and_kept(db_url: str) -> None:
     for app_id, pem_given, error in [
         ("11", other_pem, "refused the app 11's key"),
         ("12", other_pem, "isn't installed on acme"),
+        ("11", "-----BEGIN PRIVATE KEY-----\nnot a key\n-----END PRIVATE KEY-----", "isn't an RSA"),
     ]:
         with pytest.raises(GithubSetupError, match=error) as e:
             await ensure_github(
@@ -139,6 +140,12 @@ async def test_a_bots_app_is_known_by_its_bot_user() -> None:
     )
     assert (found.id, found.login, found.active) == ("21", "triage-bot-acme[bot]", True)
     assert '"installation_id": "5"' in credential
+    with pytest.raises(GithubSetupError, match="isn't an RSA private key"):  # skipped, no crash
+        await apps.check(
+            "triage-bot",
+            {"app_id": "21", "private_key": "x"},
+            GithubSettings(enabled=True, org=ORG),
+        )
     with pytest.raises(GithubSetupError, match="needs app_id and private_key"):
         await apps.check("triage-bot", {"app_id": "21"}, GithubSettings(enabled=True, org=ORG))
 

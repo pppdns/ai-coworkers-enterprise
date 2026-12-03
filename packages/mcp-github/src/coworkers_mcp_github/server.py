@@ -143,7 +143,8 @@ class _GitHub:
                     raise ToolError(f"GitHub refused the bot {self._bot} on {what}")
                 raise ToolError(f"{what} wasn't found, or the requester can't see it")
             case 401:
-                raise ToolError("GitHub refused the platform's credential")
+                whose = f"the bot {self._bot}'s app" if write else "the platform's credential"
+                raise ToolError(f"GitHub refused {whose}")
             case 405 | 409 | 422:
                 raise ToolError("GitHub refused it: " + _message(resp))
             case code:
@@ -337,7 +338,8 @@ def build_server(
             return out
 
     async def contents(g: _GitHub, repo: str, path: str, ref: str | None) -> Any:
-        if ".." in path.split("/") or "?" in path or "#" in path:
+        # Percent-escapes and backslashes too: an escaped ".." would reach GitHub unnormalized.
+        if ".." in path.split("/") or any(c in path for c in "?#%\\"):
             raise ToolError("give a path inside the repo, e.g. docs/runbook.md")
         await g.check(repo, "read", what=f"{repo}/{path}")
         return await g.call(
