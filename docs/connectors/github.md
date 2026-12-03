@@ -9,7 +9,7 @@ Platform agents read repos, files, pull requests and teams in a GitHub organisat
 GitHub has no shared account or admin login for the platform. The operator makes these apps in GitHub, under the organisation, and installs each on it:
 - **The platform's app** (`APP_ID`, `APP_KEY`): reads for every run and asks GitHub for each requester's role. Installed on all the repos agents may reach. Repository permissions: Contents, Issues, Pull requests and Metadata read; Organization permissions: Members read.
 - **A bot's app** per bot that writes (`BOT_APPS`): its writes, and everything in its own runs nobody asked for ([D40](../ASSUMPTIONS.md#decided)). Installed on the repos that bot may write to, which the operator picks in GitHub. Repository permissions: Issues and Pull requests write, Contents write for bots that merge, Metadata read; Organization permissions: Members read.
-- **People:** a person's GitHub login is their chat login (`MATCH_BY=login`, the default here) or an `ACCOUNTS` override. `MATCH_BY=email` is refused: GitHub hides most people's emails ([D38](../ASSUMPTIONS.md#decided)).
+- **People:** a person's GitHub login is their chat login (`MATCH_BY=login`, the default here) or an `ACCOUNTS` override. `MATCH_BY=email` is refused: GitHub hides most people's emails ([D38](../ASSUMPTIONS.md#decided)). With `MATCH_BY=login`, whoever holds a chat login acts with the GitHub account of the same name, so don't let people change their own chat usernames, or name everyone in `ACCOUNTS`.
 
 ## What the bootstrap creates or changes
 
@@ -60,4 +60,6 @@ R19b checks each of these against a test org; each is marked `R19b:` in the code
 - Repo search through an installation sees the installed repos, and public ones.
 - A file over 1 MB comes back without content.
 - A bot's app merging under branch protection, and whether it needs to be on a bypass list.
+- A bot's installation token writes only to the repos its app is installed on, and reads public ones.
+- What the permission endpoint gives a non-collaborator on a public repo: with `none`, such a person can't open issues or comment there through an agent, though GitHub would let them.
 - Rate limits: 403 or 429 with `x-ratelimit-remaining: 0`.

@@ -394,7 +394,7 @@ Removed on 2026-11-30 with the move to a fixed, developer-maintained set of agen
 
 - **Replaces:** self-hosted open source tools only ([D30](ASSUMPTIONS.md#decided)).
 - **Why not now:** hosted tools need accounts, network and test workspaces, which slow down early iteration; the connector shape is settled first on tools that run in the development stack ([R4](MILESTONES.md#r4-connector-registry-and-agent-resolution)–[R13](MILESTONES.md#r13-connector-kit-and-the-first-new-connector)).
-- **Adopt when:** the connector kit exists (R13) and a company wants one. The first are in [R19](MILESTONES.md#r19-popular-connectors): GitHub and Linear, then Slack; other candidates: GitHub and GitLab (git), Slack and Microsoft Teams (chat), Jira and Linear (tickets), Notion and Confluence (docs).
+- **Adopt when:** the connector kit exists (R13) and a company wants one. The first are in [R19](MILESTONES.md#r19-popular-connectors): GitHub and Linear, then Slack; other candidates: GitLab (git), Microsoft Teams (chat), Jira (tickets), Notion and Confluence (docs).
 - **How it fits:** each is one connector in the registry, its own small milestone or a lettered step of R19.
   - **Acting as the requester:** as BookStack does where the tool can't act as another user, rather than per-person OAuth ([D42](ASSUMPTIONS.md#decided)). Few hosted tools can, so most will be `checked`.
   - **Our own MCP servers,** with a vendor's only where it fits ([D43](ASSUMPTIONS.md#decided)).

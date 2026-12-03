@@ -25,7 +25,6 @@ OPERATIONS = [
     "GET /app",
     "GET /orgs/{org}/installation",
     "POST /app/installations/{installation_id}/access_tokens",
-    "GET /users/{username}",
     "GET /search/repositories",
     "GET /repos/{owner}/{repo}",
     "GET /repos/{owner}/{repo}/collaborators/{username}/permission",

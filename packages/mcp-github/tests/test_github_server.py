@@ -436,6 +436,17 @@ async def test_every_tools_requests_are_githubs_own() -> None:
     ]
     for tool, args in calls:
         await _call(server, tool, args)
-    signing_in = {"GET /app", "GET /orgs/{org}/installation", "GET /users/{username}"}
+    signing_in = {"GET /app", "GET /orgs/{org}/installation"}
     signing_in.add("POST /app/installations/{installation_id}/access_tokens")
     assert {op for op, _ in stub.seen} == set(API) - signing_in
+
+
+def test_signing_in_reads_only_fields_github_gives() -> None:
+    """The sign-in calls the connector and ``auth`` make, against the same description."""
+    used = {
+        "GET /app": {"slug"},
+        "GET /orgs/{org}/installation": {"id"},
+        "POST /app/installations/{installation_id}/access_tokens": {"token", "expires_at"},
+    }
+    for op, fields in used.items():
+        assert fields <= set(API[op]["answer"]), op

@@ -52,7 +52,10 @@ def may(role: str, action: str, *, author: bool = False) -> bool:
 
 def may_see_team(privacy: str | None, org_role: str | None, team_member: bool) -> bool:
     """Whether someone sees a team and its members: the org's owners always; its members a
-    visible (``closed``) team; a secret team only its own members."""
+    visible (``closed``) team; a secret team only its own members.
+
+    R19b: from GitHub's docs on team visibility (https://docs.github.com/en/organizations/
+    organizing-members-into-teams/changing-team-visibility), not yet tried live."""
     if org_role == "admin":
         return True
     if org_role != "member":

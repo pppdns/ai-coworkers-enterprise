@@ -160,7 +160,10 @@ class _GitHub:
         self._repos.setdefault(repo, found)
 
     async def audience(self, repo: str) -> Audience:
-        """``public`` only for a public repo; private and internal ones are restricted."""
+        """``public`` only for a public repo; private and internal ones are restricted.
+
+        R19b: internal repos (Enterprise Cloud) are readable by the enterprise's members, so
+        restricted; ``visibility`` is in the repo's answer."""
         found = await self.repo(repo)
         return (
             "public"
@@ -443,8 +446,10 @@ def build_server(
 
     @tool("team_members", title="List a team's members")
     async def team_members(
-        org: Annotated[str, Field(description="The organisation, e.g. acme")],
-        team: Annotated[str, Field(min_length=1, description="The team's slug, e.g. billing")],
+        org: Annotated[str, Field(pattern=r"^[\w.-]+$", description="The organisation, e.g. acme")],
+        team: Annotated[
+            str, Field(pattern=r"^[\w.-]+$", description="The team's slug, e.g. billing")
+        ],
         ctx: Context,
     ) -> dict[str, Any]:
         """The members of one team, as named in CODEOWNERS (@org/team). GitHub shows a secret

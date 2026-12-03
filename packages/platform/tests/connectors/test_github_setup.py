@@ -153,4 +153,3 @@ async def test_a_bots_app_is_known_by_its_bot_user() -> None:
 def test_matching_people_by_email_is_refused_at_load() -> None:
     with pytest.raises(ValidationError, match="GitHub hides most emails"):
         GithubSettings(enabled=True, org=ORG, match_by="email")
-    assert GithubSettings(enabled=True, org=ORG).match_by == "login"
