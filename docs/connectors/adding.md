@@ -15,7 +15,7 @@ How a developer adds a connector for a new company tool ([D30](../ASSUMPTIONS.md
 - **Settle how it acts as the requester** before writing code. It must never give anyone more than they could reach directly ([D4](../ASSUMPTIONS.md#decided)):
   - **`as_user`:** the tool lets an admin's credential act as another user (Gitea's `Sudo`, Redmine's `X-Redmine-Switch-User`), and the tool applies that user's own permissions. Prefer this.
   - **`checked`:** the tool can't do that, so the server checks the requester's permissions itself before every read and write, as the shared account (BookStack, Wiki.js). The check is a port of the tool's own rule. It needs a table test, and a contract test that compares its answers with the tool's own, asked as each person (the permission canary). Its writes are then the agent's bot's (`writes_as_bot`, below).
-  - A tool that can do neither needs a token per person ([F45](../FUTURE_WORK.md#f45-hosted-connectors)), which the kit doesn't cover yet.
+  - Hosted tools too: `as_user` only where the tool makes it simple, else `checked`; the platform keeps no token per person ([D42](../ASSUMPTIONS.md#decided)). Where the tool's API can say whether an account may do something, the check asks it instead of porting the rule.
 - **Self-hosted, with a pinned image** that runs in the dev stack ([D30](../ASSUMPTIONS.md#decided)). Check it runs on arm64, and check the load the stack can take.
 - **The name** is lowercase letters and digits (`bookstack`). It is the registry's name, the package's (`coworkers_mcp_<name>`) and the env prefix (`COWORKERS_<NAME>__`).
 
