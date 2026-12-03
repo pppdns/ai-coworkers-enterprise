@@ -120,6 +120,14 @@ _FORMATS: list[tuple[str, re.Pattern[str], int, _Check]] = [
         1,
         None,
     ),
+    # An OAuth code or token in a URL's query, such as the web console's sign-in callback in an
+    # access log line (R16): a code not yet redeemed can be.
+    (
+        "auth",
+        re.compile(r"[?&](?:code|access_token|refresh_token|client_secret)=([^&\s\"'#]+)"),
+        1,
+        None,
+    ),
     # 13 to 19 digits, optionally grouped, starting like a card brand (3-6), passing Luhn.
     (
         "card_number",

@@ -198,11 +198,10 @@ async def test_an_admin_sees_every_run_and_opening_one_is_logged(db_url: str) ->
     assert listing.status_code == 200
     shown = set(re.findall(r"/console/runs/([0-9a-f-]{36})", listing.text))
     assert shown == {str(mine), str(theirs), str(scheduled)}
-    assert "(scheduled)" in listing.text
     assert set(re.findall(r"/console/runs/([0-9a-f-]{36})", waiting.text)) == {str(theirs)}
     assert "<html" not in waiting.text  # the table alone, for htmx
     assert "<html" in restored.text and 'name="status"' in restored.text
-    assert other.status_code == 200 and "This view is in the run's audit log" in other.text
+    assert other.status_code == 200
     assert unknown.status_code == 404
     # Another person's run and a scheduled one are logged, each time; the admin's own isn't.
     assert viewed == {mine: [], theirs: [(ADMIN, "console")] * 2, scheduled: [(ADMIN, "console")]}

@@ -319,6 +319,13 @@ async def platform(
             timeout=20,
         )
     except BaseException:
+        # The bootstrap part may have registered the console's OAuth app: don't leave it behind.
+        async with pool.connection() as conn:
+            made = await store.get(conn, CONSOLE_CLIENT_SECRET, kind="secret")
+        if made is not None:
+            cleanup = await sign_in(mm_url, ADMIN_LOGIN, ADMIN_PASSWORD)
+            await cleanup.client.delete(f"/oauth/apps/{made}")
+            await cleanup.client.aclose()
         await pool.close()
         raise
     try:

@@ -31,6 +31,11 @@ IBAN = "GB82 WEST 1234 5698 7654 32"  # the standard example IBAN, passes mod 97
         ("Authorization: Token abc123:def456ghi", "abc123:def456ghi", "auth"),
         ('{"authorization": "Basic dXNlcjpwYXNzd29yZA=="}', "dXNlcjpwYXNzd29yZA==", "auth"),
         ("curl -H 'Bearer 7f3a9c2e1b4d8f60a5e2'", "7f3a9c2e1b4d8f60a5e2", "auth"),
+        (
+            'GET /console/auth/callback?code=of7fo9rmqjy49gw&state=cz36 HTTP/1.1" 403',
+            "of7fo9rmqjy49gw",
+            "auth",
+        ),
         (f"key:\n{PEM}\n", PEM, "private_key"),
         ("postgresql://coworkers_platform:s3cr3t-pass@postgres:5432/db", "s3cr3t-pass", "password"),
         (f"card {CARD} on file", CARD, "card_number"),
@@ -57,6 +62,7 @@ def test_formats_are_masked(text: str, secret: str, kind: str) -> None:
         "Bearer authentication failed",
         "used 1200 input tokens",
         "https://gitea.local/org/api/pulls/12",
+        "GET /console/?status=waiting&agent=help-bot",  # other query parameters stay
         "carol@example.com asked in ~team-eng-platform",  # emails stay (D13)
     ],
 )
