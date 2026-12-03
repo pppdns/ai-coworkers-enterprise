@@ -74,7 +74,7 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
   - **[R14](docs/MILESTONES.md#r14-more-agent-skills) is done** (2026-12-02): `help-bot` summarizes threads, and `support-bot`, Support's agent, checks whether a customer issue is known, links escalations (`link_issues`) and drafts customer replies; the chat connector's `BOT_CHANNELS` setting keeps bots in more channels than their team's.
   - **[R15](docs/MILESTONES.md#r15-scheduled-work) is done** (2026-12-02): each bot has its own account in each tool, with access from the tools' groups (`BOT_GROUPS`), for runs nobody asked for ([D40](docs/ASSUMPTIONS.md#decided)); schedules (`COWORKERS_SCHEDULE_FILE`; fired on demand in development with `coworkers-platform schedules fire`) run a `standup-bot` per team for Finance, eng-billing and IT; in BookStack and Wiki.js every write is the bot's own, with a credential the bootstrap keeps (R15c).
   - **[R16](docs/MILESTONES.md#r16-web-console) is done** (2026-12-03): a web console at `/console` for platform admins only, who sign in through the chat tool (Mattermost's OAuth), lists every run and shows one, its pending approvals and its audit trail, logging the view ([D41](docs/ASSUMPTIONS.md#decided)), and shows the agents, connectors and policy, read-only.
-  - **[R19](docs/MILESTONES.md#r19-popular-connectors) is in progress:** R19a builds hosted connectors offline from the vendors' docs, with our own MCP servers ([D43](docs/ASSUMPTIONS.md#decided)) and bots as apps ([D40](docs/ASSUMPTIONS.md#decided)); GitHub is built, Linear is next. R19b checks them live once test accounts exist; each unchecked claim is marked `R19b:` in the code.
+  - **[R19](docs/MILESTONES.md#r19-popular-connectors) is in progress:** R19a built hosted connectors offline from the vendors' docs, with our own MCP servers ([D43](docs/ASSUMPTIONS.md#decided)) and bots as apps ([D40](docs/ASSUMPTIONS.md#decided)): GitHub and Linear. R19b checks them live once test accounts exist; each unchecked claim is marked `R19b:` in the code.
   - **Work one milestone per session.** Each milestone in [MILESTONES.md](docs/MILESTONES.md) lists its goal, scope, what to decide first with the user, its fast check and when it's done.
 - **Open questions:** each milestone's *Decide first* list ([MILESTONES.md](docs/MILESTONES.md)).
 - **Not designed yet:** see the section labels and the open design questions in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#open-design-questions).
@@ -103,6 +103,7 @@ Read a doc when the task needs it, not up front.
 | [packages/mcp-redmine/AGENTS.md](packages/mcp-redmine/AGENTS.md) | The Redmine MCP server: its tools, acting as the requester, its rules, and its Verify section (contract tests). |
 | [packages/mcp-gitea/AGENTS.md](packages/mcp-gitea/AGENTS.md) | The Gitea MCP server: the same, for Gitea. |
 | [packages/mcp-github/AGENTS.md](packages/mcp-github/AGENTS.md) | The GitHub MCP server, built offline in R19a: GitHub App sign-in, the requester's role checked per repo, writes as the bot's app. |
+| [packages/mcp-linear/AGENTS.md](packages/mcp-linear/AGENTS.md) | The Linear MCP server, built offline in R19a: OAuth app sign-in, Linear's team rule ported, writes as the bot's app, queries checked against Linear's schema. |
 | [packages/mcp-bookstack/AGENTS.md](packages/mcp-bookstack/AGENTS.md) | The BookStack MCP server, which checks the requester's permissions itself. |
 | [packages/mcp-wikijs/AGENTS.md](packages/mcp-wikijs/AGENTS.md) | The Wiki.js MCP server, which applies Wiki.js's page rules for the requester itself (R13). |
 | [packages/mcp-mattermost/AGENTS.md](packages/mcp-mattermost/AGENTS.md) | The Mattermost read server. |
@@ -232,7 +233,7 @@ Three tiers ([M36](docs/ASSUMPTIONS.md#verification), [M39](docs/ASSUMPTIONS.md#
   - `runs`, which runs every test marked `db` from the host on throwaway databases (seconds each; the crash tests take about half a minute).
   - `mcp-redmine`, the Redmine server's contract tests against the development seed's Redmine (R8c).
   - `mcp-gitea`, `mcp-bookstack`, `mcp-wikijs` and `mcp-mattermost`, the other servers', against the seed's other tools.
-  - `mcp-github`, against a GitHub test org; skipped (exit 3, listed as outstanding by `scripts/verify`) until R19b sets one up.
+  - `mcp-github` and `mcp-linear`, against a GitHub test org and a Linear test workspace; skipped (exit 3, listed as outstanding by `scripts/verify`) until R19b sets them up.
   - `mattermost`, end to end: the tests' own api and worker, with a scripted model, against the development seed's Mattermost and Redmine; the permission canaries included.
   - `deploy`, the deployment file on its own against the seed's tools, answering a DM in chat (R12; the shared stack answers it too, with the real model).
   - `model`, the real model through each route (paid, cents; needs no stack).

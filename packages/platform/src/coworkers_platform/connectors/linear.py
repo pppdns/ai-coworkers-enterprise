@@ -80,7 +80,8 @@ async def _viewer(
     """The app's own user in the workspace, once it has got a token with ``scope``.
 
     R19b: that a client-credentials token's ``viewer`` is the app's user (its schema
-    description), from Linear's docs; not yet tried live."""
+    description), and that the token belongs to the workspace the app was made in; from
+    Linear's docs, not yet tried live."""
     auth = AppAuth(app, base_url, scope, transport=transport, clock=lambda: now)
     try:
         async with httpx.AsyncClient(
@@ -163,7 +164,10 @@ class LinearApps:
 
 async def find_account(client: httpx.AsyncClient, email: str) -> str | None:
     """A person's Linear account by their email: exactly one active person (not an app), known
-    by the email Linear has, which the server finds them by on each call."""
+    by the email Linear has, which the server finds them by on each call.
+
+    R19b: that an app's token sees people's emails (``User.email`` is non-null in the schema),
+    and that the platform's app sees every team it's given, private ones included."""
     resp = await client.post(
         "/graphql", json={"query": queries.PERSON, "variables": {"email": email}}
     )

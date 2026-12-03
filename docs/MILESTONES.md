@@ -60,7 +60,7 @@ flowchart LR
 | R16 | Web console | Done (2026-12-03): R16a, sign-in and runs; R16b, agents, connectors and policy |
 | R17 | Model benchmarks and a second provider | Not started |
 | R18 | First public release | Not started |
-| R19 | Popular connectors | In progress: R19a, GitHub and Linear offline; R19b, live, waits for test accounts |
+| R19 | Popular connectors | In progress: R19a done (2026-12-03), GitHub and Linear offline; R19b, live, waits for test accounts |
 
 ## What planning found
 
@@ -458,6 +458,7 @@ Shorter on purpose: each gets its full scope, fast check and done-when from the 
 - **Added on 2026-12-03 by the user, who makes its decisions before it's built.**
 - **Split in two** (the user, 2026-12-03), so work starts before the tools and their accounts are set up:
   - **R19a, offline:** GitHub, then Linear, built from the vendors' docs and closed on the fast tier: stubbed HTTP, and every request checked against the vendor's published API description. Each merges on its own.
+  - **R19a is done** (2026-12-03): GitHub ([github.md](connectors/github.md)) and Linear ([linear.md](connectors/linear.md)), each with its list of what R19b must check.
   - **R19b, live:** the same connectors against a test org and workspace: the layer checks, permission canaries and evals, and the fixes they bring.
   - **Slack** waits for its own decisions (below), then gets its own step.
 - **Decided with the user** (2026-12-03):

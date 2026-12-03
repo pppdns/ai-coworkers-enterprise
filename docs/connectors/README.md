@@ -7,6 +7,7 @@ One page per connector: the account the platform uses in that tool, the admin lo
 | Mattermost | chat | checking their channel membership, and searching with a short-lived token of theirs | [mattermost.md](mattermost.md) |
 | Gitea | git | `Sudo`: Gitea applies their permissions | [gitea.md](gitea.md) |
 | GitHub (R19a, not yet checked live) | git | asking GitHub for their role on each repo; writes are the bot's app's | [github.md](github.md) |
+| Linear (R19a, not yet checked live) | tickets | Linear's team rule, from their teams; writes are the bot's app's | [linear.md](linear.md) |
 | Redmine | tickets | `X-Redmine-Switch-User`: Redmine applies their permissions | [redmine.md](redmine.md) |
 | BookStack | docs | checking their roles against each page's permissions | [bookstack.md](bookstack.md) |
 | Wiki.js | docs | applying Wiki.js's page rules to their groups | [wikijs.md](wikijs.md) |

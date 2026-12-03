@@ -119,7 +119,7 @@ It writes only new files and refuses if one exists. Then work through the sectio
 
 ## Hosted tools
 
-A tool the vendor hosts (GitHub; [R19](../MILESTONES.md#r19-popular-connectors), [F45](../FUTURE_WORK.md#f45-hosted-connectors)) follows the steps above, with these differences. GitHub is the model: [github.md](github.md), [packages/mcp-github](../../packages/mcp-github/AGENTS.md).
+A tool the vendor hosts (GitHub, Linear; [R19](../MILESTONES.md#r19-popular-connectors), [F45](../FUTURE_WORK.md#f45-hosted-connectors)) follows the steps above, with these differences. GitHub is the model: [github.md](github.md), [packages/mcp-github](../../packages/mcp-github/AGENTS.md).
 - **Our own MCP server** ([D43](../ASSUMPTIONS.md#decided)), `checked` with `writes_as_bot` ([D42](../ASSUMPTIONS.md#decided)).
 - **Settings:** a `HostedSettings` subclass, with the vendor's URLs as defaults and its own `REQUIRED`. Secrets are `SecretStr` fields read only by the bootstrap ([D39](../ASSUMPTIONS.md#decided)), passed to the bootstrap service in `deploy/compose.yaml`.
 - **No shared account or admin login:** the platform signs in as its own app, which the operator makes and installs. `ensure` checks its credential, keeps it, and changes nothing in the tool.

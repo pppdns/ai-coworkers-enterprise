@@ -379,6 +379,7 @@ def build_server(
             if len(teams) != 1:
                 raise ToolError(f"{what} wasn't found, or the requester can't see it")
             await lin.check(teams[0], what=what)
+            # R19b: that Linear shows the bot's app as the issue's creator.
             created = await lin.gql(
                 queries.CREATE,
                 {
