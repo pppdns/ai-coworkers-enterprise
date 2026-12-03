@@ -31,7 +31,7 @@ flowchart LR
         R10["R10 Chat connector"] --> R11["R11 Identity and directory"] --> R12["R12 Dev and deploy split"] --> R13["R13 Connector kit"]
     end
     subgraph E["E. Product features"]
-        R14["R14 More agent skills"] --> R15["R15 Scheduled work"] --> R16["R16 Web console"] --> R18["R18 First release"]
+        R14["R14 More agent skills"] --> R15["R15 Scheduled work"] --> R16["R16 Web console"] --> R19["R19 Popular connectors"] --> R18["R18 First release"]
         R17["R17 Benchmarks"] --> R18
     end
     R3 --> R4 --> R5
@@ -60,6 +60,7 @@ flowchart LR
 | R16 | Web console | Done (2026-12-03): R16a, sign-in and runs; R16b, agents, connectors and policy |
 | R17 | Model benchmarks and a second provider | Not started |
 | R18 | First public release | Not started |
+| R19 | Popular connectors | Not started; the user decides its scope first |
 
 ## What planning found
 
@@ -450,6 +451,21 @@ Shorter on purpose: each gets its full scope, fast check and done-when from the 
 - **Decide first:** settled above.
 - **Fast check:** `scripts/check console rundata chat connectors`, then `scripts/test-layer runs -k "console or rundata"` and `scripts/test-layer mattermost -k console`.
 - **Done when:** a person who isn't a platform admin is refused (a canary), and a platform admin sees every run, with opening another person's run audit-logged.
+
+### R19. Popular connectors
+
+- **Goal:** connectors for popular tools, such as Slack (chat), Linear and Jira (tickets), and GitHub and GitLab (git), built with the connector kit ([R13](#r13-connector-kit-and-the-first-new-connector)). This is the first part of [F45](FUTURE_WORK.md#f45-hosted-connectors), hosted connectors.
+- **Added on 2026-12-03 by the user, who makes its decisions before it's built.** Its scope, fast check and done-when come from those decisions.
+- **Decide first** (the user):
+  - Which tools, in which order, and how the milestone splits into lettered steps (one per connector is likely).
+  - Hosted, self-hosted or both, where a tool has both (GitHub Enterprise Server, GitLab self-managed, Jira Data Center).
+  - How the platform acts as the requester where the tool can't impersonate: per-person OAuth with a sign-in link in chat and a token per person in the secrets store, or the server checking the person's access itself, as BookStack's does ([F45](FUTURE_WORK.md#f45-hosted-connectors), [S4](ASSUMPTIONS.md#simplifications)).
+  - A vendor's MCP server or our own, per tool; with a vendor's, tool descriptions pinned and a risk class per tool in the connector.
+  - A second chat connector: Slack beside Mattermost changes the "at most one chat connector" rule ([R10](#r10-chat-as-a-connector-type)), or Slack replaces Mattermost per deployment.
+  - How it's tested with no development seed in a hosted tool: vendor sandbox workspaces, recorded responses, or both; which accounts and costs that needs.
+  - Whether it comes before the first public release ([R18](#r18-first-public-release)), as placed here, or after.
+- **Fast check:** set with the decisions.
+- **Done when:** set with the decisions.
 
 ### R17. Model benchmarks and a second provider
 

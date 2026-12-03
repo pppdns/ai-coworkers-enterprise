@@ -8,7 +8,7 @@ Each entry covers:
 - **Adopt when:** the signal that it's needed.
 - **How it fits:** the interface or component it plugs into, so adding it later doesn't mean a rewrite.
 
-**On the roadmap:** the first [F45](#f45-hosted-connectors) hosted connectors (after [R13](MILESTONES.md#r13-connector-kit-and-the-first-new-connector)).
+**On the roadmap:** the first [F45](#f45-hosted-connectors) hosted connectors, in [R19](MILESTONES.md#r19-popular-connectors).
 
 | Area | Items |
 |---|---|
@@ -394,7 +394,7 @@ Removed on 2026-11-30 with the move to a fixed, developer-maintained set of agen
 
 - **Replaces:** self-hosted open source tools only ([D30](ASSUMPTIONS.md#decided)).
 - **Why not now:** hosted tools need accounts, network and per-user sign-in, which slow down early iteration; the connector shape is settled first on tools that run in the development stack ([R4](MILESTONES.md#r4-connector-registry-and-agent-resolution)–[R13](MILESTONES.md#r13-connector-kit-and-the-first-new-connector)).
-- **Adopt when:** the connector kit exists (R13) and a company wants one. Likely first: GitHub and GitLab (git), Slack and Microsoft Teams (chat), Jira and Linear (tickets), Notion and Confluence (docs).
+- **Adopt when:** the connector kit exists (R13) and a company wants one. The first are [R19](MILESTONES.md#r19-popular-connectors), whose scope the user decides. Likely first: GitHub and GitLab (git), Slack and Microsoft Teams (chat), Jira and Linear (tickets), Notion and Confluence (docs).
 - **How it fits:** each is one connector in the registry, its own small milestone.
   - **Reuse a vendor's MCP server or API where it can act as the requester.** Hosted tools rarely allow an admin to act as another user ([S4](ASSUMPTIONS.md#simplifications)), so most need per-user OAuth: a sign-in link in chat the first time someone uses the connector, a token per person in the secrets store ([M12](ASSUMPTIONS.md#identity-and-policy)), refreshed by the platform. `MCPToolset` supports headers per run.
   - **Tool descriptions are pinned** by a hash in the connector, so a vendor's changed description waits for review, and a live drift check compares the connector's tools with the server's `tools/list`.
