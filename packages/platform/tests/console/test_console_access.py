@@ -174,6 +174,11 @@ async def test_an_admin_sees_every_run_and_opening_one_is_logged(db_url: str) ->
             await b.sign_in("a")
             listing = await b.get("/console/")
             waiting = await b.get("/console/?status=waiting", **{"HX-Request": "true"})
+            # Back to a filtered list: htmx restores it from the server, and needs the whole page.
+            restored = await b.get(
+                "/console/?status=waiting",
+                **{"HX-Request": "true", "HX-History-Restore-Request": "true"},
+            )
             for run_id in (theirs, scheduled, mine, uuid.uuid7()):
                 await b.get(f"/console/runs/{run_id}")
             other = await b.get(f"/console/runs/{theirs}")
@@ -196,6 +201,7 @@ async def test_an_admin_sees_every_run_and_opening_one_is_logged(db_url: str) ->
     assert "(scheduled)" in listing.text
     assert set(re.findall(r"/console/runs/([0-9a-f-]{36})", waiting.text)) == {str(theirs)}
     assert "<html" not in waiting.text  # the table alone, for htmx
+    assert "<html" in restored.text and 'name="status"' in restored.text
     assert other.status_code == 200 and "This view is in the run's audit log" in other.text
     assert unknown.status_code == 404
     # Another person's run and a scheduled one are logged, each time; the admin's own isn't.

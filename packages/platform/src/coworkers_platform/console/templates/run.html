@@ -37,7 +37,7 @@
   <tbody>
   {% for e in view.entries %}
     <tr class="{{ e.kind }}">
-      <td><time datetime="{{ e.created_at.isoformat() }}">{{ e.created_at.strftime("%H:%M:%S") }}</time></td>
+      <td><time datetime="{{ e.created_at.isoformat() }}">{{ e.created_at.strftime("%Y-%m-%d %H:%M:%S") }}</time></td>
       <td>{{ e.step if e.step is not none else "" }}</td>
       <td>{{ e.kind }}</td>
       <td>{% if e.tool %}<code>{{ e.tool }}</code>{% endif %}</td>

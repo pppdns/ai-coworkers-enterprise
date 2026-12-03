@@ -74,18 +74,14 @@ def create_console(
     settings: Settings, pool: AsyncConnectionPool, load_sign_in: LoadSignIn
 ) -> FastAPI:
     """The console as an app to mount at ``/console``. ``load_sign_in`` gives the chat
-    connector's sign-in, or ``None`` until the bootstrap has made what it needs."""
+    connector's sign-in, or ``None`` until the bootstrap has made what it needs. It's loaded for
+    each sign-in, never kept: the bootstrap may register the app again or give it a new secret
+    while the api runs."""
     assert settings.console_url is not None and settings.console_key is not None
     key = settings.console_key.get_secret_value()
     redirect_uri = callback_url(settings.console_url)
     secure = settings.console_url.startswith("https://")
     templates = Jinja2Templates(directory=HERE / "templates")
-    found: list[SignIn] = []
-
-    async def sign_in() -> SignIn | None:
-        if not found and (loaded := await load_sign_in()) is not None:
-            found.append(loaded)
-        return found[0] if found else None
 
     def admin(request: Request) -> str:
         login = unseal(key, "session", request.cookies.get(SESSION_COOKIE))
@@ -133,7 +129,7 @@ def create_console(
 
     @app.get("/sign-in")
     async def start_sign_in(request: Request) -> Response:
-        found_sign_in = await sign_in()
+        found_sign_in = await load_sign_in()
         if found_sign_in is None:
             return message(
                 request,
@@ -167,7 +163,7 @@ def create_console(
                 status_code=400,
                 again=True,
             )
-        found_sign_in = await sign_in()
+        found_sign_in = await load_sign_in()
         if found_sign_in is None:
             return message(request, "Sign-in isn't ready", "Try again later.", status_code=503)
         try:
@@ -253,8 +249,12 @@ def create_console(
             "paged": cursor is not None,
             "nav": "runs",
         }
-        # htmx asks for the table alone (a filter changed, or the refresh).
-        name = "_runs_table.html" if request.headers.get("HX-Request") else "runs.html"
+        # htmx asks for the table alone (a filter changed, or the refresh); restoring a page from
+        # history (Back) it asks with HX-Request too, but needs the whole page.
+        partial = request.headers.get("HX-Request") and not request.headers.get(
+            "HX-History-Restore-Request"
+        )
+        name = "_runs_table.html" if partial else "runs.html"
         return page(request, name, context)
 
     @app.get("/runs/{run_id}")

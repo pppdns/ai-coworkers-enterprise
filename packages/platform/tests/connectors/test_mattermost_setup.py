@@ -18,7 +18,11 @@ from psycopg_pool import AsyncConnectionPool
 from pydantic import SecretStr
 
 from coworkers_platform.connectors import Setup, catalog
-from coworkers_platform.connectors.mattermost import MattermostSettings, ensure_mattermost_bots
+from coworkers_platform.connectors.mattermost import (
+    MattermostSettings,
+    ensure_console_app,
+    ensure_mattermost_bots,
+)
 from coworkers_platform.secrets import SecretsStore
 from coworkers_platform.settings import Settings
 
@@ -188,3 +192,65 @@ async def test_a_bot_is_kept_in_the_channels_its_setting_names(
     mm.members.discard(("ch-platform", bot))  # the team's own channel stays an opt-out (H3)
     await ensure_mattermost_bots(setup, cfg, transport=transport)
     assert mm.joined == ["ch-esc"]
+
+
+@dataclass
+class StubOAuthApps:
+    """Mattermost's OAuth apps, as the admin sees them."""
+
+    apps: dict[str, dict[str, Any]] = field(default_factory=dict)
+    requests: list[str] = field(default_factory=list)
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        path, method = request.url.path.removeprefix("/api/v4"), request.method
+        self.requests.append(f"{method} {path}")
+        body = json.loads(request.content) if request.content else {}
+        if path == "/oauth/apps" and method == "POST":
+            app = body | {"id": os.urandom(8).hex(), "client_secret": os.urandom(8).hex()}
+            self.apps[app["id"]] = app
+            return httpx.Response(201, json=app)
+        app_id = path.split("/")[3]
+        if app_id not in self.apps:
+            return httpx.Response(404)
+        if path.endswith("/regen_secret"):
+            self.apps[app_id]["client_secret"] = os.urandom(8).hex()
+        elif method == "PUT":
+            self.apps[app_id] |= {k: body[k] for k in ("callback_urls", "is_trusted")}
+        return httpx.Response(200, json=self.apps[app_id])
+
+
+async def test_the_consoles_oauth_app_is_kept_with_its_callback(db_url: str) -> None:
+    store = SecretsStore(os.urandom(32).hex())
+    mm = StubOAuthApps()
+    first, second = "http://a.test/console/auth/callback", "https://b.test/console/auth/callback"
+
+    async def ensure(callback: str) -> tuple[str, str | None]:
+        async with (
+            AsyncConnectionPool(db_url, open=False) as pool,
+            pool.connection() as conn,
+            httpx.AsyncClient(
+                base_url="http://mm", transport=httpx.MockTransport(mm.handle)
+            ) as admin,
+        ):
+            app_id = await ensure_console_app(admin, conn, store, callback)
+            return app_id, await store.get(conn, "mattermost.console_secret", kind="secret")
+
+    app_id, secret = await ensure(first)  # first start: registered, trusted, kept
+    assert mm.apps[app_id]["is_trusted"] and mm.apps[app_id]["callback_urls"] == [first]
+    assert secret == mm.apps[app_id]["client_secret"]
+
+    mm.requests.clear()
+    assert await ensure(first) == (app_id, secret)  # next start: only looked up
+    assert mm.requests == [f"GET /oauth/apps/{app_id}"]
+
+    # A lost secret and a new console URL in one start: a new secret, both callbacks.
+    async with AsyncConnectionPool(db_url, open=False) as pool, pool.connection() as conn:
+        await conn.execute("DELETE FROM secrets WHERE name = 'mattermost.console_secret'")
+    again, new_secret = await ensure(second)
+    assert again == app_id and new_secret not in (None, secret)
+    assert new_secret == mm.apps[app_id]["client_secret"]
+    assert mm.apps[app_id]["callback_urls"] == [first, second]
+
+    del mm.apps[app_id]  # deleted in Mattermost: registered again
+    made, made_secret = await ensure(second)
+    assert made != app_id and made_secret == mm.apps[made]["client_secret"]

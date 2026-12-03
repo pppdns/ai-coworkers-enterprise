@@ -50,7 +50,7 @@ class MattermostSignIn:
                 base_url=self.url, timeout=20, transport=self.transport
             ) as client:
                 return await self._login(client, code, redirect_uri)
-        except httpx.TransportError as e:
+        except (httpx.TransportError, ValueError) as e:  # ValueError: an answer that isn't JSON
             raise ChatUnavailable("Mattermost didn't answer the sign-in") from e
 
     async def _login(self, client: httpx.AsyncClient, code: str, redirect_uri: str) -> str | None:

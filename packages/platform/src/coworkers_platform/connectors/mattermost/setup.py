@@ -274,25 +274,27 @@ async def ensure_console_app(
             )
         app = _check(made, "register the console's OAuth app")
         log.info("registered the console's OAuth app in Mattermost")
-    elif secret is None:
-        app = _check(
-            await admin.post(f"/api/v4/oauth/apps/{app['id']}/regen_secret"),
-            "make a new secret for the console's OAuth app",
-        )
-        log.info("made a new secret for the console's OAuth app")
     else:
+        if secret is None:
+            app = _check(
+                await admin.post(f"/api/v4/oauth/apps/{app['id']}/regen_secret"),
+                "make a new secret for the console's OAuth app",
+            )
+            log.info("made a new secret for the console's OAuth app")
         callbacks = list(app.get("callback_urls") or [])
         if callback not in callbacks or not app.get("is_trusted"):
-            app["callback_urls"] = (
-                [*callbacks, callback] if callback not in callbacks else callbacks
-            )
-            app["is_trusted"] = True
+            update = {
+                **app,
+                "callback_urls": callbacks if callback in callbacks else [*callbacks, callback],
+                "is_trusted": True,
+            }
             _check(
-                await admin.put(f"/api/v4/oauth/apps/{app['id']}", json=app),
+                await admin.put(f"/api/v4/oauth/apps/{app['id']}", json=update),
                 "update the console's OAuth app",
             )
             log.info("added the console's callback to its OAuth app")
-        return app["id"]
+        if secret is not None:
+            return app["id"]
     await store.put(conn, CONSOLE_CLIENT_SECRET, app["id"], kind="secret")
     await store.put(conn, CONSOLE_SECRET_SECRET, app["client_secret"], kind="secret")
     log.info("stored the console's OAuth app")
