@@ -42,3 +42,9 @@ details summary { cursor: pointer; color: var(--muted); overflow: hidden; text-o
 details[open] summary { margin-bottom: .4rem; }
 .trace { color: var(--muted); margin: .3rem 0 0; }
 .timeline tr.run_failed td, .timeline tr.run_viewed td { background: #fffaf0; }
+.lede { color: var(--muted); max-width: 52rem; margin-top: -.4rem; }
+.muted { color: var(--muted); }
+.effect { font-weight: 600; }
+.effect.allow { color: var(--ok); }
+.effect.ask { color: var(--warn); }
+.effect.deny { color: var(--bad); }

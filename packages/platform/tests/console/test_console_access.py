@@ -1,12 +1,15 @@
 """Who gets into the web console (R16, D41): platform admins only, signed in through the chat
 tool. Nobody else sees a run, a login or an ID; an admin sees every run, and opening another
-person's run is in its audit log (M13). The chat tool is the fake sign-in (M37)."""
+person's run is in its audit log (M13). The agents, connectors and policy pages show no secret
+(D13). The chat tool is the fake sign-in (M37)."""
 
 from __future__ import annotations
 
+import os
 import re
 import uuid
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -18,22 +21,30 @@ from fastapi import FastAPI
 from psycopg_pool import AsyncConnectionPool
 from pydantic import SecretStr
 
+from coworkers_platform import connectors
 from coworkers_platform.audit import for_run
 from coworkers_platform.chat import FakeSignIn, SignIn
 from coworkers_platform.console import create_console
 from coworkers_platform.console.session import SESSION_COOKIE, STATE_COOKIE, seal
+from coworkers_platform.management import list_specs
+from coworkers_platform.secrets import SecretsStore
 from coworkers_platform.settings import Settings
 
 KEY = "k" * 64
+CONFIG = Path(__file__).parents[4] / "agents"
+PAGES = ("/console/", f"/console/runs/{uuid.uuid7()}", "/console/agents", "/console/connectors")
+PAGES += ("/console/policy",)
 ADMIN, PERSON = "admin", "carol.wu"
 
 
-def _settings(db_url: str = "postgresql://unused/none") -> Settings:
+def _settings(db_url: str = "postgresql://unused/none", **more: Any) -> Settings:
     return Settings(
         database_url=SecretStr(db_url),
         platform_admins=[ADMIN],
         console_url="http://testserver",
         console_key=SecretStr(KEY),
+        config_dir=CONFIG,
+        **more,
     )
 
 
@@ -77,12 +88,14 @@ class Browser:
         return await self.get(f"/console/auth/callback?code={code}&state={state}")
 
 
-async def _browser(settings: Settings, pool: Any, sign_in: SignIn | None) -> AsyncIterator[Browser]:
+async def _browser(
+    settings: Settings, pool: Any, sign_in: SignIn | None, enabled: connectors.Enabled | None = None
+) -> AsyncIterator[Browser]:
     async def load() -> SignIn | None:
         return sign_in
 
     app = FastAPI()
-    app.mount("/console", create_console(settings, pool, load))
+    app.mount("/console", create_console(settings, pool, load, enabled or {}))
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
         yield Browser(client)
@@ -115,7 +128,7 @@ async def test_only_an_admins_session_opens_the_console(
 ) -> None:
     if cookie:
         browser.jar[SESSION_COOKIE] = cookie
-    for path in ("/console/", f"/console/runs/{uuid.uuid7()}"):
+    for path in PAGES:
         resp = await browser.get(path, **headers)
         assert resp.status_code == status, path
         assert resp.headers.get("location") == location
@@ -209,3 +222,36 @@ async def test_an_admin_sees_every_run_and_opening_one_is_logged(db_url: str) ->
     assert not person.jar.get(SESSION_COOKIE)
     for run_id in (mine, theirs, scheduled):
         assert str(run_id) not in refused.text
+
+
+@pytest.mark.db
+async def test_the_agents_connectors_and_policy_pages_show_no_secret(db_url: str) -> None:
+    password, token, console_secret = (f"canary-{n}-{uuid.uuid4().hex}" for n in "ptc")
+    secrets_key = os.urandom(32).hex()
+    mattermost, redmine, gitea = (connectors.BY_NAME[n] for n in ("mattermost", "redmine", "gitea"))
+    shared = {"enabled": True, "admin_login": "sysadmin", "admin_password": SecretStr(password)}
+    enabled = {
+        "mattermost": mattermost.settings(**shared, url="http://mm:8065", team="t"),
+        "redmine": redmine.settings(
+            **shared, url="http://redmine:3000", bot_groups={"standup-it": ["it"]}
+        ),
+        "gitea": gitea.settings(**shared, url="http://gitea:3000"),  # no credential yet
+    }
+    store = SecretsStore(secrets_key)
+    async with AsyncConnectionPool(db_url, open=False) as pool:
+        async with pool.connection() as conn:
+            for c in (mattermost, redmine):
+                await store.put(conn, c.secret, token, kind="api_key")
+            await store.put(conn, "mattermost.console_secret", console_secret, kind="secret")
+        settings = _settings(db_url, secrets_key=SecretStr(secrets_key))
+        async for b in _browser(settings, pool, FakeSignIn({"a": ADMIN}), enabled):
+            await b.sign_in("a")
+            pages = {path: await b.get(path) for path in PAGES[2:]}
+    for path, resp in pages.items():
+        assert resp.status_code == 200, path
+        for secret in (password, token, console_secret, secrets_key, KEY):
+            assert secret not in resp.text, path
+    # The agents are resolved against the connectors that are set up, as the api does.
+    specs = connectors.catalog({"mattermost", "redmine"})
+    for loaded in list_specs(CONFIG, specs):
+        assert loaded.agent in pages["/console/agents"].text

@@ -17,7 +17,9 @@
     {% if reader %}
     <nav>
       <a href="{{ base }}/" {% if nav == "runs" %}aria-current="page"{% endif %}>Runs</a>
-      {% block nav_more %}{% endblock %}
+      <a href="{{ base }}/agents" {% if nav == "agents" %}aria-current="page"{% endif %}>Agents</a>
+      <a href="{{ base }}/connectors" {% if nav == "connectors" %}aria-current="page"{% endif %}>Connectors</a>
+      <a href="{{ base }}/policy" {% if nav == "policy" %}aria-current="page"{% endif %}>Policy</a>
     </nav>
     <form class="who" method="post" action="{{ base }}/sign-out">
       <span>{{ reader }}</span>

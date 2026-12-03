@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Agents{% endblock %}
+{% block main %}
+<h1>Agents</h1>
+<p class="lede">Every agent in the platform's specs, resolved against the connectors that are set up, as the api and the worker resolve them. Specs change with a new image (M41).</p>
+{% if error %}
+<p class="error">The agent specs don't load: {{ error }}</p>
+{% else %}
+<table>
+  <thead><tr><th>Agent</th><th>Team</th><th>Bot</th><th>Model</th><th>State</th><th>Tools</th></tr></thead>
+  <tbody>
+  {% for a in agents %}
+    <tr>
+      <td><strong>{{ a.agent }}</strong><br><span class="muted">{{ a.description }}</span></td>
+      <td>{{ a.team }}{% if a.company_wide %} <span class="muted">(company-wide{% if a.owner %}, owned by {{ a.owner }}{% endif %})</span>{% endif %}</td>
+      <td><code>{{ a.bot }}</code></td>
+      <td><code>{{ a.model }}</code></td>
+      <td>{% if a.off %}<span class="status failed">off</span> <span class="muted">it {{ a.off }}</span>{% else %}<span class="status done">on</span>{% endif %}</td>
+      <td>
+        {% for connector, tools in a.tools.items() %}
+        <div><strong>{{ connector }}</strong>: {% for t in tools %}<code>{{ t }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</div>
+        {% else %}<span class="muted">none</span>{% endfor %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

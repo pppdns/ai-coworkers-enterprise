@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Connectors{% endblock %}
+{% block main %}
+<h1>Connectors</h1>
+<p class="lede">Each tool the platform can work with. A connector is on with its <code>COWORKERS_&lt;NAME&gt;__ENABLED</code> setting, and ready once the bootstrap has stored its credential (D30). No credential is shown here.</p>
+<table>
+  <thead><tr><th>Connector</th><th>State</th><th>Where</th><th>People's accounts</th><th>Bots' accounts</th></tr></thead>
+  <tbody>
+  {% for c in connectors %}
+    <tr>
+      <td><strong>{{ c.name }}</strong><br><span class="muted">{{ c.type }}, {{ "acts as the person" if c.access == "as_user" else "checks the person's access itself" }}, {{ c.tools }} tools</span></td>
+      <td>{% if not c.enabled %}<span class="muted">off</span>{% elif c.ready %}<span class="status done">ready</span>{% else %}<span class="status failed">not set up</span> <span class="muted">no credential: the bootstrap makes it</span>{% endif %}</td>
+      <td>{% if c.url %}<code>{{ c.url }}</code>{% if c.public_url and c.public_url != c.url %}<br><span class="muted">people: <code>{{ c.public_url }}</code></span>{% endif %}{% endif %}</td>
+      <td>{% if c.enabled %}{% if c.chat %}their login{% else %}by {{ c.match_by }}{% if c.overrides %}, {{ c.overrides }} set by hand{% endif %}{% endif %}{% endif %}</td>
+      <td>
+        {% for bot, groups in c.bot_groups.items() %}
+        <div><code>{{ bot }}</code>{% if c.bots.get(bot) %} as <code>{{ c.bots[bot] }}</code>{% else %} <span class="muted">(not made yet)</span>{% endif %}: {{ groups | join(", ") or "no groups" }}</div>
+        {% else %}{% if c.enabled %}<span class="muted">none</span>{% endif %}{% endfor %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Policy{% endblock %}
+{% block main %}
+<h1>Policy</h1>
+<p class="lede">The rules every tool call is checked against: the company layer, then the team's. Default deny: a call no rule matches is denied; in a layer the first matching rule decides, and across layers the strictest answer wins (M9, M10).</p>
+{% for p in policies %}
+<h2 id="{{ p.layer }}">{{ "Company" if p.layer == "company" else p.layer }}</h2>
+{% if p.error %}
+<p class="error">It doesn't load: {{ p.error }}</p>
+{% elif p.rules is none %}
+<p class="muted">No policy file: this team's agents have no tools.</p>
+{% else %}
+<table>
+  <thead><tr><th>#</th><th>Tools</th><th>Risk</th><th>Requester</th><th>Effect</th></tr></thead>
+  <tbody>
+  {% for r in p.rules %}
+    <tr>
+      <td>{{ loop.index }}</td>
+      <td>{% for t in r.tools %}<code>{{ t }}</code>{% if not loop.last %} {% endif %}{% endfor %}</td>
+      <td>{{ r.risk | join(", ") if r.risk else "any" }}</td>
+      <td>{{ r.requester or "any" }}</td>
+      <td><span class="effect {{ r.effect }}">{{ r.effect }}</span></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endfor %}
+{% endblock %}

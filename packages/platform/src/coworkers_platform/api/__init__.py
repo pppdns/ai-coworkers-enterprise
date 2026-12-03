@@ -115,7 +115,7 @@ def create_app(settings: Settings, enabled: connectors.Enabled) -> FastAPI:
             async with pool.connection() as conn:
                 return await connectors.load_sign_in(conn, SecretsStore(secrets_key), enabled)
 
-        app.mount(CONSOLE_PATH, create_console(settings, pool, load_sign_in))
+        app.mount(CONSOLE_PATH, create_console(settings, pool, load_sign_in, enabled))
     elif settings.console_url:
         log.warning(
             "no web console: it needs a chat connector to sign people in and the stack's"

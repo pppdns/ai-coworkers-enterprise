@@ -7,6 +7,8 @@ when ``COWORKERS_CONSOLE_URL`` is set.
   request, so removing an admin takes effect at once.
 - **Run data** is read through ``rundata``, filtered by the reader (M13): the run list is
   metadata only, and opening another person's run writes ``run_viewed`` (``via: console``).
+- **Agents, connectors and policy** (R16b, ``inventory``): read-only, as the api and the worker
+  resolve them; no credential reaches a page (D13).
 - **Read-only:** approvals are answered in chat, by the requester (S13).
 - **Pages** are server-rendered Jinja2 templates, with htmx for partial reloads. htmx is
   vendored in ``static/``: htmx.org 2.0.11 from npm (``dist/htmx.min.js``, sha256
@@ -30,7 +32,9 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from psycopg_pool import AsyncConnectionPool
 
+from coworkers_platform import connectors
 from coworkers_platform.chat import ChatUnavailable, SignIn, callback_url
+from coworkers_platform.console import inventory
 from coworkers_platform.console.session import (
     SESSION_COOKIE,
     SESSION_SECONDS,
@@ -39,7 +43,9 @@ from coworkers_platform.console.session import (
     seal,
     unseal,
 )
+from coworkers_platform.management import SpecError
 from coworkers_platform.rundata import STATUSES, audit_view, list_runs
+from coworkers_platform.secrets import SecretsStore
 from coworkers_platform.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -71,17 +77,27 @@ class _NotAdmin(Exception):
 
 
 def create_console(
-    settings: Settings, pool: AsyncConnectionPool, load_sign_in: LoadSignIn
+    settings: Settings,
+    pool: AsyncConnectionPool,
+    load_sign_in: LoadSignIn,
+    enabled: connectors.Enabled,
 ) -> FastAPI:
     """The console as an app to mount at ``/console``. ``load_sign_in`` gives the chat
     connector's sign-in, or ``None`` until the bootstrap has made what it needs. It's loaded for
     each sign-in, never kept: the bootstrap may register the app again or give it a new secret
-    while the api runs."""
+    while the api runs. ``enabled`` holds the enabled connectors' settings."""
     assert settings.console_url is not None and settings.console_key is not None
     key = settings.console_key.get_secret_value()
     redirect_uri = callback_url(settings.console_url)
     secure = settings.console_url.startswith("https://")
     templates = Jinja2Templates(directory=HERE / "templates")
+    store = SecretsStore(settings.secrets_key.get_secret_value()) if settings.secrets_key else None
+
+    async def ready() -> set[str]:
+        if store is None:
+            return set()
+        async with pool.connection() as conn:
+            return await inventory.ready(conn, store, enabled)
 
     def admin(request: Request) -> str:
         login = unseal(key, "session", request.cookies.get(SESSION_COOKIE))
@@ -272,6 +288,32 @@ def create_console(
         if view is None:
             return message(request, "No such run", "There's no run with that ID.", 404)
         return page(request, "run.html", {"reader": reader, "view": view, "nav": "runs"})
+
+    @app.get("/agents")
+    async def agents(request: Request, reader: str = Depends(admin)) -> Response:
+        context: dict[str, Any] = {"reader": reader, "nav": "agents", "agents": [], "error": None}
+        try:
+            context["agents"] = inventory.agents(settings.config_dir, await ready())
+        except SpecError as e:
+            context["error"] = str(e)
+        return page(request, "agents.html", context)
+
+    @app.get("/connectors")
+    async def connector_list(request: Request, reader: str = Depends(admin)) -> Response:
+        ready_connectors = await ready()
+        async with pool.connection() as conn:
+            rows = await inventory.connector_rows(conn, enabled, ready_connectors)
+        context = {"reader": reader, "nav": "connectors", "connectors": rows}
+        return page(request, "connectors.html", context)
+
+    @app.get("/policy")
+    async def policy(request: Request, reader: str = Depends(admin)) -> Response:
+        context = {
+            "reader": reader,
+            "nav": "policy",
+            "policies": inventory.policies(settings.config_dir),
+        }
+        return page(request, "policy.html", context)
 
     return app
 
