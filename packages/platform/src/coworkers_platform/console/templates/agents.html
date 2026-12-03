@@ -12,7 +12,7 @@
   {% for a in agents %}
     <tr>
       <td><strong>{{ a.agent }}</strong><br><span class="muted">{{ a.description }}</span></td>
-      <td>{{ a.team }}{% if a.company_wide %} <span class="muted">(company-wide{% if a.owner %}, owned by {{ a.owner }}{% endif %})</span>{% endif %}</td>
+      <td>{% if a.company_wide %}everyone <span class="muted">(company-wide, owned by {{ a.owner or a.team }})</span>{% else %}{{ a.team }}{% endif %}</td>
       <td><code>{{ a.bot }}</code></td>
       <td><code>{{ a.model }}</code></td>
       <td>{% if a.off %}<span class="status failed">off</span> <span class="muted">it {{ a.off }}</span>{% else %}<span class="status done">on</span>{% endif %}</td>

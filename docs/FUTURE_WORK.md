@@ -8,7 +8,7 @@ Each entry covers:
 - **Adopt when:** the signal that it's needed.
 - **How it fits:** the interface or component it plugs into, so adding it later doesn't mean a rewrite.
 
-**On the roadmap:** the rest of [F13](#f13-web-console) the web console (its first part, for platform admins, is [R16](MILESTONES.md#r16-web-console)), and the first [F45](#f45-hosted-connectors) hosted connectors (after [R13](MILESTONES.md#r13-connector-kit-and-the-first-new-connector)).
+**On the roadmap:** the first [F45](#f45-hosted-connectors) hosted connectors (after [R13](MILESTONES.md#r13-connector-kit-and-the-first-new-connector)).
 
 | Area | Items |
 |---|---|

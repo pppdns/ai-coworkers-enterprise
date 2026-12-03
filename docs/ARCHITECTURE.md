@@ -312,7 +312,7 @@ packages/platform/
   src/coworkers_platform/
     cli/            entry point: api, worker and bootstrap roles; run inspection (runs show, M39); agents
     api/            HTTP: health; the chat intake and POST /<connector>/actions (MS3, R10)
-    console/        the web console for platform admins: sign-in through the chat connector, runs (R16, D41)
+    console/        the web console for platform admins: sign-in through the chat connector, runs; agents, connectors, policy (R16, D41)
     bootstrap/      one-shot first-start setup: migrations, Phoenix, each connector's setup (M41)
     connectors/     the connector registry: one module per tool, its settings, server and setup (R4);
                     mattermost/ is the chat connector: adapter, WebSocket intake, bots (R10)

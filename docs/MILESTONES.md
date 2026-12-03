@@ -57,7 +57,7 @@ flowchart LR
 | R13 | Connector kit and the first new connector | Done (2026-12-02): the kit (R13a), and Wiki.js built from it (R13b) |
 | R14 | More agent skills | Done (2026-12-02): thread summaries in `help-bot`; `support-bot`, with `link_issues` and bot channels |
 | R15 | Scheduled work | Done: R15a, bots' own accounts; R15b, schedules and the standup bots; R15c, the bot as write author |
-| R16 | Web console | In progress: R16a, sign-in and runs, done (2026-12-03); R16b, agents, connectors and policy |
+| R16 | Web console | Done (2026-12-03): R16a, sign-in and runs; R16b, agents, connectors and policy |
 | R17 | Model benchmarks and a second provider | Not started |
 | R18 | First public release | Not started |
 
@@ -432,7 +432,7 @@ Shorter on purpose: each gets its full scope, fast check and done-when from the 
 
 ### R16. Web console
 
-- **Status:** in progress.
+- **Status:** done (2026-12-03), in two merges.
   - **Decided with the user on 2026-12-03** ([D41](ASSUMPTIONS.md#decided)):
     - **Platform admins only.** Anyone else who signs in is refused and shown nothing; people stay in chat, where their answers and approval cards are. Requester access is future work ([F46](FUTURE_WORK.md#f46-requesters-own-runs-in-the-console)), cheap later because every read goes through `rundata` with the reader. This changed the done-when below.
     - **Frontend:** server-rendered Jinja2 templates in the api role, one stylesheet, and a vendored, pinned htmx for partial reloads. No Node build.
@@ -443,6 +443,9 @@ Shorter on purpose: each gets its full scope, fast check and done-when from the 
   - **R16a:** done. `COWORKERS_CONSOLE_URL` turns the console on at `/console`; `platform-init` makes its cookie key; the Mattermost connector's bootstrap turns on Mattermost's OAuth provider and keeps a trusted OAuth app, "Coworkers console", with the console's callback ([connector guide](connectors/mattermost.md)). The run list is metadata only and isn't logged; opening a run writes `run_viewed` with `via: console`, as `runs show` does with `via: cli` ([M13](ASSUMPTIONS.md#identity-and-policy)).
     - **Found:** Mattermost 11.5.0 refuses OAuth app management even to a system admin (`manage_oauth` was dropped from the role); 11.5.2 fixes it, so the dev image moved. A trusted app skips the consent screen on the server's `/oauth/authorize`, but Mattermost's web app may still show it when its own client-side route handles the redirect right after a Mattermost login. httpx keeps no cookie for a host without a dot, such as `localhost`, so the tests carry cookies by hand.
     - **Checked live:** `scripts/up` twice: the first start registered the app and stored its client, the second only read it. In a browser at `http://localhost:8090/console`, `sysadmin` signed in through Mattermost and saw every run, scheduled ones included; opening a scheduled run wrote `run_viewed` with `via: console`; `tobias.brandt` was refused. `scripts/test-layer mattermost -k console` signs in through the real OAuth flow and leaves no OAuth app behind.
+    - **Review:** the independent review found an OAuth code in the api's access log (a code whose sign-in failed its state check stays valid until it expires), so a code, token or client secret in a URL's query is now redacted; and that the api kept the first sign-in it loaded, so an app the bootstrap registered again broke sign-in until a restart.
+  - **R16b:** done. `/console/agents`: each agent on or off with the reason, its bot, model and tools per connector, resolved against the connectors that are set up as the api and the worker resolve them. `/console/connectors`: each connector's type, access, URLs, how people's accounts are found and its bots' accounts. `/console/policy`: the company's and each team's rules in order. The connectors' fields are picked by name (`console/inventory.py`), so no credential reaches a page ([D13](ASSUMPTIONS.md#decided)); a test renders every page with secrets set and finds none.
+    - **Checked live:** as `sysadmin`, the three pages against the dev stack: every agent on, the four enabled connectors ready with their bots' accounts, Wiki.js off, and the company's and five teams' rules.
 - **Goal:** runs, approvals, agents and connectors in a browser, for platform admins ([F13](FUTURE_WORK.md#f13-web-console)).
 - **Decide first:** settled above.
 - **Fast check:** `scripts/check console rundata chat connectors`, then `scripts/test-layer runs -k "console or rundata"` and `scripts/test-layer mattermost -k console`.
