@@ -45,6 +45,7 @@ class ConnectorRow:
     overrides: int = 0  # people whose account here ACCOUNTS names
     bot_groups: dict[str, list[str]] = field(default_factory=dict)
     bots: dict[str, str] = field(default_factory=dict)  # bot → its account the bootstrap made
+    apps: bool = False  # a hosted tool's bots are apps the operator installed (R19)
 
 
 @dataclass(frozen=True)
@@ -110,6 +111,7 @@ async def connector_rows(
             enabled=c.name in enabled,
             ready=c.name in ready_connectors,
             chat=c.chat is not None,
+            apps=c.bot_apps is not None,
         )
         if (cfg := enabled.get(c.name)) is not None:
             row = replace(

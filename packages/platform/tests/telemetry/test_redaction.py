@@ -13,6 +13,8 @@ ANTHROPIC = "sk-ant-api03-" + "A1b2C3d4E5f6G7h8I9j0" * 3
 OPENAI = "sk-proj-" + "Zx9Yw8Vu7Ts6Rq5Po4Nm" * 2
 VERCEL = "vck_" + "a1B2c3D4e5F6g7H8i9J0k1L2"
 GITHUB = "ghp_" + "a" * 36
+GITHUB_APP = "ghs_" + "b1" * 18  # an installation token (R19)
+LINEAR = "lin_oauth_" + "c2" * 32
 JWT = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhcHAifQ.c2lnbmF0dXJlLXZhbHVl"
 PEM = "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC\n-----END PRIVATE KEY-----"
 CARD = "4111 1111 1111 1111"  # Visa test number, passes Luhn
@@ -26,6 +28,8 @@ IBAN = "GB82 WEST 1234 5698 7654 32"  # the standard example IBAN, passes mod 97
         (f"openai {OPENAI} end", OPENAI, "api_key"),
         (f"vercel: {VERCEL}", VERCEL, "api_key"),
         (f"push with {GITHUB}", GITHUB, "api_key"),
+        (f"token {GITHUB_APP} expires", GITHUB_APP, "api_key"),
+        (f"linear {LINEAR}", LINEAR, "api_key"),
         (f"Authorization: Bearer {JWT}", JWT, "jwt"),
         ("Authorization: Bearer opaque-token-value-123", "opaque-token-value-123", "auth"),
         ("Authorization: Token abc123:def456ghi", "abc123:def456ghi", "auth"),

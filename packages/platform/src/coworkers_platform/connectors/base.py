@@ -5,6 +5,7 @@ it acts for a person, and how a person's account there is found (D38)."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, ClassVar, Literal, Protocol, Self, runtime_checkable
@@ -108,6 +109,39 @@ class ConnectorSettings(BaseSettings):
         return self.url
 
 
+class HostedSettings(ConnectorSettings):
+    """A hosted tool's settings (R19): its URLs default to the vendor's, and its bots are apps
+    the operator makes and installs there (D40), each with the credential it signs in with.
+    ``BOT_APPS`` is JSON, bot → that app's credential fields as an object; only the bootstrap
+    reads it (D39), and keeps each in the secrets store."""
+
+    bot_apps: SecretStr | None = None
+
+    @model_validator(mode="after")
+    def _bot_apps_parse(self) -> Self:
+        self.apps()
+        return self
+
+    def apps(self) -> dict[str, dict[str, str]]:
+        """Bot → its app's credential fields, from ``BOT_APPS``; a malformed value is an error
+        at load, naming the setting but never its content."""
+        if self.bot_apps is None:
+            return {}
+        try:
+            raw = json.loads(self.bot_apps.get_secret_value())
+        except ValueError:
+            raw = None
+        ok = isinstance(raw, dict) and all(
+            isinstance(fields, dict) and all(isinstance(v, str | int) for v in fields.values())
+            for fields in raw.values()
+        )
+        if not ok:
+            raise ValueError(
+                f"{self.env('bot_apps')} must be a JSON object: bot → its app's fields"
+            )
+        return {bot: {k: str(v) for k, v in fields.items()} for bot, fields in raw.items()}
+
+
 @dataclass(frozen=True)
 class Setup:
     """What a connector's setup needs besides its own settings: the database and secrets key
@@ -177,6 +211,21 @@ class BotWriter(Protocol):
         ...
 
 
+class BotApps(Protocol):
+    """A hosted tool whose bots are apps the operator made and installed (D40, R19): the
+    bootstrap checks each app's credential and records the app, but grants it nothing; the
+    tool's own settings say what each app reaches."""
+
+    kind: ClassVar[str]  # the stored credential's kind, for the redactor
+
+    async def check(
+        self, bot: str, given: Mapping[str, str], cfg: HostedSettings
+    ) -> tuple[Found, str]:
+        """The app's actor in the tool and the credential to store for it (from ``given``,
+        ``BOT_APPS``'s fields), or a ``ConnectorSetupError`` when the tool refuses it."""
+        ...
+
+
 @dataclass(frozen=True)
 class Connector[S: ConnectorSettings]:
     """One company tool the platform works with (D30). Its MCP server is built in process with
@@ -214,8 +263,24 @@ class Connector[S: ConnectorSettings]:
     # One whose server writes as the agent's bot (its ``bots`` part is a ``BotWriter``, R15c): it
     # gets each bot's account and credential, and refuses a write for a bot with none.
     writes_as_bot: bool = False
+    # A hosted tool's (R19): its bots are apps, which the bootstrap checks and records rather
+    # than makes. Without it or ``bots``, a bot has no account there.
+    bot_apps: BotApps | None = None
+    # One whose stored credential isn't a header value but what tokens are got with (an app's
+    # key): the httpx auth that gets, keeps and renews them, for the platform's own calls.
+    client_auth: Callable[[str], httpx.Auth] | None = None
 
     def headers(self, credential: str) -> dict[str, str]:
         """The shared account's auth header, for the platform's own calls (lookups, undo)."""
         name, fmt = self.auth
         return {name: fmt.format(credential)}
+
+    def client(self, base_url: str, credential: str, *, timeout: float) -> httpx.AsyncClient:
+        """A client for the platform's own calls to the tool, as the shared account."""
+        if self.client_auth is not None:
+            return httpx.AsyncClient(
+                base_url=base_url, auth=self.client_auth(credential), timeout=timeout
+            )
+        return httpx.AsyncClient(
+            base_url=base_url, headers=self.headers(credential), timeout=timeout
+        )

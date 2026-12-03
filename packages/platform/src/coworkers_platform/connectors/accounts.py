@@ -70,6 +70,16 @@ class ToolAccounts:
             return None  # an override's account is only that person's, never found by email
         return found
 
+    async def _made_in(self, connector: str) -> Mapping[str, str]:
+        """The bots' accounts the bootstrap recorded in ``connector``'s tool (none without
+        ``made``)."""
+        if self._made is None:
+            return {}
+        try:
+            return await self._made(connector)
+        except Exception as e:  # the database, not the tool: the call fails, it isn't "none"
+            raise AccountError(f"couldn't read the bots' accounts: {type(e).__name__}") from e
+
     async def bot_account(self, connector: str, bot: str) -> str | None:
         """A bot's own account (D40): the chat tool's bot itself, or the account ``BOT_GROUPS``
         gives it, only while the tool's account with its login is the one the bootstrap made
@@ -81,13 +91,12 @@ class ToolAccounts:
         c = self._connectors[connector]
         if c.type == "chat":
             return bot
+        if c.bot_apps is not None:  # a hosted tool's app (R19): recorded by the bootstrap
+            return bot if bot in await self._made_in(connector) else None
         account, email = cfg.bot_account(bot), cfg.bot_email(bot)
-        if account is None or email is None or c.bots is None or self._made is None:
+        if account is None or email is None or c.bots is None:
             return None
-        try:
-            made = (await self._made(connector)).get(bot)
-        except Exception as e:  # the database, not the tool: the call fails, it isn't "none"
-            raise AccountError(f"couldn't read the bots' accounts: {type(e).__name__}") from e
+        made = (await self._made_in(connector)).get(bot)
         if made is None:
             return None
         make = c.bots

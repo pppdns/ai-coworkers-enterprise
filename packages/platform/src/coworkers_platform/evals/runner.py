@@ -190,10 +190,8 @@ class EvalEnv:
                     if missing := sorted(enabled.keys() - credentials.keys()):
                         raise EvalError(f"connectors not ready: {missing}")
                     for name in enabled.keys() & hooks.UNDO.keys():
-                        admin[name] = httpx.AsyncClient(
-                            base_url=enabled[name].base_url,
-                            headers=connectors.BY_NAME[name].headers(credentials[name]),
-                            timeout=30,
+                        admin[name] = connectors.BY_NAME[name].client(
+                            enabled[name].base_url, credentials[name], timeout=30
                         )
                     writers = await _bots(conn, settings, catalog, enabled, made, adopt)
                 accounts = connectors.accounts(
@@ -573,9 +571,7 @@ async def _bot_tool(
     token = await store.get(conn, c.secret, kind="api_key")
     if token is None:
         raise EvalError(f"{c.name} has no credential to reach its bots with")
-    async with httpx.AsyncClient(
-        base_url=cfg.base_url, headers=c.headers(token), timeout=30
-    ) as client:
+    async with c.client(cfg.base_url, token, timeout=30) as client:
         yield c.bots(client)
 
 

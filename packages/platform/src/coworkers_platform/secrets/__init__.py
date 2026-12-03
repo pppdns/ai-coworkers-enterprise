@@ -68,5 +68,9 @@ class SecretsStore:
         register_secrets([(value, kind)])
         return value
 
+    async def delete(self, conn: AsyncConnection, name: str) -> None:
+        """Remove one secret, if it's there."""
+        await conn.execute("DELETE FROM secrets WHERE name = %s", (name,))
+
 
 __all__ = ["SecretsError", "SecretsStore"]

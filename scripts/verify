@@ -10,7 +10,9 @@
 #
 # Needs the stack up (scripts/up), with the development seed's tools the layer checks run
 # against. Runs the steps one at a time, since they share one machine, and stops at the first
-# that fails. Prints one line per step.
+# that fails. Prints one line per step. A layer that can't run here (exit 3, such as a hosted
+# connector without its test workspace, R19) prints `skip`, and is listed as outstanding at the
+# end: never as passed.
 set -uo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -33,11 +35,17 @@ steps+=("scripts/test-layer mattermost" "scripts/test-layer identity")
 
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
+skipped=()
 for step in "${steps[@]}"; do
   start=$SECONDS
   # shellcheck disable=SC2086 # each step is a command and its argument
-  if $step >"$log" 2>&1; then
+  $step >"$log" 2>&1
+  status=$?
+  if [ $status = 0 ]; then
     printf 'ok    %-32s %ss\n' "$step" $((SECONDS - start))
+  elif [ $status = 3 ]; then
+    printf 'skip  %-32s %s\n' "$step" "$(tail -n 1 "$log")"
+    skipped+=("$step")
   else
     printf 'FAIL  %-32s %ss\n' "$step" $((SECONDS - start))
     sed 's/^/      /' "$log" | tail -n 60
@@ -45,4 +53,9 @@ for step in "${steps[@]}"; do
     exit 1
   fi
 done
-echo "all gates passed"
+if [ ${#skipped[@]} -gt 0 ]; then
+  echo "outstanding, not run here: ${skipped[*]}"
+  echo "every other gate passed"
+else
+  echo "all gates passed"
+fi

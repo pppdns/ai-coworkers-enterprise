@@ -5,15 +5,18 @@ and never takes over an account it didn't make."""
 from __future__ import annotations
 
 import dataclasses
+import json
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any, ClassVar
 
 import psycopg
 import pytest
+from pydantic import SecretStr
 
 from coworkers_platform import connectors
 from coworkers_platform.connectors import bots
-from coworkers_platform.connectors.base import ConnectorSetupError, Found
+from coworkers_platform.connectors.base import ConnectorSetupError, Found, HostedSettings
 from coworkers_platform.connectors.redmine import RedmineSettings
 from coworkers_platform.secrets import SecretsStore
 
@@ -191,3 +194,45 @@ async def test_the_workers_servers_write_with_their_own_bots_credentials(
     assert got["bookstack"]["bot_credentials"] == {"help-bot": ("help-bot@corp.example", "bs")}
     assert got["wikijs"]["bot_credentials"] == {}  # none kept there: its writes are refused
     assert "bot_credentials" not in got["redmine"]
+
+
+@dataclass
+class FakeApps:
+    """A hosted tool's bot apps (R19): each app's credential works unless it's refused."""
+
+    kind: ClassVar[str] = "api_key"
+    refuses: set[str] = field(default_factory=set)
+
+    async def check(self, bot: str, given: Mapping[str, str], cfg: object) -> tuple[Found, str]:
+        if given["app_id"] in self.refuses:
+            raise ConnectorSetupError(f"the tool refused app {given['app_id']}")
+        return Found(f"app-{given['app_id']}", None, True, f"{bot}[bot]"), json.dumps(given)
+
+
+def _hosted(apps: dict[str, dict[str, str]]) -> HostedSettings:
+    return HostedSettings(url="http://x", bot_apps=SecretStr(json.dumps(apps)))
+
+
+async def test_a_bots_app_is_recorded_kept_and_forgotten(db_url: str) -> None:
+    """The bootstrap checks each app ``BOT_APPS`` names and keeps its credential, grants it
+    nothing, changes nothing on a second start, leaves an app the tool refuses as it was, and
+    forgets one dropped from the setting; the worker's servers get the recorded apps."""
+    apps, store = FakeApps(), SecretsStore("ab" * 32)
+    one = {"help-bot": {"app_id": "1", "private_key": "k1"}}
+    both = one | {"standup-it": {"app_id": "2", "private_key": "k2"}}
+    async with await psycopg.AsyncConnection.connect(db_url, autocommit=True) as conn:
+        changed = await bots.sync_apps(apps, _hosted(both), "github", conn, store)
+        assert len(changed) == 4  # two apps recorded, two credentials kept
+        assert await bots.made(conn, "github") == {"help-bot": "app-1", "standup-it": "app-2"}
+        assert await bots.sync_apps(apps, _hosted(both), "github", conn, store) == []
+
+        apps.refuses.add("2")  # its key revoked in the tool: left as it was
+        assert await bots.sync_apps(apps, _hosted(both), "github", conn, store) == []
+
+        await bots.sync_apps(apps, _hosted(one), "github", conn, store)  # dropped
+        assert await bots.made(conn, "github") == {"help-bot": "app-1"}
+        gone = bots.credential_name("github", "standup-it")
+        assert await store.get(conn, gone, kind="api_key") is None
+        assert await bots.credentials(conn, store, "github", _hosted(one), apps=True) == {
+            "help-bot": ("help-bot", json.dumps(one["help-bot"]))
+        }

@@ -74,7 +74,8 @@
 # Needs the stack up (scripts/up), whose Postgres holds the throwaway databases and whose seed
 # tools the layers with a tool run against.
 # Cleans up after itself, also on failure (mcp-redmine leaves its closed test tickets in
-# platform-tests). Prints one line per step; exits 1 on a failure.
+# platform-tests). Prints one line per step; exits 1 on a failure, and 3 for a layer that can't
+# run here.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -92,6 +93,9 @@ SEED_BOOKSTACK_TOKEN=seedadmintokenid0000000000000001:seedadmintokensecret000000
 MEMBER=tobias.brandt AUTHOR=felix.amoah READER=victor.lindgren
 
 fail() { echo "FAIL  $*"; exit 1; }
+# A layer that can't run here, such as a hosted connector with no test workspace yet: verify
+# lists it as outstanding, never as passed.
+skip() { echo "skip  $*"; exit 3; }
 ok() { echo "ok    $*"; }
 
 layer_db() {

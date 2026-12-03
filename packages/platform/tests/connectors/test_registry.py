@@ -10,9 +10,11 @@ from typing import Any, cast
 
 import httpx
 import pytest
+from pydantic import SecretStr
 from pydantic_settings import SettingsConfigDict
 
 from coworkers_platform import connectors
+from coworkers_platform.connectors.base import HostedSettings
 
 
 @pytest.fixture(autouse=True)
@@ -148,3 +150,13 @@ def test_a_second_chat_connector_stops_the_start(monkeypatch: pytest.MonkeyPatch
         connectors.load()
     monkeypatch.setenv("COWORKERS_OTHERCHAT__ENABLED", "false")
     assert connectors.chat_connector(connectors.load()) is mattermost
+
+
+@pytest.mark.parametrize(
+    "value",
+    ['["help-bot"]', '{"help-bot": "k1"}', '{"help-bot": {"key": ["k1"]}}', "{not json"],
+)
+def test_a_malformed_bot_apps_setting_is_refused_without_its_content(value: str) -> None:
+    with pytest.raises(ValueError, match="BOT_APPS must be a JSON object") as e:
+        HostedSettings(url="http://x", bot_apps=SecretStr(value))
+    assert "k1" not in str(e.value)

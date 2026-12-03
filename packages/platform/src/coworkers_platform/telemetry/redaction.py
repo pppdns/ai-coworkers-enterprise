@@ -96,6 +96,7 @@ _FORMATS: list[tuple[str, re.Pattern[str], int, _Check]] = [
             r"|vck_[A-Za-z0-9]{20,}"  # Vercel AI Gateway
             r"|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}"  # GitHub
             r"|glpat-[A-Za-z0-9_\-]{20,}"  # GitLab
+            r"|lin_(?:api|oauth)_[A-Za-z0-9]{20,}"  # Linear
             r"|xox[abposr]-[A-Za-z0-9\-]{10,}"  # Slack
             r"|AKIA[0-9A-Z]{16})"  # AWS access key ID
         ),

@@ -30,6 +30,7 @@ from coworkers_platform.connectors.base import (
     Connector,
     ConnectorSettings,
     ConnectorSetupError,
+    HostedSettings,
     Setup,
 )
 from coworkers_platform.identity import Accounts, Directory, DirectoryError, TeamFileDirectory
@@ -148,7 +149,9 @@ async def bot_credentials(
     """For each enabled connector that writes as the bot (R15c): bot → its account and the
     credential the bootstrap keeps for it."""
     return {
-        c.name: await bots.credentials(conn, store, c.name, enabled[c.name])
+        c.name: await bots.credentials(
+            conn, store, c.name, enabled[c.name], apps=c.bot_apps is not None
+        )
         for c in CONNECTORS
         if c.writes_as_bot and c.name in enabled
     }
@@ -191,9 +194,7 @@ def accounts(
     """People's accounts in the enabled tools (D38), looked up as the shared account with the
     credentials ``ready`` found; with ``made`` (``made_bots``), bots' own accounts too (D40)."""
     clients = {
-        name: httpx.AsyncClient(
-            base_url=enabled[name].base_url, headers=BY_NAME[name].headers(token), timeout=20
-        )
+        name: BY_NAME[name].client(enabled[name].base_url, token, timeout=20)
         for name, token in credentials.items()
         if name in enabled
     }
@@ -246,10 +247,7 @@ def directory(
     assert c.directory is not None  # checked
     if name not in credentials:
         return _NotReady(name)
-    client = httpx.AsyncClient(
-        base_url=enabled[name].base_url, headers=c.headers(credentials[name]), timeout=20
-    )
-    return c.directory(client, accounts)
+    return c.directory(c.client(enabled[name].base_url, credentials[name], timeout=20), accounts)
 
 
 async def load_chat(
@@ -312,8 +310,9 @@ def made_bots(pool: AsyncConnectionPool) -> MadeBots:
 
 async def ensure_bots(setup: Setup, c: Connector[Any], cfg: ConnectorSettings) -> list[str]:
     """Each bot's own account in ``c``'s tool, kept to its ``BOT_GROUPS`` (D40), as the shared
-    account with the credential its setup just stored. Returns what changed."""
-    if c.bots is None:
+    account with the credential its setup just stored; in a hosted tool, each bot's app from
+    ``BOT_APPS``, checked and recorded (R19). Returns what changed."""
+    if c.bots is None and c.bot_apps is None:
         return []
     settings = setup.settings
     if settings.secrets_key is None:
@@ -321,14 +320,16 @@ async def ensure_bots(setup: Setup, c: Connector[Any], cfg: ConnectorSettings) -
     store = SecretsStore(settings.secrets_key.get_secret_value())
     url = settings.database_url.get_secret_value()
     async with await psycopg.AsyncConnection.connect(url, autocommit=True) as conn:
+        if c.bot_apps is not None:
+            assert isinstance(cfg, HostedSettings)  # a hosted connector's settings
+            return await bots.sync_apps(c.bot_apps, cfg, c.name, conn, store)
+        assert c.bots is not None
         if not cfg.bot_groups and not await bots.made(conn, c.name):
             return []
         token = await store.get(conn, c.secret, kind="api_key")
         if token is None:
             raise ConnectorSetupError("no credential to keep the bots' accounts with")
-        async with httpx.AsyncClient(
-            base_url=cfg.base_url, headers=c.headers(token), timeout=30
-        ) as client:
+        async with c.client(cfg.base_url, token, timeout=30) as client:
             return await bots.sync(c.bots(client), cfg, c.name, conn, store)
 
 

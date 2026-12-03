@@ -13,9 +13,13 @@
       <td>{% if c.url %}<code>{{ c.url }}</code>{% if c.public_url and c.public_url != c.url %}<br><span class="muted">people: <code>{{ c.public_url }}</code></span>{% endif %}{% endif %}</td>
       <td>{% if c.enabled %}{% if c.chat %}their login{% else %}by {{ c.match_by }}{% if c.overrides %}, {{ c.overrides }} set by hand{% endif %}{% endif %}{% endif %}</td>
       <td>
+        {% if c.apps %}
+        {% for bot, app in c.bots.items() %}<div><code>{{ bot }}</code>: its app, with the access granted in the tool</div>{% else %}{% if c.enabled %}<span class="muted">none</span>{% endif %}{% endfor %}
+        {% else %}
         {% for bot, groups in c.bot_groups.items() %}
         <div><code>{{ bot }}</code>{% if c.bots.get(bot) %} as <code>{{ c.bots[bot] }}</code>{% else %} <span class="muted">(not made yet)</span>{% endif %}: {{ groups | join(", ") or "no groups" }}</div>
         {% else %}{% if c.enabled %}<span class="muted">none</span>{% endif %}{% endfor %}
+        {% endif %}
       </td>
     </tr>
   {% endfor %}
