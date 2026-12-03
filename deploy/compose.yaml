@@ -129,6 +129,8 @@ services:
       COWORKERS_BOOKSTACK__ADMIN_PASSWORD: ${COWORKERS_BOOKSTACK__ADMIN_PASSWORD:-}
       COWORKERS_WIKIJS__ADMIN_LOGIN: ${COWORKERS_WIKIJS__ADMIN_LOGIN:-}  # an email, as BookStack's
       COWORKERS_WIKIJS__ADMIN_PASSWORD: ${COWORKERS_WIKIJS__ADMIN_PASSWORD:-}
+      COWORKERS_GITHUB__APP_KEY: ${COWORKERS_GITHUB__APP_KEY:-}  # the apps' keys (R19)
+      COWORKERS_GITHUB__BOT_APPS: ${COWORKERS_GITHUB__BOT_APPS:-}
     volumes:
       - platform-secrets:/run/platform-secrets
       - phoenix-secrets:/run/phoenix-secrets:ro

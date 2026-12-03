@@ -16,7 +16,7 @@ How a developer adds a connector for a new company tool ([D30](../ASSUMPTIONS.md
   - **`as_user`:** the tool lets an admin's credential act as another user (Gitea's `Sudo`, Redmine's `X-Redmine-Switch-User`), and the tool applies that user's own permissions. Prefer this.
   - **`checked`:** the tool can't do that, so the server checks the requester's permissions itself before every read and write, as the shared account (BookStack, Wiki.js). The check is a port of the tool's own rule. It needs a table test, and a contract test that compares its answers with the tool's own, asked as each person (the permission canary). Its writes are then the agent's bot's (`writes_as_bot`, below).
   - Hosted tools too, rather than a token per person ([D42](../ASSUMPTIONS.md#decided)).
-- **Self-hosted, with a pinned image** that runs in the dev stack ([D30](../ASSUMPTIONS.md#decided)). Check it runs on arm64, and check the load the stack can take.
+- **Self-hosted, with a pinned image** that runs in the dev stack ([D30](../ASSUMPTIONS.md#decided)). Check it runs on arm64, and check the load the stack can take. A hosted tool differs in places: [Hosted tools](#hosted-tools).
 - **The name** is lowercase letters and digits (`bookstack`). It is the registry's name, the package's (`coworkers_mcp_<name>`) and the env prefix (`COWORKERS_<NAME>__`).
 
 ## 1. The skeleton
@@ -117,12 +117,23 @@ It writes only new files and refuses if one exists. Then work through the sectio
   - [EVALUATIONS.md](../EVALUATIONS.md) (its layer check);
   - [MILESTONES.md](../MILESTONES.md).
 
+## Hosted tools
+
+A tool the vendor hosts (GitHub; [R19](../MILESTONES.md#r19-popular-connectors), [F45](../FUTURE_WORK.md#f45-hosted-connectors)) follows the steps above, with these differences. GitHub is the model: [github.md](github.md), [packages/mcp-github](../../packages/mcp-github/AGENTS.md).
+- **Our own MCP server** ([D43](../ASSUMPTIONS.md#decided)), `checked` with `writes_as_bot` ([D42](../ASSUMPTIONS.md#decided)).
+- **Settings:** a `HostedSettings` subclass, with the vendor's URLs as defaults and its own `REQUIRED`. Secrets are `SecretStr` fields read only by the bootstrap ([D39](../ASSUMPTIONS.md#decided)), passed to the bootstrap service in `deploy/compose.yaml`.
+- **No shared account or admin login:** the platform signs in as its own app, which the operator makes and installs. `ensure` checks its credential, keeps it, and changes nothing in the tool.
+- **Bots are apps** ([D40](../ASSUMPTIONS.md#decided)): `bot_apps`, a `BotApps` (`connectors/base.py`) whose `check` takes a bot's fields from `BOT_APPS` and returns its account and the credential to keep; `bots.sync_apps` does the rest. No `bots` part and no `BOT_GROUPS`: access is what the operator grants the app in the tool.
+- **A credential that isn't a plain token** (an app key swapped for short-lived tokens): `client_auth`, the httpx auth the platform's own calls use.
+- **No dev tool** (skip section 4). Instead, check fidelity offline: pin the vendor's published API description (OpenAPI, a GraphQL schema) and check every stubbed request and answer against it.
+- **Offline first, then live:** the layer check skips (`skip`, exit 3) until a test workspace is named in the environment, and `scripts/verify` lists it as outstanding. Mark each claim taken from the vendor's docs `R19b:` (or the live step's ID) where it's made, and list it in the setup guide's "Not yet checked live".
+
 ## Checklist
 
 - [ ] `scripts/new-connector`; every `KIT:` filled in
 - [ ] MCP server: tools named as the type's, risks, stubbed tests; `scripts/check mcp-<name>`
 - [ ] Connector module (with `bots`; a `checked` tool also `writes_as_bot` and a `BotWriter`), registry, workspace lists, `uv lock`, Dockerfile
-- [ ] Dev tool: Compose, `stack.TOOLS`, seeder, writer; `scripts/seed up <name>` and `verify`
+- [ ] Dev tool: Compose, `stack.TOOLS`, seeder, writer; `scripts/seed up <name>` and `verify` (a hosted tool: the pinned API description instead)
 - [ ] `layer_mcp_<name>`; `scripts/test-layer mcp-<name>`
 - [ ] Tool blocks, grants, eval undo hooks; `scripts/check policy evals`
 - [ ] Settings in `dev/` and `deploy/`; the setup guide
