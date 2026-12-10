@@ -1,6 +1,6 @@
 # The development seed
 
-Meterwise, the platform's fictional company for development, tests, evals and demos ([D34](../../docs/ASSUMPTIONS.md#decided)). It replaced the interview's seed over [R5](../../docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)–[R9](../../docs/MILESTONES.md#r9-remove-the-old-seed). This file is the format reference; the company itself is in [BIBLE.md](BIBLE.md).
+Meterwise, the platform's fictional company for development, tests, evals and demos ([D34](../../docs/ASSUMPTIONS.md#decided)). It replaced the first seed over [R5](../../docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)–[R9](../../docs/MILESTONES.md#r9-remove-the-old-seed). This file is the format reference; the company itself is in [BIBLE.md](BIBLE.md).
 
 - **Status:** R5 made the company, the format, the storylines and one worked example (the double charge). R6 writes the structure into empty tools. R7 writes the content into all four tools: the 15 storylines and the background life.
 - **Development only.** Nothing in the product reads these files or names the company: the platform and the MCP servers can't import `coworkers_devseed` (an import-linter contract), and the app image leaves `dev/` out.
@@ -17,7 +17,7 @@ Meterwise, the platform's fictional company for development, tests, evals and de
 | [people.yaml](people.yaml) | Everyone who works or worked there: login, name, title, team, manager, time zone, joined, left, voice, `no_access`: the tool types they have no account in, and `accounts`: their own login or email in a tool type where it isn't the usual one (R11). |
 | [teams.yaml](teams.yaml) | The teams: key, name, department, lead, purpose, and `dissolved` for a team that no longer exists. |
 | [places.yaml](places.yaml) | Channels, repos (with `codeowners`), ticket projects and books, each with an owner team and an audience; a restricted channel may name the platform's bots it keeps (`bots`), which the platform adds itself. |
-| [denylist.txt](denylist.txt) | Names that must never appear: the interview seed's, other owned fictional brands, the tools, likely real brands. |
+| [denylist.txt](denylist.txt) | Names that must never appear: the first seed's, other owned fictional brands, the tools, likely real brands. |
 | `storylines/<key>.yaml` | One storyline each: agents, use cases, summary, cast, places, timeline, the **facts** evals check, the **restricted** parts. |
 | `content/<type>/<name>.yaml` | The objects written into the tools, one folder per connector type: `chat`, `git`, `tickets`, `docs`. A file usually holds one storyline's objects of that type (`storyline: <key>`); background files leave it out. |
 

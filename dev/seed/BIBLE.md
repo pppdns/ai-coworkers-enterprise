@@ -126,6 +126,6 @@ Around the storylines, the ordinary noise that makes search results look real: w
 
 ## What the seed never contains
 
-- Real companies, products, brands or people (except widely used open source tools named as tools). [denylist.txt](denylist.txt) catches the ones most likely to slip in, including the interview seed's names.
+- Real companies, products, brands or people (except widely used open source tools named as tools). [denylist.txt](denylist.txt) catches the ones most likely to slip in, including the first seed's names.
 - Real secrets: keys and passwords in the content are visibly fake (`cp_live_EXAMPLE…`).
 - Domains outside `.example`.

@@ -12,7 +12,7 @@ In tracked text files and paths it renames every name that starts with the old o
 The bare word (as in "agentic coworkers") stays. It adds the old name to the past names the
 CLI and scripts/eval warn about, so variables left with the old prefix aren't ignored silently.
 
-The first rename, from the take-home's names, ran in R2 with a few one-off extras (the old
+The first rename, from the first build's names, ran in R2 with a few one-off extras (the old
 Compose project, skill and config folder names); see git history (docs/MILESTONES.md, R2).
 
 It skips docs/research/ (history), docs/MILESTONES.md, which records the

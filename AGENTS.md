@@ -4,7 +4,7 @@ Instructions for **coding agents** (Claude Code, Codex, Cursor and similar) that
 
 The repo is an open source platform for "agentic coworkers": chat agents a company runs for itself and its teams. People reach **platform agents** in chat; platform agents work across the company's git, ticket and docs tools through connectors, act within the requester's permissions, and ask for approval before risky actions. The agents and connectors are a fixed set maintained in this repo and extended in code ([D29](docs/ASSUMPTIONS.md#decided)). The first connectors are self-hosted: Mattermost, Gitea, Redmine and BookStack ([D30](docs/ASSUMPTIONS.md#decided)).
 
-It started on 2026-11-28 as a take-home exercise for a fictional company, Foo Corp, and was repurposed on 2026-11-30; its names were replaced in R2, and its interview seed was replaced in R5–R9 ([MILESTONES.md](docs/MILESTONES.md)).
+It started on 2026-11-28 as a prototype for a fictional company and became an open source project on 2026-11-30; its names were replaced in R2, and its first seed was replaced in R5–R9 ([MILESTONES.md](docs/MILESTONES.md)).
 
 ## Terms
 
@@ -59,14 +59,14 @@ When it's in scope, fix the source instead (a doc, skill, script or code) and de
 
 ## Status
 
-- **Phase:** repurposing the take-home build into the open source project, on the roadmap re-planned with the user on 2026-11-30 ([MILESTONES.md](docs/MILESTONES.md)).
+- **Phase:** turning the first build into the open source project, on the roadmap re-planned with the user on 2026-11-30 ([MILESTONES.md](docs/MILESTONES.md)).
   - **Built before the repurpose:** the execution core, policy, approvals, audit, tracing, four MCP servers, three agents with evals ([MS0–MS4](docs/MILESTONES.md#built-before-the-repurpose)).
   - **Phase A is done** (2026-11-30): the docs describe the new direction ([R1](docs/MILESTONES.md#r1-direction-roadmap-and-doc-cleanup)), the code carries the working name `coworkers` ([R2](docs/MILESTONES.md#r2-rename-to-a-neutral-working-name)), and teams' remote MCP servers are gone ([R3](docs/MILESTONES.md#r3-remove-team-self-service)).
   - **Phase B is done** (2026-11-30): connectors are one list in code, each turned on by its own settings, and agents resolve against the enabled ones ([R4](docs/MILESTONES.md#r4-connector-registry-and-agent-resolution)).
   - **Phase C is done** (2026-12-01): the development seed's company, Meterwise, its storylines and its format are designed and checked offline ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)); CI runs the module checks on every push, and one command takes the seed's own empty tools to the company's people, teams and places, with resets from local snapshots in seconds ([R6](docs/MILESTONES.md#r6-seed-engine-from-empty-tools-to-the-companys-structure)).
   - **[R7](docs/MILESTONES.md#r7-seed-content-engines-per-connector-then-storylines) is done** (2026-12-01): the seed's tools hold the company's whole history, its 15 storylines and background life, backdated and verified.
   - **[R8](docs/MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed) is done** (2026-12-01): the agents (`help-bot`, `triage-bot`, `deal-bot`), their evals, the tests, the live stack and the coding-agent tooling run on the development seed.
-  - **[R9](docs/MILESTONES.md#r9-remove-the-old-seed) is done** (2026-12-01): the interview's seed and tools are gone; one stack, `coworkers-dev`, holds the seed's tools and the platform, started from scratch with `scripts/up`.
+  - **[R9](docs/MILESTONES.md#r9-remove-the-old-seed) is done** (2026-12-01): the first seed and its tools are gone; one stack, `coworkers-dev`, holds the seed's tools and the platform, started from scratch with `scripts/up`.
   - **[R10](docs/MILESTONES.md#r10-chat-as-a-connector-type) is done** (2026-12-01): chat is a connector type; the core names no chat tool, and Mattermost is one chat connector, with its intake, posting and bots in `connectors/mattermost/`.
   - **[R11](docs/MILESTONES.md#r11-identity-mapping-and-the-directory) is done** (2026-12-01): a person is their chat login, and the platform acts as their own account in each tool, found by email or a per-connector override ([D38](docs/ASSUMPTIONS.md#decided)); teams come from a directory connector, Redmine's groups in development, with the team file as the fallback ([D33](docs/ASSUMPTIONS.md#decided)).
   - **[R12](docs/MILESTONES.md#r12-dev-stack-and-deployment-split) is done** (2026-12-01): `deploy/compose.yaml` runs the platform alone against a company's tools, configured by two env files, with a setup guide per connector ([D39](docs/ASSUMPTIONS.md#decided)); the dev stack is that file with `dev/`'s settings and the seed's tools, and the image carries no development data.

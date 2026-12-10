@@ -175,7 +175,7 @@ Weak but consistent evidence: typed languages help AI-assisted coding (GitHub li
 ### Gaps
 - No controlled study found on LLM code-generation quality in Python vs TypeScript for 2025–2026 models. Benchmarks like SWE-bench are Python-heavy, and multilingual variants exist, but no clean head-to-head was found this session.
 
-## 10. Packaging, Docker images and reviewer experience
+## 10. Packaging, Docker images and first-run experience
 
 ### Takeaway
 Roughly equal. Typical images: python:3.13-slim + uv-installed deps ≈ 150–250 MB; node:22-slim + pruned prod deps ≈ 200–300 MB; distroless or alpine smaller in both. Startup is sub-second to a couple of seconds either way. For a reviewer running a zip with `docker compose up`, the host language doesn't matter. What matters is a lockfile, pinned base images and multi-stage builds.
@@ -185,7 +185,7 @@ Roughly equal. Typical images: python:3.13-slim + uv-installed deps ≈ 150–25
 
 ### Inferences
 - Image-size figures above are prior knowledge, not measured in this session. Mark them as estimates.
-- Python native wheels (asyncpg, pydantic-core) need matching platform wheels. Build images for linux/amd64 and arm64 so reviewers on Apple Silicon don't hit emulation. The same applies to any native Node module.
+- Python native wheels (asyncpg, pydantic-core) need matching platform wheels. Build images for linux/amd64 and arm64 so people on Apple Silicon don't hit emulation. The same applies to any native Node module.
 
 ### Gaps
 - No measured image sizes or cold-start times for this stack.
@@ -200,7 +200,7 @@ TypeScript overtook Python as GitHub's most-used language in Aug 2025, but Pytho
 - Practitioner blogs (2026): Python for production LLM pipelines and multi-agent systems; TypeScript for product-embedded agents (browser copilots, serverless). Several recommend hybrid setups — [Kunal Ganglani](https://www.kunalganglani.com/blog/python-vs-typescript-for-ai); [Blaxel](https://blaxel.ai/blog/typescript-vs-python-ai-agents) (vendor); [DEV, agent teams Python vs TS 2026](https://dev.to/aicomag/building-agent-teams-with-python-vs-typescript-in-2026-25cp)
 
 ### Inferences
-- Foo Corp hasn't stated a language preference (no evidence in the repo). A reviewer is likely comfortable with either.
+- No language preference was stated (no evidence in the repo).
 
 ### Gaps
 - Stack Overflow 2025/2026 survey numbers and the LangChain State of AI Agents language split weren't retrieved this session.
@@ -229,7 +229,7 @@ TypeScript overtook Python as GitHub's most-used language in Aug 2025, but Pytho
   - Agent frameworks' JS versions trail their Python versions (OpenAI Agents, ADK).
 - **What would flip it to TypeScript:**
   - (a) A web UI becomes in scope (admin console, approval UI beyond Mattermost buttons), so one language spans front and back end.
-  - (b) Foo Corp's engineers or reviewers are mainly TS/Node.
+  - (b) the people building and running it are mainly TS/Node.
   - (c) MCP features that only TS has become requirements, e.g. MCP tasks for long-running tools, Skills over MCP to distribute platform-agent skills, or DPoP.
   - (d) AQ1 picks Vercel AI SDK/Mastra, or a Vercel Workflows-style durable agent, as the loop.
   - (e) The developer is notably faster in TS.
@@ -239,4 +239,4 @@ TypeScript overtook Python as GitHub's most-used language in Aug 2025, but Pytho
   - Any local ML (embeddings, rerankers) for BookStack/wiki retrieval.
 
 ### Gaps
-- No primary evidence on reviewer or Foo Corp language preference. The recommendation assumes none.
+- No primary evidence on a language preference. The recommendation assumes none.

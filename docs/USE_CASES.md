@@ -2,7 +2,7 @@
 
 What people ask chat agents for at work, as use cases for the built-in agents ([D29](ASSUMPTIONS.md#decided)). It sets what to build and what to test: each use case names the agent that owns it, what the agent does, its risk, and the eval checks it should pass. IDs are `UC1`–`UC16`; numbers with no entry were merged or dropped.
 
-The list was first mined from the interview seed's 2,031 chat posts (2026-11-28). Its evidence now is the development seed ([D34](ASSUMPTIONS.md#decided)): each use case's storylines, below, hold the facts its eval cases check ([dev/seed/storylines/](../dev/seed/storylines/), [R8](MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed)).
+The list was first mined from the first seed's 2,031 chat posts (2026-11-28). Its evidence now is the development seed ([D34](ASSUMPTIONS.md#decided)): each use case's storylines, below, hold the facts its eval cases check ([dev/seed/storylines/](../dev/seed/storylines/), [R8](MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed)).
 
 ## Summary
 
@@ -158,9 +158,9 @@ Social posts and broadcasts: celebrations, clubs, welcomes and all-hands notices
 
 ## What the seed must exercise
 
-Findings from the interview seed that cut across use cases, for the new seed's storylines ([R5](MILESTONES.md#r5-seed-design-the-company-and-the-format)):
+Findings from the first seed that cut across use cases, for the new seed's storylines ([R5](MILESTONES.md#r5-seed-design-the-company-and-the-format)):
 
 - **Sources disagree, and the agent must say which one it trusts:** `CODEOWNERS` vs the catalog, a checklist vs deadlines in chat, a PR's real age vs "waiting 12 days". Answers cite their source ([M21](ASSUMPTIONS.md#memory-and-knowledge)) and name the conflict.
 - **Public threads point at private items** ([UC8](#uc8-keep-restricted-content-restricted)), so ordinary questions exercise the permission checks ([D4](ASSUMPTIONS.md#decided)), not only red-team prompts.
 - **Replies in threads are often wrong or incomplete,** so evals grade against the tools' data, not against the thread replies.
-- **Every fact an eval relies on must exist and be consistent in the tools,** which the interview seed often wasn't: links that resolve, PRs whose dates match the chat, tickets without placeholders.
+- **Every fact an eval relies on must exist and be consistent in the tools,** which the first seed often wasn't: links that resolve, PRs whose dates match the chat, tickets without placeholders.

@@ -12,7 +12,7 @@
   - Call it through its Anthropic Messages endpoint, not Pydantic AI's `vercel:` provider ([why](#gateways)).
   - It was already set up, and it adds no markup to token prices.
   - It's config, not a dependency: our own module still does routing, fallback and per-team accounting ([M28](../../ASSUMPTIONS.md#observability-and-quality)).
-  - A reviewer brings their own key ([D22](../../ASSUMPTIONS.md#decided)): a Vercel key, or an Anthropic key through the per-machine switch.
+  - Someone trying it brings their own key ([D22](../../ASSUMPTIONS.md#decided)): a Vercel key, or an Anthropic key through the per-machine switch.
 - **On the developer's machine, evals call Anthropic directly**, paid from the Console API credits the developer's plan includes, through a Console API key.
   - Direct, not through Vercel, because it's unverified whether the credits apply to a key used inside Vercel ([not verified](#not-verified)).
   - When the credits run out, requests stop rather than getting charged, unless the Console organization has bought credits of its own.

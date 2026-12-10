@@ -9,7 +9,7 @@
 
 Build the platform in **Python** and run platform agents on a **custom loop the platform owns**. The loop is a stateless reducer over the append-only Postgres run journal that M14 and S3 already require. **Pydantic AI is used only as a per-call library** inside the model gateway (M28): provider adapters, message types, structured output, the scripted fake model (M37) and OTel spans. The official MCP Python SDK sits inside the tool gateway. Don't adopt **DBOS** now, don't use **LangGraph**, and don't take on a harness (**DeepAgents** or **Pydantic AI Harness**) as a dependency.
 
-One fact decides most of this. Every durable engine and every framework checkpointer replays finished steps but **retries the step that was in flight**. So M15's idempotency keys, gateway-side dedupe and the platform's own journal are needed whatever is adopted. Adopting a framework's durability doesn't remove that work; it adds a second state store next to it. For a take-home sized at about a working day (L5) with a thin slice (M33), that makes the owned loop the *smaller* build, not the purist one: the journal is mandatory, and a reducer over it is a few hundred lines.
+One fact decides most of this. Every durable engine and every framework checkpointer replays finished steps but **retries the step that was in flight**. So M15's idempotency keys, gateway-side dedupe and the platform's own journal are needed whatever is adopted. Adopting a framework's durability doesn't remove that work; it adds a second state store next to it. For a first build sized at about a working day (L5) with a thin slice (M33), that makes the owned loop the *smaller* build, not the purist one: the journal is mandatory, and a reducer over it is a few hundred lines.
 
 The language choice shifts effort by roughly ten percent and doesn't change scope. Python wins on validation, evals, fake-model testing and the strength of its agent-library ports. TypeScript is a close second and gets new MCP protocol features first. The answers should be written into AQ1 and M32 before MS0. About a working day of spikes, most of whose code becomes MS0–MS2 code, would confirm or overturn them.
 
@@ -201,7 +201,7 @@ Specific facts would change each recommendation:
 
 - **Language: switch to TypeScript if** any of these happens:
   - a web console comes into scope (M31 and F13 defer it);
-  - Foo's engineers or reviewers work mainly in TypeScript;
+  - the people building and running it work mainly in TypeScript;
   - MCP tasks, DPoP or Skills over MCP become requirements before Python ships them;
   - the developer is clearly faster in TypeScript.
 - **Loop: reconsider DBOS if** spike 3 balloons, or if MS6's scheduled scans grow into multi-step workflows that aren't agent loops.

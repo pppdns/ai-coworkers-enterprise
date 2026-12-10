@@ -3,7 +3,7 @@
 # "=Visa" doesn't catch a work visa. One per line; `#` starts a comment. Add a name whenever one
 # slips in.
 
-# The interview seed, which this seed replaces (R9 removes it)
+# The first seed, which this seed replaced in R9
 Foo Corp
 foo.example
 lena.rossi

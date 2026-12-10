@@ -31,11 +31,11 @@ Group entries by area. Keep each one to a few lines.
 - **Do:** rerun `scripts/up` (its bootstrap remakes the account, bots and credentials), then `docker compose -p coworkers-dev restart platform-worker platform-api`; runs resume (M14). Not done yet: have `scripts/up` restart them when the bootstrap replaced a credential.
 - **Seen:** 2026-12-02, 2x
 
-### The take-home's own stack holds the same ports
+### Clones from before 2026-12-10 hold the old history
 
-- **When:** starting `coworkers-dev` while the original take-home repo's stack runs. That repo (a separate checkout of the take-home) still uses Compose project `takehome` with the same ports, so `up` fails on a port, or a `takehome-*` container answers instead of ours. Its `takehome_*` volumes are its data, not ours.
-- **Do:** check `docker ps --format '{{.Names}}'`. Ask the user before touching it; stop it with `docker compose -p takehome stop` from its folder, which keeps its volumes. Never `down -v` it.
-- **Seen:** 2026-11-30, 1x
+- **When:** working in a clone or worktree made before the history rewrite ([R18](../docs/MILESTONES.md#r18-first-public-release)). Its commits share no SHAs with `origin/main`, so merges pull in the whole history twice, and its push URL is set to `DISABLED-history-rewritten`, so pushes fail.
+- **Do:** never re-enable pushing from it: a pushed branch would upload the removed files again. Clone the repo anew and carry work over as patches (`git format-patch` / `git am`).
+- **Seen:** 2026-12-10, 1x
 
 ### Unattended runs stop at permission checks nobody can answer
 
