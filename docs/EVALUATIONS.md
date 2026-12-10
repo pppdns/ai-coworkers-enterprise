@@ -42,6 +42,7 @@ Where a part has checks in several tiers, the table says which. Test files are u
 - **Types:** ty ([M42](ASSUMPTIONS.md#verification)).
 - **Import layers:** import-linter, four contracts in [pyproject.toml](../pyproject.toml): the core package's module layers ([M43](ASSUMPTIONS.md#delivery)), MCP servers never import the core ([M40](ASSUMPTIONS.md#delivery)), the product never imports the dev seed ([D34](ASSUMPTIONS.md#decided)), and only the Mattermost connector imports Mattermost code ([R10](MILESTONES.md#r10-chat-as-a-connector-type)). `scripts/check` also runs each MCP server's tests, and the dev seed's, in an environment with only that package installed (`<package> alone`).
 - **Docs:** `scripts/check-docs`: every relative link, anchor and Mermaid diagram in the tracked Markdown, offline.
+- **Demo video:** `node demo/film/build.mjs` refuses a tool on screen that README's diagram doesn't name, a diagram label that isn't in its doc's Mermaid block, tool-call prefixes README doesn't name, marketing words, dashes, decision IDs, the working name and captions too short to read ([D44](ASSUMPTIONS.md#decided)). Run by hand when the film changes; not in `scripts/check` or CI, since it needs the demo's npm packages ([demo/AGENTS.md](../demo/AGENTS.md#verify)).
 
 ### Execution core
 

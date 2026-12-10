@@ -177,6 +177,23 @@ Decided with the user on 2026-11-30, when the project was repurposed. The build 
   - **What a vendor's server would still get from the platform:** the tool gateway's checks work around any MCP server: policy, approvals, the audit log, the repeat check, tracing and redaction; its tools would need a risk class each in the connector, and pinned descriptions ([F45](FUTURE_WORK.md#f45-hosted-connectors)).
   - **Revisit per tool:** a vendor's server where it can act as the requester, or where our checks fit without parsing its output (a tool whose content every user may read).
   - *Alternatives:* vendors' servers behind our adapter, which keeps the hard parts and adds a moving dependency (Linear's server is hosted only, so neither pinned nor testable offline); vendors' servers with per-person OAuth, which D42 turned down.
+- **D44. Media for people show the target connector set; docs show what's built** (decided 2026-12-10 with the user).
+  - **What's in scope:** the demo video ([demo/](../demo/README.md)), its poster and README's "How it works" diagram. They show the connectors being built toward as if they work today:
+    - chat: Slack, Microsoft Teams, Discord;
+    - git: GitHub, GitLab;
+    - tickets: Jira, Linear;
+    - docs: Confluence, Notion;
+    - beside the built ones.
+  - **Every other feature appears only as built.** The video shows no skills, event triggers or slash commands.
+  - **What stays true:** every text doc and every Mermaid diagram under `docs/` show the real state, for coding agents and for anyone checking.
+    - README's diagram names each connector that isn't built in its node text ("planned", or "built, not live-tested" for R19b), so a coding agent reading it isn't misled.
+    - README says under the video that it shows the target set, and points at its status table.
+  - **Why:**
+    - the project is also a reference for how such a system is built, and the connector set is its scope;
+    - a video made for each connector as it lands would be re-rendered every few weeks;
+    - the video is made from code ([demo/](../demo/AGENTS.md)), and its build refuses a tool name that isn't in README's diagram, so the two can't drift.
+  - *Trade-off:* a viewer may expect a connector that isn't there yet. The README line is the only disclosure; the video carries none, by the user's choice.
+  - *Alternatives:* only built connectors, re-rendered as each lands; a closing card in the video listing what's built and what's planned.
 
 ---
 

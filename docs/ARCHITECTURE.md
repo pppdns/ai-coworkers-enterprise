@@ -13,15 +13,17 @@ Open design questions have IDs `AQ1`… and are listed [at the end](#open-design
 
 ## Context
 
-**Decided.** The platform runs beside a company's tools and acts in them on behalf of people, through one connector per tool ([D30](ASSUMPTIONS.md#decided)). The first connectors are shown; agents, policies and connectors ship with the app ([D29](ASSUMPTIONS.md#decided)).
+**Decided.** The platform runs beside a company's tools and acts in them on behalf of people, through one connector per tool ([D30](ASSUMPTIONS.md#decided)). The connectors built so far are shown, the dotted ones built offline and not yet checked against the tool ([R19](MILESTONES.md#r19-popular-connectors)); agents, policies and connectors ship with the app ([D29](ASSUMPTIONS.md#decided)). README's diagram shows the planned ones too ([D44](ASSUMPTIONS.md#decided)).
 
 ```mermaid
 flowchart LR
     U["Employees"] -->|"mention, DM"| MM["Chat: Mattermost"]
     MM <-->|"REST and WebSocket"| P["Agent platform"]
     P -->|"tools, as the requester"| G["Git: Gitea"]
+    P -.->|"tools, checked as the requester"| GH["Git: GitHub, built, not checked live"]
     P -->|"tools, as the requester"| R["Tickets: Redmine"]
-    P -->|"tools, checked as the requester"| B["Docs: BookStack"]
+    P -.->|"tools, checked as the requester"| LI["Tickets: Linear, built, not checked live"]
+    P -->|"tools, checked as the requester"| B["Docs: BookStack or Wiki.js"]
     P -->|"model calls"| L["LLM provider"]
     P -->|"redacted traces"| T["Arize Phoenix"]
     DEV["Developers"] -->|"agents, policies, connectors in this repo"| P
@@ -51,7 +53,7 @@ flowchart TB
     EX --> MG
     EX --> TG
     TG -->|"allow, deny or needs approval"| PO
-    TG --> MCP["MCP servers of the enabled connectors, inside the worker: Gitea, Redmine, BookStack, Mattermost"]
+    TG --> MCP["MCP servers of the enabled connectors, inside the worker: Mattermost, Gitea, Redmine, BookStack, Wiki.js; GitHub and Linear built, not checked live"]
     MG --> LLM["LLM provider or scripted fake"]
     EX --> DB[("Postgres: events, jobs, run state, audit log, secrets")]
     EV --> DB
@@ -78,12 +80,12 @@ flowchart TB
 ```mermaid
 sequenceDiagram
     actor U as Requester
-    participant MM as Mattermost
+    participant MM as Chat tool (Mattermost)
     participant CA as Chat connector
     participant EX as Execution
     participant MG as Model gateway
     participant TG as Tool gateway
-    participant S as Gitea, Redmine or BookStack
+    participant S as Git, tickets or docs tool
     U->>MM: mentions an agent in a thread
     MM->>CA: post event over WebSocket
     CA->>MM: eyes reaction
@@ -299,6 +301,7 @@ scripts/             project-wide scripts: up, check, test-layer, verify, eval, 
 deploy/              the platform alone against a company's tools (R12): compose.yaml, the env examples, the operator guide;
   platform-init/     one-shot setup of the platform's database, roles and generated secrets (M30)
 docker-compose.yml   the development stack: deploy/compose.yaml with dev/'s settings, plus the seed's tools
+demo/                the demo video's pipeline, generated from code with HyperFrames (D44); DEMO.mp4 at the root is its render
 dev/                 development only (D34, R12):
   seed/              the development seed: Meterwise, its storylines and content
   devseed/           the seed's models, offline check, seeders and seed stack (admins, snapshots); never imported by the product

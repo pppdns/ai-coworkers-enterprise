@@ -367,7 +367,7 @@ The development seed replaces the first seed ([D34](ASSUMPTIONS.md#decided)). It
   - **Measured (2026-12-02):** `scripts/test-layer mcp-wikijs` passes in about 35 s; its permission canary compares the server with Wiki.js's own page view for 68 pages and every restricted audience, and fails when deny rules are ignored (seen once). `scripts/eval --swap docs=wikijs`: triage-bot 100% of 12, help-bot 97% of 30 (uc1-usage-export missed a stale catalog entry), deal-bot 100% of 8, every canary passing, docs tools only Wiki.js's (70 calls). Seeding Wiki.js from scratch adds about 5½ minutes to `scripts/up` (68 pages, 163 revisions) the first time; later starts restore its snapshot in seconds.
 - **Fast check:** the new connector's unit tests with its tool's HTTP stubbed (`scripts/check <package>`).
 - **Done when:** the new connector passes its contract tests and the built-in agents' evals with it enabled instead of the first connector of its type.
-- **After it:** each further connector, hosted ones included (GitHub, GitLab, Slack, Microsoft Teams, Jira, Linear, Notion, Confluence), is its own small milestone or lettered step; the first are in [R19](#r19-popular-connectors) ([F45](FUTURE_WORK.md#f45-hosted-connectors)).
+- **After it:** each further connector, hosted ones included (GitHub, GitLab, Slack, Microsoft Teams, Discord, Jira, Linear, Notion, Confluence), is its own small milestone or lettered step; the first are in [R19](#r19-popular-connectors) ([F45](FUTURE_WORK.md#f45-hosted-connectors)).
 
 ## Phase E. Product features
 
@@ -492,6 +492,7 @@ Shorter on purpose: each gets its full scope, fast check and done-when from the 
 
 - **Goal:** others can install, use and contribute.
 - **Scope:** CI extended to the layer checks (the module checks run from R6a); a contribution guide, a code of conduct and a security policy (`SECURITY.md`: how to report a vulnerability privately, which matters for a permissions and approvals platform); a changelog and versioning policy; a new demo recorded on the development seed; a license check of everything shipped (the copyright line in `LICENSE`, a `NOTICE` if needed, and the copied coding-agent skills: `phoenix-tracing` is under the Elastic License 2.0, the rest Apache-2.0 or MIT); a tagged version.
+- **Done early (2026-12-10):** the new demo, generated from code in `demo/` rather than recorded, showing the target connector set ([D44](ASSUMPTIONS.md#decided)).
 - **Decided early (2026-12-10):** publish the history rewritten in place, with `git filter-repo` removing from every commit the first seed's dumps and restore scripts, the original brief and starter files, the old demo's media and the data copied from the first seed (team files, scenario seeds). Clones from before the rewrite hold the old history: re-clone, never push from them.
 - **Decide first:** the final name ([D36](ASSUMPTIONS.md#decided)) and where the repo is hosted.
 - **Done when:** a fresh clone starts with one command, CI is green on the tagged commit, and the license check finds nothing unresolved.

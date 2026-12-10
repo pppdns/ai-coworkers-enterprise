@@ -109,6 +109,7 @@ Read a doc when the task needs it, not up front.
 | [packages/mcp-mattermost/AGENTS.md](packages/mcp-mattermost/AGENTS.md) | The Mattermost read server. |
 | [dev/seed/README.md](dev/seed/README.md) | The development seed's format and rules ([D34](docs/ASSUMPTIONS.md#decided)); [BIBLE.md](dev/seed/BIBLE.md) next to it is the company, Meterwise, and its storylines. |
 | [dev/devseed/AGENTS.md](dev/devseed/AGENTS.md) | The seed's models and its offline check, `scripts/seed check`; dev only. |
+| [demo/AGENTS.md](demo/AGENTS.md) | The demo video, `DEMO.mp4`, generated from code with HyperFrames: it shows the target connector set on purpose ([D44](docs/ASSUMPTIONS.md#decided)), its build checks, and how to render it. |
 
 ## Environment
 
@@ -221,6 +222,7 @@ A coding agent's task is done only when a check it ran shows the work does what 
 | Compose and start automation | `docker compose -p coworkers-dev config` before and after (only what you meant differs), then run the start step you changed twice: the second run changes nothing | The stack comes up healthy, and again after the reset a from-scratch start needs ([when to reset](#coding-agent-workflow)); for `deploy/`, `scripts/test-layer deploy` |
 | Platform-agent specs and prompts | `scripts/check policy` (every default spec's tools exist and policy grants them), then one eval case: `scripts/eval <agent> --case <name>` (paid, cents) | The full evals, `scripts/eval` ([M27](docs/ASSUMPTIONS.md#observability-and-quality)); read failing traces, not just the score |
 | Development seed (`dev/seed/`) | `scripts/seed check`: formats, references, dates, audiences, canaries, domains, denylist (under a second) | From R6: seed the tools and find each storyline's facts through the platform's MCP servers |
+| Demo video (`demo/`) | `node demo/film/build.mjs`: its copy and label checks, then the timings | `npx hyperframes check`, then snapshots of each scene ([demo/AGENTS.md](demo/AGENTS.md#verify)) |
 | Coding-agent tooling | Run the script or hook with sample input | Use the skill or subagent on a real task, in a fresh session or subagent |
 
 ## Verifying platform code

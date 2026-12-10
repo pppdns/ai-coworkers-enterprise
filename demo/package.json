@@ -1,0 +1,22 @@
+{
+  "name": "coworkers-demo",
+  "private": true,
+  "type": "module",
+  "description": "Renders the platform's demo video from code with HyperFrames (D44)",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "film": "node film/build.mjs",
+    "score": "node edit/score.mjs"
+  },
+  "dependencies": {
+    "@fontsource/inter": "5.3.0",
+    "@fontsource/jetbrains-mono": "5.3.0",
+    "@xyflow/react": "13.0.3",
+    "gsap": "3.15.1",
+    "hyperframes": "0.10.10",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

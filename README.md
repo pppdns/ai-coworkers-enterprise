@@ -4,6 +4,12 @@ An open source platform for "agentic coworkers": chat agents a company runs for 
 
 The agents and connectors are a fixed set maintained in this repo. A company enables the connectors for the tools it uses; its developers extend the set in code ([D29](docs/ASSUMPTIONS.md#decided), [D30](docs/ASSUMPTIONS.md#decided)). The working name will change ([D36](docs/ASSUMPTIONS.md#decided)).
 
+## Demo
+
+[![Watch the demo: 5½ minutes, nine chapters, captions](demo/poster.jpg)](DEMO.mp4)
+
+The video shows the connector set we're building toward; what works today is under [Status](#status). How it's made: [demo/](demo/README.md).
+
 ## Status
 
 **Early, and changing fast.** The platform, its agents, tests and evals now run on our own development seed, a fictional company whose people, teams, places and whole history live in its own set of tools ([R5](docs/MILESTONES.md#r5-seed-design-the-company-and-the-format)–[R9](docs/MILESTONES.md#r9-remove-the-old-seed)). Chat is a connector type like the others ([R10](docs/MILESTONES.md#r10-chat-as-a-connector-type)), and a person can have a different account in each tool, with teams read from a directory tool ([R11](docs/MILESTONES.md#r11-identity-mapping-and-the-directory)), and the platform runs on its own against a company's tools ([R12](docs/MILESTONES.md#r12-dev-stack-and-deployment-split)); a kit for new connectors is in, and Wiki.js, the first connector built from it, works in place of BookStack ([R13](docs/MILESTONES.md#r13-connector-kit-and-the-first-new-connector)). Platform admins see every run, the agents, the connectors and the policy in a web console, signed in through chat ([R16](docs/MILESTONES.md#r16-web-console)). The platform's core works end to end on four self-hosted open source tools: Mattermost (chat), Gitea (git), Redmine (tickets) and BookStack (docs). GitHub and Linear connectors are built from the vendors' docs and not yet checked against the tools ([R19](docs/MILESTONES.md#r19-popular-connectors)). The project started as a prototype for a fictional company and is being turned into a general platform; the roadmap is [docs/MILESTONES.md](docs/MILESTONES.md).
@@ -11,7 +17,7 @@ The agents and connectors are a fixed set maintained in this repo. A company ena
 | Part | State |
 |---|---|
 | Core | Built: runs that resume after a crash or a wait, a job queue, an append-only audit log, run limits, layered default-deny policy, approvals as chat buttons, redacted logs and traces in Arize Phoenix |
-| Connectors | Mattermost, Gitea, Redmine, BookStack and Wiki.js, each turned on by its settings; agents use whichever are on ([R4](docs/MILESTONES.md#r4-connector-registry-and-agent-resolution)); the core names no chat tool, and Mattermost is one chat connector ([R10](docs/MILESTONES.md#r10-chat-as-a-connector-type)) |
+| Connectors | Mattermost, Gitea, Redmine, BookStack and Wiki.js, each turned on by its settings; GitHub and Linear built from the vendors' docs, not yet checked against the tools ([R19](docs/MILESTONES.md#r19-popular-connectors)); agents use whichever are on ([R4](docs/MILESTONES.md#r4-connector-registry-and-agent-resolution)); the core names no chat tool, and Mattermost is one chat connector ([R10](docs/MILESTONES.md#r10-chat-as-a-connector-type)) |
 | Identity | A person is their chat login; the platform finds their own account in each tool by email, or by a per-connector override, and acts only as that account; teams come from a directory tool (Redmine's groups in development) or a team file ([R11](docs/MILESTONES.md#r11-identity-mapping-and-the-directory)) |
 | Agents | `@help-bot` (company-wide), `@triage-bot` (Billing), `@deal-bot` (Sales) and `@support-bot` (Support), with eval suites from the development seed's storylines that they pass (R8, R14). `help-bot` also summarizes threads; `support-bot` checks whether a customer issue is known, links escalations and drafts customer replies ([R14](docs/MILESTONES.md#r14-more-agent-skills)). A `standup-bot` per team posts scheduled digests: Finance's close status, Billing's stale PRs, IT's stuck tickets ([R15](docs/MILESTONES.md#r15-scheduled-work)) |
 | Development data | Our own fictional company, Meterwise ([dev/seed/](dev/seed/README.md)): the platform, its tests and evals run on it since [R8](docs/MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed), and it's the only data since [R9](docs/MILESTONES.md#r9-remove-the-old-seed) |
@@ -24,11 +30,50 @@ People ask agents in chat; each call an agent makes goes through one tool gatewa
 
 ```mermaid
 flowchart LR
-    P[People in chat] --> PL[Platform]
-    PL -->|policy check, approval if needed| C[Connectors: chat, git, tickets, docs]
-    PL --> J[(Postgres: run state and audit log)]
-    PL -.->|redacted traces| T[Arize Phoenix]
+    subgraph CHAT["Chat"]
+        MM["Mattermost"]
+        SL["Slack (planned)"]
+        MT["Microsoft Teams (planned)"]
+        DC["Discord (planned)"]
+    end
+    SF["Schedule file"]
+    subgraph PL["Platform"]
+        RUN["Runs: saved at every step, resumed after a crash"]
+        GW["Tool gateway: policy check, approval if needed"]
+        DB[("Postgres: run state and audit log")]
+    end
+    subgraph GIT["Git"]
+        GT["Gitea"]
+        GH["GitHub (built, not live-tested)"]
+        GL["GitLab (planned)"]
+    end
+    subgraph TIX["Tickets"]
+        RM["Redmine"]
+        LN["Linear (built, not live-tested)"]
+        JR["Jira (planned)"]
+    end
+    subgraph DOCS["Docs"]
+        BS["BookStack"]
+        WJ["Wiki.js"]
+        CF["Confluence (planned)"]
+        NO["Notion (planned)"]
+    end
+    CHAT <-->|"mentions and DMs in, answers and approval cards out"| RUN
+    SF -->|"cron"| RUN
+    RUN --> GW
+    RUN --> DB
+    GW -->|"as the requester, or the agent's bot"| GIT
+    GW --> TIX
+    GW --> DOCS
+    RUN -->|"model calls"| LLM["LLM provider"]
+    RUN -.->|"redacted traces"| PH["Arize Phoenix"]
+    classDef planned stroke-dasharray: 6 4
+    classDef unchecked stroke-dasharray: 2 2
+    class SL,MT,DC,GL,JR,CF,NO planned
+    class GH,LN unchecked
 ```
+
+Dashed tools aren't built yet; dotted ones are built from the vendor's docs and not yet checked against the live tool. The [Status](#status) table has the details.
 
 ## Features
 
