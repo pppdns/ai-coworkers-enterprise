@@ -492,7 +492,7 @@ Shorter on purpose: each gets its full scope, fast check and done-when from the 
 
 - **Goal:** others can install, use and contribute.
 - **Scope:** CI extended to the layer checks (the module checks run from R6a); a contribution guide, a code of conduct and a security policy (`SECURITY.md`: how to report a vulnerability privately, which matters for a permissions and approvals platform); a changelog and versioning policy; a new demo recorded on the development seed; a license check of everything shipped (the copyright line in `LICENSE`, a `NOTICE` if needed, and the copied coding-agent skills: `phoenix-tracing` is under the Elastic License 2.0, the rest Apache-2.0 or MIT); a tagged version.
-- **Decided early (2026-12-10):** the history is published as rewritten in place: the first seed's dumps and restore scripts, the original brief and starter files, the old demo's media and the data copied from the first seed (team files, scenario seeds) were removed from every commit with `git filter-repo`. Clones from before that hold the old history: re-clone, never push from them.
+- **Decided early (2026-12-10):** publish the history rewritten in place, with `git filter-repo` removing from every commit the first seed's dumps and restore scripts, the original brief and starter files, the old demo's media and the data copied from the first seed (team files, scenario seeds). Clones from before the rewrite hold the old history: re-clone, never push from them.
 - **Decide first:** the final name ([D36](ASSUMPTIONS.md#decided)) and where the repo is hosted.
 - **Done when:** a fresh clone starts with one command, CI is green on the tagged commit, and the license check finds nothing unresolved.
 

@@ -31,12 +31,6 @@ Group entries by area. Keep each one to a few lines.
 - **Do:** rerun `scripts/up` (its bootstrap remakes the account, bots and credentials), then `docker compose -p coworkers-dev restart platform-worker platform-api`; runs resume (M14). Not done yet: have `scripts/up` restart them when the bootstrap replaced a credential.
 - **Seen:** 2026-12-02, 2x
 
-### Clones from before 2026-12-10 hold the old history
-
-- **When:** working in a clone or worktree made before the history rewrite ([R18](../docs/MILESTONES.md#r18-first-public-release)). Its commits share no SHAs with `origin/main`, so merges pull in the whole history twice, and its push URL is set to `DISABLED-history-rewritten`, so pushes fail.
-- **Do:** never re-enable pushing from it: a pushed branch would upload the removed files again. Clone the repo anew and carry work over as patches (`git format-patch` / `git am`).
-- **Seen:** 2026-12-10, 1x
-
 ### Unattended runs stop at permission checks nobody can answer
 
 - **When:** the user leaves a long task to run alone. Claude Code's auto-mode check can refuse `git push origin HEAD:main` even with the user's go-ahead in chat. A background subagent can also sit waiting on a write prompt with nobody there to answer it.

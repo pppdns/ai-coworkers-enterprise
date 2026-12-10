@@ -178,7 +178,7 @@ Weak but consistent evidence: typed languages help AI-assisted coding (GitHub li
 ## 10. Packaging, Docker images and first-run experience
 
 ### Takeaway
-Roughly equal. Typical images: python:3.13-slim + uv-installed deps ≈ 150–250 MB; node:22-slim + pruned prod deps ≈ 200–300 MB; distroless or alpine smaller in both. Startup is sub-second to a couple of seconds either way. For a reviewer running a zip with `docker compose up`, the host language doesn't matter. What matters is a lockfile, pinned base images and multi-stage builds.
+Roughly equal. Typical images: python:3.13-slim + uv-installed deps ≈ 150–250 MB; node:22-slim + pruned prod deps ≈ 200–300 MB; distroless or alpine smaller in both. Startup is sub-second to a couple of seconds either way. For someone starting it with `docker compose up`, the host language doesn't matter. What matters is a lockfile, pinned base images and multi-stage builds.
 
 ### Cited Findings
 - AI SDK 7 requires Node.js 22; MCP TS v2 requires Node 20+ and is ESM-only — [Vercel KB](https://vercel.com/kb/guide/vercel-ai-sdk-vs-tanstack-ai); [MCP blog](https://blog.modelcontextprotocol.io/posts/sdk-betas-2026-07-28/)

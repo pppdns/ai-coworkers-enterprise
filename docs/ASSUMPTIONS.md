@@ -2,7 +2,7 @@
 
 What the platform commits to, how sure we are of each point, which simplifications are chosen, and the questions still open. Each item has an ID so the other docs and the code can refer to it; IDs are stable, so numbers have gaps where items were removed. Features that are cut for now but planned are in [FUTURE_WORK.md](FUTURE_WORK.md) (IDs `F`). The build order is [MILESTONES.md](MILESTONES.md) (IDs `R`).
 
-The project started on 2026-11-28 as a prototype for a fictional company and became an open source project on 2026-11-30 ([D29](#decided)). Items written before that may still name the first seed; those names left with it ([R8](MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed), [R9](MILESTONES.md#r9-remove-the-old-seed)).
+The project started on 2026-11-28 as a prototype for a fictional company and became an open source project on 2026-11-30 ([D29](#decided)). Items written before that may still refer to the first seed, whose names left with it in ([R8](MILESTONES.md#r8-move-agents-tests-and-evals-to-the-new-seed), [R9](MILESTONES.md#r9-remove-the-old-seed)).
 
 **Terms:** here, "agent" means a platform agent, one of the coworkers the platform runs for a company's teams. "Coding agent" in [D16](#decided) and [F21](FUTURE_WORK.md#f21-coding-agent-backends) means the external coding tool platform agents hand tasks to. The coding agents that build this repo are covered in [AGENTS.md](../AGENTS.md#terms). A **connector** is the platform's integration with one company tool, such as Mattermost or Gitea ([D30](#decided)).
 

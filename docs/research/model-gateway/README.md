@@ -16,7 +16,7 @@
 - **On the developer's machine, evals call Anthropic directly**, paid from the Console API credits the developer's plan includes, through a Console API key.
   - Direct, not through Vercel, because it's unverified whether the credits apply to a key used inside Vercel ([not verified](#not-verified)).
   - When the credits run out, requests stop rather than getting charged, unless the Console organization has bought credits of its own.
-- **The switch is opt-in, per machine,** for local evals and for anyone with only an Anthropic key ([how](#switching-per-machine)). Without it, the platform uses Vercel, including in CI and for a reviewer's evals.
+- **The switch is opt-in, per machine,** for local evals and for anyone with only an Anthropic key ([how](#switching-per-machine)). Without it, the platform uses Vercel, including in CI and for anyone else's evals.
 - **The subscription login (OAuth) can't be used from the platform**, according to Anthropic's terms on that date ([details](#paying-for-evals-with-a-claude-plan)).
 
 ## Findings

@@ -187,7 +187,7 @@ Fast tests are well covered (`TestModel`, `FunctionModel`, `Agent.override`, `AL
 - *(training knowledge, not re-verified)* `pydantic-evals` provides `Dataset`, `Case`, evaluators including `LLMJudge`, span-based evaluators and reports, and it's OTel-integrated.
 
 ### Inferences
-- `FunctionModel` is the scripted fake model the brief requires. Combined with our journal-replay hooks it can also drive crash and resume tests: kill after step N, then resume and assert there was no second model or tool call.
+- `FunctionModel` is the scripted fake model the tests need. Combined with our journal-replay hooks it can also drive crash and resume tests: kill after step N, then resume and assert there was no second model or tool call.
 
 ### Gaps
 - `pydantic-evals`' current version and features in v2.
